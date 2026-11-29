@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { connect as connectSocket } from "node:net";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join, parse } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { type DiscoveryRecord, parseDiscovery } from "@facet/protocol";
 import { StreamTransport } from "@facet/transport";
@@ -258,7 +258,10 @@ export class HostDaemon {
 		const logFile = openSync(join(this.options.dataDir, "server.log"), "a");
 		// 启动命令与其中要带的变量都由调用方给定：打包后是自带的 node，开发时是 Electron
 		const child = spawn(this.options.command, [...this.options.args], {
-			cwd: this.options.dataDir,
+			// 工作目录钉在运行时的根目录（Unix `/`、Windows `C:\`）：主机是长期活着的进程，
+			// 不靠继承来的 cwd 落脚，也就不会把数据目录或安装目录占住不放；日志、socket 与
+			// 发现文件都是绝对路径，不依赖 cwd。
+			cwd: parse(process.execPath).root,
 			env: { ...process.env, ...this.options.env },
 			// 自成一组：桌面退出不会把它一起带走
 			detached: true,

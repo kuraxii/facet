@@ -200,6 +200,8 @@ if [ "\${install:-}" = "" ]; then
 fi
 data="\${FACET_DATA_DIR:-\${FACET_HOME:-$HOME/.facet}/host}"
 mkdir -p "$data" 2>/dev/null || true
+# 主机是长期活着的进程：工作目录钉在根目录，不占住登录时的家目录（路径都是绝对的）
+cd / 2>/dev/null || true
 if command -v setsid >/dev/null 2>&1; then
   setsid "$install/bin/node" "$install/lib/server.mjs" >>"$data/server.log" 2>&1 </dev/null &
 else

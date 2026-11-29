@@ -194,6 +194,10 @@ function createWindow(): BrowserWindow {
 			preload: join(app.getAppPath(), "out/preload/index.cjs"),
 			contextIsolation: true,
 			sandbox: true,
+			// 界面里的输入都是路径、标识符与名字，不是自然语言段落：开着浏览器拼写检查只会给 URL
+			// 片段、驼峰标识符画红线，右键菜单也会多出拼写项。右栏预览视图（browser-views.ts）
+			// 是另一份 webContents、渲染的是网页本身，那一份保持浏览器默认。
+			spellcheck: false,
 			zoomFactor: uiScale / 100,
 			additionalArguments: [
 				`--facet-host-mode=${externalEndpoint === undefined ? "local" : "external"}`,

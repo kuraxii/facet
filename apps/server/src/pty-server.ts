@@ -161,6 +161,9 @@ export class ChildPtyBackend implements PtyBackend {
 		const child = spawn(process.execPath, [this.entry], {
 			// 用主机自己的运行时：开发与打包下 `process.execPath` 都是产物里自带的 Node
 			env: this.childEnv,
+			// 不能让这个 Node 子进程领到自己的一整个控制台窗口：它只负责跑 pty，用户看的是
+			// ConPTY 里那个 shell，外面不需要再冒出一个终端
+			windowsHide: true,
 			stdio: ["ignore", "inherit", "inherit", "ipc"],
 		});
 		child.on("message", (message: PtyChildMessage) => this.onMessage(message));

@@ -26,7 +26,13 @@ import {
 } from "@facet/protocol";
 import { buildContextBreakdown, type ContextObserverState } from "./context-breakdown/index.ts";
 import { toMessage, toMessages, toModelInfo } from "./convert.ts";
-import { collectCommittedEntries, toEntry } from "./entry-commit.ts";
+import {
+	collectCommittedEntries,
+	createPendingEntrySeqTracker,
+	resetPendingEntrySeqTracker,
+	toEntry,
+	trackStartedMessage,
+} from "./entry-commit.ts";
 import {
 	reduceTurnState,
 	sameTurnState,
@@ -138,10 +144,8 @@ export class PiAgent {
 	private lastCommittedLeafId: string | null;
 	/** 本会话内 `message_start` 的递增序号，与投影层的 `m*` 标识一一对应 */
 	private messageSeq = 0;
-	/** 原始 pi 消息对象到生成序号的映射，用于在写盘后精准归属到流式消息 */
-	private readonly startedMessages = new WeakMap<object, number>();
-	/** 自定义消息条目不保存原消息引用，按生成顺序归属 */
-	private readonly pendingCustomMessageSeqs: number[] = [];
+	/** 按消息角色/工具调用 ID 追踪尚未落盘认领的流式消息序号 */
+	private readonly pendingEntrySeqs = createPendingEntrySeqTracker();
 	/** 是否已安排微任务补发刚落盘的条目 */
 	private commitFlushScheduled = false;
 
@@ -583,7 +587,7 @@ export class PiAgent {
 			throw new Error("Revert was cancelled");
 		}
 		this.lastCommittedLeafId = this.session.sessionManager.getLeafId();
-		this.pendingCustomMessageSeqs.length = 0;
+		resetPendingEntrySeqTracker(this.pendingEntrySeqs);
 		return result.editorText;
 	}
 
@@ -805,10 +809,7 @@ export class PiAgent {
 		}
 		if (event.type === "message_start") {
 			this.messageSeq += 1;
-			this.startedMessages.set(event.message, this.messageSeq);
-			if ((event.message as { role?: unknown }).role === "custom") {
-				this.pendingCustomMessageSeqs.push(this.messageSeq);
-			}
+			trackStartedMessage(this.pendingEntrySeqs, event.message, this.messageSeq);
 			if (event.message.role === "user" && this.steeringQueue.length > 0) {
 				this.steeringQueue = syncSteeringMirror(this.steeringQueue, this.session.getSteeringMessages());
 			}
@@ -916,12 +917,17 @@ export class PiAgent {
 		}
 		const previousLeafId = this.lastCommittedLeafId;
 		this.lastCommittedLeafId = leafId;
-		const items = collectCommittedEntries(
+		const { items, unmatched } = collectCommittedEntries(
 			this.session.sessionManager.getBranch(),
 			previousLeafId,
-			this.startedMessages,
-			this.pendingCustomMessageSeqs,
+			this.pendingEntrySeqs,
 		);
+		for (const miss of unmatched) {
+			console.warn("[facet:pi-agent] Committed entry could not be matched to a started message", {
+				sessionId: this.id,
+				...miss,
+			});
+		}
 		for (const item of items) {
 			this.emit({
 				type: "entry_committed",

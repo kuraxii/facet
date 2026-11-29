@@ -150,10 +150,21 @@ export function Modal({ open, onClose, label, className, children }: ModalProps)
 
 		/** 按下与松开都在外面才算点了遮罩：拖选文本时松手落在外面不该关 */
 		let pressedOutside = false;
+		/** 嵌套 Modal（如设置页内打开挑选弹窗）时，内层 dialog 冒泡上来的事件不该触发外层关闭 */
+		const belongsToSelf = (event: Event): boolean =>
+			!(event.target instanceof Element) || event.target.closest("dialog") === dialog;
 		const onPointerDown = (event: PointerEvent): void => {
+			if (!belongsToSelf(event)) {
+				pressedOutside = false;
+				return;
+			}
 			pressedOutside = isOutside(dialog, event);
 		};
 		const onPointerUp = (event: PointerEvent): void => {
+			if (!belongsToSelf(event)) {
+				pressedOutside = false;
+				return;
+			}
 			if (pressedOutside && isOutside(dialog, event) && !closing.current) {
 				closing.current = true;
 				onClose();
@@ -177,6 +188,9 @@ export function Modal({ open, onClose, label, className, children }: ModalProps)
 			// 只让浏览器接管 Esc 关窗请求，点击遮罩由外缘指针逻辑延迟放行以播放退场动画
 			closedby={supportsClosedBy() ? "closerequest" : undefined}
 			onCancel={(event) => {
+				if (event.target !== event.currentTarget) {
+					return;
+				}
 				// Esc：交给上层决定关不关，浏览器因此不会再自己关一次
 				event.preventDefault();
 				if (!open || closing.current) {
@@ -185,7 +199,10 @@ export function Modal({ open, onClose, label, className, children }: ModalProps)
 				closing.current = true;
 				onClose();
 			}}
-			onClose={() => {
+			onClose={(event) => {
+				if (event.target !== event.currentTarget) {
+					return;
+				}
 				// 兜底：若原生层面直接关闭，同样只通知上层一次
 				if (!open || closing.current) {
 					return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	type DraftContextStore,
-	pushRecentDraftContext,
+	matchDraftContext,
 	readDraftContextStore,
 	updateEndpointDraftMemory,
 	writeDraftContextStore,
@@ -32,45 +32,42 @@ describe("draft-context", () => {
 		expect(restored.byEndpoint["ssh://laptop"]?.agentId).toBe("codex");
 	});
 
-	it("最近上下文按组合去重并只保留最近 3 条", () => {
-		let store: DraftContextStore = { byEndpoint: {}, recent: [] };
-		store = pushRecentDraftContext(store, {
-			endpoint: "local",
-			hostLabel: "This computer",
-			cwd: "/a",
-			agentId: "pi",
-			updatedAt: 1,
+	it("读旧版本落盘数据时只认 byEndpoint，早先的最近上下文列表直接丢弃", () => {
+		const legacy = JSON.stringify({
+			byEndpoint: { local: { cwd: "/work/facet", agentId: "pi" } },
+			recent: [{ endpoint: "local", hostLabel: "This computer", agentId: "pi", updatedAt: 1 }],
 		});
-		store = pushRecentDraftContext(store, {
-			endpoint: "local",
-			hostLabel: "This computer",
-			cwd: "/b",
-			agentId: "pi",
-			updatedAt: 2,
-		});
-		store = pushRecentDraftContext(store, {
-			endpoint: "ssh://box",
-			hostLabel: "box",
-			cwd: "/c",
+		const store = readDraftContextStore({ getItem: () => legacy, setItem: () => {} });
+		expect(store).toEqual({ byEndpoint: { local: { cwd: "/work/facet", agentId: "pi" } } });
+	});
+
+	it("存储损坏时回退为空白仓库", () => {
+		expect(readDraftContextStore({ getItem: () => "{", setItem: () => {} })).toEqual({ byEndpoint: {} });
+		expect(readDraftContextStore({ getItem: () => "null", setItem: () => {} })).toEqual({ byEndpoint: {} });
+	});
+
+	it("记忆逐字段匹配到引导页选择器，匹配不上的字段留空", () => {
+		const memory = { cwd: "/old", agentId: "codex", modelId: "gpt-5" };
+		expect(matchDraftContext(memory, { cwds: ["/old", "/new"], agentIds: ["pi", "codex"] })).toEqual({
+			cwd: "/old",
 			agentId: "codex",
-			updatedAt: 3,
-		});
-		store = pushRecentDraftContext(store, {
-			endpoint: "local",
-			hostLabel: "This computer",
-			cwd: "/a",
-			agentId: "pi",
-			updatedAt: 4,
-		});
-		store = pushRecentDraftContext(store, {
-			endpoint: "local",
-			hostLabel: "This computer",
-			cwd: "/d",
-			agentId: "pi",
-			updatedAt: 5,
 		});
 
-		expect(store.recent).toHaveLength(3);
-		expect(store.recent.map((item) => item.cwd)).toEqual(["/d", "/a", "/c"]);
+		// 项目已从清单里消失、Agent 已被禁用：两项都不带出来，由调用方保持默认
+		expect(matchDraftContext(memory, { cwds: ["/new"], agentIds: ["pi"] })).toEqual({});
+		// 没记过项目目录时只回填 Agent
+		expect(matchDraftContext({ agentId: "pi" }, { cwds: ["/new"], agentIds: ["pi"] })).toEqual({
+			agentId: "pi",
+		});
+		expect(matchDraftContext(undefined, { cwds: ["/new"], agentIds: ["pi"] })).toEqual({});
+	});
+
+	it("更新某台主机的记忆不影响其他端点", () => {
+		let store: DraftContextStore = { byEndpoint: {} };
+		store = updateEndpointDraftMemory(store, "local", { cwd: "/a" });
+		store = updateEndpointDraftMemory(store, "local", { agentId: "pi" });
+		store = updateEndpointDraftMemory(store, "ssh://box", { cwd: "/b" });
+		expect(store.byEndpoint.local).toEqual({ cwd: "/a", agentId: "pi" });
+		expect(store.byEndpoint["ssh://box"]).toEqual({ cwd: "/b" });
 	});
 });

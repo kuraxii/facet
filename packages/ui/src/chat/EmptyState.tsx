@@ -2,7 +2,7 @@
  * 未关联会话时的新建引导页。
  *
  * 居中展示欢迎语与输入区（复用对话区的 Composer），支持独立选择 Host（含连接触发）、
- * Project（含内联管理与最近上下文）与 Agent，发送首条消息时才真正创建并打开会话。
+ * Project（含内联管理）与 Agent，发送首条消息时才真正创建并打开会话。
  */
 import type {
 	AcpConfigOption,
@@ -17,7 +17,6 @@ import { useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Composer, type ComposerAttachment } from "./Composer.tsx";
 import { type DraftHostOption, DraftSelectors } from "./DraftSelectors.tsx";
-import type { RecentDraftContext } from "./draft-context.ts";
 import { baseName, isScratchCwd } from "./sidebar-model.ts";
 
 /** 引导页参数。 */
@@ -54,10 +53,6 @@ export interface EmptyStateProps {
 	onRemoveProject?: (id: string) => Promise<void>;
 	/** 在系统文件管理器打开项目目录 */
 	onRevealProject?: (id: string) => Promise<void>;
-	/** 最近使用过的上下文组合（2-3 条） */
-	recentContexts?: readonly RecentDraftContext[];
-	/** 一键恢复最近上下文 */
-	onSelectRecentContext?: (ctx: RecentDraftContext) => void;
 	/** 发送键位：true 表示 Shift+回车发送 */
 	shiftEnterToSend?: boolean;
 	/** 当前模型 */
@@ -117,8 +112,6 @@ export function EmptyState({
 	onRenameProject,
 	onRemoveProject,
 	onRevealProject,
-	recentContexts,
-	onSelectRecentContext,
 	shiftEnterToSend = false,
 	model,
 	models,
@@ -177,8 +170,6 @@ export function EmptyState({
 						agents={agents}
 						selectedAgentId={selectedAgentId}
 						onSelectAgent={onSelectAgent}
-						recentContexts={recentContexts}
-						onSelectRecentContext={onSelectRecentContext}
 					/>
 				}
 				showStatusChips={false}

@@ -55,7 +55,7 @@ describe("空状态页", () => {
 		expect(html).not.toContain('data-chip="context"');
 	});
 
-	it("多主机与最近上下文芯片按预期渲染", () => {
+	it("多主机选择器按预期渲染", () => {
 		const html = renderToStaticMarkup(
 			createElement(EmptyState, {
 				hostName: "laptop",
@@ -73,19 +73,8 @@ describe("空状态页", () => {
 				canCreate: true,
 				onSend: () => {},
 				onAddProject: () => {},
-				recentContexts: [
-					{
-						endpoint: "ssh://laptop",
-						hostLabel: "laptop",
-						cwd: "/work/app",
-						agentId: "pi",
-						updatedAt: 1,
-					},
-				],
-				onSelectRecentContext: () => {},
 			}),
 		);
 		expect(html).toContain("laptop");
-		expect(html).toContain("laptop · app");
 	});
 });

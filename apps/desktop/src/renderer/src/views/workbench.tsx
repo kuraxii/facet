@@ -41,10 +41,9 @@ import {
 	ICON_SIZE,
 	IconButton,
 	isScratchCwd,
+	matchDraftContext,
 	PanelToggle,
 	parseCommand,
-	pushRecentDraftContext,
-	type RecentDraftContext,
 	RightPanel,
 	readDraftContextStore,
 	readExternalOpenTarget,
@@ -210,8 +209,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		draftEndpoint,
 		onDraftEndpointChange,
 	} = props;
-	void draftEndpoint;
-	void onDraftEndpointChange;
 	const { t } = useI18n();
 	const toast = useToast();
 	const runtime = useHostRuntime();
@@ -643,17 +640,52 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftContexts, draftEndpoint, session, updateDraftContexts],
 	);
 
-	const handleSelectRecentContext = useCallback(
-		(ctx: RecentDraftContext) => {
-			onDraftEndpointChange(ctx.endpoint);
-			if (ctx.endpoint !== LOCAL_TARGET) {
-				hosts.connectHost(ctx.endpoint);
-			}
-			onDraftCwdChange(ctx.cwd);
-			session.selectAgent(ctx.agentId);
-		},
-		[hosts, onDraftCwdChange, onDraftEndpointChange, session],
-	);
+	/** 已经回填过引导页选择器的主机：只在该主机上做一次，不复写用户之后的选择 */
+	const refilledDraftEndpoint = useRef<string | undefined>(undefined);
+	/**
+	 * 进入引导页时把该主机记住的那套上下文回填到 Project / Agent 选择器上。
+	 *
+	 * 逐字段匹配：项目目录已不在清单里、Agent 已被禁用时那一项保持默认（未选择项目 / 首个
+	 * 可用 Agent），不把选择器带到一个不存在的值上。
+	 */
+	useEffect(() => {
+		if (sessionView !== undefined || host.phase !== "ready") {
+			return;
+		}
+		if (refilledDraftEndpoint.current === draftEndpoint) {
+			return;
+		}
+		const memory = draftContexts.byEndpoint[draftEndpoint];
+		if (memory === undefined) {
+			return;
+		}
+		// 项目与 Agent 清单是连接就绪后异步取回的，缺一份会把对应字段误判成「匹配不上」
+		if (session.agents.length === 0 || (memory.cwd !== undefined && session.projects.length === 0)) {
+			return;
+		}
+		refilledDraftEndpoint.current = draftEndpoint;
+		const target = matchDraftContext(memory, {
+			cwds: session.projects.map((project) => project.cwd),
+			agentIds: session.agents.filter((agent) => agent.enabled && agent.available).map((agent) => agent.id),
+		});
+		if (target.cwd !== undefined && target.cwd !== draftCwd) {
+			onDraftCwdChange(target.cwd);
+		}
+		if (target.agentId !== undefined && target.agentId !== session.selectedAgentId) {
+			session.selectAgent(target.agentId);
+		}
+	}, [
+		draftContexts.byEndpoint,
+		draftCwd,
+		draftEndpoint,
+		host.phase,
+		onDraftCwdChange,
+		session.agents,
+		session.projects,
+		session.selectAgent,
+		session.selectedAgentId,
+		sessionView,
+	]);
 
 	const isRemoteActive = activeTarget !== undefined && activeTarget.endpoint !== LOCAL_TARGET;
 	const activeHostLabel = useMemo(() => {
@@ -729,23 +761,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					canCreate={host.phase === "ready"}
 					onSend={(text) => {
 						updateDraftContexts(
-							pushRecentDraftContext(
-								updateEndpointDraftMemory(draftContexts, draftEndpoint, {
-									cwd: draftCwd,
-									agentId: session.selectedAgentId,
-									...(draftModel !== undefined
-										? { modelProvider: draftModel.provider, modelId: draftModel.id }
-										: {}),
-									...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
-								}),
-								{
-									endpoint: draftEndpoint,
-									hostLabel: draftHostLabel,
-									cwd: draftCwd,
-									agentId: session.selectedAgentId,
-									updatedAt: Date.now(),
-								},
-							),
+							updateEndpointDraftMemory(draftContexts, draftEndpoint, {
+								cwd: draftCwd,
+								agentId: session.selectedAgentId,
+								...(draftModel !== undefined
+									? { modelProvider: draftModel.provider, modelId: draftModel.id }
+									: {}),
+								...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
+							}),
 						);
 						void composer.takePendingImages().then((images) => {
 							const acpConfig =
@@ -771,8 +794,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					onRenameProject={session.renameProject}
 					onRemoveProject={session.removeProject}
 					onRevealProject={session.revealProject}
-					recentContexts={draftContexts.recent}
-					onSelectRecentContext={handleSelectRecentContext}
 					shiftEnterToSend={localInput.sendKey === "shiftEnter"}
 					capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
 					acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}

@@ -1,5 +1,5 @@
 /**
- * 新建会话引导页顶部的 Host / Project（含项目管理）/ Agent 选择器与最近上下文快捷栏。
+ * 新建会话引导页顶部的 Host / Project（含项目管理）/ Agent 选择器。
  */
 import type { AgentAvailability, ProjectInfo } from "@facet/protocol";
 import { Check, Folder, FolderOpen, FolderPlus, Monitor, Pencil, Server, Trash2, X } from "lucide-react";
@@ -10,7 +10,6 @@ import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { BackendIcon } from "./AgentsIcon.tsx";
-import type { RecentDraftContext } from "./draft-context.ts";
 import type { HostNodePhase } from "./HostSwitcher.tsx";
 import { baseName, isScratchCwd } from "./sidebar-model.ts";
 
@@ -41,8 +40,6 @@ export interface DraftSelectorsProps {
 	agents: readonly AgentAvailability[];
 	selectedAgentId: string;
 	onSelectAgent: (agentId: string) => void;
-	recentContexts?: readonly RecentDraftContext[];
-	onSelectRecentContext?: (ctx: RecentDraftContext) => void;
 }
 
 type OpenMenu = "host" | "project" | "agent" | undefined;
@@ -69,8 +66,6 @@ export function DraftSelectors({
 	agents,
 	selectedAgentId,
 	onSelectAgent,
-	recentContexts,
-	onSelectRecentContext,
 }: DraftSelectorsProps) {
 	const { t } = useI18n();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(undefined);
@@ -334,29 +329,6 @@ export function DraftSelectors({
 					</div>
 				) : null}
 			</div>
-
-			{recentContexts !== undefined && recentContexts.length > 0 && onSelectRecentContext !== undefined ? (
-				<div className="empty-recents">
-					{recentContexts.map((ctx) => {
-						const projLabel =
-							ctx.cwd !== undefined && ctx.cwd.length > 0 && !isScratchCwd(ctx.cwd)
-								? baseName(ctx.cwd)
-								: undefined;
-						const label = projLabel ? `${ctx.hostLabel} · ${projLabel}` : ctx.hostLabel;
-						return (
-							<button
-								type="button"
-								key={`${ctx.endpoint}::${ctx.cwd ?? ""}::${ctx.agentId}`}
-								className="recent-ctx-chip"
-								onClick={() => onSelectRecentContext(ctx)}
-							>
-								<BackendIcon agentId={ctx.agentId} size={ICON_SIZE.sm} />
-								<span className="ell">{label}</span>
-							</button>
-						);
-					})}
-				</div>
-			) : null}
 		</div>
 	);
 }

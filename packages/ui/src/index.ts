@@ -40,10 +40,11 @@ export type {
 	DraftContextMemory,
 	DraftContextStorage,
 	DraftContextStore,
-	RecentDraftContext,
+	DraftSelectionOptions,
+	DraftSelectionTarget,
 } from "./chat/draft-context.ts";
 export {
-	pushRecentDraftContext,
+	matchDraftContext,
 	readDraftContextStore,
 	updateEndpointDraftMemory,
 	writeDraftContextStore,

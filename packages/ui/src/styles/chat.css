@@ -1222,32 +1222,6 @@
 	padding: var(--space-1) var(--space-2);
 }
 
-.empty-recents {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--space-1);
-}
-
-.recent-ctx-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-1);
-	height: var(--control-xs);
-	max-width: calc(var(--space-16) * 6);
-	padding: 0 var(--space-2);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-pill);
-	background: transparent;
-	color: var(--fg-subtle);
-	font-size: var(--text-xs);
-}
-
-.recent-ctx-chip:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
 /* 已归档会话底部恢复条：不写状态词，只放 Reopen 操作按钮 */
 .settled-banner {
 	display: flex;

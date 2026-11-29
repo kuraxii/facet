@@ -5,8 +5,18 @@
  * 落盘——同一批引用在有视觉与无视觉、预算多少、图片送没送到时要投成不同结果，所以每一次发送
  * 都重新编译（设计见 `docs/composer-context.md` §5）。
  *
- * 输出是「用户正文 + 一个信封」：正文在前，信封在后。正文在前有两个原因：模型最该先读到用户
- * 要什么，以及整段被截断时先死的应该是上下文而不是问题。
+ * 输出是「一个信封 + 用户正文」：信封在前，正文压轴。四条理由：
+ *
+ * 1. 指令遵循：单向因果注意力下，生成第一个 token 前紧贴的是"要做什么"，而不是几百行报错与
+ *    HTML。长上下文里，把材料放前面、问题放最后的遵循率明显更高（近因效应）。
+ * 2. 指代消解：正文写"按上面的 review 和 img_1 改"时，读到那句话的瞬间，对应的条目已经
+ *    编码进 KV cache；正文在前则全是悬空的后向指代。
+ * 3. 注入面：信封里装的是页面 HTML、终端输出这类不可信数据，让它远离生成边界，受信任的
+ *    用户正文收尾。
+ * 4. 截断与顺序无关：预算在拼接之前按类别裁，用户正文永远保留，因此不需要靠物理位置去
+ *    保它。
+ *
+ * 注：位置序列与 `docs/composer-context.md` §5 一致，改这里要连同那里的理由一起改。
  */
 import type { ContextRef, ImageBlock } from "@facet/protocol";
 
@@ -225,7 +235,8 @@ function renderRef(
  * - 引用顺序即入参顺序，图片条目一律排在最前，成为模型对号入座的锚点；
  * - 每条引用只依赖自己的 `id`/`image-id` 指向别的条目，不靠位置，所以运行期丢一张图不会让
  *   其余引用全部错位；
- * - 预算从尾部开始丢，丢了就整条丢弃，不在条目中间切断（切一半的属性比丢一条更难读）。
+ * - 预算从尾部开始丢，丢了就整条丢弃，不在条目中间切断（切一半的属性比丢一条更难读）；
+ *   丢的只有信封里的条目，用户正文不在这个预算内，也不会因为预算被截。
  */
 export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 	const budget = input.budget ?? DEFAULT_TURN_CONTEXT_BUDGET;
@@ -261,5 +272,5 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 	const envelope = ["<facet_context>", UNTRUSTED_HEADER, ...lines, UNTRUSTED_FOOTER, "</facet_context>"].join(
 		"\n",
 	);
-	return { text: body.length > 0 ? `${body}\n\n${envelope}` : envelope, omitted };
+	return { text: body.length > 0 ? `${envelope}\n\n${body}` : envelope, omitted };
 }

@@ -18,10 +18,15 @@ describe("上下文信封的编译", () => {
 		expect(compileTurnContext({ text: "", refs: [] })).toEqual({ text: "", omitted: 0 });
 	});
 
-	it("正文在前、信封在后", () => {
+	it("信封在前、正文压轴", () => {
 		const { text } = compileTurnContext({ text: "这个按钮点了没反应", refs: [FILE] });
-		expect(text.indexOf("这个按钮点了没反应")).toBe(0);
-		expect(text.indexOf("<facet_context>")).toBeGreaterThan(text.indexOf("这个按钮点了没反应"));
+		expect(text.startsWith("<facet_context>")).toBe(true);
+		expect(text.endsWith("这个按钮点了没反应")).toBe(true);
+		expect(text.indexOf("</facet_context>")).toBeLessThan(text.indexOf("这个按钮点了没反应"));
+	});
+
+	it("正文为空时只输出信封，不留空行", () => {
+		const { text } = compileTurnContext({ text: "   ", refs: [FILE] });
 		expect(text.endsWith("</facet_context>")).toBe(true);
 	});
 

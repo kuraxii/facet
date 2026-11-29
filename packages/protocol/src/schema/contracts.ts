@@ -65,6 +65,78 @@ const StreamingBehaviorSchema = Type.Union([Type.Literal("steer"), Type.Literal(
 /** 模型定位键。 */
 const ModelRef = Type.Object({ provider: Id, id: Id });
 
+/**
+ * 结构化上下文引用的 Schema，与 `../context.ts` 的 `ContextRef` 一一对应。
+ *
+ * 每种 `kind` 一个成员，字段与对应的接口逐项对齐：这些条目来自客户端，是入站数据，所以要
+ * 逐项校验形状，不能像 `in` 方向的领域结构那样整块 `Unsafe`。
+ * 跨引用（`imageId` 指向哪张图、`quote` 指向哪条引文）不在这里查，留给处理器。
+ */
+const ContextRefSchema = Type.Union([
+	Type.Object({
+		kind: Type.Literal("file"),
+		path: Path,
+		start: Type.Optional(Type.Number()),
+		end: Type.Optional(Type.Number()),
+		symbol: Type.Optional(Type.String()),
+	}),
+	Type.Object({
+		kind: Type.Literal("file-comment"),
+		path: Path,
+		start: Type.Optional(Type.Number()),
+		end: Type.Optional(Type.Number()),
+		body: Type.String(),
+	}),
+	Type.Object({
+		kind: Type.Literal("element"),
+		pageUrl: Type.String(),
+		pageTitle: Type.Optional(Type.String()),
+		selector: Type.String(),
+		role: Type.Optional(Type.String()),
+		name: Type.Optional(Type.String()),
+		source: Type.Optional(Type.String()),
+		html: Type.Optional(Type.String()),
+	}),
+	Type.Object({
+		kind: Type.Literal("browser-comment"),
+		pageUrl: Type.String(),
+		pageTitle: Type.Optional(Type.String()),
+		selector: Type.Optional(Type.String()),
+		role: Type.Optional(Type.String()),
+		name: Type.Optional(Type.String()),
+		source: Type.Optional(Type.String()),
+		html: Type.Optional(Type.String()),
+		imageId: Type.Optional(Id),
+		region: Type.Optional(Type.Array(Type.Number())),
+		body: Type.String(),
+	}),
+	Type.Object({
+		kind: Type.Literal("quote"),
+		id: Id,
+		source: Type.Union([
+			Type.Literal("message"),
+			Type.Literal("terminal"),
+			Type.Literal("file"),
+			Type.Literal("browser"),
+		]),
+		ref: Type.Optional(Type.String()),
+		label: Type.Optional(Type.String()),
+		text: Type.String(),
+		body: Type.Optional(Type.String()),
+	}),
+	Type.Object({
+		kind: Type.Literal("note"),
+		origin: Type.String(),
+		label: Type.String(),
+		subject: Type.String(),
+		href: Type.Optional(Type.String()),
+		body: Type.Optional(Type.String()),
+	}),
+]);
+
+/** 随一条消息发送的结构化上下文引用。条数上限是入站保护，模型的预算由主机侧控制。 */
+const ContextRefsSchema = Type.Optional(Type.Array(ContextRefSchema, { maxItems: 64 }));
+
 /** 会话里的定位参数，五个会话命令共用同一组字段。 */
 /**
  * 没有参数的方法。
@@ -465,9 +537,12 @@ export const DISPATCH_SCHEMAS = {
 						type: Type.Literal("image"),
 						data: Type.String(),
 						mimeType: Type.String(),
+						id: Type.Optional(Id),
+						name: Type.Optional(Type.String()),
 					}),
 				),
 			),
+			refs: ContextRefsSchema,
 			streamingBehavior: Type.Optional(StreamingBehaviorSchema),
 		}),
 	},

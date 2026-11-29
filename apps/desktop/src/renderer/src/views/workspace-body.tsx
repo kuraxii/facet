@@ -5,9 +5,9 @@
  * 对应的标签组件。视图状态（文件树的开关与宽度、变更的钻取、图谱的分页与钻取、终端的焦点）
  * 都在各自的标签里，这个文件不再持有任何 `useState`。
  *
- * 四块内容都留在 DOM 里，只切换显隐：终端藏起来是不让它丢 PTY 会话与回滚，其余三块藏起来
- * 是为了保住展开状态与滚动位置。关掉一个标签才是真的卸载——终端的 PTY 也就在那一下结束
- * （外壳在关终端标签时同时关掉终端）。
+ * 四块内容都留在 DOM 里，只切换显隐：终端藏起来是不让它丢 PTY 会话与回滚，浏览器藏起来是
+ * 不丢页面与登录态，其余两块是为了保住展开状态与滚动位置。关掉一个标签才是真的卸载——
+ * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端）。
  */
 import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
 import type { ReactNode } from "react";
@@ -40,10 +40,6 @@ export interface WorkspaceBodyProps {
 	terminalId: string | undefined;
 	/** 按主机隔离的持久化存储 */
 	storage?: ScopedStorage;
-	/** 右栏原生浏览视图是否被弹窗/拖动遮挡 */
-	browserOccluded?: boolean;
-	/** 当前界面缩放百分比 */
-	uiScale?: number;
 }
 
 /** 一个标签的外壳：显隐只靠类名，内容一直留在 DOM 里。 */
@@ -53,19 +49,7 @@ function TabView({ isActive, children }: { isActive: boolean; children: ReactNod
 
 /** 工作区正文。 */
 export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
-	const {
-		openTabs,
-		activeTab,
-		items,
-		onOpenTab,
-		docs,
-		terminal,
-		sessionCwd,
-		terminalId,
-		storage,
-		browserOccluded = false,
-		uiScale = 100,
-	} = props;
+	const { openTabs, activeTab, items, onOpenTab, docs, terminal, sessionCwd, terminalId, storage } = props;
 	if (activeTab === null) {
 		return <WorkspaceLauncher items={items} onPick={onOpenTab} />;
 	}
@@ -92,10 +76,10 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 					<TerminalTab terminal={terminal} terminalId={terminalId} isActive={activeTab === "terminal"} />
 				</TabView>
 			) : null}
-			{/* 浏览器同样保活：切到别处仅隐藏 WebContentsView，关标签时再销毁进程 */}
+			{/* 浏览器同样保活：切到别处只是藏起来，页面与登录态都留在 DOM 里 */}
 			{openTabs.includes("browser") ? (
 				<TabView isActive={activeTab === "browser"}>
-					<BrowserTab isActive={activeTab === "browser"} isOccluded={browserOccluded} uiScale={uiScale} />
+					<BrowserTab />
 				</TabView>
 			) : null}
 		</div>

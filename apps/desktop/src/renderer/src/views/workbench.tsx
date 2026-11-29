@@ -312,7 +312,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const activity = chatActivity(sessionView);
 	const sessionCwd: string | undefined = sessionView?.state.cwd;
 	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
-	const canUseBrowser = bridge.browser !== undefined;
+	const canUseBrowser = bridge.embedBrowser === true;
 	/** mac 的主修饰键写成 ⌘，其它平台是 Ctrl；启动清单与 `+` 菜单的提示共用这一份 */
 	const isMac = bridge.platform === "darwin";
 	const tabItems = useMemo(
@@ -601,9 +601,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			if (id === "terminal" && terminalId !== undefined) {
 				void terminal.closeTerminal(terminalId);
 			}
-			if (id === "browser") {
-				bridge.browser?.dispose();
-			}
 			shell.closePanelTab(id);
 		},
 		[shell, terminal, terminalId],
@@ -868,7 +865,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
 	const hasPanelColumn = shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab);
-	const [isPaneResizing, setIsPaneResizing] = useState(false);
 	const settingsOpen = shell.view === "settings";
 	const settingsMounted = useModalPresence(settingsOpen);
 	const shellRef = useRef<HTMLDivElement | null>(null);
@@ -1039,10 +1035,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							width={shell.panelEffectiveWidth}
 							onWidthChange={shell.isPanelExpanded ? undefined : (width) => shell.updatePanel({ width })}
 							maxWidth={shell.panelMaxWidth}
-							onDraggingChange={(dragging) => {
-								setIsPaneResizing(dragging);
-								shell.setPaneResizing(dragging);
-							}}
+							onDraggingChange={(dragging) => shell.setPaneResizing(dragging)}
 							// 缩到最小宽一半以内松手就收起右栏，已打开的标签不动
 							onDragCollapse={shell.togglePanel}
 							bodyClassName="is-workspace"
@@ -1057,16 +1050,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								sessionCwd={sessionCwd}
 								terminalId={terminalId}
 								storage={workspaceStorage}
-								browserOccluded={
-									!shell.panelVisible ||
-									isPaneResizing ||
-									settingsOpen ||
-									shell.isSearchOpen ||
-									session.isProjectDialogOpen ||
-									session.trustPrompt !== undefined ||
-									shell.isDrawerOpen
-								}
-								uiScale={shell.uiScale}
 							/>
 						</RightPanel>
 					) : null}

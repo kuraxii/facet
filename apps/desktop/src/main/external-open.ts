@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
+import { isAllowedBrowserUrl } from "@facet/ui/browser-url";
 import { ipcMain, shell } from "electron";
 
 /** 构造 `vscode://file/...` 协议地址（保留盘符冒号与正斜杠，转义空格与 `#`/`?`）。 */
@@ -68,5 +69,12 @@ export function registerExternalOpenIpc(): void {
 			return;
 		}
 		await revealInSystemFileManager(targetPath);
+	});
+	// 右栏内嵌浏览器的「在系统浏览器里打开」：地址同样过 web 白名单，避免把 file: 之类递给系统
+	ipcMain.handle("facet:open-url", async (_event, url: unknown) => {
+		if (typeof url !== "string" || !isAllowedBrowserUrl(url) || url === "about:blank") {
+			return;
+		}
+		await shell.openExternal(url);
 	});
 }

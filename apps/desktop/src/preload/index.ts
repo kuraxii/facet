@@ -180,36 +180,10 @@ const api = {
 			ipcRenderer.off("facet:notify-click", handler);
 		};
 	},
-	/** 右侧栏内嵌 `WebContentsView` 控制通道 */
-	browser: {
-		syncBounds: (bounds: { x: number; y: number; width: number; height: number; visible: boolean }): void =>
-			ipcRenderer.send("facet:browser-bounds", bounds),
-		navigate: (url: string): void => ipcRenderer.send("facet:browser-navigate", url),
-		back: (): void => ipcRenderer.send("facet:browser-back"),
-		forward: (): void => ipcRenderer.send("facet:browser-forward"),
-		reload: (): void => ipcRenderer.send("facet:browser-reload"),
-		stop: (): void => ipcRenderer.send("facet:browser-stop"),
-		dispose: (): void => ipcRenderer.send("facet:browser-dispose"),
-		openExternal: (url: string): void => ipcRenderer.send("facet:browser-open-external", url),
-		onState: (
-			listener: (state: {
-				url: string;
-				title: string;
-				canGoBack: boolean;
-				canGoForward: boolean;
-				isLoading: boolean;
-			}) => void,
-		): (() => void) => {
-			const handler = (
-				_event: unknown,
-				state: { url: string; title: string; canGoBack: boolean; canGoForward: boolean; isLoading: boolean },
-			): void => listener(state);
-			ipcRenderer.on("facet:browser-state", handler);
-			return () => {
-				ipcRenderer.off("facet:browser-state", handler);
-			};
-		},
-	},
+	/** 这个运行时能不能内嵌浏览器视图：右栏用它决定要不要给出浏览器标签 */
+	embedBrowser: true,
+	/** 在系统默认浏览器里打开一个地址；右栏内嵌浏览器的外链按钮用它 */
+	openUrl: (url: string): Promise<void> => ipcRenderer.invoke("facet:open-url", url) as Promise<void>,
 	/** 外部打开本地文件或目录（VS Code / 系统文件管理器） */
 	externalOpen: {
 		vscode: (targetPath: string): Promise<void> =>

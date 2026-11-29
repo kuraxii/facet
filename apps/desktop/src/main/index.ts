@@ -4,7 +4,6 @@ import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
 import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, screen, shell } from "electron";
-import { BrowserViewRegistry } from "./browser-views.ts";
 import { registerExternalOpenIpc } from "./external-open.ts";
 import { HostChannels, LOCAL_TARGET } from "./host-channel.ts";
 import {
@@ -29,6 +28,7 @@ import {
 import { createNotifier } from "./notify.ts";
 import { SshHostError } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
+import { guardWebviews } from "./webview-guard.ts";
 
 // 用户配置目录按应用名落到 facet 下；桌面包名带作用域，不改名会建出 @facet 这样的目录
 app.setName("facet");
@@ -74,8 +74,6 @@ const hostLaunch = resolveHostLaunch();
 let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
 let host: HostDaemon | undefined;
-const browserViews = new BrowserViewRegistry();
-browserViews.registerIpc();
 registerExternalOpenIpc();
 let localSettingsFile = "";
 let stateStore: LocalStateStore | undefined;
@@ -194,9 +192,12 @@ function createWindow(): BrowserWindow {
 			preload: join(app.getAppPath(), "out/preload/index.cjs"),
 			contextIsolation: true,
 			sandbox: true,
+			// 右栏内嵌浏览器用 `<webview>`：页面是布局里的一块，位置/裁剪/层叠跟着 DOM 走。
+			// 附件参数与地址白名单由 `guardWebviews` 在 main 侧兜住，渲染层说了不算。
+			webviewTag: true,
 			// 界面里的输入都是路径、标识符与名字，不是自然语言段落：开着浏览器拼写检查只会给 URL
-			// 片段、驼峰标识符画红线，右键菜单也会多出拼写项。右栏预览视图（browser-views.ts）
-			// 是另一份 webContents、渲染的是网页本身，那一份保持浏览器默认。
+			// 片段、驼峰标识符画红线，右键菜单也会多出拼写项。这个开关只管本窗口；右栏内嵌浏览器的
+			// 页面是另一个 webContents，那里是被浏览的网站本身，保持浏览器默认。
 			spellcheck: false,
 			zoomFactor: uiScale / 100,
 			additionalArguments: [
@@ -211,6 +212,9 @@ function createWindow(): BrowserWindow {
 		},
 	});
 
+	// webview 的附件参数与地址白名单在这里落地（见 `webview-guard.ts`）
+	guardWebviews(window);
+
 	let boundsReady = false;
 	window.once("ready-to-show", () => {
 		if (stateStore?.snapshot().window?.maximized === true) {
@@ -223,7 +227,6 @@ function createWindow(): BrowserWindow {
 	// 退出时 app.exit 会同步销毁窗口，`closed` 里再读 webContents 已经拿不到，先把 id 取出来
 	const contentsId = window.webContents.id;
 	window.on("closed", () => {
-		browserViews.destroyFor(contentsId);
 		hostChannels?.closeFor(contentsId);
 	});
 

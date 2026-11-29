@@ -305,7 +305,7 @@ export function HostWorkspace({
 			if (tab === undefined) {
 				return;
 			}
-			if (tab === "browser" && bridge.browser === undefined) {
+			if (tab === "browser" && bridge.embedBrowser !== true) {
 				return;
 			}
 			event.preventDefault();

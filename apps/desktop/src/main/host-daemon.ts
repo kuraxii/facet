@@ -262,6 +262,10 @@ export class HostDaemon {
 			env: { ...process.env, ...this.options.env },
 			// 自成一组：桌面退出不会把它一起带走
 			detached: true,
+			// 桌面是 GUI 进程，从这里起一个控制台程序时 Windows 会分配新的控制台；`detached`
+			// 又让它独占一个窗口，默认终端应用是 Windows Terminal 时就是桌面旁边多出一个终端。
+			// 日志已经写文件，这个窗口不需要。
+			windowsHide: true,
 			stdio: ["ignore", logFile, logFile],
 		});
 		closeSync(logFile);

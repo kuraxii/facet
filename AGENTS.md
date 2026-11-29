@@ -13,6 +13,7 @@
 | `docs/testing.md` | 五条自检命令各查什么、改到什么跑哪几条、流水线怎么跑、常见的坑 |
 | `docs/performance.md` | 帧预算的两种测量口径、当前基线（每帧 ms 与各刷新率换算）、测量脚本用法 |
 | `docs/protocol-rpc.md` | 线格式、帧类型、RPC 方法与单测口径 |
+| `docs/composer-context.md` | 输入框结构化引用：数据模型、模型侧信封格式、浏览器拾取、POC 分步计划 |
 | `docs/ui_design_specification.md` | 界面设计、配色与尺寸规范 |
 | `docs/i18n.md` | 界面语言与文案规则 |
 

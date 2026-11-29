@@ -70,7 +70,7 @@ TypeBox 的 `Code()` 会带三条 `typebox/*` 的 import，还会把 `pattern`�
 `src/context.ts`，判定见 `DISPATCH_SCHEMAS["chat/turnStarted"]`。
 
 - 引用只用 `kind` 单字段判别，不做二级 `target`：每种来源的字段差别大，扁平联合让守卫、
-  投影与单测各自一段。
+  投影与单测各自一段。范围、信封格式与分步计划见 `docs/composer-context.md`。
 - `refs` 是入站数据，每种 `kind` 的字段都由生成守卫逐项校验；跨引用（`imageId` 指向哪张图、
   `quote` 指向哪条引文）守卫查不了，留在处理器。
 - 图片仍走 `images`，`ImageBlock` 多出可选的 `id` 与 `name`，供引用按 id 指过去；发给模型之前

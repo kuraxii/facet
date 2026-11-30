@@ -559,7 +559,7 @@
 }
 
 .boot-host:hover:not(:disabled) {
-	border-color: var(--accent-fg);
+	background: var(--bg-hover);
 	color: var(--fg-default);
 }
 

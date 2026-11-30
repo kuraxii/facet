@@ -82,17 +82,7 @@
 	border-radius: var(--radius-xl);
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-control);
-	transition: border-color var(--dur-fast) var(--ease-standard);
-}
-
-/*
- * 聚焦态只换边框颜色，不画光晕也不加描边。
- *
- * 输入区里任何一个控件拿到焦点都算，打字时这一圈几乎一直在；再罩一层光晕等于在整个框上多出
- * 一条常驻的粗边。1px 的边框转成强调色就够了，尺寸与位置都不动。
- */
-.composer:focus-within {
-	border-color: var(--border-focus);
+	transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 /*
@@ -238,9 +228,9 @@
 	background: color-mix(in srgb, var(--accent-fg) 14%, transparent);
 }
 
-/* 有文件悬在输入区上方时整块亮起来，说明可以放进来 */
+/* 有文件悬在输入区上方时整块垫一层选中底，说明可以放进来 */
 .composer.is-drop {
-	border-color: var(--border-focus);
+	background: var(--bg-active);
 }
 
 /* 待发的图片：缩略图排成一行放不下就换行，贴在输入框上方 */

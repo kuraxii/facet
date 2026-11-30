@@ -196,11 +196,6 @@
 	background: var(--bg-canvas);
 	color: var(--fg-subtle);
 	font-size: var(--text-ui);
-	transition: border-color var(--dur-fast) var(--ease-standard);
-}
-
-.sb-search:focus-within {
-	border-color: var(--border-focus);
 }
 
 .sb-search input {

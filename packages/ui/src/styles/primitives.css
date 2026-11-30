@@ -283,10 +283,6 @@
 	font-size: var(--text-body);
 }
 
-.ui-input:focus-visible {
-	border-color: var(--border-focus);
-}
-
 .ui-input:disabled {
 	color: var(--fg-subtle);
 }

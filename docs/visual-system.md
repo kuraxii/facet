@@ -128,7 +128,7 @@
 | 表面海拔 | `--bg-canvas` `--bg-subtle` `--bg-surface` `--bg-elevated` | 从最底的工作台到浮在最上的弹层；`elevated` 必须不透明 |
 | 交互态 | `--bg-hover` `--bg-active` | 全仓只有这两个交互底色，由各主题自己的 `--fg-default` 按 7% / 14% 混出 |
 | 前景 | `--fg-default` `--fg-muted` `--fg-subtle` | 三档文字 |
-| 边框 | `--border-subtle` `--border-default` `--border-focus` | 结构线、控件边框、焦点环 |
+| 边框 | `--border-subtle` `--border-default` | 结构线与控件边框，没有状态色 |
 | 语义 | `--accent-*` `--status-*` `--dot-*` `--diff-*` `--code-*` | 强调、状态、差异、代码区 |
 | 阴影与遮罩 | `--shadow-control` `--shadow-popover` `--shadow-modal` `--scrim-bg` `--selection-bg` | 明暗分治，组件不写 alpha |
 
@@ -144,8 +144,9 @@
 - **浮层的轮廓只有一圈**：带 `--shadow-popover` / `--shadow-modal` 的浮层由阴影里那条
   `0 0 0 1px` 环提供 1px 轮廓，规则里不再额外写 `border`——两者都画会叠成 2px，深色主题下
   还是同色双圈。需要单边状态条（`.toast` 的 3px 左条）时只写那一边。
-- **焦点环画在盒子内侧**：`outline: 2px solid var(--border-focus)` 配 `outline-offset: -2px`
-  （输入类控件 `-1px`）。向外扩会挤动相邻元素、贴边时溢出容器。
+- **不画焦点环**：`:focus-visible` 统一 `outline: none`，只用来压掉浏览器默认的
+  `outline: auto`。状态一律靠已有的 `--bg-hover` / `--bg-active` 与文字色表达，不给聚焦、
+  选中、拖入另画一圈强调色描边。
 
 - 三套配色的键集完全一致（`theme.test.ts`）。
 - `theme.css` 里每个变量在全仓至少有一处引用，没人读的色彩变量等于一份要一直维护的死配置（`theme.test.ts`）。

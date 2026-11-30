@@ -721,19 +721,11 @@ button {
 }
 
 /*
- * 键盘焦点环画在元素自己的盒子内侧：向外扩会挤动相邻元素、贴边时会溢出容器，
- * 尤其是滚动容器里的行与宽高写死的图标按钮。
+ * 焦点不改变外观：控件靠自己的可用态、悬停态与选中态说明当前落在哪儿，不再画焦点环。
+ * 这条只管压掉浏览器默认的 `outline: auto`，否则聚焦时输入框与按钮上仍会冒出系统色描边。
  */
 :focus-visible {
-	outline: 2px solid var(--border-focus);
-	outline-offset: -2px;
-}
-
-/* 输入类控件本来就带自己的边框，描边再往里收 1px 就够，不至于在文字上乱窜 */
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-	outline-offset: -1px;
+	outline: none;
 }
 
 /*

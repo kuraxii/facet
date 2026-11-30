@@ -12,7 +12,7 @@
  * 2. 交互态 `--bg-hover` / `--bg-active`：悬停与选中，由各主题自己的前景色按比例混出来，
  *    跟着色相走。全仓只有这两个交互底色，别处不再各调一档。
  * 3. 前景 `--fg-*`：三档文字。
- * 4. 边框 `--border-*`：结构线、控件边框、焦点。
+ * 4. 边框 `--border-*`：结构线与控件边框，没有状态色——选中与聚焦不靠描边表达。
  * 5. 语义 `--accent-*` `--status-*` `--dot-*` `--diff-*` `--code-block-*`。
  *
  * 阴影与选区也在这里：明暗两套的观感差得远，交给主题选，别在组件里各写一份 alpha。
@@ -32,8 +32,6 @@
 	--fg-subtle: #6e7781;
 	--border-subtle: #e0e6eb;
 	--border-default: #d1d9e0;
-	/* 焦点环与主强调同色；分开命名是为了将来能单独调 */
-	--border-focus: var(--accent-fg);
 	/* Primer 浅色强调蓝 */
 	--accent-fg: #0969da;
 	--accent-fill: #0969da;
@@ -87,7 +85,6 @@
 	--fg-subtle: #767e88;
 	--border-subtle: #2a313c;
 	--border-default: #3d444d;
-	--border-focus: var(--accent-fg);
 	/* Primer 深色强调蓝：文字取亮蓝、填充取深一档的实体蓝配白字 */
 	--accent-fg: #4493f8;
 	--accent-fill: #1f6feb;
@@ -142,7 +139,6 @@
 	--fg-subtle: #78746f;
 	--border-subtle: #2c2a27;
 	--border-default: #36332f;
-	--border-focus: var(--accent-fg);
 	--accent-fg: #e89a7f;
 	--accent-fill: #d97757;
 	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));

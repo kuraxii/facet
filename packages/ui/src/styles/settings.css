@@ -133,7 +133,6 @@ dialog.set-page::backdrop {
 }
 
 .set-host-pill.is-on {
-	border-color: var(--border-focus);
 	background: var(--bg-active);
 	color: var(--fg-default);
 }
@@ -519,7 +518,7 @@ select.ui-input option::checkmark {
 }
 
 .set-swatch.is-active {
-	border-color: var(--accent-fg);
+	background: var(--bg-active);
 	color: var(--fg-default);
 }
 

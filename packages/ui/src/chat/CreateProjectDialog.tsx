@@ -32,7 +32,6 @@ export function CreateProjectDialog({ isOpen, onPickFolder, onCreate, onClose }:
 	const { t } = useI18n();
 	const [name, setName] = useState("");
 	const [cwd, setCwd] = useState<string | undefined>(undefined);
-	const [isNameFocused, setIsNameFocused] = useState(false);
 	const [isPicking, setIsPicking] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
@@ -46,7 +45,6 @@ export function CreateProjectDialog({ isOpen, onPickFolder, onCreate, onClose }:
 			epoch.current.advance();
 			setName("");
 			setCwd(undefined);
-			setIsNameFocused(false);
 			setIsPicking(false);
 			setIsSubmitting(false);
 			setError(undefined);
@@ -131,7 +129,7 @@ export function CreateProjectDialog({ isOpen, onPickFolder, onCreate, onClose }:
 				</IconButton>
 			</div>
 
-			<label className={isNameFocused ? "project-field is-focused" : "project-field"}>
+			<label className="project-field">
 				<FolderIcon size={ICON_SIZE.lg} />
 				<span className="name-divider" />
 				<input
@@ -140,8 +138,6 @@ export function CreateProjectDialog({ isOpen, onPickFolder, onCreate, onClose }:
 					className="project-name"
 					value={name}
 					onChange={(event) => setName(event.target.value)}
-					onFocus={() => setIsNameFocused(true)}
-					onBlur={() => setIsNameFocused(false)}
 					onKeyDown={(event) => {
 						if (event.key === "Enter" && !isComposingKey(event)) {
 							void submit();

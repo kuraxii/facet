@@ -65,8 +65,8 @@ export interface ServerConfig {
 
 const DEFAULT_HOST = "127.0.0.1";
 
-/** 数据目录里固定使用的主机 socket 文件名。 */
-const SOCKET_FILE = "facet.sock";
+/** 运行目录里的子目录名：发布实例与开发实例共用一个目录，靠文件名区分。 */
+const RUNTIME_DIR_NAME = "facet";
 const DEFAULT_PORT = 0;
 const DEFAULT_REPLAY_LIMIT = 512;
 const DEFAULT_SESSION_IDLE_MS = 5 * 60 * 1000;
@@ -83,11 +83,23 @@ function readFlag(value: string | undefined): boolean {
 }
 
 /**
+ * 主机 socket 的文件名。
+ *
+ * 取 `FACET_HOME` 的目录名：发布实例 `~/.facet` 得到 `facet.sock`，开发实例
+ * `~/.facet-dev` 得到 `facet-dev.sock`。两个实例共用运行目录，靠文件名分开。
+ */
+export function socketFileName(facetHome: string): string {
+	// `~/.facet` 这类隐藏目录的基名带前导点，文件名里去掉它
+	const name = basename(facetHome).replace(/^\.+/, "");
+	return `${name.length > 0 ? name : "facet"}.sock`;
+}
+
+/**
  * 本机 socket 的固定位置。
  *
- * 契约：Linux 与 macOS 上优先 `$XDG_RUNTIME_DIR/<数据目录名>.sock`（运行目录随登录会话
- * 创建、退出即清理），没有运行目录时退回 `<数据目录>/facet.sock`；名字里的 `facet` /
- * `facet-dev` 取自数据目录，开发实例与发布实例因此不会抢同一个 socket。
+ * 契约：Linux 与 macOS 上优先 `$XDG_RUNTIME_DIR/facet/<实例名>.sock`（运行目录随登录会话
+ * 创建、退出即清理），没有运行目录时退回数据目录。实例名取自 `FACET_HOME` 的目录名，
+ * 开发实例与发布实例因此不会抢同一个 socket。
  *
  * Windows 没有 unix socket，改用具名管道：管道名在整台机器上共用一个命名空间，所以取数据
  * 目录的摘要做名字，既让开发实例与发布实例分开，也不让不同用户的主机撞在一起。桌面端按同一
@@ -97,17 +109,19 @@ function readFlag(value: string | undefined): boolean {
  */
 export function defaultSocketPath(
 	env: Record<string, string | undefined>,
+	facetHome: string,
 	dataDir: string,
 	platform: NodeJS.Platform = process.platform,
 ): string {
 	if (platform === "win32") {
 		return namedPipePath(dataDir);
 	}
+	const name = socketFileName(facetHome);
 	const runtime = env.XDG_RUNTIME_DIR?.trim();
 	if (runtime !== undefined && runtime.length > 0 && isAbsolute(runtime)) {
-		return join(runtime, `${basename(dataDir)}.sock`);
+		return join(runtime, RUNTIME_DIR_NAME, name);
 	}
-	return join(dataDir, SOCKET_FILE);
+	return join(dataDir, name);
 }
 
 /**
@@ -155,7 +169,8 @@ export function loadServerConfig(
 		acpDir,
 		scratchDir,
 		socketPath:
-			env.FACET_SOCKET?.trim() || (wantsTcp ? undefined : defaultSocketPath(env, dataDir, platform)),
+			env.FACET_SOCKET?.trim() ||
+			(wantsTcp ? undefined : defaultSocketPath(env, facetHome, dataDir, platform)),
 		remotePermission: env.FACET_REMOTE_PERMISSION?.trim() === "operate" ? "operate" : "view",
 		webPort: env.FACET_WEB_PORT === undefined ? undefined : readInt(env.FACET_WEB_PORT, 0) || undefined,
 		webRoot: env.FACET_WEB_ROOT?.trim() || undefined,

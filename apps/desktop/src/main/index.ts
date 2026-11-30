@@ -64,6 +64,9 @@ const READY_WAIT_MS = 20_000;
 /** 主机数据目录，发现文件与主机日志都在这里；开发实例带 -dev 后缀，与发布实例分开 */
 const dataDir = resolveDataDir(process.env, { isDev });
 
+/** facet 根目录；socket 文件名取自它的目录名（`facet.sock` / `facet-dev.sock`） */
+const facetHome = resolveFacetHome(process.env, isDev);
+
 /** 本机 pi 数据目录：发布版与 pi 共用，开发态用独立的 agent-dev */
 const agentDir = resolveAgentDir(process.env, { isDev });
 
@@ -545,7 +548,7 @@ ipcMain.handle("facet:local-host", () => {
 	// 本机是固定路径上的 unix socket：身份由文件权限保证，界面不需要令牌
 	return {
 		target: LOCAL_TARGET,
-		address: hostSocketPath(dataDir),
+		address: hostSocketPath(facetHome, dataDir),
 		token: undefined,
 	};
 });
@@ -641,7 +644,7 @@ app.whenReady().then(async () => {
 	if (externalEndpoint === undefined) {
 		await mkdir(dataDir, { recursive: true }).catch(() => undefined);
 		// 上次留下的主机还在跑就直接接上，会话与运行中的任务都还在
-		const running = await findRunningHost({ dataDir });
+		const running = await findRunningHost({ facetHome, dataDir });
 		if (running !== undefined) {
 			localHost = running;
 			const info = await readDiscovery(dataDir).catch(() => undefined);
@@ -652,11 +655,12 @@ app.whenReady().then(async () => {
 		} else {
 			host = new HostDaemon({
 				...hostLaunch,
+				facetHome,
 				dataDir,
 				// 开发启动打开主机侧调试日志，打包运行留给 FACET_DEBUG 手动开启
 				env: {
 					...hostLaunch.env,
-					FACET_HOME: resolveFacetHome(process.env, isDev),
+					FACET_HOME: facetHome,
 					FACET_AGENT_DIR: agentDir,
 					// 开发态连 pi 的目录也一起钉住：继承来的 PI_CODING_AGENT_DIR 在主机侧优先级更高
 					...(isDev ? { PI_CODING_AGENT_DIR: agentDir } : {}),
@@ -698,7 +702,7 @@ app.whenReady().then(async () => {
 	hostChannels = new HostChannels(async (target) => {
 		if (target === LOCAL_TARGET) {
 			return externalEndpoint === undefined
-				? { path: hostSocketPath(dataDir) }
+				? { path: hostSocketPath(facetHome, dataDir) }
 				: parseTcpTarget(externalEndpoint);
 		}
 		return parseTcpTarget(target);

@@ -8,9 +8,9 @@
  * 认证复用系统的 SSH 配置、ssh-agent 与 ~/.ssh 下的私钥，没有可用凭据时问一次密码。
  * 主机公钥不做校验：能连上这台机器就等于拿到那台机器的账户权限，再叠一层主机制约没有意义。
  *
- * 主机的位置是固定契约：优先 `$XDG_RUNTIME_DIR/facet.sock`（开发实例 `facet-dev.sock`），
- * 没有运行目录时是 `<家目录>/.local/share/facet/facet.sock`。远端用一小段 shell 脚本按同一
- * 顺序找出实际在跑的那条，脚本从标准输入喂给 `/bin/sh`，不拼进命令行。
+ * 主机的位置是固定契约：优先 `$XDG_RUNTIME_DIR/facet/facet.sock`（开发实例
+ * `facet-dev.sock`），没有运行目录时是 `<家目录>/.facet/host/facet.sock`。远端用一小段
+ * shell 脚本按同一顺序找出实际在跑的那条，脚本从标准输入喂给 `/bin/sh`，不拼进命令行。
  */
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -156,8 +156,14 @@ export function matchSshConfig(config: Map<string, SshHostConfig>, host: string)
 /** 远端脚本的超时，毫秒。 */
 const RUN_TIMEOUT_MS = 8_000;
 
-/** 主机 socket 的文件名，两端共用的约定。 */
+/** 运行目录里的子目录名，与主机侧的固定路径契约一致。 */
+const RUNTIME_DIR = "facet";
+
+/** 发布实例的 socket 文件名。 */
 const SOCKET_FILE = "facet.sock";
+
+/** 开发实例的 socket 文件名。 */
+const DEV_SOCKET_FILE = "facet-dev.sock";
 
 /**
  * 在远端找出实际在跑的主机 socket。
@@ -170,10 +176,10 @@ export const REMOTE_SOCKET_SCRIPT = `set -u
 runtime=\${XDG_RUNTIME_DIR:-}
 home=\${HOME:-}
 for path in \
-  \${runtime:+"$runtime/${SOCKET_FILE}"} \
-  \${runtime:+"$runtime/facet-dev.sock"} \
-  \${home:+"$home/.local/share/facet/${SOCKET_FILE}"} \
-  \${home:+"$home/.local/share/facet-dev/${SOCKET_FILE}"}; do
+  \${runtime:+"$runtime/${RUNTIME_DIR}/${SOCKET_FILE}"} \
+  \${runtime:+"$runtime/${RUNTIME_DIR}/${DEV_SOCKET_FILE}"} \
+  \${home:+"$home/.facet/host/${SOCKET_FILE}"} \
+  \${home:+"$home/.facet-dev/host/${DEV_SOCKET_FILE}"}; do
   if [ -S "$path" ]; then
     printf '%s\n' "$path"
     break

@@ -22,8 +22,8 @@ import { StreamTransport } from "@facet/transport";
 /** 发现文件名，与主机侧独立入口的约定一致；只用于排障，不参与连接。 */
 const DISCOVERY_FILE = "endpoint.json";
 
-/** 主机 socket 文件名，与主机侧的固定路径契约一致。 */
-const SOCKET_FILE = "facet.sock";
+/** 运行目录里的子目录名，与主机侧的固定路径契约一致。 */
+const RUNTIME_DIR_NAME = "facet";
 
 /** 就绪等待的上限，超时按启动失败处理。 */
 const READY_TIMEOUT_MS = 20_000;
@@ -45,13 +45,26 @@ export interface LocalHost {
 }
 
 /**
+ * 主机 socket 的文件名。
+ *
+ * 取 `FACET_HOME` 的目录名：发布实例 `~/.facet` 得到 `facet.sock`，开发实例
+ * `~/.facet-dev` 得到 `facet-dev.sock`。与主机侧 `socketFileName` 同一规则。
+ */
+export function socketFileName(facetHome: string): string {
+	// `~/.facet` 这类隐藏目录的基名带前导点，文件名里去掉它
+	const name = basename(facetHome).replace(/^\.+/, "");
+	return `${name.length > 0 ? name : "facet"}.sock`;
+}
+
+/**
  * 本机主机连接位置的固定契约，与主机侧按同一规则推导。
  *
- * Linux 与 macOS 上是 unix socket：优先运行目录（`$XDG_RUNTIME_DIR/<数据目录名>.sock`），
+ * Linux 与 macOS 上是 unix socket：优先运行目录（`$XDG_RUNTIME_DIR/facet/<实例名>.sock`），
  * 没有时退回数据目录。Windows 上改用具名管道，名字取数据目录的摘要——管道名在整台机器上
  * 共用一个命名空间，主机侧按同一算法推导，两边算出同一个名字才连得上。
  */
 export function hostSocketPath(
+	facetHome: string,
 	dataDir: string,
 	env: Record<string, string | undefined> = process.env,
 	platform: NodeJS.Platform = process.platform,
@@ -59,11 +72,12 @@ export function hostSocketPath(
 	if (platform === "win32") {
 		return namedPipePath(dataDir);
 	}
+	const name = socketFileName(facetHome);
 	const runtime = env.XDG_RUNTIME_DIR?.trim();
 	if (runtime !== undefined && runtime.length > 0 && isAbsolute(runtime)) {
-		return join(runtime, `${basename(dataDir)}.sock`);
+		return join(runtime, RUNTIME_DIR_NAME, name);
 	}
-	return join(dataDir, SOCKET_FILE);
+	return join(dataDir, name);
 }
 
 /**
@@ -187,6 +201,8 @@ async function defaultProbe(host: LocalHost): Promise<boolean> {
 }
 
 export interface RunningHostOptions {
+	/** facet 根目录，socket 名取自它的目录名 */
+	facetHome: string;
 	/** 数据目录，socket 在这里 */
 	dataDir: string;
 	/** 握手探测，测试里换成本地实现 */
@@ -199,7 +215,7 @@ export interface RunningHostOptions {
  * 判断只看一件事：固定路径上的 socket 能不能握手。连不上就当作没开。
  */
 export async function findRunningHost(options: RunningHostOptions): Promise<LocalHost | undefined> {
-	const host: LocalHost = { path: hostSocketPath(options.dataDir) };
+	const host: LocalHost = { path: hostSocketPath(options.facetHome, options.dataDir) };
 	const probe = options.probe ?? defaultProbe;
 	return (await probe(host)) ? host : undefined;
 }
@@ -218,6 +234,8 @@ export interface HostDaemonOptions {
 	command: string;
 	/** 启动参数 */
 	args: readonly string[];
+	/** facet 根目录，socket 名取自它的目录名 */
+	facetHome: string;
 	/** 数据目录 */
 	dataDir: string;
 	/** 追加给主机进程的环境变量 */
@@ -294,7 +312,7 @@ export class HostDaemon {
 	/** 等固定路径上的 socket 能握手，就绪后回调一次。 */
 	private async watch(): Promise<void> {
 		const probe = this.options.probe ?? defaultProbe;
-		const host: LocalHost = { path: hostSocketPath(this.options.dataDir) };
+		const host: LocalHost = { path: hostSocketPath(this.options.facetHome, this.options.dataDir) };
 		while (this.child !== undefined && this.readyTimer !== undefined) {
 			if (await probe(host)) {
 				this.clearTimers();

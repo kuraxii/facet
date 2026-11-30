@@ -9,6 +9,7 @@ import {
 	readDiscoveryFile,
 	resolveAgentDir,
 	resolveDataDir,
+	socketFileName,
 } from "./host-daemon.ts";
 
 const created: string[] = [];
@@ -27,7 +28,7 @@ describe("readDiscoveryFile", () => {
 	it("读出 unix socket、令牌、标识与进程", () => {
 		const text = JSON.stringify({
 			schemaVersion: 2,
-			endpoint: { transport: "unix", path: "/run/user/1000/facet.sock" },
+			endpoint: { transport: "unix", path: "/run/user/1000/facet/facet.sock" },
 			token: "令牌",
 			hostId: "abc",
 			agentDir: "/home/u/.pi/agent-dev",
@@ -36,7 +37,7 @@ describe("readDiscoveryFile", () => {
 		});
 		expect(readDiscoveryFile(text)).toEqual({
 			schemaVersion: 2,
-			endpoint: { transport: "unix", path: "/run/user/1000/facet.sock" },
+			endpoint: { transport: "unix", path: "/run/user/1000/facet/facet.sock" },
 			token: "令牌",
 			hostId: "abc",
 			agentDir: "/home/u/.pi/agent-dev",
@@ -81,18 +82,31 @@ describe("resolveDataDir", () => {
 	});
 
 	it("socket 优先落在运行目录，没有时落在数据目录", () => {
-		expect(hostSocketPath("/data/facet-dev", { XDG_RUNTIME_DIR: "/run/user/1000" }, "linux")).toBe(
-			join("/run/user/1000", "facet-dev.sock"),
+		expect(
+			hostSocketPath(
+				"/data/facet-dev",
+				"/data/facet-dev/host",
+				{ XDG_RUNTIME_DIR: "/run/user/1000" },
+				"linux",
+			),
+		).toBe(join("/run/user/1000", "facet", "facet-dev.sock"));
+		expect(hostSocketPath("/data/facet-dev", "/data/facet-dev/host", {}, "linux")).toBe(
+			join("/data/facet-dev/host", "facet-dev.sock"),
 		);
-		expect(hostSocketPath("/data/facet-dev", {}, "linux")).toBe(join("/data/facet-dev", "facet.sock"));
+	});
+
+	it("隐藏目录的基名去掉前导点：发布实例得到 facet.sock，开发实例得到 facet-dev.sock", () => {
+		expect(socketFileName("/home/u/.facet")).toBe("facet.sock");
+		expect(socketFileName("/home/u/.facet-dev")).toBe("facet-dev.sock");
+		expect(socketFileName("/")).toBe("facet.sock");
 	});
 
 	it("Windows 上改用具名管道，与主机侧算出同一个名字", () => {
 		// 摘要与 apps/server/src/config.ts 的 defaultSocketPath 一致：两边算出同一个管道名才连得上
-		expect(hostSocketPath("/data/facet", {}, "win32")).toBe("\\\\.\\pipe\\facet-252272ec9bcb");
-		expect(hostSocketPath("/data/facet-dev", { XDG_RUNTIME_DIR: "/run/user/1000" }, "win32")).toBe(
-			"\\\\.\\pipe\\facet-80d4e7bdd3a2",
-		);
+		expect(hostSocketPath("/data/facet", "/data/facet", {}, "win32")).toBe("\\\\.\\pipe\\facet-252272ec9bcb");
+		expect(
+			hostSocketPath("/data/facet-dev", "/data/facet-dev", { XDG_RUNTIME_DIR: "/run/user/1000" }, "win32"),
+		).toBe("\\\\.\\pipe\\facet-80d4e7bdd3a2");
 	});
 
 	it("支持 FACET_HOME 与 FACET_DEV_HOME 覆盖", () => {
@@ -126,17 +140,26 @@ describe("resolveAgentDir", () => {
 
 describe("findRunningHost", () => {
 	it("固定路径上的 socket 握手通过时返回主机", async () => {
+		const facetHome = await tempDir();
 		const dataDir = await tempDir();
-		const expected = hostSocketPath(dataDir);
-		const found = await findRunningHost({ dataDir, probe: async (host) => host.path === expected });
+		const expected = hostSocketPath(facetHome, dataDir);
+		const found = await findRunningHost({
+			facetHome,
+			dataDir,
+			probe: async (host) => host.path === expected,
+		});
 		expect(found?.path).toBe(expected);
 	});
 
 	it("握手不通时按没有主机处理", async () => {
-		expect(await findRunningHost({ dataDir: await tempDir(), probe: async () => false })).toBeUndefined();
+		const facetHome = await tempDir();
+		expect(
+			await findRunningHost({ facetHome, dataDir: await tempDir(), probe: async () => false }),
+		).toBeUndefined();
 	});
 
 	it("发现文件不影响判断：它是排障用的，连不上就是没开", async () => {
+		const facetHome = await tempDir();
 		const dataDir = await tempDir();
 		await writeFile(
 			join(dataDir, "endpoint.json"),
@@ -146,7 +169,7 @@ describe("findRunningHost", () => {
 				pid: process.pid,
 			}),
 		);
-		expect(await findRunningHost({ dataDir, probe: async () => false })).toBeUndefined();
+		expect(await findRunningHost({ facetHome, dataDir, probe: async () => false })).toBeUndefined();
 	});
 });
 

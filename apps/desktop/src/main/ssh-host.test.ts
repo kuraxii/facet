@@ -110,14 +110,14 @@ describe("SshHosts", () => {
 			home: "/home/u",
 			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
 			readLocalFile: read,
-			connect: fakeClient({ socket: "/run/user/1000/facet.sock" }, opened),
+			connect: fakeClient({ socket: "/run/user/1000/facet/facet.sock" }, opened),
 		});
 		const result = await hosts.open("ssh://dev@laptop");
-		expect(result.address).toBe("/run/user/1000/facet.sock");
-		expect(opened.paths).toEqual(["/run/user/1000/facet.sock"]);
+		expect(result.address).toBe("/run/user/1000/facet/facet.sock");
+		expect(opened.paths).toEqual(["/run/user/1000/facet/facet.sock"]);
 		// 脚本走标准输入，命令行只有解释器
 		expect(opened.scripts?.[0]).toContain("XDG_RUNTIME_DIR");
-		expect(opened.scripts?.[0]).toContain(".local/share/facet/facet.sock");
+		expect(opened.scripts?.[0]).toContain(".facet/host/facet.sock");
 	});
 
 	it("没在跑时先拉起主机，等到 socket 出现就连上", async () => {
@@ -129,14 +129,14 @@ describe("SshHosts", () => {
 			socketWaitMs: 2_000,
 			connect: fakeClient(
 				{
-					outputs: ["", "started", "/run/user/1000/facet.sock"],
-					openable: ["/run/user/1000/facet.sock"],
+					outputs: ["", "started", "/run/user/1000/facet/facet.sock"],
+					openable: ["/run/user/1000/facet/facet.sock"],
 				},
 				opened,
 			),
 		});
 		const result = await hosts.open("ssh://dev@laptop");
-		expect(result.address).toBe("/run/user/1000/facet.sock");
+		expect(result.address).toBe("/run/user/1000/facet/facet.sock");
 		// 第一条是找 socket，第二条是启动，第三条又是找 socket
 		expect(opened.scripts).toHaveLength(3);
 		// 只从包安装目录起，不从用户目录里找
@@ -190,7 +190,7 @@ describe("SshHosts", () => {
 			home: "/home/u",
 			env: {},
 			readLocalFile: async () => undefined,
-			connect: fakeClient({ socket: "/home/dev/.local/share/facet/facet.sock" }, {}),
+			connect: fakeClient({ socket: "/home/dev/.facet/host/facet.sock" }, {}),
 		});
 		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({ code: "need_password" });
 	});
@@ -201,7 +201,7 @@ describe("SshHosts", () => {
 			home: "/home/u",
 			env: {},
 			readLocalFile: async () => undefined,
-			connect: fakeClient({ socket: "/run/user/0/facet.sock" }, opened),
+			connect: fakeClient({ socket: "/run/user/0/facet/facet.sock" }, opened),
 		});
 		await hosts.open("ssh://root@10.1.10.152", "root");
 		expect(opened.config?.password).toBe("root");

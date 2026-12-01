@@ -50,6 +50,7 @@ import {
 	attachTurnContextToMessage,
 	buildTurnContextPayload,
 	FACET_CONTEXT_ENTRY_TYPE,
+	rawUserTextOf,
 	readTurnContextByEntryId,
 	type TurnContextObserver,
 	type TurnContextPayload,
@@ -173,6 +174,13 @@ export class PiAgent {
 	private pendingTurnContext: TurnContextPayload | undefined;
 	/** 已启动但尚未落盘完成的用户消息上下文，供 `message_start` / `message_end` 配对使用 */
 	private readonly inFlightUserContexts = new WeakMap<object, TurnContextPayload>();
+	/** `message_end` 先于 `SessionManager.appendMessage` 触发时暂存，待 `flushCommittedEntries` 落盘后补写 `facet:context` */
+	private pendingContextCommits: Array<{
+		readonly message: object;
+		readonly timestamp: number | undefined;
+		readonly rawText: string;
+		readonly payload: TurnContextPayload;
+	}> = [];
 	/** 已对外同步过的最新持久化叶子 id，用来增量取出刚写盘的条目 */
 	private lastCommittedLeafId: string | null;
 	/** 本会话内 `message_start` 的递增序号，与投影层的 `m*` 标识一一对应 */
@@ -935,14 +943,26 @@ export class PiAgent {
 		if (event.type === "message_end" && event.message.role === "user") {
 			const payload = this.inFlightUserContexts.get(event.message);
 			if (payload !== undefined) {
-				const userEntryId = this.session.sessionManager.getLeafId();
-				if (userEntryId !== null) {
+				const leafId = this.session.sessionManager.getLeafId();
+				const leafEntry = leafId === null ? undefined : this.session.sessionManager.getEntry(leafId);
+				if (leafEntry?.type === "message" && leafEntry.message === event.message) {
 					this.session.sessionManager.appendCustomEntry?.(FACET_CONTEXT_ENTRY_TYPE, {
-						targetEntryId: userEntryId,
+						targetEntryId: leafEntry.id,
 						...payload,
 					});
 					// 清空分支缓存，使后续 `entriesAfter` / `entryPage` 能看见新增的 custom 条目
 					this.branch = undefined;
+					this.turnContext?.unbindInFlight?.(event.message);
+				} else {
+					// 真实 `pi-coding-agent` 会在通知 `message_end` 之后才调用 `appendMessage` 落盘，
+					// 这里先暂存到待写队列，由微任务 `flushCommittedEntries` 对齐新写入的 user 条目后补写 `facet:context`
+					const rawMsg = event.message as { timestamp?: unknown; content?: unknown };
+					this.pendingContextCommits.push({
+						message: event.message,
+						timestamp: typeof rawMsg.timestamp === "number" ? rawMsg.timestamp : undefined,
+						rawText: rawUserTextOf(rawMsg.content),
+						payload,
+					});
 				}
 			}
 		}
@@ -1060,7 +1080,7 @@ export class PiAgent {
 		});
 	}
 
-	/** 扫描自上次同步之后新增的活动分支条目，逐条发出 `entry_committed`。 */
+	/** 扫描自上次同步之后新增的活动分支条目，先补齐待落盘 `facet:context` 再逐条发出 `entry_committed`。 */
 	private flushCommittedEntries(): void {
 		if (this.disposed) {
 			return;
@@ -1070,9 +1090,59 @@ export class PiAgent {
 			return;
 		}
 		const previousLeafId = this.lastCommittedLeafId;
-		this.lastCommittedLeafId = leafId;
+		let branchEntries = this.session.sessionManager.getBranch();
+		if (this.pendingContextCommits.length > 0) {
+			let start = 0;
+			if (previousLeafId !== null) {
+				const prevIndex = branchEntries.findIndex((entry) => entry.id === previousLeafId);
+				start = prevIndex < 0 ? branchEntries.length : prevIndex + 1;
+			}
+			let appendedCustom = false;
+			for (const rawEntry of branchEntries.slice(start)) {
+				if (rawEntry.type !== "message") {
+					continue;
+				}
+				const rawMsg = rawEntry.message as unknown as {
+					role?: unknown;
+					timestamp?: unknown;
+					content?: unknown;
+				};
+				if (rawMsg.role !== "user") {
+					continue;
+				}
+				const msgTimestamp = typeof rawMsg.timestamp === "number" ? rawMsg.timestamp : undefined;
+				const msgText = rawUserTextOf(rawMsg.content);
+				const matchIndex = this.pendingContextCommits.findIndex(
+					(pending) =>
+						pending.message === rawEntry.message ||
+						(pending.timestamp !== undefined &&
+							msgTimestamp !== undefined &&
+							pending.timestamp === msgTimestamp &&
+							pending.rawText === msgText) ||
+						((pending.timestamp === undefined || msgTimestamp === undefined) && pending.rawText === msgText),
+				);
+				if (matchIndex < 0) {
+					continue;
+				}
+				const [matched] = this.pendingContextCommits.splice(matchIndex, 1);
+				if (matched === undefined) {
+					continue;
+				}
+				this.session.sessionManager.appendCustomEntry?.(FACET_CONTEXT_ENTRY_TYPE, {
+					targetEntryId: rawEntry.id,
+					...matched.payload,
+				});
+				this.turnContext?.unbindInFlight?.(matched.message);
+				appendedCustom = true;
+			}
+			if (appendedCustom) {
+				this.branch = undefined;
+				branchEntries = this.session.sessionManager.getBranch();
+			}
+		}
+		this.lastCommittedLeafId = this.session.sessionManager.getLeafId();
 		const { items, unmatched } = collectCommittedEntries(
-			this.session.sessionManager.getBranch(),
+			branchEntries,
 			previousLeafId,
 			this.pendingEntrySeqs,
 		);

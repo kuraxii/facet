@@ -620,4 +620,162 @@ describe("PiAgent 结构化上下文分离与排队", () => {
 		await new Promise((resolve) => setTimeout(resolve, 0));
 		expect(agent.queued()).toEqual({ steering: [], followUp: [] });
 	});
+
+	it("真实 pi-coding-agent 时序：message_end 先于 appendMessage 落盘且 context 钩子使用 structuredClone 时仍保留模型信封与 entry_committed 胶囊元数据", async () => {
+		let listener: ((event: unknown) => void) | undefined;
+		let contextHandler:
+			| ((
+					event: { messages: unknown[] },
+					ctx: { cwd: string; model?: { input: string[] }; sessionManager: { getBranch(): SessionEntry[] } },
+			  ) => Promise<{ messages: unknown[] } | undefined>)
+			| undefined;
+		const turnContext = createTurnContextObserver();
+		const registerPi = {
+			on: (eventName: string, handler: unknown) => {
+				if (eventName === "context") {
+					contextHandler = handler as typeof contextHandler;
+				}
+			},
+		} as never;
+		if (typeof turnContext.extension === "function") {
+			turnContext.extension(registerPi);
+		} else {
+			turnContext.extension.factory(registerPi);
+		}
+
+		// 模拟新会话默认已有的 model_change / thinking_level_change 叶子条目 t0
+		const branchEntries: SessionEntry[] = [
+			{
+				type: "thinking_level_change",
+				id: "t0",
+				parentId: null,
+				timestamp: "2026-12-01T00:00:00Z",
+				thinkingLevel: "medium",
+			} as unknown as SessionEntry,
+		];
+		let leafId: string | null = "t0";
+		let llmMessages: unknown[] | undefined;
+
+		const sessionManager = {
+			getCwd: () => "/tmp",
+			getLeafId: () => leafId,
+			getBranch: () => branchEntries,
+			getEntry: (id: string) => branchEntries.find((entry) => entry.id === id),
+			appendCustomEntry: (customType: string, data: unknown) => {
+				const id = `c${branchEntries.length + 1}`;
+				branchEntries.push({
+					type: "custom",
+					id,
+					parentId: leafId,
+					timestamp: "2026-12-01T00:00:01Z",
+					customType,
+					data,
+				} as SessionEntry);
+				leafId = id;
+				return id;
+			},
+		};
+
+		const session = {
+			sessionId: "s-real-order",
+			sessionFile: "/tmp/s-real-order.jsonl",
+			isStreaming: false,
+			isCompacting: false,
+			sessionManager,
+			subscribe: (next: (event: unknown) => void) => {
+				listener = next;
+				return () => {
+					listener = undefined;
+				};
+			},
+			prompt: async (text: string, run: FakeRun) => {
+				run.preflightResult?.("started");
+				const userMessage = {
+					role: "user" as const,
+					content: [{ type: "text" as const, text }],
+					timestamp: 5678,
+				};
+				listener?.({ type: "message_start", message: userMessage });
+				// runner.js emitContext 先对 messages 做 structuredClone 再调 context 钩子
+				const contextResult = await contextHandler?.(
+					{ messages: structuredClone([userMessage]) },
+					{ cwd: "/tmp", model: { input: ["text"] }, sessionManager },
+				);
+				llmMessages = contextResult?.messages;
+				// agent-session.js 先通知 message_end 监听，随后在同一同步栈内 appendMessage 落盘
+				listener?.({ type: "message_end", message: userMessage });
+				branchEntries.push({
+					type: "message",
+					id: "u1",
+					parentId: leafId,
+					timestamp: "2026-12-01T00:00:00.500Z",
+					message: userMessage,
+				} as unknown as SessionEntry);
+				leafId = "u1";
+			},
+			clearQueue: () => ({ steering: [], followUp: [] }),
+			getSteeringMessages: () => [],
+			getFollowUpMessages: () => [],
+			dispose: () => {},
+			abort: async () => {},
+		} as unknown as PiAgentContext["session"];
+
+		const agent = new PiAgent({
+			session,
+			modelRuntime: {} as PiAgentContext["modelRuntime"],
+			turnContext,
+		});
+		const events: SessionEvent[] = [];
+		agent.subscribe((event) => events.push(event));
+
+		const inlineRef: ContextRef = {
+			id: "r1",
+			placement: "inline",
+			kind: "file",
+			path: "BaiduNetdisk_8.7.9.102_x64.exe",
+		};
+		const mentions = [{ start: 3, end: 3 + "BaiduNetdisk_8.7.9.102_x64.exe".length, refId: "r1" }];
+		await agent.prompt("看看 BaiduNetdisk_8.7.9.102_x64.exe  朱", {
+			refs: [inlineRef],
+			mentions,
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		// 1. 送往模型的首轮消息必须已经编译出 <facet_context> 与句内 <facet-ref>
+		const compiledText =
+			(llmMessages?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
+				?.text ?? "";
+		expect(compiledText).toContain("<facet_context>");
+		expect(compiledText).toContain('path="BaiduNetdisk_8.7.9.102_x64.exe"');
+		expect(compiledText).toContain(
+			'看看 <facet-ref kind="file" id="r1" path="BaiduNetdisk_8.7.9.102_x64.exe" />  朱',
+		);
+
+		// 2. 落盘 custom 条目的 targetEntryId 必须指向 u1（而非 t0）
+		const customEntry = branchEntries.find(
+			(e) => e.type === "custom" && e.customType === FACET_CONTEXT_ENTRY_TYPE,
+		);
+		expect(customEntry).toMatchObject({
+			type: "custom",
+			customType: FACET_CONTEXT_ENTRY_TYPE,
+			data: {
+				targetEntryId: "u1",
+				refs: [inlineRef],
+				mentions,
+			},
+		});
+
+		// 3. entry_committed 事件同样携带 refs 与 mentions，不会把实时用户气泡覆写成纯文本
+		const committedUser = events.find((e) => e.type === "entry_committed" && e.entry.id === "u1");
+		expect(
+			committedUser?.type === "entry_committed" &&
+				committedUser.entry.message?.role === "user" && {
+					refs: committedUser.entry.message.refs,
+					mentions: committedUser.entry.message.mentions,
+				},
+		).toEqual({
+			refs: [inlineRef],
+			mentions,
+		});
+	});
 });

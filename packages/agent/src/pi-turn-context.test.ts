@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
 	attachTurnContextToEntry,
 	attachTurnContextToMessage,
+	createTurnContextObserver,
 	FACET_CONTEXT_ENTRY_TYPE,
 	injectTurnContextMessages,
 	readTurnContextByEntryId,
@@ -216,5 +217,54 @@ describe("pi-turn-context", () => {
 			"";
 		expect(compiledText).toContain('<file id="r1" path="src/app.ts" lines="42" />');
 		expect(compiledText.endsWith('请看 <facet-ref kind="file" id="r1" path="src/app.ts" /> 这里')).toBe(true);
+	});
+
+	it("context 钩子收到 structuredClone 后的在途消息时仍能命中 bindInFlight 并注入信封", async () => {
+		const observer = createTurnContextObserver();
+		let contextHandler:
+			| ((
+					event: { messages: AgentMessage[] },
+					ctx: { cwd: string; model?: { input: string[] }; sessionManager: { getBranch(): SessionEntry[] } },
+			  ) => Promise<{ messages: AgentMessage[] } | undefined>)
+			| undefined;
+		const registerPi = {
+			on: (eventName: string, handler: unknown) => {
+				if (eventName === "context") {
+					contextHandler = handler as typeof contextHandler;
+				}
+			},
+		} as never;
+		if (typeof observer.extension === "function") {
+			observer.extension(registerPi);
+		} else {
+			observer.extension.factory(registerPi);
+		}
+
+		const fileRef: ContextRef = {
+			id: "r1",
+			placement: "inline",
+			kind: "file",
+			path: "BaiduNetdisk_8.7.9.102_x64.exe",
+		};
+		const m1 = userMsg("看看 BaiduNetdisk_8.7.9.102_x64.exe  朱", 4000, false);
+		observer.bindInFlight(m1, {
+			refs: [fileRef],
+			mentions: [{ start: 3, end: 3 + "BaiduNetdisk_8.7.9.102_x64.exe".length, refId: "r1" }],
+		});
+
+		const result = await contextHandler?.(
+			{ messages: structuredClone([m1]) },
+			{ cwd: "/tmp", model: { input: ["text"] }, sessionManager: { getBranch: () => [] } },
+		);
+		const injectedText =
+			(result?.messages[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
+				?.text ?? "";
+		expect(injectedText).toContain("<facet_context>");
+		expect(injectedText).toContain('path="BaiduNetdisk_8.7.9.102_x64.exe"');
+		expect(injectedText).toContain(
+			'看看 <facet-ref kind="file" id="r1" path="BaiduNetdisk_8.7.9.102_x64.exe" />  朱',
+		);
+
+		observer.unbindInFlight?.(m1);
 	});
 });

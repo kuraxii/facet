@@ -31,6 +31,18 @@ export interface StoredTurnContext extends TurnContextPayload {
 	readonly targetEntryId: string;
 }
 
+/** 运行期尚未落盘、用于跨 `structuredClone` 对齐的在途用户消息上下文条目。 */
+export interface InFlightTurnContextEntry {
+	/** 原始用户消息对象引用（未克隆时直接命中） */
+	readonly message: object;
+	/** 消息时间戳（克隆后保持不变） */
+	readonly timestamp: number | undefined;
+	/** 消息剥离后的纯文本内容（同时间戳时消歧） */
+	readonly rawText: string;
+	/** 关联的结构化上下文载荷 */
+	readonly payload: TurnContextPayload;
+}
+
 function isNonEmptyPayload(payload: TurnContextPayload | undefined): payload is TurnContextPayload {
 	if (payload === undefined) {
 		return false;
@@ -193,7 +205,7 @@ export function attachTurnContextToEntry(
 	};
 }
 
-function rawUserTextOf(content: unknown): string {
+export function rawUserTextOf(content: unknown): string {
 	if (typeof content === "string") {
 		return content;
 	}
@@ -219,19 +231,59 @@ function rawImageBlocksOf(content: unknown): ImageContent[] {
 	);
 }
 
+function findUnclaimedInFlight(
+	message: Extract<AgentMessage, { role: "user" }>,
+	inFlightEntries: readonly InFlightTurnContextEntry[] | undefined,
+	claimedIndices: Set<number>,
+): TurnContextPayload | undefined {
+	if (inFlightEntries === undefined || inFlightEntries.length === 0) {
+		return undefined;
+	}
+	const msgTimestamp = typeof message.timestamp === "number" ? message.timestamp : undefined;
+	const msgText = rawUserTextOf(message.content);
+	for (let idx = inFlightEntries.length - 1; idx >= 0; idx -= 1) {
+		if (claimedIndices.has(idx)) {
+			continue;
+		}
+		const entry = inFlightEntries[idx];
+		if (entry === undefined) {
+			continue;
+		}
+		const matched =
+			entry.message === message ||
+			(entry.timestamp !== undefined &&
+				msgTimestamp !== undefined &&
+				entry.timestamp === msgTimestamp &&
+				entry.rawText === msgText) ||
+			((entry.timestamp === undefined || msgTimestamp === undefined) && entry.rawText === msgText);
+		if (matched) {
+			claimedIndices.add(idx);
+			return entry.payload;
+		}
+	}
+	return undefined;
+}
+
 /**
  * 将 `event.messages` 里的 `user` 消息按对象引用或时间戳子序列对齐到持久化分支条目。
  *
- * 压缩会丢弃分支前缀并前置摘要，保持相对顺序从后向前对齐在重放、分叉与压缩后依然成立。
+ * 压缩会丢弃分支前缀并前置摘要，保持相对顺序从后向前对齐在重放、分叉与压缩后依然成立；
+ * 扩展框架会在调用 `context` 钩子前对 `messages` 做 `structuredClone`，因此在途消息按
+ * 引用失效时退回时间戳 + 原文匹配 `inFlightEntries`。
  */
 function matchBranchContextsForMessages(
 	messages: readonly AgentMessage[],
 	branch: readonly SessionEntry[],
 	byEntryId: ReadonlyMap<string, StoredTurnContext>,
 	inFlightByMessage?: WeakMap<object, TurnContextPayload>,
+	inFlightEntries?: readonly InFlightTurnContextEntry[],
 ): Map<number, TurnContextPayload> {
 	const result = new Map<number, TurnContextPayload>();
-	if (byEntryId.size === 0 && inFlightByMessage === undefined) {
+	if (
+		byEntryId.size === 0 &&
+		inFlightByMessage === undefined &&
+		(inFlightEntries === undefined || inFlightEntries.length === 0)
+	) {
 		return result;
 	}
 
@@ -251,6 +303,7 @@ function matchBranchContextsForMessages(
 	}
 
 	let searchEnd = userEntries.length;
+	const claimedInFlight = new Set<number>();
 	for (let msgIndex = messages.length - 1; msgIndex >= 0; msgIndex -= 1) {
 		const message = messages[msgIndex];
 		if (message === undefined || message.role !== "user") {
@@ -277,7 +330,12 @@ function matchBranchContextsForMessages(
 			const stored = byEntryId.get(matchedEntryId);
 			if (stored !== undefined) {
 				result.set(msgIndex, stored);
+				continue;
 			}
+		}
+		const clonedInFlight = findUnclaimedInFlight(message, inFlightEntries, claimedInFlight);
+		if (clonedInFlight !== undefined) {
+			result.set(msgIndex, clonedInFlight);
 		}
 	}
 	return result;
@@ -295,6 +353,7 @@ export function injectTurnContextMessages(input: {
 	supportsImages: boolean;
 	fileStats?: ReadonlyMap<string, FileLineMeta>;
 	inFlightByMessage?: WeakMap<object, TurnContextPayload>;
+	inFlightEntries?: readonly InFlightTurnContextEntry[];
 }): AgentMessage[] | undefined {
 	const byEntryId = readTurnContextByEntryId(input.branch);
 	const matched = matchBranchContextsForMessages(
@@ -302,6 +361,7 @@ export function injectTurnContextMessages(input: {
 		input.branch,
 		byEntryId,
 		input.inFlightByMessage,
+		input.inFlightEntries,
 	);
 	if (matched.size === 0) {
 		return undefined;
@@ -343,14 +403,38 @@ export interface TurnContextObserver {
 	readonly extension: InlineExtension;
 	/** 登记一条尚未落盘或刚进入 `message_start` 的用户消息上下文 */
 	bindInFlight(message: object, payload: TurnContextPayload): void;
+	/** 在 `facet:context` 落盘后解除对应的在途记录 */
+	unbindInFlight?(message: object): void;
 }
 
 /** 创建随单条 Pi 会话生命周期共生的结构化上下文注入扩展。 */
 export function createTurnContextObserver(): TurnContextObserver {
 	const inFlightByMessage = new WeakMap<object, TurnContextPayload>();
+	const inFlightEntries: InFlightTurnContextEntry[] = [];
 	return {
 		bindInFlight(message: object, payload: TurnContextPayload): void {
 			inFlightByMessage.set(message, payload);
+			const existingIndex = inFlightEntries.findIndex((item) => item.message === message);
+			const raw = message as { timestamp?: unknown; content?: unknown };
+			const nextEntry: InFlightTurnContextEntry = {
+				message,
+				timestamp: typeof raw.timestamp === "number" ? raw.timestamp : undefined,
+				rawText: rawUserTextOf(raw.content),
+				payload,
+			};
+			if (existingIndex >= 0) {
+				inFlightEntries[existingIndex] = nextEntry;
+			} else {
+				inFlightEntries.push(nextEntry);
+			}
+		},
+		unbindInFlight(message: object): void {
+			inFlightByMessage.delete(message);
+			for (let idx = inFlightEntries.length - 1; idx >= 0; idx -= 1) {
+				if (inFlightEntries[idx]?.message === message) {
+					inFlightEntries.splice(idx, 1);
+				}
+			}
 		},
 		extension: {
 			name: "facet-turn-context",
@@ -366,6 +450,7 @@ export function createTurnContextObserver(): TurnContextObserver {
 						branch,
 						byEntryId,
 						inFlightByMessage,
+						inFlightEntries,
 					);
 					const allRefs: ContextRef[] = [];
 					for (const payload of matched.values()) {
@@ -382,6 +467,7 @@ export function createTurnContextObserver(): TurnContextObserver {
 						supportsImages,
 						...(fileStats === undefined ? {} : { fileStats }),
 						inFlightByMessage,
+						inFlightEntries,
 					});
 					if (injected !== undefined) {
 						return { messages: injected };

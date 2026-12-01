@@ -30,12 +30,13 @@ import { GitRefreshService } from "./git-refresh.ts";
 import type { HostSource } from "./host-identity.ts";
 import { serveWebRequest } from "./http/static.ts";
 import type { ModelsChannel } from "./models-channel.ts";
-import type { ProjectStore } from "./project-store.ts";
 import { DisabledPtyBackend } from "./pty-server.ts";
 import { type Connection, canManage, RequestError, type RpcContext, toProtocolError } from "./rpc/context.ts";
 import { grantedRole, handleDispatch, handleRequest, matchesToken } from "./rpc/gateway.ts";
 import { unsubscribeChannel } from "./rpc/helpers.ts";
 import type { SessionHub } from "./session-hub.ts";
+import type { SessionStore } from "./session-store.ts";
+import type { SessionTiers } from "./session-tier.ts";
 import type { SessionsChannel } from "./sessions-channel.ts";
 import type { SettingsStore } from "./settings-store.ts";
 import { TerminalService } from "./terminals.ts";
@@ -179,8 +180,13 @@ export async function startEndpoint(options: {
 	factory: PiAgentFactory;
 	acpRuntime?: AcpAgentRuntime;
 	hub: SessionHub;
-	projectStore: ProjectStore;
+	sessionStore: SessionStore;
+	tiers: SessionTiers;
+	/** 记录变更后的清单重推，主机接到索引上 */
+	onSessionTouched?: (file: string) => void;
 	settingsStore: SettingsStore;
+	/** 立刻跑一次超期归档扫描，改保留天数之后用 */
+	sweepSessions?: () => number;
 	hostId: string;
 	/** 主机标识的派生来源，缺省当作由 machine-id 派生 */
 	hostSource?: HostSource;
@@ -196,16 +202,17 @@ export async function startEndpoint(options: {
 	gitRefresh?: GitRefreshService;
 	/** 远程操作审计，缺省写到数据目录的 audit.log */
 	audit?: AuditLog;
-	/** 清单请求之后的回调，主机用它补齐背景数据 */
-	onSessionsListed?: () => void;
 }): Promise<EndpointHandle> {
 	const context: RpcContext = {
 		config: options.config,
 		factory: options.factory,
 		acpRuntime: options.acpRuntime,
 		hub: options.hub,
-		projectStore: options.projectStore,
+		sessionStore: options.sessionStore,
+		tiers: options.tiers,
+		touchSession: options.onSessionTouched ?? (() => {}),
 		settingsStore: options.settingsStore,
+		sweepSessions: options.sweepSessions ?? (() => 0),
 		hostId: options.hostId,
 		hostSource: options.hostSource ?? "machine-id",
 		connections: new Set(),
@@ -217,7 +224,6 @@ export async function startEndpoint(options: {
 		workspaces: options.workspaces ?? new WorkspaceService({ ignored: IGNORED_DIRECTORIES }),
 		gitRefresh: options.gitRefresh ?? new GitRefreshService(),
 		audit: options.audit ?? new AuditLog(join(options.config.dataDir, "audit.log")),
-		onSessionsListed: options.onSessionsListed,
 	};
 
 	/** 连接关闭时的清理：退掉订阅、从表里摘掉。 */

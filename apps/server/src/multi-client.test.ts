@@ -22,9 +22,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ServerConfig } from "./config.ts";
 import { startEndpoint } from "./endpoint.ts";
 import { ModelsChannel } from "./models-channel.ts";
-import { ProjectStore } from "./project-store.ts";
 import type { HubAgent } from "./session-hub.ts";
 import { SessionHub } from "./session-hub.ts";
+import { testSessionStore, testSessionTiers } from "./session-store.test-support.ts";
 import { SessionsChannel } from "./sessions-channel.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { testSocketPath } from "./socket.test-support.ts";
@@ -327,9 +327,8 @@ async function startTestEndpoint(overrides: Partial<ServerConfig> = {}) {
 		factory: fakeFactory(dir),
 		// 假会话只实现端点用到的那部分接口，泛型对不上，测试里按 never 收窄
 		hub: hub as never,
-		projectStore: await ProjectStore.open({
-			file: join(dir, `projects-${Math.random().toString(36).slice(2)}.json`),
-		}),
+		sessionStore: testSessionStore(),
+		tiers: testSessionTiers(),
 		settingsStore: await SettingsStore.open({
 			file: join(dir, `settings-${Math.random().toString(36).slice(2)}.json`),
 		}),
@@ -405,8 +404,8 @@ describe("令牌与 unix socket", () => {
 		await new Promise<void>((resolve) => socket.once("connect", () => resolve()));
 		socket.write(encodeFrame({ type: "auth", token: "令牌" }));
 		await settle();
-		const response = (await client.request("listProjects", {})) as { projects: unknown[] };
-		expect(response.projects).toEqual([]);
+		const response = (await client.request("listSessions", {})) as { sessions: unknown[] };
+		expect(Array.isArray(response.sessions)).toBe(true);
 	});
 });
 
@@ -419,7 +418,7 @@ describe("两个端接同一台主机", () => {
 			await client.subscribe(CHAT);
 		}
 		agent.emit({ type: "queue", steering: ["补充"], followUp: [] } as never);
-		agent.emit({ type: "settled", aborted: false, failure: undefined } as never);
+		agent.emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
 		await settle();
 		expect(first.frames.length).toBeGreaterThan(0);
 		expect(first.frames.map((frame) => [frame.channel, frame.action, frame.seq])).toEqual(

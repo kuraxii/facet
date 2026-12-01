@@ -31,7 +31,6 @@ import type {
 	ImageBlock,
 	ModelInfo,
 	ModelRef,
-	ProjectInfo,
 	ProviderInfo,
 	ProviderLoginType,
 	RequestMethod,
@@ -75,7 +74,7 @@ export interface HostHandshake {
 	readonly clientId: string;
 	/** 这条连接能做什么：本机管理档、远程操作档或远程只读档 */
 	readonly role: ClientRole;
-	/** 这条连接能不能改设置、凭证与项目清单 */
+	/** 这条连接能不能改设置与凭证 */
 	readonly canManage: boolean;
 	readonly capabilities: readonly Capability[];
 }
@@ -190,12 +189,7 @@ export class SessionClient {
 	private readonly reclaimListeners = new Set<(items: ReclaimedQueueItem[], sessionId: string) => void>();
 	/** 是否已经挂了缺口监听,避免重复注册 */
 	private isGapWatched = false;
-	/** 项目信任查询缓存，切换标签时不重复请求 */
-	private readonly trustCache = new Map<
-		string,
-		{ hasProjectResources: boolean; trusted: boolean | undefined }
-	>();
-	/** 会话级操作排队执行,快速切换时按到达顺序收尾 */
+	/** 会话级操作排队执行，快速切换时按到达顺序收尾 */
 	private lifecycle: Promise<unknown> = Promise.resolve();
 	/**
 	 * 正在关注的项目目录。
@@ -397,7 +391,6 @@ export class SessionClient {
 	 */
 	attach(handshake: HostHandshake): void {
 		this.handshake = handshake;
-		this.trustCache.clear();
 		this.stopActions?.();
 		this.stopActions = this.transport.onAction((frame) => {
 			if (frame.rejectionReason !== undefined) {
@@ -520,11 +513,16 @@ export class SessionClient {
 		return items.map((item) => item.summary);
 	}
 
-	/** 列出会话。指定 cwd / agentId 时仅取匹配子集。 */
-	async listSessions(cwd?: string, agentId?: string): Promise<readonly SessionListItem[]> {
+	/** 列出会话。指定 cwd / agentId 时仅取匹配子集，scope 缺省是侧栏那一份（不含归档）。 */
+	async listSessions(
+		cwd?: string,
+		agentId?: string,
+		scope?: "workspace" | "archived",
+	): Promise<readonly SessionListItem[]> {
 		const params: RequestParams["listSessions"] = {
 			...(cwd === undefined ? {} : { cwd }),
 			...(agentId === undefined ? {} : { agentId }),
+			...(scope === undefined ? {} : { scope }),
 		};
 		const result = await this.transport.request("listSessions", params);
 		return result.sessions;
@@ -561,43 +559,6 @@ export class SessionClient {
 	/** 取消正在进行的 ACP 登录流程。 */
 	async acpLoginCancel(loginId: string): Promise<void> {
 		await this.transport.request("acpLoginCancel", { loginId });
-	}
-
-	/** 列出用户添加的项目。 */
-	async listProjects(): Promise<ProjectInfo[]> {
-		const result = await this.transport.request("listProjects", {});
-		return result.projects;
-	}
-
-	/** 添加项目，目录重复时主机侧拒绝。 */
-	async addProject(input: { cwd: string; name?: string }): Promise<ProjectInfo> {
-		return await this.transport.request("addProject", input);
-	}
-
-	/** 重命名项目，名称为空时恢复目录名。 */
-	async renameProject(id: string, name?: string): Promise<ProjectInfo> {
-		return await this.transport.request("renameProject", name === undefined ? { id } : { id, name });
-	}
-
-	/** 移除项目。 */
-	async removeProject(id: string): Promise<void> {
-		await this.transport.request("removeProject", { id });
-	}
-
-	/** 查目录的项目级资源需不需要信任，以及此前的决定。 */
-	async projectTrust(cwd: string): Promise<{ hasProjectResources: boolean; trusted: boolean | undefined }> {
-		const cached = this.trustCache.get(cwd);
-		if (cached !== undefined) return cached;
-		const result = await this.transport.request("projectTrust", { cwd });
-		this.trustCache.set(cwd, result);
-		return result;
-	}
-
-	/** 记下目录的信任决定。 */
-	async setProjectTrust(cwd: string, trusted: boolean): Promise<void> {
-		await this.transport.request("setProjectTrust", { cwd, trusted });
-		const cached = this.trustCache.get(cwd);
-		if (cached !== undefined) this.trustCache.set(cwd, { ...cached, trusted });
 	}
 
 	/** 提供方清单，含是否已配置凭证与模型数量。 */
@@ -824,11 +785,6 @@ export class SessionClient {
 		return result.profiles;
 	}
 
-	/** 在主机的文件管理器里打开项目目录。 */
-	async revealProject(id: string): Promise<void> {
-		await this.transport.request("revealProject", { id });
-	}
-
 	/** 在主机侧文件管理器打开一个目录，会话菜单用它打开会话所在的工作目录。 */
 	async revealPath(path: string): Promise<void> {
 		await this.transport.request("revealPath", { path });
@@ -840,6 +796,31 @@ export class SessionClient {
 	 * 排在会话级队列里执行，改名与切换不会互相插队；已打开的会话由主机改运行态，没打开的
 	 * 会话离线追加一条会话信息条目。
 	 */
+	/** 归档：冻结并移出日常视野。运行中的会话主机侧会拒绝。 */
+	async archiveSession(sessionFile: string): Promise<void> {
+		await this.exclusive(async () => await this.transport.request("archiveSession", { sessionFile }));
+	}
+
+	/** 置顶：钉在活跃区最前，并且超期也不被扫描归档。 */
+	async pinSession(sessionFile: string, pinned: boolean): Promise<void> {
+		await this.exclusive(async () => await this.transport.request("pinSession", { sessionFile, pinned }));
+	}
+
+	/** 手动收起：阶段性收进收起区，仍可搜索、发消息即复活。 */
+	async settleSession(sessionFile: string): Promise<void> {
+		await this.exclusive(async () => await this.transport.request("settleSession", { sessionFile }));
+	}
+
+	/** 展开：回到活跃区。 */
+	async unsettleSession(sessionFile: string): Promise<void> {
+		await this.exclusive(async () => await this.transport.request("unsettleSession", { sessionFile }));
+	}
+
+	/** 解档：回到活跃区。 */
+	async unarchiveSession(sessionFile: string): Promise<void> {
+		await this.exclusive(async () => await this.transport.request("unarchiveSession", { sessionFile }));
+	}
+
 	async renameSession(sessionFile: string, name: string | undefined): Promise<void> {
 		await this.exclusive(
 			async () =>
@@ -1533,7 +1514,6 @@ export class SessionClient {
 			this.stopState?.();
 			this.stopState = undefined;
 			this.handshake = undefined;
-			this.trustCache.clear();
 			this.state.resetHost();
 		});
 	}

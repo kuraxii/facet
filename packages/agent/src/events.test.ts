@@ -52,25 +52,25 @@ describe("reduceTurnState", () => {
 		expect(reduceTurnState(at("stopping"), { kind: "command_finally", streaming: false })).toEqual(idle);
 	});
 
-	it("流式中取消：running → stopping，settled 之后回到 idle", () => {
+	it("流式中取消：running → stopping，turnFinished 之后回到 idle", () => {
 		const stopping = reduceTurnState(at("running"), { kind: "abort_requested" });
 		expect(stopping).toEqual(at("stopping"));
 		expect(reduceTurnState(stopping, event("agent_settled"))).toEqual(idle);
 	});
 
-	it("settled 先到、命令侧收尾后到：幂等，不回跳", () => {
-		const settled = reduceTurnState(at("stopping"), event("agent_settled"));
-		expect(settled).toEqual(idle);
-		expect(reduceTurnState(settled, { kind: "command_finally", streaming: false })).toEqual(idle);
+	it("turnFinished 先到、命令侧收尾后到：幂等，不回跳", () => {
+		const turnFinished = reduceTurnState(at("stopping"), event("agent_settled"));
+		expect(turnFinished).toEqual(idle);
+		expect(reduceTurnState(turnFinished, { kind: "command_finally", streaming: false })).toEqual(idle);
 	});
 
-	it("收尾先到、settled 后到：同样幂等", () => {
+	it("收尾先到、turnFinished 后到：同样幂等", () => {
 		const finished = reduceTurnState(at("stopping"), { kind: "command_finally", streaming: false });
 		expect(finished).toEqual(idle);
 		expect(reduceTurnState(finished, event("agent_settled"))).toEqual(idle);
 	});
 
-	it("重复的 settled 不再产生新状态", () => {
+	it("重复的 turnFinished 不再产生新状态", () => {
 		expect(reduceTurnState(idle, event("agent_settled"))).toEqual(idle);
 		expect(sameTurnState(idle, reduceTurnState(idle, event("agent_settled")))).toBe(true);
 	});
@@ -102,7 +102,7 @@ describe("reduceTurnState", () => {
 			event("auto_retry_start", { attempt: 1, maxAttempts: 3, delayMs: 5 }),
 		);
 		expect(retrying.maintenance).toMatchObject({ kind: "retry", attempt: 1 });
-		// settled 会把维护动作一起收干净
+		// turnFinished 会把维护动作一起收干净
 		expect(reduceTurnState(retrying, event("agent_settled"))).toEqual(idle);
 	});
 });

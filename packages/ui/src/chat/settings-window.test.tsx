@@ -124,4 +124,53 @@ describe("设置窗", () => {
 		expect(localMarkup).toContain("Claude");
 		expect(localMarkup).not.toContain('<fieldset class="set-lock" disabled');
 	});
+
+	it("归档页选中离线主机时显示连接入口，不再留成空白", () => {
+		const offlineMarkup = renderToStaticMarkup(
+			<I18nProvider language="zh-CN">
+				<SettingsPage
+					section="archived"
+					onSectionChange={() => {}}
+					onClose={() => {}}
+					targetHosts={[
+						{ endpoint: "local", label: "本机", isOnline: true },
+						{ endpoint: "ssh://dev", label: "远端开发机", isOnline: false },
+					]}
+					selectedHostEndpoint="ssh://dev"
+					onSelectTargetHost={() => {}}
+					onConnectTargetHost={() => {}}
+					data={{
+						loadSettings: async () => {
+							throw new Error("离线主机不该在渲染时读设置");
+						},
+						saveSettings: async () => {
+							throw new Error("离线主机不该在渲染时写设置");
+						},
+						loadModels: async () => [],
+						loadProviders: async () => [],
+						testModel: async () => ({ ok: true, latencyMs: 0 }),
+						loadTerminalProfiles: async () => [],
+						loadAgentDefaults: async () => ({}),
+						saveAgentDefaults: async () => ({}),
+						diagnostics: async () => "",
+						saveText: async () => false,
+						saveCredential: async () => [],
+						deleteCredential: async () => [],
+						providerLogin: () => undefined,
+						subscribeProviderLogin: () => () => {},
+						startProviderLogin: async () => "",
+						respondProviderLogin: async () => false,
+						cancelProviderLogin: async () => false,
+						fetchProviderModels: async () => ({ models: [], baseUrl: "" }),
+						listCustomProviders: async () => [],
+						saveCustomProvider: async () => [],
+						removeCustomProvider: async () => [],
+					}}
+					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "ssh://dev" }}
+				/>
+			</I18nProvider>,
+		);
+		expect(offlineMarkup).toContain("set-host-offline");
+		expect(offlineMarkup).toContain("远端开发机");
+	});
 });

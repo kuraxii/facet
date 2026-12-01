@@ -2,7 +2,7 @@
 
 本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`。
 
-已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、扩展命令与提示词模板与技能（`commands()`）、项目信任、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext })` 的选择与确认与输入与多行编辑、通知与输入框写入、图片附件（`prompt` 的 `images` 一路到输入区的添加图片）。
+已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext })` 的选择与确认与输入与多行编辑、通知与输入框写入、图片附件（`prompt` 的 `images` 一路到输入区的添加图片）。
 
 ## 一、与 pi SDK 的对接缺口
 
@@ -53,7 +53,7 @@ facet 只读写自己的 `~/.local/share/facet-dev/settings.json`,从不碰 pi �
 | 任务工具与任务面板 | agent 可维护的任务清单与实时进度，会话任务状态随会话保存，压缩后恢复 |
 | 多终端与分屏 | 终端分组、横向与纵向分屏，字体、光标与回滚设置随终端保存 |
 | UI 插件 | 工具卡、子代理卡与任务面板的槽位与宿主 API；插件的构建、启用、配置保存、错误隔离与示例 |
-| 日常空间 | 固定的草稿目录与入口，独立会话，在项目过滤与时间分组里应用对应规则 |
+| 日常空间 | 固定的草稿目录与入口，独立会话，在侧栏筛选里应用对应规则 |
 | 频道协作 | 会话间的发布、订阅、唤醒与防循环，界面展示订阅的频道 |
 | 扩展包管理与网页工具 | 扩展包的搜索、安装、卸载与资源诊断；网页抓取限制地址范围、响应大小与返回长度 |
 | 提交历史的上限与虚拟化 | `gitCommits()` 按「当前分支的全部提交」跑 `git log`，`MAX_LOG_BYTES` 只是 64MB 兜底，端上又把每条都建成 DOM 节点、无上限也无虚拟化，窗口每次获得焦点还会整份重取。本地实测：vscode 分支 170 602 条提交 → 21.6MB stdout、`git log` 1.15s；kitty 19 639 条 → 2.4MB；同一命令加 `-n 301` 后分别降到 44KB 与 38KB、耗时近零。现在展示口径写的是「当前分支的全部提交」，改上限时这个描述要一起改 |

@@ -3,26 +3,26 @@
  *
  * 装配共享的运行时、会话登记与端点监听，供嵌入方（桌面主进程）与独立进程共用。
  */
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { AcpAgentRuntime, PiAgentFactory, projectIdOf } from "@facet/agent";
+
+import { AcpAgentRuntime, listSessionFiles, PiAgentFactory } from "@facet/agent";
 import { isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
 import { loadServerConfig, type ServerConfig } from "./config.ts";
 import { type EndpointHandle, startEndpoint } from "./endpoint.ts";
 import { IGNORED_DIRECTORIES } from "./files.ts";
 import { GitRefreshService } from "./git-refresh.ts";
 import { type HostIdentity, loadOrCreateHostId } from "./host-identity.ts";
-import { debugLog, setDebugLog } from "./log.ts";
+import { debugLog, errorLog, setDebugLog } from "./log.ts";
 import { ModelsChannel } from "./models-channel.ts";
-import { ProjectCatalog } from "./project-catalog.ts";
-import {
-	isProjectDirectory,
-	ProjectDirectoryError,
-	ProjectExistsError,
-	ProjectStore,
-} from "./project-store.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
+import { archiveSessionRecord } from "./session-archive.ts";
+import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
 import { SessionHub } from "./session-hub.ts";
 import { SessionIndex } from "./session-index.ts";
+import { SessionStore } from "./session-store.ts";
+import { retentionMsOf, SessionSweep } from "./session-sweep.ts";
+import { SessionTiers } from "./session-tier.ts";
 import { SessionWatch } from "./session-watch.ts";
 import { SessionsChannel } from "./sessions-channel.ts";
 import { SettingsStore } from "./settings-store.ts";
@@ -38,10 +38,12 @@ export interface ServerHandle extends EndpointHandle {
 	readonly agentDir: string;
 	/** 会话登记，嵌入方可直接使用 */
 	readonly hub: SessionHub;
-	/** 会话目录里提取出的项目，启动时扫描一次 */
-	readonly projects: ProjectCatalog;
-	/** 用户添加的项目清单，持久化在数据目录里 */
-	readonly projectStore: ProjectStore;
+	/** 会话记录（事实 + 意图），侧栏列表的来源 */
+	readonly sessionStore: SessionStore;
+	/** 层级判定，清单读取与每次推送都走它 */
+	readonly tiers: SessionTiers;
+	/** 立刻跑一次超期归档扫描，返回这次归档了几条 */
+	sweepSessions(): number;
 	/** 界面偏好设置，持久化在数据目录里 */
 	readonly settingsStore: SettingsStore;
 	/** 会话清单通道，所有端订阅同一条 */
@@ -81,32 +83,9 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	const stopProviderLogin = factory.onProviderLogin((update) => {
 		modelLog.publishLogin(modelsChannelFor(hostId), update.loginId, update.providerId, update.event);
 	});
-	const projectStore = await ProjectStore.open({ file: join(config.configDir, "projects.json") });
-	const scratchPrefix = `${join(config.scratchDir, "/")}`.replace(/[/\\]+$/, "");
-	/** 会话目录首次出现时补进项目清单；已有项目保留用户改过的名字，scratch 目录不进项目表。 */
-	const ensureProject = async (cwd: string): Promise<void> => {
-		if (
-			cwd.length === 0 ||
-			cwd === scratchPrefix ||
-			cwd.startsWith(`${scratchPrefix}\\`) ||
-			cwd.startsWith(`${scratchPrefix}/`) ||
-			projectStore.get(projectIdOf(cwd)) !== undefined
-		) {
-			return;
-		}
-		// 会话文件里记的 cwd 可能早就不在磁盘上了（目录被删掉、会话从别的主机拷过来），
-		// 这样的路径不进清单：它每次开机都会被当成项目重读一遍
-		if (!(await isProjectDirectory(cwd))) {
-			return;
-		}
-		try {
-			await projectStore.add({ cwd });
-		} catch (error) {
-			if (!(error instanceof ProjectExistsError) && !(error instanceof ProjectDirectoryError)) {
-				console.error("Failed to register project automatically", error);
-			}
-		}
-	};
+	const settingsStore = await SettingsStore.open({ file: join(config.configDir, "settings.json") });
+	// 会话记录：一个会话一行，事件组与用户意图同表不同列。侧栏的常态 I/O 就是读这张表
+	const sessionStore = await SessionStore.open({ file: join(factory.agentDir, "session.db") });
 	let sessionIndex: SessionIndex | undefined;
 	const hub = new SessionHub({
 		factory,
@@ -116,17 +95,36 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		idleCloseMs: config.sessionIdleMs,
 		onSessionChanged: (file, change) => sessionIndex?.note(file, change),
 		onStatusChanged: (file, status) => sessionIndex?.noteStatus(file, status),
+		archivedOf: (file) => sessionStore.findByPath(file)?.archivedAt !== undefined,
+		seenWatermarks: sessionStore,
+		records: sessionStore,
 	});
+	// 层级判定：清单读取与每次推送都走同一份实现，两边算出来的结果不会分叉
+	const tiers = new SessionTiers(sessionStore);
 	// 索引要读会话目录与运行状态，两样都在 hub 建好之后才齐
 	sessionIndex = new SessionIndex({
 		channel: sessions,
 		uri: sessionsChannelFor(hostId),
+		tierOf: (file) => tiers.of(file),
+		pinnedOf: (file) => sessionStore.findByPath(file)?.pinnedAt !== undefined,
 		source: {
-			summaryOf: (file) =>
-				isAcpLocator(file) ? Promise.resolve(acpRuntime.index.summaryOf(file)) : factory.sessionSummary(file),
+			// 会话文件变化或首次打开时读一次那份摘要，顺手把记录校正过来：侧栏的列表读记录表，
+			// 这一笔写下去之后下一次冷启动就不用再碰这个文件
+			summaryOf: async (file) => {
+				if (isAcpLocator(file)) {
+					return acpRuntime.index.summaryOf(file);
+				}
+				const summary = await factory.sessionSummary(file);
+				if (summary !== undefined) {
+					const info = await stat(file).catch(() => undefined);
+					if (info !== undefined) {
+						sessionStore.upsertEvent(eventFieldsOf(summary, { size: info.size, mtimeMs: info.mtimeMs }));
+					}
+				}
+				return summary;
+			},
 			statusOf: (file) => hub.statusOf(file),
 		},
-		onCwd: (cwd) => void ensureProject(cwd),
 	});
 	// 会话文件由主机与命令行工具共同写入，监听目录比定时扫描及时得多；
 	// 变化先丢掉摘要缓存，再交给索引推一条新的
@@ -140,35 +138,6 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 	});
 	void sessionWatch.start();
-	/** 名字没定下来的会话在背景里补齐，补到一条推一条，不阻塞清单请求。 */
-	let fillingNames = false;
-	const fillSessionNames = (): void => {
-		if (fillingNames) {
-			return;
-		}
-		fillingNames = true;
-		void factory
-			.fillSessionNames()
-			.then((changed) => {
-				for (const summary of changed) {
-					sessionIndex?.note(summary.path);
-				}
-			})
-			.catch((error: unknown) => {
-				debugLog("sessions", "Failed to fill session names", { error: String(error) });
-			})
-			.finally(() => {
-				fillingNames = false;
-			});
-	};
-	const projects = new ProjectCatalog(factory);
-	await projects.refresh().catch((error: unknown) => {
-		console.error("Project scan failed", error);
-	});
-	for (const project of projects.list()) {
-		await ensureProject(project.cwd);
-	}
-	const settingsStore = await SettingsStore.open({ file: join(config.configDir, "settings.json") });
 	// 每隔一段时间按数量上限回收闲置会话：长时间开着也不该越攒越多
 	const evictionTimer = setInterval(() => {
 		try {
@@ -182,6 +151,29 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	}, 60_000);
 	evictionTimer.unref();
 
+	// 超期归档：启动扫一次，之后每天一次。改保留天数时由 RPC 层立刻再扫一次
+	const sweep = new SessionSweep({
+		store: sessionStore,
+		retentionMs: () => retentionMsOf(settingsStore.get().session.retentionDays),
+		isBusy: (path) => hub.holdsOf(path),
+		archive: (record, at) =>
+			archiveSessionRecord(
+				{
+					store: sessionStore,
+					evict: (path) => {
+						const sessionId = hub.sessionIdByFile(path);
+						if (sessionId !== undefined) {
+							hub.release(sessionId);
+						}
+					},
+					touched: (path) => sessionIndex?.note(path),
+				},
+				record,
+				at,
+			),
+	});
+	sweep.start();
+
 	// 终端跑在单独的 pty 子进程里，登记写进数据目录，主机重启后据此把以前开过的列成已结束
 	const terminals = new TerminalService({
 		backend: new ChildPtyBackend(),
@@ -191,6 +183,23 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		console.error("Failed to read the terminal registry", error);
 	});
 	debugLog("server", "Terminals ready", { unavailable: terminals.unavailable });
+	// 迁移补行与前一次运行留下的记录对账都在后台跑：首屏先按已有记录渲染，补到一行多用一行
+	const backfill = new SessionBackfill({
+		sessionsDir: factory.sessionsDir,
+		store: sessionStore,
+		summaryOf: (file) => factory.sessionSummary(file),
+	});
+	const backfillTask = (async () => {
+		const files = await listSessionFiles(factory.sessionsDir);
+		const swept = sessionStore.reconcile(new Set(files));
+		if (swept.removed > 0 || swept.orphaned > 0) {
+			debugLog("sessions", "Session records reconciled", swept);
+		}
+		await backfill.run();
+	})().catch((error: unknown) => {
+		errorLog("sessions", "Session record backfill failed", String(error));
+	});
+
 	// 工作树监听按订阅者建在目录上：端订阅时会话里的项目目录，没人看了就停
 	const workspaces = new WorkspaceService({ ignored: IGNORED_DIRECTORIES });
 	// 同一个仓库的探测排队跑：磁盘上的信号一来一串，每来一个都拉一次 git 是白烧 CPU
@@ -201,7 +210,10 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		factory,
 		acpRuntime,
 		hub,
-		projectStore,
+		sessionStore,
+		tiers,
+		onSessionTouched: (file) => sessionIndex?.note(file),
+		sweepSessions: () => sweep.run(),
 		settingsStore,
 		hostId,
 		hostSource: hostIdentity.source,
@@ -210,7 +222,6 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		terminals,
 		workspaces,
 		gitRefresh,
-		onSessionsListed: fillSessionNames,
 	});
 	debugLog("server", "Host endpoint ready", {
 		endpoint: `ws://${endpoint.host}:${endpoint.port}/endpoint`,
@@ -223,15 +234,22 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		hostIdentity,
 		agentDir: factory.agentDir,
 		hub,
-		projects,
-		projectStore,
+		sessionStore,
+		tiers,
+		sweepSessions: () => sweep.run(),
 		settingsStore,
 		sessions,
 		modelLog,
 		terminals,
 		close: async () => {
 			clearInterval(evictionTimer);
+			// 先让补行在当前批结束后收手，再关库：否则它会把下一批写到已经关掉的连接上
+			backfill.stop();
+			await backfillTask;
+			// 关库会先把攒着的更新落盘：不等它结束，进程可能在写到一半时退出
+			await sessionStore.close();
 			stopProviderLogin();
+			sweep.stop();
 			sessionIndex?.stop();
 			sessionWatch.stop();
 			await endpoint.close();
@@ -264,20 +282,12 @@ export { GitRefreshService } from "./git-refresh.ts";
 export type { HostIdentity, HostSource } from "./host-identity.ts";
 export { loadOrCreateHostId } from "./host-identity.ts";
 export { debugLog, errorLog, isDebugLogEnabled, setDebugLog } from "./log.ts";
-export type { ProjectSource } from "./project-catalog.ts";
-export { ProjectCatalog } from "./project-catalog.ts";
-export type { ProjectStoreOptions, StoredProject } from "./project-store.ts";
-export {
-	isProjectDirectory,
-	ProjectDirectoryError,
-	ProjectExistsError,
-	ProjectNotFoundError,
-	ProjectStore,
-} from "./project-store.ts";
 export type { ProjectChange, ProjectWatchOptions } from "./project-watch.ts";
 export { ProjectWatch } from "./project-watch.ts";
 export type { PtyBackend, PtyHandle, PtySink, PtySpawnOptions } from "./pty-server.ts";
 export { ChildPtyBackend, DisabledPtyBackend } from "./pty-server.ts";
+export type { BackfillResult, SessionBackfillOptions } from "./session-backfill.ts";
+export { SessionBackfill } from "./session-backfill.ts";
 export type { ActionSink, HubAgent, Subscription } from "./session-hub.ts";
 export {
 	ChannelNotFoundError,
@@ -287,6 +297,8 @@ export {
 } from "./session-hub.ts";
 export type { SessionChange, SessionIndexSource } from "./session-index.ts";
 export { SessionIndex } from "./session-index.ts";
+export type { SessionEventFields, SessionRecord, SessionStoreOptions } from "./session-store.ts";
+export { hasUserIntent, SessionStore } from "./session-store.ts";
 export type { SessionFileChange, SessionWatchOptions } from "./session-watch.ts";
 export { SessionWatch } from "./session-watch.ts";
 export { SessionsChannel } from "./sessions-channel.ts";

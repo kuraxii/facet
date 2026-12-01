@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isComposingKey } from "./keys.ts";
+import { isComposingKey, isTypingTarget } from "./keys.ts";
+
+/** 包一个最小的事件形状：只看 `target`。 */
+function eventWith(target: unknown): KeyboardEvent {
+	return { target } as unknown as KeyboardEvent;
+}
 
 /**
  * 组词判定。
@@ -21,5 +26,26 @@ describe("组词期间的按键", () => {
 	it("原生窗口事件直接看自身", () => {
 		expect(isComposingKey({ isComposing: true, keyCode: 13 } as KeyboardEvent)).toBe(true);
 		expect(isComposingKey({ isComposing: false, keyCode: 13 } as KeyboardEvent)).toBe(false);
+	});
+});
+
+describe("全局快捷键不该抢键的地方", () => {
+	it("输入框与可编辑区自己喫键", () => {
+		expect(isTypingTarget(eventWith({ tagName: "INPUT" }))).toBe(true);
+		expect(isTypingTarget(eventWith({ tagName: "textarea" }))).toBe(true);
+		expect(isTypingTarget(eventWith({ tagName: "DIV", isContentEditable: true }))).toBe(true);
+	});
+
+	it("终端里按键都落在 xterm 的 div 上", () => {
+		const insideTerminal = {
+			tagName: "DIV",
+			closest: (selector: string) => (selector === ".xterm" ? {} : null),
+		};
+		expect(isTypingTarget(eventWith(insideTerminal))).toBe(true);
+	});
+
+	it("普通元素与没有目标时都不算", () => {
+		expect(isTypingTarget(eventWith({ tagName: "DIV", closest: () => null }))).toBe(false);
+		expect(isTypingTarget(eventWith(null))).toBe(false);
 	});
 });

@@ -624,7 +624,7 @@ export class AcpAgent implements ManagedAgent {
 				this.activePrompt = undefined;
 				this.setPhase("idle");
 				this.emit({ type: "run_end", willRetry: false });
-				this.emit({ type: "settled", aborted, failure });
+				this.emit({ type: "turnFinished", aborted, failure });
 				this.syncIndex();
 			}
 			return "started";

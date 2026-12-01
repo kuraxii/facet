@@ -254,92 +254,11 @@ dialog.dialog::backdrop {
 	color: var(--fg-default);
 }
 
-.project-field {
-	display: flex;
-	align-items: center;
-	gap: var(--space-6);
-	height: 48px;
-	padding: 0 var(--space-6);
-	border: 1.5px solid var(--border-default);
-	border-radius: var(--radius-lg);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
-}
-
-.project-name {
-	flex: 1;
-	min-width: 0;
-	border: 0;
-	outline: 0;
-	background: transparent;
-	color: var(--fg-default);
-	font: inherit;
-	font-size: var(--text-body);
-}
-
-.project-name::placeholder {
-	color: var(--fg-subtle);
-}
-
-.name-divider {
-	flex: none;
-	width: 1px;
-	height: 20px;
-	background: var(--border-default);
-}
-
 .dialog-label {
 	margin: 16px 0 8px;
 	color: var(--fg-muted);
 	font-size: var(--text-ui);
 	font-weight: 500;
-}
-
-.source-box {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	gap: var(--space-5);
-	padding: var(--space-10) var(--space-8);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg);
-	background: var(--bg-elevated);
-	text-align: center;
-}
-
-.source-hint {
-	color: var(--fg-muted);
-	font-size: var(--text-ui);
-}
-
-.source-path {
-	max-width: 100%;
-	overflow: hidden;
-	color: var(--fg-default);
-	font-size: var(--text-xs);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.source-add {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-3);
-	height: 30px;
-	padding: 0 var(--space-6);
-	border: 0;
-	border-radius: var(--radius-lg);
-	background: var(--border-subtle);
-	color: var(--fg-default);
-	font-size: var(--text-ui);
-}
-
-.source-add:hover:not(:disabled) {
-	background: var(--border-default);
-}
-
-.source-add:disabled {
-	cursor: default;
 }
 
 .dialog-error {
@@ -429,32 +348,6 @@ dialog.dialog.is-picker .dialog-actions {
 	justify-content: space-between;
 	gap: var(--space-4);
 	margin-top: 14px;
-}
-
-.trust-note {
-	display: flex;
-	gap: var(--space-4);
-	margin: 12px 0 0;
-	padding: var(--space-5) var(--space-6);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-	line-height: var(--leading-ui);
-}
-
-.trust-icon {
-	flex: none;
-	padding-top: var(--space-1);
-	color: var(--fg-subtle);
-}
-
-.trust-text {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	min-width: 0;
 }
 
 /* 只问一项的对话框：收窄到输入框合适的宽度 */

@@ -129,8 +129,8 @@ export class ActionProjector {
 				return [
 					session({ type: "session/queueChanged", steering: event.steering, followUp: event.followUp }),
 				];
-			case "settled":
-				return [chat({ type: "chat/settled", aborted: event.aborted })];
+			case "turnFinished":
+				return [chat({ type: "chat/turnFinished", aborted: event.aborted })];
 			case "notice":
 				return [chat({ type: "chat/notice", level: event.level, message: event.message })];
 			case "acp_state":

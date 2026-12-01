@@ -256,7 +256,6 @@ async function smoke(endpoint: number): Promise<void> {
 		if (file === undefined) {
 			throw new Error("假主机的会话清单是空的");
 		}
-		await client.request("listProjects");
 		await client.request("listCommands", { sessionId: "mock-session-0" });
 		await client.request("getSettings");
 		await client.request("availableModels");
@@ -304,7 +303,7 @@ async function smoke(endpoint: number): Promise<void> {
 			clientSeq: 2,
 			action: { type: "chat/turnCancelled" },
 		});
-		await client.actionMatching((action) => action.action.type === "chat/settled");
+		await client.actionMatching((action) => action.action.type === "chat/turnFinished");
 		await client.request("unsubscribe", { channel: `chat:/${sessionId}` });
 	} finally {
 		socket.end();

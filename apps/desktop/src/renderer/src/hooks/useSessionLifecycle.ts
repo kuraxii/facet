@@ -9,12 +9,11 @@ import {
 	type AgentAvailability,
 	type ImageBlock,
 	PI_AGENT_ID,
-	type ProjectInfo,
 	type SessionStatus,
 	type SessionSummary,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { resolveAgentSelection, samePath } from "@facet/ui";
+import { recentSessionCwds, resolveAgentSelection, samePath } from "@facet/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScopedStorage } from "../local-storage.ts";
 import type { HostWorkspaceSnapshot } from "../workspace-state.ts";
@@ -41,12 +40,6 @@ export interface SessionErrorNotice {
 	readonly retry: () => void;
 }
 
-/** 等用户决定信任的目录，与决定之后要执行的动作。 */
-interface TrustPrompt {
-	readonly cwd: string;
-	readonly run: () => void;
-}
-
 /** 取出各会话此刻的状态，侧栏按会话文件路径索引。 */
 function statusesOf(client: SessionClient): ReadonlyMap<string, SessionStatus> {
 	return new Map(client.store.sessionList().map((entry) => [entry.summary.path, entry.status]));
@@ -66,13 +59,13 @@ function sameStatus(left: SessionStatus, right: SessionStatus): boolean {
 	) {
 		return false;
 	}
-	if (left.settle === undefined || right.settle === undefined) {
-		return left.settle === right.settle;
+	if (left.turnOutcome === undefined || right.turnOutcome === undefined) {
+		return left.turnOutcome === right.turnOutcome;
 	}
 	return (
-		left.settle.at === right.settle.at &&
-		left.settle.outcome === right.settle.outcome &&
-		left.settle.message === right.settle.message
+		left.turnOutcome.at === right.turnOutcome.at &&
+		left.turnOutcome.outcome === right.turnOutcome.outcome &&
+		left.turnOutcome.message === right.turnOutcome.message
 	);
 }
 
@@ -91,30 +84,6 @@ function sameStatuses(
 		}
 	}
 	return true;
-}
-
-/** 两份会话清单是否一样。摘要对象在没变时是同一个引用，逐项比引用即可。 */
-function sameSessions(left: readonly SessionSummary[], right: readonly SessionSummary[]): boolean {
-	if (left.length !== right.length) {
-		return false;
-	}
-	for (let index = 0; index < right.length; index += 1) {
-		if (left[index] !== right[index]) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/** 把一条项目并进列表：同一个标识就替换，没有就追加，保持原有顺序。 */
-function mergeProject(list: readonly ProjectInfo[], project: ProjectInfo): ProjectInfo[] {
-	const index = list.findIndex((item) => item.id === project.id);
-	if (index < 0) {
-		return [...list, project];
-	}
-	const next = [...list];
-	next[index] = project;
-	return next;
 }
 
 /**
@@ -144,22 +113,33 @@ export function pickStartupSession(
 }
 
 /**
- * 新建会话默认落在哪个项目目录。
+ * 连接就绪时先给的落点目录：启动目录里有会话就用它，否则取最近活动的那一个。
  *
- * 本机优先用启动目录（桌面被拉起来时所在的仓库），那台主机上没有这个项目时退回清单里的
- * 第一个；一个项目都没有时为空，界面据此不给「新建会话」的入口。
+ * 目录来自会话清单本身，不再查项目清单；一个会话都没有时为空，界面据此不给「新建会话」的
+ * 入口。
  */
-function pickProjectCwd(
-	projects: readonly ProjectInfo[] | undefined,
-	projectDir: string | undefined,
+function pickFirstCwd(
+	sessions: readonly SessionSummary[],
+	launchDir: string | undefined,
 ): string | undefined {
-	if (projectDir !== undefined) {
-		const matched = projects?.find((project) => samePath(project.cwd, projectDir));
-		if (matched !== undefined) {
-			return matched.cwd;
-		}
+	const directories = recentSessionCwds(sessions);
+	if (launchDir !== undefined && directories.some((directory) => samePath(directory, launchDir))) {
+		return launchDir;
 	}
-	return projects?.[0]?.cwd;
+	return directories[0];
+}
+
+/** 远端主机这一侧此刻的全部会话摘要。 */
+function summariesOf(client: SessionClient): readonly SessionSummary[] {
+	return client.store.sessionList().map((entry) => entry.summary);
+}
+
+/** 两份目录表是否一模一样。目录只用于选择器，顺序变了才需要重绘。 */
+function sameDirectories(left: readonly string[], right: readonly string[]): boolean {
+	if (left.length !== right.length) {
+		return false;
+	}
+	return left.every((directory, index) => directory === right[index]);
 }
 
 export interface SessionLifecycleOptions {
@@ -200,8 +180,6 @@ export interface CreateSessionOptions {
 }
 
 export interface SessionLifecycle {
-	/** 主机上的会话清单 */
-	sessions: readonly SessionSummary[];
 	/** 主机可用的代理后端列表 */
 	agents: readonly AgentAvailability[];
 	/** 侧栏当前选中的后端标识（仅控制侧栏列表与新建会话归属） */
@@ -210,28 +188,20 @@ export interface SessionLifecycle {
 	statuses: ReadonlyMap<string, SessionStatus>;
 	/** 当前打开的会话文件 */
 	activeFile: string | undefined;
-	/** 项目清单 */
-	projects: readonly ProjectInfo[];
-	/** 项目列表上一次拉取失败，侧栏据此给出刷新入口 */
-	isProjectsStale: boolean;
-	/** 新建项目弹窗是否打开 */
-	isProjectDialogOpen: boolean;
+	/** 打开过的目录，最近在前；引导页的目录选择器与终端启动目录都用它 */
+	directories: readonly string[];
 	/** 新建会话落在哪个目录 */
 	createCwd: string;
 	/** 打开类操作失败时的提示 */
 	sessionError: SessionErrorNotice | undefined;
-	/** 等用户决定信任的目录 */
-	trustPrompt: TrustPrompt | undefined;
 	/** 拉一次会话清单 */
 	refreshSessions: () => Promise<readonly SessionSummary[] | undefined>;
-	/** 拉一次项目清单，返回这一份 */
-	refreshProjects: () => Promise<readonly ProjectInfo[] | undefined>;
 	/** 刷新代理后端可用性清单 */
 	refreshAgents: () => Promise<readonly AgentAvailability[] | undefined>;
 	/** 切换侧栏当前浏览与新建会话的代理后端（不影响右侧正打开的会话） */
 	selectAgent: (agentId: string) => void;
 	/** 打开一个会话；已经缓存过的直接切过去 */
-	openSession: (path: string, knownCwd?: string) => void;
+	openSession: (path: string) => void;
 	/** 新建会话；传入 initialPrompt 时在会话创建完成后自动发送首条消息 */
 	createSession: (cwd: string, initialPrompt?: string, options?: CreateSessionOptions) => void;
 	/** 侧栏与搜索用的稳定回调：直接选会话 */
@@ -242,30 +212,12 @@ export interface SessionLifecycle {
 	renameSession: (path: string, name: string | undefined) => Promise<void>;
 	/** 删除会话 */
 	deleteSession: (path: string) => Promise<void>;
-	/** 新建项目 */
-	createProject: (input: { cwd: string; name: string | undefined }) => Promise<void>;
-	/** 项目改名 */
-	renameProject: (id: string, name: string | undefined) => Promise<void>;
-	/** 移除项目 */
-	removeProject: (id: string) => Promise<void>;
-	/** 在系统里打开项目目录 */
-	revealProject: (id: string) => Promise<void>;
 	/** 在系统里打开会话所在的工作目录 */
 	revealSessionFolder: (cwd: string) => Promise<void>;
-	/** 记下信任决定并继续被挡住的那次打开 */
-	decideTrust: (trusted: boolean) => void;
-	/** 取消信任询问 */
-	cancelTrust: () => void;
-	/** 关掉新建项目弹窗 */
-	closeProjectDialog: () => void;
-	/** 打开新建项目弹窗 */
-	openProjectDialog: () => void;
 	/** 改新建会话的落地目录 */
 	setCreateCwd: (cwd: string) => void;
 	/** 打开类操作失败就用它摆提示 */
 	setSessionError: (notice: SessionErrorNotice | undefined) => void;
-	/** 先确认目录信任，再执行打开类动作 */
-	withTrust: (cwd: string | undefined, run: () => void) => void;
 	/** 跑一次会话切换类操作：只采用最后一次的结果，失败留下带重试的提示 */
 	runSessionAction: (
 		action: () => Promise<string | undefined>,
@@ -296,9 +248,15 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	/** 已安排 `closeSession` 保留计时器的会话集合，避免重复重置计时器 */
 	const scheduledCloseRef = useRef(new Set<string>());
 	const prevActiveFileRef = useRef<string | undefined>(undefined);
-	/** 会话清单与状态在客户端的 store 里已经是主机的那一份，挂上来先照它显示 */
-	const [sessions, setSessions] = useState<readonly SessionSummary[]>(() =>
-		client.store.sessionList().map((entry) => entry.summary),
+	/**
+	 * 打开过的目录，最近在前。
+	 *
+	 * 只留目录而不是整份清单：侧栏与主区标题都读 `useMultiHostInbox` 那一份投影，这里再存一份
+	 * 摘要就变成两份投影——协议新增字段时漏一处，界面就会一半新一半旧。这份目录是唯一还需要
+	 * 会话列表的地方（引导页与终端启动目录），所以直接由清单现算成它。
+	 */
+	const [directories, setDirectories] = useState<readonly string[]>(() =>
+		recentSessionCwds(summariesOf(client)),
 	);
 	const [agents, setBackends] = useState<readonly AgentAvailability[]>(DEFAULT_BACKENDS);
 	const [selectedAgentId, setSelectedBackendId] = useState<string>(
@@ -318,14 +276,11 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		setActiveFile(file);
 		onActiveFileChangeRef.current?.(file);
 	}, []);
-	const [projects, setProjects] = useState<readonly ProjectInfo[]>([]);
-	const [isProjectsStale, setIsProjectsStale] = useState(false);
-	const [isProjectDialogOpen, setIsProjectDialogOpen] = useState(false);
-	/** 新建会话落在哪个目录：没有项目时为空，界面据此不给「新建会话」的入口 */
+	/** 新建会话落在哪个目录：一个会话都没有时为空，界面据此不给「新建会话」的入口 */
 	const [createCwd, setCreateCwd] = useState<string>(
 		() => snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "",
 	);
-	/** 新建目录是否已经由用户或项目清单定下来，定下来之后不再自动改 */
+	/** 新建目录是否已经由用户或会话清单定下来，定下来之后不再自动改 */
 	const createCwdChosen = useRef(createCwd.length > 0);
 	/** 启动恢复时优先找回上次选中的会话路径 */
 	const preferredStartupFile = useRef<string | undefined>(
@@ -353,7 +308,6 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		}
 	}, [snapshot, storage, activeFile, createCwd, selectedAgentId]);
 	const [sessionError, setSessionError] = useState<SessionErrorNotice | undefined>(undefined);
-	const [trustPrompt, setTrustPrompt] = useState<TrustPrompt | undefined>(undefined);
 	const listSeq = useRef(0);
 	/** 会话切换的序号，只有最后一次选择的结果会落到界面上 */
 	const switchSeq = useRef(0);
@@ -372,7 +326,8 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		try {
 			const pool = await client.refreshSessionList();
 			if (seq === listSeq.current) {
-				setSessions((current) => (sameSessions(current, pool) ? current : pool));
+				const nextDirectories = recentSessionCwds(pool);
+				setDirectories((current) => (sameDirectories(current, nextDirectories) ? current : nextDirectories));
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
 			}
@@ -393,8 +348,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		started.current = false;
 		switchSeq.current += 1;
 		setSessionError(undefined);
-		setTrustPrompt(undefined);
-		setSessions(client.store.sessionList().map((entry) => entry.summary));
+		setDirectories(recentSessionCwds(summariesOf(client)));
 		setStatuses(statusesOf(client));
 		setSelectedBackendId(readStoredSessionPath(storage, SELECTED_BACKEND_KEY) ?? PI_AGENT_ID);
 		const nextCwd = snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "";
@@ -409,30 +363,15 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	useEffect(
 		() =>
 			client.store.subscribe(() => {
-				const pushed = client.store.sessionList();
-				if (pushed.length > 0) {
-					const next = pushed.map((entry) => entry.summary);
-					setSessions((current) => (sameSessions(current, next) ? current : next));
-				}
+				// 清单可以被清空（主机断线、最后一条被归档）：空清单也得写进去，否则界面留着旧条目
+				const next = recentSessionCwds(summariesOf(client));
+				setDirectories((current) => (sameDirectories(current, next) ? current : next));
 				// 流式期间每帧都会走到这里，状态没变就不换引用，侧栏因此不必重渲染
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
 			}),
 		[client],
 	);
-
-	/** 拉一次项目清单。失败只标脏，已经显示的项目保持原样。 */
-	const refreshProjects = useCallback(async (): Promise<readonly ProjectInfo[] | undefined> => {
-		try {
-			const list = await client.listProjects();
-			setProjects(list);
-			setIsProjectsStale(false);
-			return list;
-		} catch {
-			setIsProjectsStale(true);
-			return undefined;
-		}
-	}, [client]);
 
 	/** 拉一次代理后端列表，并校对当前选中后端仍然有效。 */
 	const refreshAgents = useCallback(async (): Promise<readonly AgentAvailability[] | undefined> => {
@@ -451,12 +390,12 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	}, []);
 
 	/**
-	 * 连接就绪：重取项目与会话；启动那一次再挑一个会话打开。
+	 * 连接就绪：重取会话；启动那一次再挑一个会话打开。
 	 *
 	 * 重连之后不自动开新会话，屏幕上那个由链路续订。切回一台在后台连着的主机时，会话
 	 * 客户端里那个会话还开着，这里不再去挑「启动会话」把它顶掉。
 	 */
-	const openSessionRef = useRef<(path: string, knownCwd?: string) => void>(() => undefined);
+	const openSessionRef = useRef<(path: string) => void>(() => undefined);
 	useEffect(() => {
 		if (connectEpoch === 0) {
 			return;
@@ -464,14 +403,13 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		let cancelled = false;
 		void (async () => {
 			void refreshAgents();
-			const list = await refreshProjects();
 			const pool = (await refreshSessions()) ?? [];
 			if (cancelled) {
 				return;
 			}
-			// 还没有选过落地目录时按项目清单定一个：远端主机没有本机启动目录可退
+			// 还没有选过落地目录时按会话清单定一个：远端主机没有本机启动目录可退
 			if (!createCwdChosen.current) {
-				const first = pickProjectCwd(list, projectDir);
+				const first = pickFirstCwd(pool, projectDir);
 				if (first !== undefined) {
 					createCwdChosen.current = true;
 					setCreateCwd(first);
@@ -511,22 +449,13 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			const restored = savedPath === undefined ? undefined : pool.find((item) => item.path === savedPath);
 			const target = restored ?? pickStartupSession(pool, projectDir);
 			if (target !== undefined) {
-				openSessionRef.current(target.path, target.cwd);
+				openSessionRef.current(target.path);
 			}
 		})();
 		return () => {
 			cancelled = true;
 		};
-	}, [
-		client,
-		connectEpoch,
-		projectDir,
-		refreshAgents,
-		refreshProjects,
-		refreshSessions,
-		commitActiveFile,
-		targetFile,
-	]);
+	}, [client, connectEpoch, projectDir, refreshAgents, refreshSessions, commitActiveFile, targetFile]);
 
 	/**
 	 * 跑一次会话切换类操作。
@@ -568,56 +497,6 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		[commitActiveFile, refreshSessions],
 	);
 
-	/**
-	 * 先确认目录信任，再执行打开类动作。
-	 *
-	 * 目录里有项目级资源且还没做过决定时先问一次，决定之后再往下走；没有这类资源或已有
-	 * 决定时直接执行。查询失败按未信任处理，不拦动作。
-	 */
-	const withTrust = useCallback(
-		(cwd: string | undefined, run: () => void) => {
-			if (cwd === undefined) {
-				run();
-				return;
-			}
-			void (async () => {
-				try {
-					const state = await client.projectTrust(cwd);
-					if (state.hasProjectResources && state.trusted === undefined) {
-						setTrustPrompt({ cwd, run });
-						return;
-					}
-				} catch {
-					// 查不到就不拦，交给主机按未信任处理
-				}
-				run();
-			})();
-		},
-		[client],
-	);
-
-	/** 记下信任决定并继续被挡住的那次打开。 */
-	const decideTrust = useCallback(
-		(trusted: boolean) => {
-			const prompt = trustPrompt;
-			if (prompt === undefined) {
-				return;
-			}
-			setTrustPrompt(undefined);
-			void (async () => {
-				try {
-					await client.setProjectTrust(prompt.cwd, trusted);
-				} catch {
-					// 决定没记下时仍按未信任继续，下次打开会再问
-				}
-				prompt.run();
-			})();
-		},
-		[client, trustPrompt],
-	);
-
-	const cancelTrust = useCallback(() => setTrustPrompt(undefined), []);
-
 	useEffect(() => {
 		return client.onSessionReleased((releasedFile) => {
 			backgroundedRef.current.delete(releasedFile);
@@ -656,7 +535,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	}, [activeFile, client, statuses]);
 
 	const openSession = useCallback(
-		(path: string, knownCwd?: string) => {
+		(path: string) => {
 			const cached = client.hasSession(path);
 			const run = (): void => {
 				// 非缓存冷打开（首次打开或此前已被回收）确保没有任何残留的内存工作区状态
@@ -689,10 +568,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				void client.markSessionsSeen([path]).catch(() => undefined);
 				return;
 			}
-			const cwd = knownCwd ?? sessions.find((session) => session.path === path)?.cwd;
-			withTrust(cwd, run);
+			run();
 		},
-		[client, commitActiveFile, onSessionOpened, runSessionAction, sessions, withTrust],
+		[client, commitActiveFile, onSessionOpened, runSessionAction],
 	);
 	openSessionRef.current = openSession;
 
@@ -700,44 +578,42 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	const createSession = useCallback(
 		(cwd: string, initialPrompt?: string, options?: CreateSessionOptions) => {
 			const normalizedCwd = cwd.length > 0 ? cwd : undefined;
-			withTrust(normalizedCwd, () => {
-				runSessionAction(
-					async () => {
-						const opened = await client.createSession({
-							...(normalizedCwd !== undefined ? { cwd: normalizedCwd } : {}),
-							...(selectedAgentId === PI_AGENT_ID ? {} : { agentId: selectedAgentId }),
-						});
-						return opened.file;
-					},
-					(file) => {
-						if (file === undefined || client.current === undefined) {
-							return;
+			runSessionAction(
+				async () => {
+					const opened = await client.createSession({
+						...(normalizedCwd !== undefined ? { cwd: normalizedCwd } : {}),
+						...(selectedAgentId === PI_AGENT_ID ? {} : { agentId: selectedAgentId }),
+					});
+					return opened.file;
+				},
+				(file) => {
+					if (file === undefined || client.current === undefined) {
+						return;
+					}
+					onSessionOpened?.(file);
+					if (options?.model !== undefined) {
+						client.setModel(options.model);
+					}
+					if (options?.thinkingLevel !== undefined) {
+						client.setThinkingLevel(options.thinkingLevel);
+					}
+					if (options?.acpModeId !== undefined) {
+						client.setAcpMode(options.acpModeId);
+					}
+					if (options?.acpConfig !== undefined) {
+						for (const [configId, configValue] of Object.entries(options.acpConfig)) {
+							client.setAcpConfigOption(configId, configValue);
 						}
-						onSessionOpened?.(file);
-						if (options?.model !== undefined) {
-							client.setModel(options.model);
-						}
-						if (options?.thinkingLevel !== undefined) {
-							client.setThinkingLevel(options.thinkingLevel);
-						}
-						if (options?.acpModeId !== undefined) {
-							client.setAcpMode(options.acpModeId);
-						}
-						if (options?.acpConfig !== undefined) {
-							for (const [configId, configValue] of Object.entries(options.acpConfig)) {
-								client.setAcpConfigOption(configId, configValue);
-							}
-						}
-						const trimmed = initialPrompt?.trim() ?? "";
-						const images = options?.images;
-						if (trimmed.length > 0 || (images !== undefined && images.length > 0)) {
-							client.send(trimmed, images !== undefined && images.length > 0 ? { images: [...images] } : {});
-						}
-					},
-				);
-			});
+					}
+					const trimmed = initialPrompt?.trim() ?? "";
+					const images = options?.images;
+					if (trimmed.length > 0 || (images !== undefined && images.length > 0)) {
+						client.send(trimmed, images !== undefined && images.length > 0 ? { images: [...images] } : {});
+					}
+				},
+			);
 		},
-		[client, onSessionOpened, runSessionAction, selectedAgentId, withTrust],
+		[client, onSessionOpened, runSessionAction, selectedAgentId],
 	);
 
 	/**
@@ -789,57 +665,10 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			// 还有别的会话就切过去，一个都不剩时留在空状态页
 			const next = pickStartupSession(pool, projectDir);
 			if (next !== undefined) {
-				openSessionRef.current(next.path, next.cwd);
+				openSessionRef.current(next.path);
 			}
 		},
 		[activeFile, client, commitActiveFile, onSessionRemoved, projectDir, refreshSessions],
-	);
-
-	/**
-	 * 添加项目。
-	 *
-	 * 添加接口返回的数据直接并进列表，后续的列表刷新失败只标脏，已经添加成功的项目不会
-	 * 从侧栏消失；拉取会话失败同样不影响添加结果。
-	 */
-	const createProject = useCallback(
-		async (input: { cwd: string; name: string | undefined }) => {
-			const created = await client.addProject({
-				cwd: input.cwd,
-				...(input.name === undefined ? {} : { name: input.name }),
-			});
-			setProjects((current) => mergeProject(current, created));
-			chooseCreateCwd(created.cwd);
-			await refreshProjects();
-			await refreshSessions();
-		},
-		[chooseCreateCwd, client, refreshProjects, refreshSessions],
-	);
-
-	/** 改名结果直接替换列表里那一条，名字在过滤器与新建提示里同步变化。 */
-	const renameProject = useCallback(
-		async (id: string, name: string | undefined) => {
-			const updated = await client.renameProject(id, name);
-			setProjects((current) => mergeProject(current, updated));
-		},
-		[client],
-	);
-
-	/** 移除项目。会话文件与项目目录都不动，只从清单里去掉。 */
-	const removeProject = useCallback(
-		async (id: string) => {
-			await client.removeProject(id);
-			setProjects((current) => current.filter((item) => item.id !== id));
-			await refreshProjects();
-			await refreshSessions();
-		},
-		[client, refreshProjects, refreshSessions],
-	);
-
-	const revealProject = useCallback(
-		async (id: string) => {
-			await client.revealProject(id);
-		},
-		[client],
 	);
 
 	const revealSessionFolder = useCallback(
@@ -858,23 +687,15 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		commitActiveFile(undefined);
 	}, [client, commitActiveFile]);
 
-	const openProjectDialog = useCallback(() => setIsProjectDialogOpen(true), []);
-	const closeProjectDialog = useCallback(() => setIsProjectDialogOpen(false), []);
-
 	return {
-		sessions,
 		agents,
 		selectedAgentId,
 		statuses,
 		activeFile,
-		projects,
-		isProjectsStale,
-		isProjectDialogOpen,
+		directories,
 		createCwd,
 		sessionError,
-		trustPrompt,
 		refreshSessions,
-		refreshProjects,
 		refreshAgents,
 		selectAgent,
 		openSession,
@@ -883,18 +704,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		createSessionAt,
 		renameSession,
 		deleteSession,
-		createProject,
-		renameProject,
-		removeProject,
-		revealProject,
 		revealSessionFolder,
-		decideTrust,
-		cancelTrust,
-		closeProjectDialog,
-		openProjectDialog,
 		setSessionError,
 		setCreateCwd: chooseCreateCwd,
-		withTrust,
 		runSessionAction,
 		resetActive,
 	};

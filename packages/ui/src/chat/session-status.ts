@@ -27,10 +27,10 @@ export function deriveBucket(status: SessionStatus): SessionStatusBucket {
 	if (status.activity !== "idle") {
 		return "running";
 	}
-	if (status.settle === undefined || status.settle.at <= status.seenAt) {
+	if (status.turnOutcome === undefined || status.turnOutcome.at <= status.seenAt) {
 		return "done";
 	}
-	return status.settle.outcome === "failed" ? "failed" : "attention";
+	return status.turnOutcome.outcome === "failed" ? "failed" : "attention";
 }
 
 /** 环转一圈的周期，毫秒。 */

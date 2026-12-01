@@ -234,8 +234,8 @@ interface Entry {
 	message?: unknown;
 }
 
-/** 最近一轮的收尾事实，字段与协议里的 `SessionSettle` 对齐。 */
-interface Settle {
+/** 最近一轮的收尾事实，字段与协议里的 `TurnResult` 对齐。 */
+interface TurnResultLocal {
 	/** 收尾时刻，Unix 毫秒 */
 	at: number;
 	/** 这一轮的结果 */
@@ -265,7 +265,7 @@ interface Session {
 	/** 当前活动状态 */
 	phase: "idle" | "running";
 	/** 最近一轮的收尾 */
-	settle: Settle | undefined;
+	turnOutcome: TurnResultLocal | undefined;
 	/** 已读水位，Unix 毫秒；零表示从未标记 */
 	seenAt: number;
 	/** 待答交互数 */
@@ -423,7 +423,7 @@ for (let index = 0; index < options.sessions; index += 1) {
 		entries: buildEntries(index, options.turns),
 		phase: "idle",
 		// 侧栏状态：收尾信息与已读水位，控制口可以改这两项来试三种未读提示
-		settle: undefined,
+		turnOutcome: undefined,
 		seenAt: 0,
 		pendingInput: 0,
 		nextOutcome: undefined,
@@ -496,7 +496,7 @@ interface SessionSnapshot {
 /** 会话此刻的状态，字段与协议里的 SessionStatus 一致。 */
 interface SessionStatus {
 	activity: "running" | "idle";
-	settle: Settle | undefined;
+	turnOutcome: TurnResultLocal | undefined;
 	pendingInput: number;
 	seenAt: number;
 }
@@ -624,7 +624,7 @@ function createConnection(socket: Socket): void {
 
 	const statusOf = (session: Session): SessionStatus => ({
 		activity: session.phase === "running" ? "running" : "idle",
-		settle: session.settle,
+		turnOutcome: session.turnOutcome,
 		pendingInput: session.pendingInput,
 		seenAt: session.seenAt,
 	});
@@ -701,13 +701,13 @@ function createConnection(socket: Socket): void {
 				});
 				// 收尾写进状态：界面拿它和已读水位比，未读时就显示「待查看」或「失败」
 				const outcome: TurnOutcome = session.nextOutcome ?? "completed";
-				session.settle = {
+				session.turnOutcome = {
 					at: Date.now(),
 					outcome,
 					message: outcome === "failed" ? "假主机造出来的失败" : undefined,
 				};
 				session.nextOutcome = undefined;
-				push(chatChannel, { type: "chat/settled", aborted: false });
+				push(chatChannel, { type: "chat/turnFinished", aborted: false });
 				push(sessionChannel, { type: "session/phase", phase: "idle", maintenance: undefined });
 				noteStatus(session);
 			}
@@ -753,9 +753,6 @@ function createConnection(socket: Socket): void {
 				ok(id, {});
 				return;
 			}
-			case "listProjects":
-				ok(id, { projects: [{ id: "mock-project", cwd: CWD, name: "mock" }] });
-				return;
 			case "listSessions":
 				ok(id, {
 					sessions: sessions.map((session) => ({
@@ -863,9 +860,6 @@ function createConnection(socket: Socket): void {
 				return;
 			case "busySessions":
 				ok(id, { files: [] });
-				return;
-			case "projectTrust":
-				ok(id, { hasProjectResources: false, trusted: true });
 				return;
 			case "listCustomProviders":
 				ok(id, { providers: [] });
@@ -996,7 +990,7 @@ function createConnection(socket: Socket): void {
 				streaming = undefined;
 			}
 			session.phase = "idle";
-			push(channel, { type: "chat/settled", aborted: true });
+			push(channel, { type: "chat/turnFinished", aborted: true });
 			push(`session:/${session.id}`, { type: "session/phase", phase: "idle", maintenance: undefined });
 			console.log(`[mock] 已中止: ${session.id} clientSeq=${String(clientSeq)}`);
 		}
@@ -1196,7 +1190,7 @@ const control = createHttpServer((request, response) => {
 			}
 			if (next.unread === true) {
 				const outcome: TurnOutcome = next.outcome ?? "completed";
-				target.settle = {
+				target.turnOutcome = {
 					at: Date.now(),
 					outcome,
 					message: outcome === "failed" ? "假主机造出来的失败" : undefined,

@@ -7,279 +7,87 @@
  *
  * 一行的寿命由持有者与运行状态共同决定:没人订阅且不在运行时进入待关闭,倒计时结束才回收;
  * 还在推进就等它停下。运行状态本身只由 PiAgent 维护,这里不复制。
+ *
+ * 三个相邻职责已经拆到 `session-hub/` 下：类型与纯判定（`types.ts`）、错误（`errors.ts`）、
+ * 记录与归档护栏的接缝（`record-bridge.ts`）、活动状态推导与推送（`status-reporter.ts`）。
+ * 本文件只留登记本身：建、开、复用、持有、释放、通道扇出与寿命倒计时。对外出口仍从这里
+ * 转发，导入路径不变。
  */
 
 import { mkdir, rm, stat } from "node:fs/promises";
-import { resolve } from "node:path";
 import {
 	type AcpAgentRuntime,
-	type ForkPiAgentOptions,
 	type ManagedAgent,
-	type OpenPiAgentOptions,
-	type PiAgent,
 	type PiAgentLaunchOptions,
 	renamePersistedSession,
 } from "@facet/agent";
 import type {
 	Action,
-	ActionFrame,
 	Channel,
 	ContextBreakdown,
 	ImageBlock,
 	SessionActivity,
-	SessionSettle,
 	SessionSnapshot,
 	SessionStatus,
 	SlashCommand,
 } from "@facet/protocol";
 import { isAcpLocator, makeChannel, PI_AGENT_ID, parseAcpLocator, parseChannel } from "@facet/protocol";
 import { ActionProjector } from "./action-projector.ts";
-import { EventLog, replayAndSubscribe } from "./event-log.ts";
 import { debugLog, errorLog } from "./log.ts";
+import {
+	ensureChannel,
+	lastSeqOf,
+	publishAction,
+	requireSessionChannel,
+	subscribeChannel,
+	unsubscribeChannel,
+} from "./session-hub/channels.ts";
+import { SessionRecordBridge } from "./session-hub/record-bridge.ts";
+import { SessionStatusReporter } from "./session-hub/status-reporter.ts";
+import {
+	type ActionSink,
+	type AgentFactory,
+	type HubAgent,
+	IDLE_STATUS,
+	normalizeFile,
+	type SessionHubOptions,
+	type SessionLease,
+	type SessionState,
+	type Subscription,
+	type TurnTicket,
+} from "./session-hub/types.ts";
 
-/** 会话登记表用到的 agent 能力,收窄成结构类型以便测试注入假实现。 */
-export type HubAgent = Pick<
-	PiAgent,
-	| "id"
-	| "file"
-	| "isBusy"
-	| "pendingPromptCount"
-	| "currentMaintenance"
-	| "initialize"
-	| "respondUi"
-	| "cancelUi"
-	| "subscribe"
-	| "entryPage"
-	| "entriesAfter"
-	| "entryBefore"
-	| "snapshot"
-	| "setName"
-	| "compact"
-	| "contextUsage"
-	| "contextBreakdown"
-	| "stats"
-	| "commands"
-	| "revertTo"
-	| "leafEntryId"
-	| "dispose"
-> & {
-	setAcpMode?(modeId: string): Promise<void>;
-	setAcpConfigOption?(configId: string, value: string): Promise<void>;
-};
+export {
+	ChannelNotFoundError,
+	SessionArchivedError,
+	SessionBoundaryNotFoundError,
+	SessionBusyError,
+	SessionConflictError,
+	SessionEntryNotFoundError,
+	SessionFileMissingError,
+	SessionNotFoundError,
+} from "./session-hub/errors.ts";
+// 对外出口保持不变：拆出去的类型与错误继续从本文件转发，调用方的导入路径不动
+export type {
+	ActionSink,
+	AgentFactory,
+	ChannelState,
+	HubAgent,
+	SessionHubOptions,
+	SessionLease,
+	SessionState,
+	Subscription,
+	TurnTicket,
+} from "./session-hub/types.ts";
 
-/** 建会话用的工厂,收窄成登记表需要的三个入口,便于测试注入假实现。 */
-export interface AgentFactory<A extends HubAgent> {
-	create(options?: PiAgentLaunchOptions): Promise<A>;
-	open(options: OpenPiAgentOptions): Promise<A>;
-	fork(options: ForkPiAgentOptions): Promise<A>;
-	/** 只读会话文件头部,取出会话 id */
-	peekSessionId(file: string): Promise<string>;
-}
-
-/** 动作接收方。id 标识持有者,同一个连接的订阅共用一个 id。 */
-export interface ActionSink {
-	readonly id: string;
-	send(frame: ActionFrame): void;
-}
-
-/** 订阅结果。resync 为真时端点需要重新读取快照与历史。 */
-export interface Subscription {
-	/** 订阅完成时的通道序号 */
-	seq: number;
-	/** 缺口标记,为真表示部分历史动作已不在缓冲内 */
-	resync: boolean;
-	/** 订阅会话通道时返回会话快照 */
-	session?: SessionSnapshot;
-}
-
-/** 会话不存在或已释放。端点收到后应停止对该会话的操作。 */
-export class SessionNotFoundError extends Error {
-	readonly sessionId: string;
-
-	constructor(sessionId: string) {
-		super(`Session does not exist: ${sessionId}`);
-		this.sessionId = sessionId;
-	}
-}
-
-/** 通道 URI 无法解析或该通道尚未实现。 */
-export class ChannelNotFoundError extends Error {
-	readonly channel: string;
-
-	constructor(channel: string) {
-		super(`unsupported channel: ${channel}`);
-		this.channel = channel;
-	}
-}
-
-/** 分叉时给定的消息找不到对应的会话条目。 */
-export class SessionEntryNotFoundError extends Error {
-	readonly messageId: string;
-
-	constructor(messageId: string) {
-		super(`Cannot find the session entry for message: ${messageId}`);
-		this.messageId = messageId;
-	}
-}
-
-/** 提升实时消息时给的边界条目不在活动分支上。 */
-export class SessionBoundaryNotFoundError extends Error {
-	readonly entryId: string;
-
-	constructor(entryId: string) {
-		super(`Entry is not on the active branch: ${entryId}`);
-		this.entryId = entryId;
-	}
-}
-
-/** 会话正在运行,此时不允许分叉或回退。 */
-export class SessionBusyError extends Error {
-	readonly sessionId: string;
-
-	constructor(sessionId: string) {
-		super(`Session is running; this operation is unavailable: ${sessionId}`);
-		this.sessionId = sessionId;
-	}
-}
-
-/** 会话文件不在盘上,常见于还没写过任何消息的空会话。 */
-export class SessionFileMissingError extends Error {
-	readonly file: string;
-
-	constructor(file: string) {
-		super(`Session file does not exist: ${file}`);
-		this.file = file;
-	}
-}
-
-/** 同一会话 id 出现在两个文件上,通常是复制了会话文件。 */
-export class SessionConflictError extends Error {
-	readonly requested: string;
-	readonly opened: string;
-
-	constructor(requested: string, opened: string) {
-		super(`Session file has the same session id as an open session but a different path: ${requested}`);
-		this.requested = requested;
-		this.opened = opened;
-	}
-}
-
-interface ChannelState {
-	log: EventLog<Action>;
-	sinks: Set<ActionSink>;
-}
-
-/** 会话的寿命阶段。opening 表示正在建立,此时还没有 agent。 */
-type SessionPhase = "opening" | "open" | "draining";
-
-/** 排队回合的票：出队时据此判断这期间有没有被取消。 */
-export interface TurnTicket {
-	/** 入队之后来过取消即为真 */
-	cancelled(): boolean;
-}
-
-/** 动作执行期间的持有。取得与登记同步完成,不需要 await。 */
-export interface SessionLease {
-	/** 归还,可重复调用 */
-	release(): void;
-}
-
-interface SessionState<A extends HubAgent> {
-	/** 主键,来自会话文件头部 */
-	readonly sessionId: string;
-	/** 归一化后的会话定位符（本地文件或 acp://），新建 ACP 会话初始化完成前可能暂空 */
-	file: string | undefined;
-	agent: A | undefined;
-	unsubscribe: (() => void) | undefined;
-	/** 正在看这个会话的端 */
-	readonly holders: Set<string>;
-	/** 在途的动作与请求数。大于零时不会被空闲回收 */
-	holds: number;
-	/** 持有归零之后再执行释放 */
-	pendingRelease: boolean;
-	/** 同一会话的动作串行执行 */
-	tail: Promise<void>;
-	phase: SessionPhase;
-	/** 建立中的单飞句柄,建立结束即清空 */
-	opening: Promise<void> | undefined;
-	/** 待关闭的倒计时 */
-	closeTimer: ReturnType<typeof setTimeout> | undefined;
-	/**
-	 * 取消水位。
-	 *
-	 * 排队中的回合在入队时记下它，出队时比对：期间来过 `chat/turnCancelled` 就不再启动运行。
-	 * 没有这一层，取消会先跑完，随后出队的 prompt 又拉起一个没人停的运行。
-	 */
-	cancelEpoch: number;
-	/** 上一次事件是不是压缩中，压缩结束的那一下要重算用量 */
-	wasCompacting: boolean;
-	/** 最近一轮的收尾，新一轮开始时清空 */
-	settle: SessionSettle | undefined;
-	/** 已读水位，Unix 毫秒；零表示从未标记 */
-	seenAt: number;
-	/** 上一次广播给清单的状态，比对它才知道要不要再推 */
-	lastStatus: SessionStatus;
-	/** 最近一次被用到的时间，按内存水位回收时从最旧的开始 */
-	lastUsedAt: number;
-	readonly channels: Map<Channel, ChannelState>;
-	readonly projector: ActionProjector;
-}
-
-/** 空闲状态。没装载的会话与释放后的行都用它，不另记一份。 */
-const IDLE_STATUS: SessionStatus = { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 };
-
-/**
- * 两份状态是否一模一样。
- *
- * settle 是对象，引用比不出版本差别，得逐字段比；不比就会每次都判不等，清单跟着每帧重推。
- */
-function sameStatus(left: SessionStatus, right: SessionStatus): boolean {
-	if (
-		left.activity !== right.activity ||
-		left.pendingInput !== right.pendingInput ||
-		left.seenAt !== right.seenAt
-	) {
-		return false;
-	}
-	if (left.settle === undefined || right.settle === undefined) {
-		return left.settle === right.settle;
-	}
-	return (
-		left.settle.at === right.settle.at &&
-		left.settle.outcome === right.settle.outcome &&
-		left.settle.message === right.settle.message
-	);
-}
-
-export interface SessionHubOptions<A extends HubAgent> {
-	/** 建会话用的工厂 */
-	readonly factory: AgentFactory<A>;
-	/** 外部 ACP 会话运行时，缺省时仅支持 Pi 会话 */
-	readonly acpRuntime?: AcpAgentRuntime;
-	/** 无项目会话的隔离临时工作区根目录 */
-	readonly scratchDir?: string;
-	/** 每个通道保留的动作条数 */
-	readonly replayLimit?: number;
-	/** entries 未指定条数时的默认页大小 */
-	readonly defaultPageSize?: number;
-	/** entries 允许的最大页大小 */
-	readonly maxPageSize?: number;
-	/** 没人订阅且不在运行后,等多久回收,毫秒 */
-	readonly idleCloseMs?: number;
-	/**
-	 * 会话清单有变化。
-	 *
-	 * 新建、打开、分叉、改名、删除与一轮结束都会通知，端点据此把新的摘要推给所有端；
-	 * 会话文件为空的内存会话不通知。
-	 */
-	readonly onSessionChanged?: (file: string, change: "changed" | "removed") => void;
-	/**
-	 * 会话的活动状态迁移了。
-	 *
-	 * 与 onSessionChanged 分开：状态一轮里要变好几次，每次都不该去读会话文件。
-	 */
-	readonly onStatusChanged?: (file: string, status: SessionStatus) => void;
-}
+import {
+	SessionBoundaryNotFoundError,
+	SessionBusyError,
+	SessionConflictError,
+	SessionEntryNotFoundError,
+	SessionFileMissingError,
+	SessionNotFoundError,
+} from "./session-hub/errors.ts";
 
 /** 文件是否存在。 */
 async function fileExists(file: string): Promise<boolean> {
@@ -289,11 +97,6 @@ async function fileExists(file: string): Promise<boolean> {
 	} catch {
 		return false;
 	}
-}
-
-/** 会话定位符归一化：ACP URI 原样保留，本地文件解析成绝对路径。 */
-function normalizeFile(file: string): string {
-	return isAcpLocator(file) ? file : resolve(file);
 }
 
 const DEFAULT_PAGE_SIZE = 50;
@@ -307,6 +110,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	private readonly replayLimit: number;
 	private readonly pageSize: { default: number; max: number };
 	private readonly idleCloseMs: number;
+	/** 记录与归档护栏的接缝：水位、事件事实与冻结判定都从这里进 */
+	private readonly recordBridge: SessionRecordBridge;
+	/** 活动状态推导与推送 */
+	private readonly status: SessionStatusReporter;
 	private readonly table = new Map<string, SessionState<A>>();
 
 	constructor(options: SessionHubOptions<A>) {
@@ -321,6 +128,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.idleCloseMs = options.idleCloseMs ?? DEFAULT_IDLE_CLOSE_MS;
 		this.onSessionChanged = options.onSessionChanged;
 		this.onStatusChanged = options.onStatusChanged;
+		this.recordBridge = new SessionRecordBridge({
+			...(options.seenWatermarks === undefined ? {} : { seenWatermarks: options.seenWatermarks }),
+			...(options.records === undefined ? {} : { records: options.records }),
+			...(options.archivedOf === undefined ? {} : { archivedOf: options.archivedOf }),
+		});
+		this.status = new SessionStatusReporter(options.onStatusChanged);
 	}
 
 	/** 通知清单变化的回调，没有接的时候什么都不做。 */
@@ -375,6 +188,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 * 支持本地 `.jsonl` 文件（Pi）与 `acp://<agentId>/<externalSessionId>`（ACP）。
 	 */
 	async openSession(file: string, cwd?: string): Promise<SessionSnapshot> {
+		// 归档的会话不给装载：装载之后唯一的去处就是往里写，而它只该被读
+		this.recordBridge.assertWritable(file);
 		if (isAcpLocator(file)) {
 			return await this.openAcpSession(file, cwd);
 		}
@@ -407,9 +222,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			closeTimer: undefined,
 			cancelEpoch: 0,
 			wasCompacting: false,
-			settle: undefined,
-			seenAt: 0,
-			lastStatus: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+			turnOutcome: undefined,
+			seenAt: this.recordBridge.seenAtOf(this.recordBridge.recordIdOf(key, sessionId)),
+			lastStatus: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
 			lastUsedAt: Date.now(),
 			channels: new Map(),
 			projector: new ActionProjector(sessionId),
@@ -460,9 +275,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			closeTimer: undefined,
 			cancelEpoch: 0,
 			wasCompacting: false,
-			settle: undefined,
-			seenAt: 0,
-			lastStatus: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+			turnOutcome: undefined,
+			seenAt: this.recordBridge.seenAtOf(this.recordBridge.recordIdOf(locator, existingId)),
+			lastStatus: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
 			lastUsedAt: Date.now(),
 			channels: new Map(),
 			projector: new ActionProjector(existingId),
@@ -473,8 +288,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			row.phase = "open";
 			row.unsubscribe = agent.subscribe((event) => this.onAgentEvent(row, event));
 			this.startInitialization(row);
-			this.noteStatus(row);
-			this.settle(row);
+			this.status.note(row);
+			this.syncIdlePhase(row);
 		})();
 		this.table.set(existingId, row);
 		try {
@@ -501,6 +316,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		beforeEntryId?: string;
 		cwd?: string;
 	}): Promise<SessionSnapshot> {
+		// 分叉要从源会话复制历史，等同一次写入准备：归档的先解档
+		this.recordBridge.assertWritable(options.sessionFile);
 		const opened = this.sessionIdByFile(options.sessionFile);
 		const source = opened === undefined ? undefined : this.table.get(opened);
 		if (source?.agent?.isBusy === true) {
@@ -570,19 +387,30 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			closeTimer: undefined,
 			cancelEpoch: 0,
 			wasCompacting: false,
-			settle: undefined,
-			seenAt: 0,
-			lastStatus: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+			turnOutcome: undefined,
+			seenAt: this.recordBridge.seenAtOf(
+				this.recordBridge.recordIdOf(
+					agent.file === undefined ? undefined : normalizeFile(agent.file),
+					sessionId,
+				),
+			),
+			lastStatus: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
 			lastUsedAt: Date.now(),
 			channels: new Map(),
 			projector: new ActionProjector(sessionId),
 		};
-		this.ensureChannel(row, makeChannel("session", sessionId));
-		this.ensureChannel(row, makeChannel("chat", sessionId));
+		ensureChannel(row, makeChannel("session", sessionId), this.replayLimit);
+		ensureChannel(row, makeChannel("chat", sessionId), this.replayLimit);
 		row.unsubscribe = agent.subscribe((event) => this.onAgentEvent(row, event));
 		this.table.set(sessionId, row);
+		// 登记时就记下身份事实：文件路径、目录与最后活动时刻。名字与首条消息等事件到了再补
+		this.recordBridge.noteIdentity(row, {
+			...(row.file === undefined ? {} : { path: row.file }),
+			cwd: agent.snapshot().cwd,
+			lastActivityAt: Date.now(),
+		});
 		this.startInitialization(row);
-		this.settle(row);
+		this.syncIdlePhase(row);
 	}
 
 	has(sessionId: string): boolean {
@@ -681,6 +509,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			return;
 		}
 		renamePersistedSession(key, trimmed);
+		// 没打开的会话没有事件可等，改名这一刻就直接记下，侧栏不必等 Watcher 校正
+		this.recordBridge.noteEventDirect({
+			id: sessionId,
+			path: key,
+			name: trimmed.length > 0 ? trimmed : undefined,
+		});
 		this.noteSessions(key, "changed");
 	}
 
@@ -705,6 +539,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (!removed && row === undefined) {
 				throw new SessionFileMissingError(file);
 			}
+			// 意图行按定位符存，删掉会话就得连它一起删：对账会跳过 ACP 行，留着就再也清不掉
+			this.recordBridge.forget(file);
 			this.noteSessions(file, "removed");
 			return;
 		}
@@ -719,6 +555,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			this.drop(row);
 		}
 		await rm(key, { force: true });
+		// 列表读记录表，不删这一行它会一直留在侧栏里
+		this.recordBridge.forget(sessionId);
 		this.noteSessions(key, "removed");
 	}
 
@@ -729,6 +567,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 * 运行中不允许回退：这一轮还没写盘，挪指针会把在途内容丢掉。
 	 */
 	async revertTo(sessionId: string, entryId: string): Promise<void> {
+		this.recordBridge.assertWritable(this.table.get(sessionId)?.file);
 		const row = this.requireRow(sessionId);
 		if (row.agent?.isBusy === true) {
 			throw new SessionBusyError(sessionId);
@@ -815,7 +654,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	activityOf(file: string): SessionActivity {
 		const sessionId = this.sessionIdByFile(file);
 		const row = sessionId === undefined ? undefined : this.table.get(sessionId);
-		return row === undefined ? "idle" : this.activityOfRow(row);
+		return row === undefined ? "idle" : this.status.activityOf(row);
 	}
 
 	/**
@@ -826,7 +665,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	statusOf(file: string): SessionStatus {
 		const sessionId = this.sessionIdByFile(file);
 		const row = sessionId === undefined ? undefined : this.table.get(sessionId);
-		return row === undefined ? IDLE_STATUS : this.statusOfRow(row);
+		return row === undefined ? IDLE_STATUS : this.status.statusOf(row);
 	}
 
 	/**
@@ -840,8 +679,28 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		if (row === undefined) {
 			return;
 		}
-		row.seenAt = Math.max(Date.now(), row.settle?.at ?? 0);
-		this.noteStatus(row);
+		row.seenAt = Math.max(Date.now(), row.turnOutcome?.at ?? 0);
+		// 写穿到会话记录：重启之后不该把已经看过的收尾重新算成未读
+		this.recordBridge.markSeen(row);
+		this.status.note(row);
+	}
+
+	/**
+	 * 这条会话此刻是不是还在跑。
+	 *
+	 * 只回答「能不能现在收起或归档」：运行中、有排队输入与等扩展交互都算。未读水位与端侧焦点
+	 * 不在这里——它们不阻止任何命令。
+	 */
+	holdsOf(file: string): boolean {
+		const sessionId = this.sessionIdByFile(file);
+		const row = sessionId === undefined ? undefined : this.table.get(sessionId);
+		if (row === undefined) {
+			return false;
+		}
+		if (this.status.activityOf(row) !== "idle") {
+			return true;
+		}
+		return (row.agent?.pendingPromptCount ?? 0) > 0;
 	}
 
 	/** 还在跑的会话文件。退出应用前用来判断会话会不会被连带终止。 */
@@ -861,7 +720,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		if (!parsed) {
 			return 0;
 		}
-		return this.table.get(parsed.id)?.channels.get(channel)?.log.lastSeq ?? 0;
+		const row = this.table.get(parsed.id);
+		return row === undefined ? 0 : lastSeqOf(row, channel);
 	}
 
 	/**
@@ -892,7 +752,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	/**
 	 * 取 afterEntryId 之后到叶子的条目，端点在本轮结束后用它把实时消息提升为历史消息。
 	 *
-	 * 与 entries 一样顺带续期：刚 settle 过的会话仍算在用。
+	 * 与 entries 一样顺带续期：刚收尾过的会话仍算在用。
 	 */
 	async entriesAfter(
 		sessionId: string,
@@ -932,19 +792,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 * 缓冲内的动作,缺口用 resync 标记。补发在返回前同步完成,不会与实时动作交错。
 	 */
 	async subscribe(channel: Channel, since: number | undefined, sink: ActionSink): Promise<Subscription> {
-		const parsed = this.requireChannel(channel);
+		const parsed = requireSessionChannel(channel);
 		const row = await this.requireReady(parsed.id);
-		const target = this.ensureChannel(row, channel);
-		const { seq, resync } = replayAndSubscribe(
-			target.log,
-			target.sinks,
-			sink,
-			(item) => this.toFrame(channel, item.action, item.seq),
-			since,
-		);
+		const { seq, resync } = subscribeChannel(row, channel, since, sink, this.replayLimit);
 		row.holders.add(sink.id);
 		row.lastUsedAt = Date.now();
-		this.settle(row);
+		this.syncIdlePhase(row);
 		return {
 			seq,
 			resync,
@@ -959,15 +812,14 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			return;
 		}
 		const row = this.table.get(parsed.id);
-		const target = row?.channels.get(channel);
-		if (!row || !target) {
+		if (row === undefined || row.channels.get(channel) === undefined) {
 			return;
 		}
-		target.sinks.delete(sink);
+		unsubscribeChannel(row, channel, sink);
 		if (!this.isWatching(row, sink.id)) {
 			row.holders.delete(sink.id);
 		}
-		this.settle(row);
+		this.syncIdlePhase(row);
 	}
 
 	/**
@@ -1036,7 +888,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 					this.release(row.sessionId);
 					return;
 				}
-				this.settle(row);
+				this.syncIdlePhase(row);
 			},
 		};
 	}
@@ -1051,6 +903,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 */
 	async withSession(sessionId: string, work: (agent: A) => Promise<void>): Promise<void> {
 		const row = this.requireRow(sessionId);
+		this.recordBridge.assertWritable(row.file);
 		const lease = this.holdRow(row);
 		const previous = row.tail;
 		let finish!: () => void;
@@ -1105,9 +958,15 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		row.agent = agent;
 		row.phase = "open";
 		row.unsubscribe = agent.subscribe((event) => this.onAgentEvent(row, event));
+		// 打开的会话在此刻才有目录，记一笔基础事实；名字与首条消息等事件
+		this.recordBridge.noteIdentity(row, {
+			...(row.file === undefined ? {} : { path: row.file }),
+			cwd: agent.snapshot().cwd,
+			lastActivityAt: Date.now(),
+		});
 		this.startInitialization(row);
-		this.noteStatus(row);
-		this.settle(row);
+		this.status.note(row);
+		this.syncIdlePhase(row);
 	}
 
 	/** 会话先登记再初始化，session_start 等待交互期间订阅与应答均可访问。 */
@@ -1119,7 +978,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				level: "error",
 				message: error instanceof Error ? error.message : String(error),
 			});
-			this.settle(row);
+			this.syncIdlePhase(row);
 		});
 	}
 
@@ -1130,19 +989,26 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (row.file !== normalized) {
 				row.file = normalized;
 				this.noteSessions(row.file, "changed");
+				// 新建的会话在 attach 时还没有文件路径，拿到真路径的那一刻才补进记录
+				this.recordBridge.noteIdentity(row, {
+					path: normalized,
+					cwd: row.agent.snapshot().cwd,
+					lastActivityAt: Date.now(),
+				});
 			}
 		}
 		for (const projected of row.projector.project(event)) {
 			this.publish(row, projected.channel, projected.action);
 			// 改名与一轮结束都会改会话摘要里的字段，推一份新的给所有端
-			if (projected.action.type === "session/titleChanged" || projected.action.type === "chat/settled") {
+			if (projected.action.type === "session/titleChanged" || projected.action.type === "chat/turnFinished") {
 				this.noteSessions(row.file, "changed");
 			}
 		}
+		this.recordBridge.noteEventOf(row, event);
 		// 一轮结束与压缩结束都会改动上下文占用，重新估算一次推给所有端
-		if (event.type === "settled") {
+		if (event.type === "turnFinished") {
 			// 中止的一轮不留收尾：用户自己按的停止不该变成一条未读提示
-			row.settle =
+			row.turnOutcome =
 				event.aborted === true
 					? undefined
 					: {
@@ -1159,59 +1025,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				this.publishUsage(row);
 			}
 		}
-		this.noteStatus(row);
-		this.settle(row);
+		this.status.note(row);
+		this.syncIdlePhase(row);
 	}
 
-	/**
-	 * 由运行态推活动状态。
-	 *
-	 * 压缩中优先于运行中；其余按 agent 是否在忙分两档，它与界面的活动状态同构：
-	 * 初始化中、等重试、等待扩展交互都算在忙。
-	 */
-	private activityOfRow(row: SessionState<A>): SessionActivity {
-		const agent = row.agent;
-		if (agent === undefined) {
-			return "idle";
-		}
-		if (agent.currentMaintenance?.kind === "compaction") {
-			return "compacting";
-		}
-		return agent.isBusy ? "running" : "idle";
-	}
-
-	/**
-	 * 状态真的变了才通知外面，摘要没变就不推。
-	 *
-	 * 会话重新跑起来时先把上一次的收尾清掉：那一轮已经过去了，还留着会让侧栏一直显示
-	 * 未读的完成或失败。
-	 */
-	private noteStatus(row: SessionState<A>): void {
-		if (row.file === undefined) {
-			return;
-		}
-		if (this.activityOfRow(row) !== "idle" && row.settle !== undefined) {
-			row.settle = undefined;
-		}
-		const status = this.statusOfRow(row);
-		if (sameStatus(status, row.lastStatus)) {
-			return;
-		}
-		row.lastStatus = status;
-		this.onStatusChanged?.(row.file, status);
-	}
-
-	/** 一行的完整状态，供推送与 statusOf 共用。 */
-	private statusOfRow(row: SessionState<A>): SessionStatus {
-		return {
-			activity: this.activityOfRow(row),
-			settle: row.settle,
-			pendingInput: row.agent?.pendingPromptCount ?? 0,
-			seenAt: row.seenAt,
-		};
-	}
-
-	/** 推一份当前的上下文用量与全会话统计。用量可能为空（刚压缩完要等下一次响应才有），空也照实推。 */
 	private publishUsage(row: SessionState<A>): void {
 		this.publish(row, row.projector.sessionChannelFor(), {
 			type: "session/usageChanged",
@@ -1220,12 +1037,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		});
 	}
 
-	/**
-	 * 按持有者与运行状态重判寿命。
-	 *
-	 * 运行状态读 agent,这里不保留副本。建立期间不做判断。
-	 */
-	private settle(row: SessionState<A>): void {
+	private syncIdlePhase(row: SessionState<A>): void {
 		if (row.phase === "opening") {
 			return;
 		}
@@ -1261,7 +1073,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				this.release(row.sessionId);
 				return;
 			}
-			this.settle(row);
+			this.syncIdlePhase(row);
 		}, this.idleCloseMs);
 		row.closeTimer.unref?.();
 	}
@@ -1286,31 +1098,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		return false;
 	}
 
+	/** 向通道推一条动作。通道层的事交给 `channels.ts`，这里只决定推到哪条通道。 */
 	private publish(row: SessionState<A>, channel: Channel, action: Action): void {
-		const target = this.ensureChannel(row, channel);
-		const sequenced = target.log.append(action);
-		const frame = this.toFrame(channel, sequenced.action, sequenced.seq);
-		for (const sink of [...target.sinks]) {
-			sink.send(frame);
-		}
-	}
-
-	private ensureChannel(row: SessionState<A>, channel: Channel): ChannelState {
-		const existing = row.channels.get(channel);
-		if (existing) {
-			return existing;
-		}
-		const created: ChannelState = { log: new EventLog<Action>(this.replayLimit), sinks: new Set() };
-		row.channels.set(channel, created);
-		return created;
-	}
-
-	private requireChannel(channel: Channel): { kind: string; id: string } {
-		const parsed = parseChannel(channel);
-		if (!parsed || (parsed.kind !== "session" && parsed.kind !== "chat")) {
-			throw new ChannelNotFoundError(channel);
-		}
-		return parsed;
+		publishAction(row, channel, action, this.replayLimit);
 	}
 
 	private requireRow(sessionId: string): SessionState<A> {
@@ -1338,9 +1128,5 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			throw new SessionNotFoundError(row.sessionId);
 		}
 		return row.agent.snapshot();
-	}
-
-	private toFrame(channel: Channel, action: Action, seq: number): ActionFrame {
-		return { type: "action", channel, action, serverSeq: seq, origin: undefined };
 	}
 }

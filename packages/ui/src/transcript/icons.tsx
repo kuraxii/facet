@@ -17,25 +17,6 @@ function Icon({ size = ICON_SIZE.md, children, ...rest }: IconProps) {
 	);
 }
 
-/** 项目信任。 */
-export function ShieldIcon({ size, ...rest }: IconProps) {
-	return (
-		<Icon size={size} {...rest}>
-			<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z" />
-		</Icon>
-	);
-}
-
-/** 项目目录。 */
-export function FolderIcon({ size, ...rest }: IconProps) {
-	return (
-		<Icon size={size} {...rest}>
-			<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-		</Icon>
-	);
-}
-
-/** 发送。 */
 /** 发送。 */
 export function SendIcon({ size, ...rest }: IconProps) {
 	return (

@@ -101,7 +101,7 @@ FACET_WEB_ROOT=apps/desktop/out/renderer \
 - **接入开关就是这个端口**：不给 `FACET_WEB_PORT` 就没有 Web 入口
 - **令牌**：地址栏给的会记进 localStorage，之后的连接直接用它
 - **权限档**：Web 是远程入口，缺省只读（认证帧可以申请操作档，主机按 `FACET_REMOTE_PERMISSION` 收窄）
-- **设置只读**：凭证、设置与项目清单只在桌面入口放行，Web 端打开设置能看到内容，控件禁用并有一句说明，也不会触发自动保存
+- **设置只读**：凭证与设置只在桌面入口放行，Web 端打开设置能看到内容，控件禁用并有一句说明，也不会触发自动保存
 - 桌面与 Web 共用 `apps/desktop/src/renderer` 这一份界面：桌面用 preload 注入的桥，浏览器用 `web-bridge.ts` 补一个同样的桥
 - 窄屏（880px 以下）侧栏收成抽屉，左上角按钮展开、点遮罩或选中会话收起，右侧栏改成覆盖式
 
@@ -230,11 +230,13 @@ scripts/build-fonts.sh <字体目录>
 
 | 路径 | 内容 | 覆盖方式 |
 |---|---|---|
-| `~/.pi/agent`（开发态 `~/.pi/agent-dev`） | 凭证 `auth.json`、模型 `models.json`、设置、会话目录 | `FACET_AGENT_DIR`（开发态 `FACET_DEV_AGENT_DIR`） |
-| `$XDG_DATA_HOME/facet`（缺省 `~/.local/share/facet`，Windows 上是 `%LOCALAPPDATA%\facet`） | 主机身份 `host.json`、项目清单 `projects.json`、界面设置 `settings.json`、终端登记 `terminals.json`、审计 `audit.log`；独立启动时还有发现文件 `endpoint.json` | `FACET_DATA_DIR` |
+| `~/.pi/agent`（开发态 `~/.pi/agent-dev`） | 凭证 `auth.json`、模型 `models.json`、设置、会话目录、会话记录 `session.db` | `FACET_AGENT_DIR`（开发态 `FACET_DEV_AGENT_DIR`） |
+| `$XDG_DATA_HOME/facet`（缺省 `~/.local/share/facet`，Windows 上是 `%LOCALAPPDATA%\facet`） | 主机身份 `host.json`、界面设置 `settings.json`、终端登记 `terminals.json`、审计 `audit.log`；独立启动时还有发现文件 `endpoint.json` | `FACET_DATA_DIR` |
 | `$XDG_CONFIG_HOME/facet`（缺省 `~/.config/facet`） | 桌面本地记录 `desktop.json`：窗口位置与尺寸 | — |
 
-开发实例的三处目录都带 `-dev` 后缀：数据目录是 `~/.local/share/facet-dev`（Windows 上是 `%LOCALAPPDATA%\facet-dev`），配置目录是 `~/.config/facet-dev`，pi 数据目录是 `~/.pi/agent-dev`。`npm run dev`（即 `dev:split`）与 `dev:host` 都用这一套，因此开发时跑的东西与装好的包互不影响，`projects.json`、主机身份与 pi 会话各有一份。
+`session.db` 是 SQLite 库，运行时还有一个 `session.db-wal` 与 `session.db-shm`；备份、迁移或换机器时要**成套复制**，只拷主文件会丢掉最近写入的行（用户意图：置顶、收起、归档、已读水位都在里面）。
+
+开发实例的三处目录都带 `-dev` 后缀：数据目录是 `~/.local/share/facet-dev`（Windows 上是 `%LOCALAPPDATA%\facet-dev`），配置目录是 `~/.config/facet-dev`，pi 数据目录是 `~/.pi/agent-dev`。`npm run dev`（即 `dev:split`）与 `dev:host` 都用这一套，因此开发时跑的东西与装好的包互不影响，主机身份、设置与 pi 会话各有一份。
 
 开发态取 pi 数据目录时只认 `FACET_DEV_AGENT_DIR`，不认 `FACET_AGENT_DIR` 与 `PI_CODING_AGENT_DIR`：主机在自己进程里把 pi 数据目录写回环境并传给子进程，从 facet 自带的终端、或从 pi 拉起的 shell 里启动开发时，这两个变量已经指向真实目录，跟着走就会把开发期的会话与凭证写进 `~/.pi/agent`。启动日志会打出实际生效的两个目录。
 

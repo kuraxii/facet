@@ -108,7 +108,7 @@ export function resolveDataDir(
 	return join(resolveFacetHome(env, options.isDev === true), "host");
 }
 
-/** 解析 Facet 配置目录（`<FACET_HOME>/config`），存放 `desktop.json`、`projects.json` 等。 */
+/** 解析 Facet 配置目录（`<FACET_HOME>/config`），存放 `desktop.json`、`acp-agents.json` 等。 */
 export function resolveConfigDir(
 	env: Record<string, string | undefined>,
 	options: { isDev?: boolean } = {},

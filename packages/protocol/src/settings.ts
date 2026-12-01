@@ -120,6 +120,20 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 	onNeedsInput: true,
 };
 
+/** 会话相关的偏好。 */
+export interface SessionSettings {
+	/**
+	 * 保留天数：已收起的会话放多少天后自动归档。
+	 *
+	 * 收起本身只由用户手动触发，这里不涉及活跃区；取值 1 至 90 天。超期归档与手动归档等价，
+	 * 归档后只能从设置的归档分区恢复，不删任何文件。
+	 */
+	retentionDays: number;
+}
+
+/** 保留天数的取值范围，主机与端读设置时都按它夹紧。 */
+export const SESSION_RETENTION_DAYS = { min: 1, max: 90 } as const;
+
 /** 一整份设置。 */
 export interface FacetSettings {
 	/** 文件格式版本 */
@@ -132,6 +146,8 @@ export interface FacetSettings {
 	layout: LayoutSettings;
 	/** 终端 */
 	terminal: TerminalSettings;
+	/** 会话 */
+	session: SessionSettings;
 }
 
 /** 缺省设置。 */
@@ -151,4 +167,5 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	input: { sendKey: "enter" },
 	layout: { sidebarWidth: 272 },
 	terminal: { profile: "" },
+	session: { retentionDays: 7 },
 };

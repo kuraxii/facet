@@ -8,7 +8,7 @@
  * 只在会话有变化时读盘，没有定时扫描：命令行工具在同一个会话目录里新建的会话，要等到
  * 下一次变化或端主动刷新才出现。
  */
-import type { Channel, SessionStatus, SessionSummary } from "@facet/protocol";
+import type { Channel, SessionStatus, SessionSummary, SessionTierInfo } from "@facet/protocol";
 import { debugLog } from "./log.ts";
 import type { SessionsChannel } from "./sessions-channel.ts";
 
@@ -30,8 +30,10 @@ export interface SessionIndexOptions {
 	readonly uri: Channel;
 	/** 合并的时间片，毫秒 */
 	readonly debounceMs?: number;
-	/** 读到会话目录时的通知，用于把新目录补进项目清单 */
-	readonly onCwd?: (cwd: string) => void;
+	/** 这条会话此刻落在哪一档，推送时一起带上 */
+	readonly tierOf: (file: string) => SessionTierInfo;
+	/** 这条会话是否置顶：置顶排在活跃区最前，且超期也不归档 */
+	readonly pinnedOf: (file: string) => boolean;
 }
 
 /** 缺省合并时间片：一轮里连续产生的事件合成一次读盘。 */
@@ -70,7 +72,18 @@ export class SessionIndex {
 	 * 清单里还没有这个文件时端会忽略，等摘要到了自然对齐。
 	 */
 	noteStatus(file: string, status: SessionStatus): void {
-		this.options.channel.publish(this.options.uri, { type: "sessions/status", path: file, status });
+		const tier = this.options.tierOf(file);
+		// 归档的会话不在端侧的清单里，推状态没有意义
+		if (tier.tier === "archived") {
+			return;
+		}
+		this.options.channel.publish(this.options.uri, {
+			type: "sessions/status",
+			path: file,
+			status,
+			tier,
+			pinned: this.options.pinnedOf(file),
+		});
 	}
 
 	/** 立即处理攒下的变化，测试与关闭前用。 */
@@ -92,8 +105,20 @@ export class SessionIndex {
 					this.options.channel.publish(this.options.uri, { type: "sessions/removed", path: file });
 					continue;
 				}
+				const tier = this.options.tierOf(file);
+				// 归档不进侧栏：从清单的视角它等于「不在了」。归档页自己按需拉，不靠推送
+				if (tier.tier === "archived") {
+					this.options.channel.publish(this.options.uri, { type: "sessions/removed", path: file });
+					continue;
+				}
 				const status = this.options.source.statusOf(file);
-				this.options.channel.publish(this.options.uri, { type: "sessions/changed", summary, status });
+				this.options.channel.publish(this.options.uri, {
+					type: "sessions/changed",
+					summary,
+					status,
+					tier,
+					pinned: this.options.pinnedOf(file),
+				});
 			}
 		} catch (error) {
 			// 推送失败不该影响会话本身，端还能手工刷新
@@ -121,9 +146,6 @@ export class SessionIndex {
 			// 读不了就当它不在了：端收到删除后会重新拉一份清单
 			debugLog("sessions", "Failed to read the session summary", { file, error: String(error) });
 			return undefined;
-		}
-		if (summary !== undefined) {
-			this.options.onCwd?.(summary.cwd);
 		}
 		return summary;
 	}

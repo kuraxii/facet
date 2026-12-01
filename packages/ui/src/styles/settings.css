@@ -1078,3 +1078,61 @@ dialog.dialog.is-provider[open] {
 .prov-tone-danger {
 	color: var(--status-err-fg);
 }
+
+/*
+ * 归档分区。
+ *
+ * 每行是一个静态列表行（`ListRow`），右侧挂恢复与删除两个原语按钮。这里只排布：图标槽固定
+ * 宽度让标题左缘对齐，文本列可省略，操作区贴右缘。
+ */
+.archived-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.archived-row {
+	height: auto;
+	padding-block: var(--space-3);
+}
+
+.archived-icon {
+	flex: none;
+	display: flex;
+	color: var(--fg-subtle);
+}
+
+.archived-text {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.archived-title {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+}
+
+.archived-meta {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
+.archived-actions {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.archived-empty {
+	margin: 0;
+	padding: var(--space-5);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}

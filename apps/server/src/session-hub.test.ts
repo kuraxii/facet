@@ -18,6 +18,7 @@ import {
 	type ActionSink,
 	type AgentFactory,
 	type HubAgent,
+	SessionArchivedError,
 	SessionBusyError,
 	SessionConflictError,
 	SessionHub,
@@ -329,7 +330,7 @@ describe("会话清单通知", () => {
 		const { hub: local, notes } = hubWithNotes();
 		const snapshot = await local.openSession(at("s1.jsonl"));
 		notes.length = 0;
-		local.agent(snapshot.id).emit({ type: "settled", aborted: false, failure: undefined } as never);
+		local.agent(snapshot.id).emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
 		expect(notes).toContainEqual([at("s1.jsonl"), "changed"]);
 		local.dispose();
 	});
@@ -348,16 +349,147 @@ describe("会话状态的推送", () => {
 		const agent = hub.agent(snapshot.id) as unknown as FakeAgent;
 		agent.busy = true;
 		agent.emit({ type: "phase", phase: "running", maintenance: undefined } as never);
-		// agent 侧的顺序：先把轮次收回 idle，再发 settled
+		// agent 侧的顺序：先把轮次收回 idle，再发 turnFinished
 		agent.busy = false;
 		agent.emit({ type: "phase", phase: "idle", maintenance: undefined } as never);
-		agent.emit({ type: "settled", aborted: false, failure: undefined } as never);
+		agent.emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
 
 		const last = pushes[pushes.length - 1]?.[1];
 		expect(last?.activity).toBe("idle");
-		expect(last?.settle?.outcome).toBe("completed");
-		expect(hub.statusOf(at("unread.jsonl")).settle).toBeDefined();
+		expect(last?.turnOutcome?.outcome).toBe("completed");
+		expect(hub.statusOf(at("unread.jsonl")).turnOutcome).toBeDefined();
 		hub.dispose();
+	});
+});
+
+describe("会话记录", () => {
+	/** 一个记下写入的会话记录桩，只保留最后一次合并后的字段。 */
+	function recordsWith() {
+		const patches: Record<string, Record<string, unknown>> = {};
+		const removed: string[] = [];
+		const revived: string[] = [];
+		const records = {
+			noteEvent: (patch: { id: string } & Record<string, unknown>) => {
+				patches[patch.id] = { ...(patches[patch.id] ?? {}), ...patch };
+			},
+			remove: (id: string) => void removed.push(id),
+			revive: (id: string) => void revived.push(id),
+		};
+		return { records, patches, removed, revived };
+	}
+
+	it("登记时记下路径、目录与最后活动时刻", async () => {
+		const { records, patches } = recordsWith();
+		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
+		const snapshot = await local.openSession(at("rec.jsonl"));
+		expect(patches[snapshot.id]?.path).toBe(at("rec.jsonl"));
+		expect(patches[snapshot.id]?.cwd).toBe("/tmp");
+		expect(typeof patches[snapshot.id]?.lastActivityAt).toBe("number");
+		local.dispose();
+	});
+
+	it("改名与一轮收尾都记进会话记录", async () => {
+		const { records, patches } = recordsWith();
+		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
+		const snapshot = await local.openSession(at("rec.jsonl"));
+		const agent = local.agent(snapshot.id) as unknown as FakeAgent;
+		agent.emit({ type: "name", name: "新名字" } as never);
+		expect(patches[snapshot.id]?.name).toBe("新名字");
+
+		agent.busy = false;
+		agent.emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
+		expect(typeof patches[snapshot.id]?.lastActivityAt).toBe("number");
+		local.dispose();
+	});
+
+	it("首条用户消息落进记录，图片不算内容", async () => {
+		const { records, patches } = recordsWith();
+		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
+		const snapshot = await local.openSession(at("rec.jsonl"));
+		const agent = local.agent(snapshot.id) as unknown as FakeAgent;
+		agent.emit({
+			type: "message_end",
+			message: {
+				role: "user",
+				content: [
+					{ type: "text", text: "  看下这个项目  " },
+					{ type: "image", data: "x", mimeType: "image/png" },
+				],
+				timestamp: 1,
+			},
+		} as never);
+		expect(patches[snapshot.id]?.firstMessage).toBe("看下这个项目");
+		local.dispose();
+	});
+
+	it("删除会话时把记录整行移除", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "facet-rec-"));
+		const file = join(dir, "s1.jsonl");
+		await writeFile(
+			file,
+			`${JSON.stringify({ type: "session", id: "s1", cwd: dir })}
+`,
+		);
+		const { records, removed } = recordsWith();
+		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
+		const snapshot = await local.openSession(file);
+		await local.deleteSession(file);
+		expect(removed).toContain(snapshot.id);
+		local.dispose();
+	});
+});
+
+describe("已读水位", () => {
+	// ACP 会话的意图行按定位符建，行主键不是外部会话标识；水位写错键就永远读不回来
+	it("ACP 会话的水位写到定位符上", async () => {
+		const locator = "acp://antigravity/ee9290f2";
+		const seen = new Map<string, number>();
+		const acp = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			seenWatermarks: { read: (id) => seen.get(id), write: (id, at) => void seen.set(id, at) },
+			acpRuntime: {
+				index: {
+					summaryOf: () => ({ path: locator, id: "ee9290f2", agentId: "antigravity" }),
+					get: () => ({ id: "ee9290f2" }),
+				},
+				open: () => new FakeAgent("ee9290f2"),
+			} as never,
+		});
+		await acp.openSession(locator);
+		acp.markSeen(locator);
+		expect([...seen.keys()]).toEqual([locator]);
+		acp.dispose();
+	});
+
+	it("标记已读写穿到记录，新建行按记录回填", async () => {
+		const seen = new Map<string, number>();
+		const watermarks = {
+			read: (id: string) => seen.get(id),
+			write: (id: string, at: number) => void seen.set(id, at),
+		};
+		const hub = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			seenWatermarks: watermarks,
+		});
+		const first = await hub.openSession(at("seen.jsonl"));
+		hub.markSeen(at("seen.jsonl"));
+		expect(seen.get(first.id)).toBeGreaterThan(0);
+
+		// 重启：新建行时按记录回填，未读提示不会重新冒出来
+		const reopened = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			seenWatermarks: watermarks,
+		});
+		const again = await reopened.openSession(at("seen.jsonl"));
+		expect(reopened.statusOf(at("seen.jsonl")).seenAt).toBe(seen.get(again.id));
+		hub.dispose();
+		reopened.dispose();
 	});
 });
 
@@ -532,7 +664,7 @@ describe("空闲回收", () => {
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
 		expect(hub.has(snapshot.id)).toBe(true);
 		agent.busy = false;
-		agent.emit({ type: "settled", aborted: false, failure: undefined });
+		agent.emit({ type: "turnFinished", aborted: false, failure: undefined });
 		await vi.advanceTimersByTimeAsync(IDLE_MS + 1);
 		expect(hub.has(snapshot.id)).toBe(false);
 	});
@@ -670,7 +802,7 @@ describe("多端", () => {
 		}
 		const agent = hub.agent(snapshot.id);
 		agent.emit({ type: "queue", steering: ["排队一句"], followUp: [] } as never);
-		agent.emit({ type: "settled", aborted: false, failure: undefined } as never);
+		agent.emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
 		expect(first.frames.length).toBeGreaterThan(0);
 		expect(first.frames).toEqual(second.frames);
 	});
@@ -983,5 +1115,50 @@ describe("会话回退", () => {
 			targetClientId: "client-1",
 			items: [{ text: "一" }, { text: "二" }],
 		});
+	});
+});
+
+describe("归档写入拦截", () => {
+	/** 把「哪些文件已归档」写死的 hub：只关心守卫是否生效。 */
+	function archivedHub(archived: readonly string[]): SessionHub<FakeAgent> {
+		const files = new Set(archived);
+		return new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			archivedOf: (file) => files.has(file),
+		});
+	}
+
+	it("归档的会话不给装载", async () => {
+		const guarded = archivedHub([at("a.jsonl")]);
+		await expect(guarded.openSession(at("a.jsonl"))).rejects.toBeInstanceOf(SessionArchivedError);
+		guarded.dispose();
+	});
+
+	it("归档的会话不给分叉", async () => {
+		const guarded = archivedHub([at("a.jsonl")]);
+		await expect(guarded.forkSession({ sessionFile: at("a.jsonl") })).rejects.toBeInstanceOf(
+			SessionArchivedError,
+		);
+		guarded.dispose();
+	});
+
+	it("归档发生在装载之后，写入口照样拦住", async () => {
+		// 归档时刻是动态的：先装载，再把它标成已归档，写入必须立刻被拒
+		const files = new Set<string>();
+		const guarded = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			archivedOf: (file) => files.has(file),
+		});
+		const snapshot = await guarded.openSession(at("a.jsonl"));
+		files.add(at("a.jsonl"));
+		await expect(guarded.withSession(snapshot.id, async () => {})).rejects.toBeInstanceOf(
+			SessionArchivedError,
+		);
+		await expect(guarded.revertTo(snapshot.id, "e1")).rejects.toBeInstanceOf(SessionArchivedError);
+		guarded.dispose();
 	});
 });

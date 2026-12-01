@@ -24,8 +24,6 @@ export type { ContextPopoverProps } from "./chat/ContextPopover.tsx";
 export { ContextPopover } from "./chat/ContextPopover.tsx";
 export type { ContextRingProps, UsageLevel } from "./chat/ContextRing.tsx";
 export { ContextRing, formatTokens, usageLabel, usageLevel } from "./chat/ContextRing.tsx";
-export type { CreateProjectDialogProps } from "./chat/CreateProjectDialog.tsx";
-export { CreateProjectDialog } from "./chat/CreateProjectDialog.tsx";
 export type { OutlinePrompt } from "./chat/chat-outline.ts";
 export { OUTLINE_MIN_ITEMS, outlineIsActive, outlinePrompts } from "./chat/chat-outline.ts";
 export {
@@ -64,26 +62,20 @@ export {
 } from "./chat/host-list.ts";
 export type { InboxCardProps } from "./chat/InboxCard.tsx";
 export { InboxCard } from "./chat/InboxCard.tsx";
+export { PROJECT_BADGE_TONE_COUNT, projectBadgeTone, projectMonogram } from "./chat/inbox-badges.ts";
 export type {
 	CachedOfflineTask,
 	HostSessionFeed,
 	InboxBuildInput,
 	InboxData,
-	InboxSearchEntry,
-	InboxSearchInput,
 	SessionKey,
 	SidebarSettledItem,
 	SidebarTaskCard,
 	TaskAttentionState,
 } from "./chat/inbox-model.ts";
-export {
-	buildInbox,
-	collectInboxProjects,
-	deriveAttention,
-	projectMonogram,
-	searchInboxEntries,
-	sessionKeyOf,
-} from "./chat/inbox-model.ts";
+export { buildInbox, deriveAttention, sessionKeyOf } from "./chat/inbox-model.ts";
+export type { InboxSearchEntry, InboxSearchInput } from "./chat/inbox-search.ts";
+export { collectInboxProjects, searchInboxEntries } from "./chat/inbox-search.ts";
 export type { ProviderDialogProps } from "./chat/ProviderDialog.tsx";
 export { ProviderDialog } from "./chat/ProviderDialog.tsx";
 export type { QueueStripProps } from "./chat/QueueStrip.tsx";
@@ -123,20 +115,15 @@ export {
 	formatTelemetryDuration,
 	messageTps,
 } from "./chat/session-telemetry.ts";
+export type { ArchivedSectionProps, ArchivedSessionRow } from "./chat/settings-archived-section.tsx";
+export { ArchivedSection } from "./chat/settings-archived-section.tsx";
 export type { SidebarHeaderProps } from "./chat/sidebar-header.tsx";
 export { SidebarHeader } from "./chat/sidebar-header.tsx";
-export type {
-	GroupKey,
-	SidebarData,
-	SidebarGroup,
-	SidebarProject,
-	SidebarSession,
-} from "./chat/sidebar-model.ts";
+export type { SidebarSession } from "./chat/sidebar-model.ts";
 export {
 	baseName,
-	buildSidebar,
-	groupSessions,
 	isScratchCwd,
+	recentSessionCwds,
 	samePath,
 	sessionTitle,
 	shortTime,
@@ -153,8 +140,6 @@ export {
 	writeSidebarCollapsed,
 	writeSidebarWidth,
 } from "./chat/sidebar-state.ts";
-export type { TrustDialogProps } from "./chat/TrustDialog.tsx";
-export { TrustDialog } from "./chat/TrustDialog.tsx";
 export {
 	DEFAULT_UI_SCALE,
 	normalizeUiScale,
@@ -206,6 +191,7 @@ export type { I18nProviderProps, I18nValue } from "./i18n/I18nProvider.tsx";
 export { I18nProvider, useI18n } from "./i18n/I18nProvider.tsx";
 export { ImagePreviewProvider, useImagePreview } from "./image/image-preview.tsx";
 export type { ImagePreviewItem, OpenImagePreview } from "./image/image-preview-types.ts";
+export { isComposingKey, isTypingTarget } from "./keys.ts";
 export { LAYOUT_PX, SHELL_DATA_ATTRS } from "./layout/layout-contract.ts";
 export { PANEL_WIDTH_VAR, writePanelWidth } from "./layout/panel-width.ts";
 export type { CodeBlockShape } from "./markdown/code-block-state.ts";

@@ -20,10 +20,6 @@ import { normalizeProjectPath } from "./projects.ts";
 /** 第一行的读取字节数，头部只有少量字段。 */
 const HEADER_BYTES = 4096;
 
-/** 找名字时头部与尾部各扫多大，两段加起来才是一个文件的上限。 */
-const NAME_HEAD_BYTES = 256 * 1024;
-const NAME_TAIL_BYTES = 64 * 1024;
-
 /** 找首条用户消息的读取上限，超过就当这条会话没有可展示的开头。 */
 const FIRST_MESSAGE_MAX_BYTES = 512 * 1024;
 
@@ -57,40 +53,6 @@ async function readRange(handle: FileHandle, start: number, length: number): Pro
 }
 
 /** 按行切开，跳过读到的半行（从文件中间开始时第一行是残缺的）。 */
-function lines(text: string): string[] {
-	return text.split("\n");
-}
-
-/**
- * 一段文本里位置最后的一条 `session_info`。
- *
- * 返回 found 用于区分「这段里没有改名记录」与「最后一条就是清空名字」，后者不该再往
- * 别处找旧名字：pi 的语义是最后一条生效。
- */
-function lastSessionInfo(text: string): { found: boolean; name: string | undefined } {
-	let found = false;
-	let name: string | undefined;
-	for (const line of lines(text)) {
-		// 会话条目写成单行 JSON，先按前缀筛掉绝大多数行再解析
-		if (!line.includes('"type":"session_info"')) {
-			continue;
-		}
-		let entry: { type?: unknown; name?: unknown };
-		try {
-			entry = JSON.parse(line) as { type?: unknown; name?: unknown };
-		} catch {
-			// 半行、坏行都不算改名记录
-			continue;
-		}
-		if (entry.type !== "session_info") {
-			continue;
-		}
-		found = true;
-		name = typeof entry.name === "string" ? entry.name.trim() || undefined : undefined;
-	}
-	return { found, name };
-}
-
 /** 读会话文件的第一行。文件不存在或不是会话文件时抛错，调用方据此判定坏文件。 */
 export async function readSessionHeader(file: string): Promise<SessionFileHeader> {
 	let handle: FileHandle;
@@ -128,44 +90,13 @@ export async function readSessionHeader(file: string): Promise<SessionFileHeader
 }
 
 /**
- * 会话名字，取最后一条 `session_info`。
+ * 会话名字，取位置最后的一条 `session_info`。
  *
- * 改名记录出现在文件哪个位置取决于改名时机：刚建会话就起名时在开头，改名发生在很久
- * 以后时靠近末尾。先扫尾部，命中就是确定的；尾部没有时只能退回头部那份，但它未必是最
- * 后一条，所以把 complete 置空，由后台再整份确认一次。
+ * 改名记录出现在文件哪个位置取决于改名时机：刚建会话就起名时在开头，改名发生在很久以后
+ * 时靠近末尾，中间还夹着消息、usage 与 compaction。名字因此只能整份扫——这是升级补行与
+ * 文件被外部写者改动时的校正读法，侧栏的标题来自会话记录。
  */
-export async function readSessionName(
-	file: string,
-	size: number,
-): Promise<{ name: string | undefined; complete: boolean }> {
-	let handle: FileHandle;
-	try {
-		handle = await open(file, "r");
-	} catch {
-		return { name: undefined, complete: false };
-	}
-	try {
-		// 短文件整份读一遍，一次就能定下来
-		if (size <= NAME_HEAD_BYTES + NAME_TAIL_BYTES) {
-			return { name: lastSessionInfo(await readRange(handle, 0, size)).name, complete: true };
-		}
-		const tailHit = lastSessionInfo(await readRange(handle, size - NAME_TAIL_BYTES, NAME_TAIL_BYTES));
-		if (tailHit.found) {
-			return { name: tailHit.name, complete: true };
-		}
-		// 尾部没有改名记录：头部的未必是最后一条，中段可能还有
-		return { name: lastSessionInfo(await readRange(handle, 0, NAME_HEAD_BYTES)).name, complete: false };
-	} finally {
-		await handle.close();
-	}
-}
-
-/**
- * 整份扫一遍找会话名字，给头尾两段都没命中的会话用。
- *
- * 只在空闲时跑（背景补齐），逐行过滤后只解析带 `session_info` 的行，不提取消息文本。
- */
-export async function readSessionNameFully(file: string): Promise<string | undefined> {
+export async function readSessionName(file: string): Promise<string | undefined> {
 	let handle: FileHandle | undefined;
 	let stream: Readable | undefined;
 	let reader: Interface | undefined;
@@ -254,44 +185,33 @@ export async function readFirstUserMessage(file: string): Promise<string> {
 	}
 }
 
-/** 摘要与名字扫描的完整程度。 */
-export interface SessionScanResult {
-	summary: SessionSummary;
-	/** 名字扫描是否覆盖了整份文件；false 表示名字可能落在没有扫到的中段 */
-	nameComplete: boolean;
-}
-
 /**
  * 一个会话文件的摘要。
  *
- * 文件不是会话文件时返回 undefined，调用方按已删除处理。名字存在时不再去找首条消息：
- * 标题优先用名字，逐条解析用户消息只在这个时候才有意义。
+ * 文件不是会话文件时返回 undefined，调用方按已删除处理。名字与首条用户消息两份都取：记录里
+ * 两列各自独立存，清空名字之后标题要能退回首条消息，所以不能因为拿到了名字就省下后者。
  */
 export async function readSessionSummary(
 	file: string,
 	stats: SessionFileStats,
-): Promise<SessionScanResult | undefined> {
+): Promise<SessionSummary | undefined> {
 	let header: SessionFileHeader;
 	try {
 		header = await readSessionHeader(file);
 	} catch {
 		return undefined;
 	}
-	const scan = await readSessionName(file, stats.size);
-	const firstMessage = scan.name === undefined ? await readFirstUserMessage(file) : "";
+	const name = await readSessionName(file);
 	return {
-		nameComplete: scan.complete,
-		summary: {
-			id: header.id,
-			path: file,
-			cwd: normalizeProjectPath(header.cwd),
-			name: scan.name,
-			parentSessionPath: header.parentSessionPath,
-			// 头部时间缺失时退回文件写入时间，保证排序能用
-			created: Number.isNaN(header.created) ? stats.mtimeMs : header.created,
-			modified: stats.mtimeMs,
-			firstMessage,
-		},
+		id: header.id,
+		path: file,
+		cwd: normalizeProjectPath(header.cwd),
+		name,
+		parentSessionPath: header.parentSessionPath,
+		// 头部时间缺失时退回文件写入时间，保证排序能用
+		created: Number.isNaN(header.created) ? stats.mtimeMs : header.created,
+		modified: stats.mtimeMs,
+		firstMessage: await readFirstUserMessage(file),
 	};
 }
 

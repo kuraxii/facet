@@ -16,16 +16,11 @@ import type { ServerConfig } from "../config.ts";
 import type { GitRefreshService } from "../git-refresh.ts";
 import type { HostSource } from "../host-identity.ts";
 import type { ModelsChannel } from "../models-channel.ts";
-import {
-	ProjectDirectoryError,
-	ProjectExistsError,
-	ProjectNotFoundError,
-	type ProjectStore,
-} from "../project-store.ts";
 import { RevealFailedError } from "../reveal.ts";
 import {
 	type ActionSink,
 	ChannelNotFoundError,
+	SessionArchivedError,
 	SessionBoundaryNotFoundError,
 	SessionBusyError,
 	SessionEntryNotFoundError,
@@ -33,6 +28,8 @@ import {
 	type SessionHub,
 	SessionNotFoundError,
 } from "../session-hub.ts";
+import type { SessionStore } from "../session-store.ts";
+import type { SessionTiers } from "../session-tier.ts";
 import type { SessionsChannel } from "../sessions-channel.ts";
 import type { SettingsStore } from "../settings-store.ts";
 import type { TerminalService } from "../terminals.ts";
@@ -75,8 +72,19 @@ export interface RpcContext {
 	readonly factory: PiAgentFactory;
 	readonly acpRuntime?: AcpAgentRuntime;
 	readonly hub: SessionHub;
-	readonly projectStore: ProjectStore;
+	/** 会话记录：清单与生命周期的事实与意图都从这里读 */
+	readonly sessionStore: SessionStore;
+	/** 层级判定：清单读取与每次推送都走它 */
+	readonly tiers: SessionTiers;
+	/** 这条会话的记录变了，重新推一份清单：归档、解档这类命令改的是记录，不是文件 */
+	readonly touchSession: (file: string) => void;
 	readonly settingsStore: SettingsStore;
+	/**
+	 * 立刻跑一次超期归档扫描。
+	 *
+	 * 改保留天数之后要马上重排一次，否则用户要等到下一次每日扫描才看到结果。
+	 */
+	readonly sweepSessions: () => number;
 	readonly hostId: string;
 	/** 主机标识的派生来源，诊断里说明这台机器有没有 machine-id */
 	readonly hostSource: HostSource;
@@ -93,8 +101,6 @@ export interface RpcContext {
 	readonly gitRefresh: GitRefreshService;
 	/** 远程操作审计 */
 	readonly audit: AuditLog;
-	/** 一次清单请求处理完之后的回调，用来在背景里补齐还没定下来的数据 */
-	readonly onSessionsListed?: () => void;
 }
 
 /** 请求被拒绝时带出的错误。未捕获的其他错误统一归类为内部错误。 */
@@ -115,18 +121,16 @@ export function toProtocolError(error: unknown): { code: ErrorCode; message: str
 	if (error instanceof SessionNotFoundError) {
 		return { code: "unknown_session", message: error.message };
 	}
+	if (error instanceof SessionArchivedError) {
+		return { code: "session_archived", message: error.message };
+	}
 	if (error instanceof ChannelNotFoundError) {
 		return { code: "unknown_channel", message: error.message };
 	}
 	if (error instanceof InvalidProviderError || error instanceof ProviderLoginBusyError) {
 		return { code: "rejected", message: error.message };
 	}
-	if (
-		error instanceof ProjectExistsError ||
-		error instanceof ProjectDirectoryError ||
-		error instanceof ProjectNotFoundError ||
-		error instanceof RevealFailedError
-	) {
+	if (error instanceof RevealFailedError) {
 		return { code: "rejected", message: error.message };
 	}
 	if (
@@ -141,7 +145,7 @@ export function toProtocolError(error: unknown): { code: ErrorCode; message: str
 }
 
 /**
- * 这条连接能不能改主机配置：设置、凭证、项目清单与诊断导出。
+ * 这条连接能不能改主机配置：设置、凭证与诊断导出。
  *
  * 桌面入口放行：本机 socket 与 SSH 隧道都算，SSH 本身已经是一道认证。浏览器入口只有一个
  * 令牌，不放行。只读档什么时候都不放行。

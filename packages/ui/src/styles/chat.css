@@ -1181,47 +1181,6 @@
 	gap: var(--space-2);
 }
 
-/* 引导页 Project 下拉内的项目管理行与快捷动作 */
-.draft-proj-row {
-	display: flex;
-	align-items: center;
-	gap: var(--space-1);
-}
-
-.draft-proj-pick {
-	flex: 1;
-	min-width: 0;
-}
-
-.draft-proj-act {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: var(--control-xs);
-	height: var(--control-xs);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--fg-subtle);
-}
-
-.draft-proj-act:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.draft-proj-act.is-danger:hover {
-	color: var(--status-err-fg);
-}
-
-.draft-proj-edit {
-	display: flex;
-	align-items: center;
-	gap: var(--space-1);
-	padding: var(--space-1) var(--space-2);
-}
-
 /* 已归档会话底部恢复条：不写状态词，只放 Reopen 操作按钮 */
 .settled-banner {
 	display: flex;

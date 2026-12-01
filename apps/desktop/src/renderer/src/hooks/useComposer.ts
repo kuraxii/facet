@@ -101,8 +101,6 @@ export interface ComposerOptions {
 	storage?: ScopedStorage;
 	/** 会话操作的结果摆在这里 */
 	setSessionError: (notice: SessionErrorNotice | undefined) => void;
-	/** 先确认目录信任再执行，来自会话域 */
-	withTrust: (cwd: string | undefined, run: () => void) => void;
 	/** 跑一次会话切换类操作，来自会话域 */
 	runSessionAction: (
 		action: () => Promise<string | undefined>,
@@ -173,7 +171,6 @@ export function useComposer(options: ComposerOptions): Composer {
 		host,
 		storage,
 		setSessionError,
-		withTrust,
 		runSessionAction,
 		refreshSessions,
 	} = options;
@@ -632,24 +629,22 @@ export function useComposer(options: ComposerOptions): Composer {
 	 */
 	const retryTurn = useCallback(
 		(entryId: string, text: string, images: readonly MessageImage[]) => {
-			withTrust(session?.state.cwd, () => {
-				runSessionAction(
-					async () => (await client.fork(entryId)).file,
-					() => {
-						updateDraft(() => text);
-						// 图片按消息里的原样重发：只发文字等于把用户当初的截图丢了
-						client.send(text, {
-							images: images.map((image) => ({
-								type: "image" as const,
-								data: image.data,
-								mimeType: image.mimeType,
-							})),
-						});
-					},
-				);
-			});
+			runSessionAction(
+				async () => (await client.fork(entryId)).file,
+				() => {
+					updateDraft(() => text);
+					// 图片按消息里的原样重发：只发文字等于把用户当初的截图丢了
+					client.send(text, {
+						images: images.map((image) => ({
+							type: "image" as const,
+							data: image.data,
+							mimeType: image.mimeType,
+						})),
+					});
+				},
+			);
 		},
-		[client, runSessionAction, session?.state.cwd, updateDraft, withTrust],
+		[client, runSessionAction, updateDraft],
 	);
 
 	const takePendingImages = useCallback(async (): Promise<ImageBlock[]> => {

@@ -125,7 +125,7 @@ export class PiAgent {
 	private turnState: TurnState = { phase: "idle", maintenance: undefined };
 	private disposed = false;
 	private readonly ui: ExtensionUi | undefined;
-	/** 最后一个 turn 的失败原因，settled 到达时取走 */
+	/** 最后一个 turn 的失败原因，turnFinished 到达时取走 */
 	private lastTurnFailure: string | undefined;
 	private readonly initializeExtensions: (() => Promise<void>) | undefined;
 	private initialization: SessionInitialization;
@@ -397,7 +397,7 @@ export class PiAgent {
 		try {
 			await this.session.abort();
 		} finally {
-			// settled 先到的话这里已经是 idle，转移函数原样返回，不会把阶段推回去
+			// turnFinished 先到的话这里已经是 idle，转移函数原样返回，不会把阶段推回去
 			this.dispatchTurn({ kind: "command_finally", streaming: this.session.isStreaming });
 		}
 		return reclaimed;
@@ -794,7 +794,7 @@ export class PiAgent {
 	/**
 	 * 一个 pi 事件可能转成多条对外事件，也可能只用于触发状态刷新。
 	 *
-	 * 先把轮次状态推进到位，再对外发事件：`settled` 到达时 `isBusy` 已经是 false，主机据此
+	 * 先把轮次状态推进到位，再对外发事件：`turnFinished` 到达时 `isBusy` 已经是 false，主机据此
 	 * 认出「这一轮跑完了」；反过来先发事件的话，主机读到的仍是 running，会把它刚记下的收尾
 	 * 当成上一轮的残留清掉，侧栏就再也不显示未读的完成与失败。
 	 */
@@ -838,7 +838,7 @@ export class PiAgent {
 				});
 				continue;
 			}
-			this.emit(mapped.type === "settled" ? { ...mapped, failure } : mapped);
+			this.emit(mapped.type === "turnFinished" ? { ...mapped, failure } : mapped);
 		}
 		if (event.type === "message_end") {
 			this.scheduleCommitFlush();
@@ -871,9 +871,9 @@ export class PiAgent {
 	}
 
 	/**
-	 * 记下最后一轮的结果，供 settled 事件使用。
+	 * 记下最后一轮的结果，供 turnFinished 事件使用。
 	 *
-	 * 失败信号只在 turn_end 的助手消息上，settled 本身不带，所以先攒着等终局一起给出。
+	 * 失败信号只在 turn_end 的助手消息上，turnFinished 本身不带，所以先攒着等终局一起给出。
 	 * 新一轮开始时清空，免得这一轮没产生 turn_end 却继承了上一轮的失败。
 	 */
 	private trackFailure(event: AgentSessionEvent): string | undefined {

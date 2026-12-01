@@ -57,6 +57,11 @@ export interface SessionSidebarProps {
 	onRenameSession?: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
 	onDeleteSession?: (endpoint: string, path: string) => Promise<void>;
 	onRevealSessionFolder?: (endpoint: string, cwd: string) => Promise<void>;
+	onArchiveSession?: (endpoint: string, path: string) => Promise<void>;
+	/** 从收起区归档（无菜单容器承接错误，由调用方负责弹窗提示） */
+	onArchiveSettled?: (item: SidebarSettledItem) => void;
+	/** 置顶或取消置顶某条会话 */
+	onPinSession?: (endpoint: string, path: string, pinned: boolean) => Promise<void>;
 	/** 打开设置页面 */
 	onOpenSettings?: () => void;
 	isSettingsOpen?: boolean;
@@ -88,6 +93,9 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onRenameSession,
 	onDeleteSession,
 	onRevealSessionFolder,
+	onArchiveSession,
+	onArchiveSettled,
+	onPinSession,
 	onOpenSettings,
 	isSettingsOpen = false,
 	hostSwitcher,
@@ -157,6 +165,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 					project: sessionMenu.card.projectName,
 					cwd: sessionMenu.card.cwd,
 					host: sessionMenu.card.hostLabel,
+					isPinned: sessionMenu.card.isPinned,
 				};
 
 	return (
@@ -185,7 +194,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 						onOpenSearch();
 						onNavigate?.();
 					}}
-					onAddProject={() => {
+					onNewSession={() => {
 						onStartNew();
 						onNavigate?.();
 					}}
@@ -242,7 +251,20 @@ export const SessionSidebar = memo(function SessionSidebar({
 				</div>
 			</ScrollArea>
 
-			<SettledDrawer items={settledItems} activeKey={activeKey} onSelect={openSettled} onReopen={onReopen} />
+			<SettledDrawer
+				items={settledItems}
+				activeKey={activeKey}
+				onSelect={openSettled}
+				onReopen={onReopen}
+				onArchive={
+					onArchiveSettled ??
+					(onArchiveSession === undefined
+						? undefined
+						: (item) => {
+								void onArchiveSession(item.endpoint, item.file).catch(() => undefined);
+							})
+				}
+			/>
 
 			{menuSession === undefined || sessionMenu === undefined ? null : (
 				<SessionMenu
@@ -260,6 +282,12 @@ export const SessionSidebar = memo(function SessionSidebar({
 							await onRevealSessionFolder?.(sessionMenu.card.endpoint, sessionMenu.card.cwd);
 						}
 					}}
+					onArchive={async (path) =>
+						await (onArchiveSession?.(sessionMenu.card.endpoint, path) ?? Promise.resolve())
+					}
+					onPin={async (path, pinned) =>
+						await (onPinSession?.(sessionMenu.card.endpoint, path, pinned) ?? Promise.resolve())
+					}
 				/>
 			)}
 

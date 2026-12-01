@@ -151,7 +151,7 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "chat/toolCallStarted":
 		case "chat/toolCallUpdated":
 		case "chat/toolCallEnded":
-		case "chat/settled":
+		case "chat/turnFinished":
 		case "chat/notice":
 		case "chat/turnStarted":
 		case "chat/turnCancelled":
@@ -325,7 +325,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 				...view,
 				notices: appendNotice(view.notices, { level: action.level, message: action.message }),
 			};
-		case "chat/settled":
+		case "chat/turnFinished":
 			if (!view.items.some((item) => item.isStreaming)) {
 				return view;
 			}

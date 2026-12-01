@@ -6,12 +6,13 @@
  * 第 2 行：任务标题（最多两行）。
  * 第 3 行：左侧 Host 图标与名称；右侧 Agent 图标与名称。
  */
-import { Check, MessageCircle, Monitor, Server } from "lucide-react";
+import { Check, MessageCircle, Monitor, Pin, Server } from "lucide-react";
 import { type MouseEvent, memo, type ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { BackendIcon } from "./AgentsIcon.tsx";
-import { projectBadgeTone, type SidebarTaskCard } from "./inbox-model.ts";
+import { projectBadgeTone } from "./inbox-badges.ts";
+import type { SidebarTaskCard } from "./inbox-model.ts";
 import { SessionStatusMark } from "./session-status-mark.tsx";
 
 export interface InboxCardProps {
@@ -82,6 +83,11 @@ export const InboxCard = memo(function InboxCard({
 					</span>
 				</span>
 				<span className="inbox-card-right">
+					{card.isPinned ? (
+						<span className="inbox-card-pin" title={t("sidebar.pinned")}>
+							<Pin size={ICON_SIZE.sm} />
+						</span>
+					) : null}
 					{showStatusMark ? (
 						<SessionStatusMark bucket={card.bucket} />
 					) : (

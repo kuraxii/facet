@@ -1,10 +1,11 @@
 /**
- * 跨主机 Task Inbox 聚合与手动 Settle 控制器。
+ * 跨主机 Task Inbox 聚合。
  *
- * 监听 `HostRuntimeRegistry` 中所有主机的会话流与项目表（不限于当前活跃目标主机），
- * 合并 `SettleStore` 与远端离线快照，产出左侧栏所需的 `activeCards` 与 `settledItems`。
+ * 监听 `HostRuntimeRegistry` 中所有主机的会话流（不限于当前活跃目标主机），把每台的摘要、
+ * 状态与层级合上远端离线快照，产出侧栏的活跃卡片与收起区单行。收起与归档都在主机侧，
+ * 这里只转发命令。
  */
-import type { ProjectInfo, SessionStatus, SessionSummary } from "@facet/protocol";
+import type { SessionStatus, SessionTierInfo } from "@facet/protocol";
 import {
 	buildInbox,
 	type CachedOfflineTask,
@@ -17,13 +18,12 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOCAL_TARGET } from "../host-connection.ts";
 import type { HostRuntime } from "../host-runtime.ts";
+import { activeSummariesOf, feedSignatureOf } from "../inbox-feed.ts";
 import {
 	purgeOfflineEndpoint,
 	readOfflineCache,
-	readSettledMap,
 	syncOfflineEndpoint,
 	writeOfflineCache,
-	writeSettledMap,
 } from "../inbox-store.ts";
 import { appStorage } from "../local-storage.ts";
 import type { SessionKey } from "../session-target.ts";
@@ -32,18 +32,18 @@ import type { Hosts } from "./useHosts.ts";
 export interface MultiHostInbox {
 	/** 活跃任务卡片（跨主机平铺） */
 	activeCards: readonly SidebarTaskCard[];
-	/** 已手动归档条目 */
+	/** 收起区的单行会话 */
 	settledItems: readonly SidebarSettledItem[];
 	/** 全部已连主机的实时 feed（供搜索跨主机检索） */
 	feeds: readonly HostSessionFeed[];
 	/** 缓存的离线任务快照 */
 	offlineTasks: readonly CachedOfflineTask[];
-	/** 手动归档指定任务 */
-	settle: (key: SessionKey) => void;
-	/** 从归档中恢复 */
-	reopen: (key: SessionKey) => void;
-	/** 指定任务是否已归档 */
-	isSettled: (key: SessionKey) => boolean;
+	/** 收起指定任务：写主机的会话记录，失败时把原话抛给调用方 */
+	settle: (key: SessionKey) => Promise<void>;
+	/** 从收起区恢复 */
+	reopen: (key: SessionKey) => Promise<void>;
+	/** 置顶或取消置顶：钉在活跃区最前，超期也不归档 */
+	pin: (key: SessionKey, pinned: boolean) => Promise<void>;
 	/** 显式断开或移除远程主机时清除其离线缓存 */
 	clearEndpointOffline: (endpoint: string) => void;
 }
@@ -52,26 +52,19 @@ function statusesOf(runtime: HostRuntime): ReadonlyMap<string, SessionStatus> {
 	return new Map(runtime.client.store.sessionList().map((entry) => [entry.summary.path, entry.status]));
 }
 
-/** 仅提取侧栏关心的字段摘要，过滤流式文本增量导致的无效重绘。 */
-function feedSignatureOf(runtime: HostRuntime): string {
-	return runtime.client.store
-		.sessionList()
-		.map(({ summary, status }) =>
-			[
-				summary.path,
-				summary.modified,
-				summary.name ?? "",
-				summary.firstMessage,
-				summary.cwd,
-				summary.agentId ?? "",
-				status.activity,
-				status.pendingInput,
-				status.seenAt,
-				status.settle?.at ?? 0,
-				status.settle?.outcome ?? "",
-			].join("\0"),
-		)
-		.join("\n");
+/** 各会话的层级与到期时刻，键是会话文件路径。 */
+function tiersOf(runtime: HostRuntime): ReadonlyMap<string, SessionTierInfo> {
+	return new Map(runtime.client.store.sessionList().map((entry) => [entry.summary.path, entry.tier]));
+}
+
+/** 这台主机上置顶的会话文件：活跃区按它排序，卡片上显示钉图标。 */
+function pinnedOf(runtime: HostRuntime): ReadonlySet<string> {
+	return new Set(
+		runtime.client.store
+			.sessionList()
+			.filter((entry) => entry.pinned)
+			.map((entry) => entry.summary.path),
+	);
 }
 
 function sameOfflineCache(
@@ -101,14 +94,18 @@ function sameOfflineCache(
 	return true;
 }
 
+/**
+ * 聚合多主机的侧栏数据。
+ *
+ * 档位一律读主机给的结论：收起只能由用户手动触发，归档由用户或主机扫描写入，端侧没有任何
+ * 按时间或按焦点推导的空间。
+ */
 export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 	const { t, i18n } = useI18n();
-	const [settled, setSettled] = useState<Record<string, number>>(() => readSettledMap(appStorage));
 	const [offlineCache, setOfflineCache] = useState<Record<string, CachedOfflineTask>>(() =>
 		readOfflineCache(appStorage),
 	);
 	const [tick, setTick] = useState(0);
-	const projectsRef = useRef(new Map<string, readonly ProjectInfo[]>());
 	const fetchedEpochRef = useRef(new Map<string, number>());
 	const signatureRef = useRef(new Map<string, string>());
 
@@ -117,26 +114,21 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 		void hosts.registryVersion;
 		const unsubs: Array<() => void> = [];
 		for (const runtime of hosts.registry.all()) {
-			signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime));
+			signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime.client.store.sessionList()));
 			const snap = runtime.getSnapshot();
 			if (snap.phase === "ready" && fetchedEpochRef.current.get(runtime.endpoint) !== snap.connectEpoch) {
 				fetchedEpochRef.current.set(runtime.endpoint, snap.connectEpoch);
-				void Promise.all([
-					runtime.client.refreshSessionList().catch(() => undefined),
-					runtime.client
-						.listProjects()
-						.then((list) => {
-							projectsRef.current.set(runtime.endpoint, list);
-						})
-						.catch(() => undefined),
-				]).finally(() => {
-					signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime));
-					setTick((c) => c + 1);
-				});
+				void runtime.client
+					.refreshSessionList()
+					.catch(() => undefined)
+					.finally(() => {
+						signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime.client.store.sessionList()));
+						setTick((c) => c + 1);
+					});
 			}
 			unsubs.push(
 				runtime.client.store.subscribe(() => {
-					const nextSig = feedSignatureOf(runtime);
+					const nextSig = feedSignatureOf(runtime.client.store.sessionList());
 					if (signatureRef.current.get(runtime.endpoint) === nextSig) {
 						return;
 					}
@@ -175,15 +167,12 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 			if (snap.phase !== "ready" || snap.link.status !== "ready") {
 				continue;
 			}
-			const sessions: readonly SessionSummary[] = runtime.client.store
-				.sessionList()
-				.map((entry) => entry.summary);
+			const sessions = activeSummariesOf(runtime.client.store.sessionList());
 			const hostLabel = hostNameMap.get(runtime.endpoint) ?? runtime.endpoint;
 			const updated = syncOfflineEndpoint(nextCache, {
 				endpoint: runtime.endpoint,
 				hostLabel,
 				sessions,
-				settled,
 				untitled: t("sidebar.untitled"),
 				isScratchCwd,
 			});
@@ -196,7 +185,7 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 			setOfflineCache(nextCache);
 			writeOfflineCache(appStorage, nextCache);
 		}
-	}, [hostNameMap, hosts.registry, hosts.registryVersion, offlineCache, settled, t, tick]);
+	}, [hostNameMap, hosts.registry, hosts.registryVersion, offlineCache, t, tick]);
 
 	const feeds = useMemo<readonly HostSessionFeed[]>(() => {
 		void tick;
@@ -209,8 +198,9 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 				isLocal: runtime.isLocal,
 				isOnline: snap.phase === "ready" && snap.link.status === "ready",
 				sessions: runtime.client.store.sessionList().map((entry) => entry.summary),
-				projects: projectsRef.current.get(runtime.endpoint) ?? [],
 				statuses: statusesOf(runtime),
+				tiers: tiersOf(runtime),
+				pinned: pinnedOf(runtime),
 			};
 		});
 	}, [hostNameMap, hosts.registry, hosts.registryVersion, tick]);
@@ -221,36 +211,50 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 		() =>
 			buildInbox({
 				feeds,
-				settled,
 				offlineCache: offlineTasks,
 				untitled: t("sidebar.untitled"),
 				locale: i18n.language as "en" | "zh-CN",
 				isScratchCwd,
 			}),
-		[feeds, i18n.language, offlineTasks, settled, t],
+		[feeds, i18n.language, offlineTasks, t],
 	);
 
-	const settle = useCallback((key: SessionKey) => {
-		setSettled((current) => {
-			const next = { ...current, [key]: Date.now() };
-			writeSettledMap(appStorage, next);
-			return next;
-		});
-	}, []);
-
-	const reopen = useCallback((key: SessionKey) => {
-		setSettled((current) => {
-			if (current[key] === undefined) {
-				return current;
+	/** 把联合键拆回端点与文件：命令按主机发。 */
+	const send = useCallback(
+		async (
+			key: SessionKey,
+			work: (client: HostRuntime["client"], file: string) => Promise<void>,
+		): Promise<void> => {
+			const separator = key.indexOf("::");
+			if (separator < 0) {
+				return;
 			}
-			const next = { ...current };
-			delete next[key];
-			writeSettledMap(appStorage, next);
-			return next;
-		});
-	}, []);
+			const runtime = hosts.registry.get(key.slice(0, separator));
+			if (runtime === undefined) {
+				return;
+			}
+			await work(runtime.client, key.slice(separator + 2));
+			await runtime.client.refreshSessionList().catch(() => undefined);
+		},
+		[hosts.registry],
+	);
 
-	const isSettled = useCallback((key: SessionKey) => settled[key] !== undefined, [settled]);
+	/** 置顶或取消置顶：命令发给主机，列表随推送重排。 */
+	const pin = useCallback(
+		async (key: SessionKey, pinned: boolean) =>
+			await send(key, async (client, file) => await client.pinSession(file, pinned)),
+		[send],
+	);
+
+	const settle = useCallback(
+		async (key: SessionKey) => await send(key, async (client, file) => await client.settleSession(file)),
+		[send],
+	);
+
+	const reopen = useCallback(
+		async (key: SessionKey) => await send(key, async (client, file) => await client.unsettleSession(file)),
+		[send],
+	);
 
 	const clearEndpointOffline = useCallback((endpoint: string) => {
 		setOfflineCache((current) => {
@@ -268,9 +272,9 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 			offlineTasks,
 			settle,
 			reopen,
-			isSettled,
+			pin,
 			clearEndpointOffline,
 		}),
-		[clearEndpointOffline, feeds, inbox.active, inbox.settled, isSettled, offlineTasks, reopen, settle],
+		[clearEndpointOffline, feeds, inbox.active, inbox.settled, offlineTasks, pin, reopen, settle],
 	);
 }

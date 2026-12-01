@@ -69,12 +69,13 @@ flowchart BT
 
 - **AOT 运行时守卫**：RPC 请求与客户端动作的类型约定写在 `packages/protocol/src/schema/contracts.ts`，由 `packages/protocol/scripts/gen-checks.mjs` 生成零依赖守卫到 `packages/protocol/src/generated/checks.ts`（提交入库）。
 - **入站不信任**：传输层与网关入口收到的原始 JSON 必须先过 `SERVER_FRAME_CONTRACTS`、`REQUEST_CONTRACTS` 或 `DISPATCH_CONTRACTS`，才允许进入业务处理器。处理器里不写零散的字段断言，不出现未经校验的 `as Action`。
-- **落盘路径只认本机的**：`createSession` 的 `cwd`、项目清单的 `add` 都先按主机自己的磁盘核对（`resolveProjectDirectory` / `isProjectDirectory`），不存在或不是目录的一律拒绝；扫描历史会话遇到脏 `cwd` 静默跳过。端可能还握着另一台机器的路径（Windows 的 `C:\Program Files\facet` 在 Linux 上就是一条相对路径），在这里挡住之后它既进不了 `projects.json`，也不会在数据目录下凭空建出同名目录。
+- **落盘路径只认本机的**：`createSession` 的 `cwd` 与终端启动目录都先按主机自己的磁盘核对（`resolveProjectDirectory`），不存在或不是目录的一律拒绝；扫描历史会话遇到脏 `cwd` 静默跳过。端可能还握着另一台机器的路径（Windows 的 `C:\Program Files\facet` 在 Linux 上就是一条相对路径），在这里挡住之后它不会在数据目录下凭空建出同名目录。
 - **幂等去重**：`apps/server/src/rpc/gateway.ts` 维护有界的 `(clientId, clientSeq)` 去重窗口。重复投递的已成功 `dispatch` 绝不二次执行副作用；重复投递的已拒绝 `dispatch` 原样返回同一条 `rejectionReason`。
 
 ### 4.2 Agent 防腐层与状态机（`packages/agent`）
 
 - **单一状态转移函数**：`TurnPhase` 只由 `packages/agent/src/events.ts` 的纯函数 `reduceTurnState(current, input)` 驱动。命令侧意图（请求启动、preflight 失败、请求中止、finally 收尾）与底层 SDK 事件都作为标准 `TurnInput` 喂入，`pi-agent.ts` 的异步方法里不直接给状态字段赋值。
+- **项目级资源按目录直接加载**：facet 把「用户在引导页选了这个目录、并在里面开了会话」当成同意，`DefaultResourceLoader` 的 `resolveProjectTrust` 恒为真，不再另存一份信任决定也不弹询问。代价是 clone 下来的 `.pi/extensions`、`.pi/mcp.json` 与祖先目录的 `.agents/skills` 在被打开时就会生效，这是有意取舍，不当成遗漏补回。
 - **出队取消令牌**：`session-hub` 的会话串行队列（`withSession`）在任务出队、准备执行 `agent.prompt()` 之前，必须校验轮次取消令牌，避免「取消已经完成，排队任务随后拉起一次没人停的运行」。
 
 ### 4.3 通道定序与增量订阅（`apps/server`）
@@ -119,6 +120,19 @@ flowchart BT
   收尾时刻变了或从没人等变成有人等才弹。
 - **前端 Hooks 单向**：`App.tsx` 只挑当前主机的运行时并把工作区摆出来，其余状态逻辑在工作区内部按 `useHostConnection`（底层）→ `useSessionLifecycle` / `useTerminalPanel` / `useComposer` / `useWorkspaceShell`（中上层）单向依赖，禁止跨 Hook 双向同步与 `useEffect` 乒乓依赖。
 
+### 4.5 会话生命周期与索引（`packages/agent`、`apps/server` 与 `packages/ui`）
+
+细节与判定公式在 `docs/session-lifecycle.md`，这里只列必须当场守住的几条：
+
+- **内容真值只有会话文件**：JSONL 与 `.pix-tree` 始终留在原路径，归档只改状态不搬目录；`parentSession` 是绝对路径，搬动即断链。
+- **列表只读记录表**：侧栏清单从 `session.db` 一次性读出，不扫会话文件；文件只在会话变化或首次打开时读一次，读到的摘要顺手校正记录。名字与首条消息在事件发生那一刻就写进表里，因此不再有「窗口读不到名字、标题在名字与首条消息之间来回跳」的两段式读法。
+- **会话记录只一张表**：顶部展示与生命周期用的事实（`name`、`first_message`、`last_activity_at`）在事件发生时就写进 `{agentDir}/session.db`，不从会话文件里扫；用户意图（置顶 / 收起 / 归档 / 已读水位）同表不同列，丢一行就是数据丢失。ACP 会话仍在 `acp-sessions.json`，侧栏是两类来源合成一份列表。依据与字段分组见该文档 §4。
+- **归档按需拉，不随推送下发**：清单通道只送 workspace 那一份，归档的那一条按 `sessions/removed` 发（从侧栏视角它就是不在了），归档页切到「设置 / 归档」时才用 `scope: "archived"` 拉一次。归档因此不占侧栏的推送带宽，也不会在端侧留下一份看不见的数据。
+- **层级只在意图写入时变，端侧不做任何推导**：收起只能由用户手动触发，归档由用户手动触发或由扫描在「已收起且超期」时写入，所以档位没有「到点自己变」这回事。协议带 `SessionTierInfo { tier, since }`，端直接分桶；判定实现只有 `apps/server/src/session-tier.ts` 一份，扫描只有 `apps/server/src/session-sweep.ts` 一份。
+- **归档是主机侧只读冻结**：写入路径收口在 `session-hub.send()`，命中归档返回 `session_archived`，不拉起 Agent 进程也不追加 JSONL。
+- **收起与归档都在主机**：`settled_override` / `archived_at` 写进会话记录，侧栏只按主机给的 `tier` 渲染；端侧不再保留第二份收起表（旧的 `facet.inbox.settled` 已下线），否则两边会各说各的。手动归档与超期归档共用 `apps/server/src/session-archive.ts` 这一份副作用，两条路写下去的东西不会分叉。
+- **后台定时器只能写意图，不许重算显示**：唯一的定时器是超期归档扫描（启动 + 每日 + 改设置后立刻），它写 `archived_at` 这一条用户可见的意图，幂等、漏跑只晚一天。档位的重算只挂在会话变化、订阅、显式拉取、启动加载记录表与生命周期命令上。
+
 ## 5. 高频场景开发步骤
 
 1. **新增 RPC 方法或客户端动作**
@@ -136,5 +150,6 @@ flowchart BT
 - `AGENTS.md`：依赖红线、提交与注释规范
 - `docs/testing.md`：自检命令、改到什么跑哪几条、流水线
 - `docs/protocol-rpc.md`：线格式、帧与 RPC 方法
+- `docs/session-lifecycle.md`：会话三级生命周期、意图文件与归档拦截
 - `docs/ui_design_specification.md`：界面设计与尺寸规范
 - `docs/i18n.md`：界面语言与文案规则

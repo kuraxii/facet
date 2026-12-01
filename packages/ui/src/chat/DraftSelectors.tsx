@@ -1,17 +1,18 @@
 /**
- * 新建会话引导页顶部的 Host / Project（含项目管理）/ Agent 选择器。
+ * 新建会话引导页顶部的 Host / 目录 / Agent 选择器。
+ *
+ * 目录一项只有「打开过的目录」与「选文件夹」：没有单独的项目清单与项目管理，目录在本机开过
+ * 会话就出现在这里。
  */
-import type { AgentAvailability, ProjectInfo } from "@facet/protocol";
-import { Check, Folder, FolderOpen, FolderPlus, Monitor, Pencil, Server, Trash2, X } from "lucide-react";
+import type { AgentAvailability } from "@facet/protocol";
+import { Folder, FolderPlus, Monitor, Server } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { BackendIcon } from "./AgentsIcon.tsx";
 import type { HostNodePhase } from "./HostSwitcher.tsx";
-import { baseName, isScratchCwd } from "./sidebar-model.ts";
+import { baseName, isScratchCwd, samePath } from "./sidebar-model.ts";
 
 /** 引导页 Host 下拉里的单个主机节点。 */
 export interface DraftHostOption {
@@ -30,13 +31,14 @@ export interface DraftSelectorsProps {
 	hosts?: readonly DraftHostOption[];
 	selectedHostEndpoint?: string;
 	onSelectHost?: (endpoint: string) => void;
+	/** 此刻的落点目录，`undefined` 表示不关联目录 */
 	cwd: string | undefined;
-	projects: readonly ProjectInfo[];
+	/** 打开过的目录，最近在前；显示末段，完整路径作悬浮提示 */
+	directories: readonly string[];
+	/** 换落点目录；`undefined` 表示不关联目录 */
 	onSelectCwd: (cwd: string | undefined) => void;
-	onAddProject: () => void;
-	onRenameProject?: (id: string, name: string) => Promise<void>;
-	onRemoveProject?: (id: string) => Promise<void>;
-	onRevealProject?: (id: string) => Promise<void>;
+	/** 打开系统文件夹选择器，选中的目录成为落点 */
+	onPickFolder: () => void;
 	agents: readonly AgentAvailability[];
 	selectedAgentId: string;
 	onSelectAgent: (agentId: string) => void;
@@ -57,25 +59,19 @@ export function DraftSelectors({
 	selectedHostEndpoint,
 	onSelectHost,
 	cwd,
-	projects,
+	directories,
 	onSelectCwd,
-	onAddProject,
-	onRenameProject,
-	onRemoveProject,
-	onRevealProject,
+	onPickFolder,
 	agents,
 	selectedAgentId,
 	onSelectAgent,
 }: DraftSelectorsProps) {
 	const { t } = useI18n();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(undefined);
-	const [editingProjectId, setEditingProjectId] = useState<string | undefined>(undefined);
-	const [editName, setEditName] = useState("");
 	const barRef = useRef<HTMLDivElement>(null);
 
 	useEffect(() => {
 		if (openMenu === undefined) {
-			setEditingProjectId(undefined);
 			return;
 		}
 		const onPointerDown = (event: PointerEvent): void => {
@@ -88,7 +84,8 @@ export function DraftSelectors({
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [openMenu]);
 
-	const projectName =
+	/** 落点是 scratch 目录时视为没选目录，chip 上不显示名字 */
+	const cwdLabel =
 		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
 	const activeAgent = agents.find((item) => item.id === selectedAgentId) ?? agents[0];
 	const currentHost = hosts?.find((item) => item.endpoint === selectedHostEndpoint);
@@ -103,15 +100,6 @@ export function DraftSelectors({
 						phase: "ready",
 					},
 				];
-
-	const commitRename = async (id: string): Promise<void> => {
-		const trimmed = editName.trim();
-		setEditingProjectId(undefined);
-		if (trimmed.length === 0 || onRenameProject === undefined) {
-			return;
-		}
-		await onRenameProject(id, trimmed).catch(() => undefined);
-	};
 
 	return (
 		<div className="empty-selectors" ref={barRef}>
@@ -164,17 +152,17 @@ export function DraftSelectors({
 				<button
 					type="button"
 					className="chip"
-					aria-label={t("empty.selectProject")}
+					aria-label={t("empty.selectFolder")}
 					aria-expanded={openMenu === "project"}
 					onClick={() => setOpenMenu((cur) => (cur === "project" ? undefined : "project"))}
 				>
 					<Folder size={ICON_SIZE.sm} />
-					<span className="ell">{projectName ?? t("empty.noProject")}</span>
+					<span className="ell">{cwdLabel ?? t("empty.noFolder")}</span>
 					<ChevronIcon isOpen={openMenu === "project"} />
 				</button>
 				{openMenu === "project" ? (
-					// biome-ignore lint/a11y/useSemanticElements: Project 列表与管理操作
-					<div className="chip-pop" role="group" aria-label={t("empty.selectProject")}>
+					// biome-ignore lint/a11y/useSemanticElements: 打开过的目录与选文件夹
+					<div className="chip-pop" role="group" aria-label={t("empty.selectFolder")}>
 						<button
 							type="button"
 							className={cwd === undefined ? "chip-pop-item is-on" : "chip-pop-item"}
@@ -183,113 +171,33 @@ export function DraftSelectors({
 								setOpenMenu(undefined);
 							}}
 						>
-							<span className="ell">{t("empty.noProject")}</span>
+							<span className="ell">{t("empty.noFolder")}</span>
 						</button>
-						{projects.map((project) => {
-							const label = baseName(project.cwd) || project.cwd;
-							if (editingProjectId === project.id) {
-								return (
-									<div key={project.id} className="draft-proj-edit">
-										<Input
-											size="sm"
-											value={editName}
-											autoFocus
-											onChange={(e) => setEditName(e.target.value)}
-											onKeyDown={(e) => {
-												if (e.key === "Enter" && !isComposingKey(e)) {
-													e.preventDefault();
-													void commitRename(project.id);
-												} else if (e.key === "Escape") {
-													setEditingProjectId(undefined);
-												}
-											}}
-										/>
-										<button
-											type="button"
-											className="draft-proj-act"
-											aria-label={t("common.save")}
-											onClick={() => void commitRename(project.id)}
-										>
-											<Check size={ICON_SIZE.sm} />
-										</button>
-										<button
-											type="button"
-											className="draft-proj-act"
-											aria-label={t("common.cancel")}
-											onClick={() => setEditingProjectId(undefined)}
-										>
-											<X size={ICON_SIZE.sm} />
-										</button>
-									</div>
-								);
-							}
-							return (
-								<div key={project.id} className="draft-proj-row">
-									<button
-										type="button"
-										className={
-											project.cwd === cwd
-												? "chip-pop-item is-on draft-proj-pick"
-												: "chip-pop-item draft-proj-pick"
-										}
-										onClick={() => {
-											onSelectCwd(project.cwd);
-											setOpenMenu(undefined);
-										}}
-									>
-										<span className="ell">{label}</span>
-									</button>
-									{onRevealProject === undefined ? null : (
-										<button
-											type="button"
-											className="draft-proj-act"
-											aria-label={t("sidebar.revealProject")}
-											onClick={() => {
-												void onRevealProject(project.id).catch(() => undefined);
-											}}
-										>
-											<FolderOpen size={ICON_SIZE.sm} />
-										</button>
-									)}
-									{onRenameProject === undefined ? null : (
-										<button
-											type="button"
-											className="draft-proj-act"
-											aria-label={t("common.rename")}
-											onClick={() => {
-												setEditingProjectId(project.id);
-												setEditName(project.name || label);
-											}}
-										>
-											<Pencil size={ICON_SIZE.sm} />
-										</button>
-									)}
-									{onRemoveProject === undefined ? null : (
-										<button
-											type="button"
-											className="draft-proj-act is-danger"
-											aria-label={t("common.delete")}
-											onClick={() => {
-												void onRemoveProject(project.id).catch(() => undefined);
-											}}
-										>
-											<Trash2 size={ICON_SIZE.sm} />
-										</button>
-									)}
-								</div>
-							);
-						})}
+						{directories.map((dir) => (
+							<button
+								type="button"
+								key={dir}
+								title={dir}
+								className={cwd !== undefined && samePath(dir, cwd) ? "chip-pop-item is-on" : "chip-pop-item"}
+								onClick={() => {
+									onSelectCwd(dir);
+									setOpenMenu(undefined);
+								}}
+							>
+								<span className="ell">{baseName(dir) || dir}</span>
+							</button>
+						))}
 						<button
 							type="button"
 							className="chip-pop-item"
 							onClick={() => {
 								setOpenMenu(undefined);
-								onAddProject();
+								onPickFolder();
 							}}
 						>
 							<span className="chip-pop-row">
 								<FolderPlus size={ICON_SIZE.sm} />
-								<span className="ell">{t("common.addProject")}</span>
+								<span className="ell">{t("empty.chooseFolder")}</span>
 							</span>
 						</button>
 					</div>

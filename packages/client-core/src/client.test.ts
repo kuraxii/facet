@@ -117,20 +117,6 @@ class FakeTransport implements SessionTransport {
 							{ name: "compact", description: "压缩", source: "builtin" as const, handler: "facet" as const },
 						],
 					};
-				case "listProjects":
-					return {
-						projects: [{ id: "p1", cwd: "/work/a", name: "A", createdAt: 1 }],
-					};
-				case "addProject": {
-					const { cwd, name } = params as { cwd: string; name?: string };
-					return { id: "p1", cwd, ...(name === undefined ? {} : { name }), createdAt: 1 };
-				}
-				case "renameProject": {
-					const { id, name } = params as { id: string; name?: string };
-					return { id, cwd: "/work/a", ...(name === undefined ? {} : { name }), createdAt: 1 };
-				}
-				case "removeProject":
-					return {};
 				case "subscribe": {
 					const channel = (params as { channel: Channel }).channel;
 					if (this.failSubscribe.has(channel)) {
@@ -646,28 +632,6 @@ describe("SessionClient", () => {
 		expect(reopened.file).toBe("/tmp/s1.jsonl");
 	});
 
-	it("项目请求带上参数", async () => {
-		const { transport, client } = createClient(0);
-		expect(await client.listProjects()).toEqual([{ id: "p1", cwd: "/work/a", name: "A", createdAt: 1 }]);
-		expect(await client.addProject({ cwd: "/work/b", name: "B" })).toEqual({
-			id: "p1",
-			cwd: "/work/b",
-			name: "B",
-			createdAt: 1,
-		});
-		expect(await client.renameProject("p1")).toEqual({ id: "p1", cwd: "/work/a", createdAt: 1 });
-		await client.removeProject("p1");
-		const calls = transport.calls
-			.filter((call) => call.method.endsWith("Project") || call.method === "listProjects")
-			.map((call) => [call.method, call.params]);
-		expect(calls).toEqual([
-			["listProjects", {}],
-			["addProject", { cwd: "/work/b", name: "B" }],
-			["renameProject", { id: "p1" }],
-			["removeProject", { id: "p1" }],
-		]);
-	});
-
 	it("首次装载按页取最近历史且顺序为时间升序", async () => {
 		const { client } = createClient(12, { initialPages: 2, pageSize: 5 });
 		await client.openSession("/tmp/s1.jsonl");
@@ -791,7 +755,7 @@ describe("SessionClient", () => {
 			message: assistant("答复"),
 		});
 		transport.emit(opened.chatChannel, { type: "chat/entryCommitted", messageId: "m2", entry: e4 });
-		transport.emit(opened.chatChannel, { type: "chat/settled", aborted: false });
+		transport.emit(opened.chatChannel, { type: "chat/turnFinished", aborted: false });
 
 		const messages = client.chatView()?.items ?? [];
 		expect(messages.map((item) => item.id)).toEqual(["e:e1", "e:e2", "m1", "m2"]);
@@ -808,7 +772,7 @@ describe("SessionClient", () => {
 			message: { ...assistant(""), stopReason: "pending" },
 		});
 		expect(client.chatView()?.items.at(-1)?.isStreaming).toBe(true);
-		transport.emit(CHAT, { type: "chat/settled", aborted: true });
+		transport.emit(CHAT, { type: "chat/turnFinished", aborted: true });
 		expect(client.chatView()?.items.at(-1)?.isStreaming).toBe(false);
 		expect(transport.calls.filter((call) => call.method === "entriesAfter")).toHaveLength(0);
 	});
@@ -867,7 +831,7 @@ describe("SessionClient", () => {
 			message: assistant("继续生成完成"),
 		});
 		transport.emit(CHAT, { type: "chat/entryCommitted", messageId: "m2", entry: e4 });
-		transport.emit(CHAT, { type: "chat/settled", aborted: false });
+		transport.emit(CHAT, { type: "chat/turnFinished", aborted: false });
 		expect(client.chatView()?.items.at(-1)).toMatchObject({ id: "m2", entry: e4, isStreaming: false });
 		expect(transcriptOf(client).filter((item) => item.kind === "compaction")).toHaveLength(1);
 		expect(transport.calls.filter((call) => call.method === "entriesAfter")).toHaveLength(0);
@@ -924,7 +888,7 @@ describe("SessionClient", () => {
 				);
 			}
 		}
-		transport.emit(opened.chatChannel, { type: "chat/settled", aborted: false }, live.length * 2 + 1);
+		transport.emit(opened.chatChannel, { type: "chat/turnFinished", aborted: false }, live.length * 2 + 1);
 
 		expect(client.chatView()?.items.map((item) => item.id)).toEqual(["e:e1", "e:e2", "m1", "m2", "m3", "m4"]);
 		expect(client.chatView()?.items.map((item) => item.entry?.id)).toEqual([
@@ -1009,7 +973,9 @@ describe("SessionClient", () => {
 				modified: 2,
 				firstMessage: "你好",
 			},
-			status: { activity: "running", settle: undefined, pendingInput: 0, seenAt: 0 },
+			status: { activity: "running", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+			tier: { tier: "active", since: null },
+			pinned: false,
 		});
 		expect(client.store.sessionList().map((entry) => entry.summary.path)).toEqual(["/work/a/s1.jsonl"]);
 		expect(client.store.sessionStatus("/work/a/s1.jsonl").activity).toBe("running");
@@ -1032,7 +998,9 @@ describe("SessionClient", () => {
 				modified: 2,
 				firstMessage: "你好",
 			},
-			status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+			status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+			tier: { tier: "active", since: null },
+			pinned: false,
 		});
 		transport.emit(modelChannel, {
 			type: "models/loginEvent",
@@ -1204,7 +1172,7 @@ describe("多端视图一致", () => {
 			[CHAT, { type: "chat/turnStarted", text: "你好" }],
 			[CHAT, { type: "chat/messageAppended", messageId: "m1", message: assistant("收到") }],
 			[SESSION, { type: "session/queueChanged", steering: ["补充"], followUp: [] }],
-			[CHAT, { type: "chat/settled", aborted: false }],
+			[CHAT, { type: "chat/turnFinished", aborted: false }],
 		];
 		for (const [channel, action] of frames) {
 			one.transport.emit(channel, action);

@@ -127,7 +127,7 @@ describe("AcpAgent 进程内契约验证", () => {
 		expect(acpAgent.respondUi(prompt.requestId, { kind: "select", value: "Allow" })).toBe(true);
 
 		expect(await turnPromise).toBe("started");
-		expect(events.some((e) => e.type === "settled" && !e.aborted)).toBe(true);
+		expect(events.some((e) => e.type === "turnFinished" && !e.aborted)).toBe(true);
 		expect(acpAgent.entryPage(undefined, 10).entries.map((e) => e.message?.role)).toEqual([
 			"user",
 			"assistant",

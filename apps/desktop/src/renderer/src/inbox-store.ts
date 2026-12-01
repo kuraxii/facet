@@ -1,44 +1,15 @@
 /**
- * Task Inbox 的 Settle 归档与远端离线快照持久化。
+ * 远端离线任务快照的持久化。
  *
- * 复用 `appStorage` 落盘到 `<FACET_HOME>/config/desktop.json`，不依赖渲染进程裸缓存，
- * 后续若 Host 协议原生支持 `settled` 元数据可直接平替。
+ * 复用 `appStorage` 落盘到 `<FACET_HOME>/config/desktop.json`。收起与归档已经由主机在会话
+ * 记录里管，这里只剩「远端掉线时还能看见那几条没做完的任务」这一件事。
  */
 
 import type { SessionSummary } from "@facet/protocol";
 import { baseName, type CachedOfflineTask, type SessionKey, sessionKeyOf, sessionTitle } from "@facet/ui";
 import type { ScopedStorage } from "./local-storage.ts";
 
-const SETTLED_KEY = "facet.inbox.settled";
 const OFFLINE_CACHE_KEY = "facet.inbox.offline";
-
-/** 读出已归档映射：`SessionKey -> settledAt(ms)`。 */
-export function readSettledMap(storage: ScopedStorage): Record<string, number> {
-	const raw = storage.getItem(SETTLED_KEY);
-	if (raw === null) {
-		return {};
-	}
-	try {
-		const parsed: unknown = JSON.parse(raw);
-		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-			return {};
-		}
-		const result: Record<string, number> = {};
-		for (const [key, value] of Object.entries(parsed)) {
-			if (typeof value === "number" && Number.isFinite(value)) {
-				result[key] = value;
-			}
-		}
-		return result;
-	} catch {
-		return {};
-	}
-}
-
-/** 写回已归档映射。 */
-export function writeSettledMap(storage: ScopedStorage, settled: Readonly<Record<string, number>>): void {
-	storage.setItem(SETTLED_KEY, JSON.stringify(settled));
-}
 
 /** 读出远端断线前保留的未解决任务快照。 */
 export function readOfflineCache(storage: ScopedStorage): Record<string, CachedOfflineTask> {
@@ -112,7 +83,6 @@ export function syncOfflineEndpoint(
 		endpoint: string;
 		hostLabel: string;
 		sessions: readonly SessionSummary[];
-		settled: Readonly<Record<string, number>>;
 		untitled: string;
 		isScratchCwd?: (cwd: string) => boolean;
 	},
@@ -123,9 +93,6 @@ export function syncOfflineEndpoint(
 			continue;
 		}
 		const key = sessionKeyOf(input.endpoint, summary.path);
-		if (input.settled[key] !== undefined) {
-			continue;
-		}
 		const isScratch = input.isScratchCwd?.(summary.cwd) === true;
 		next[key] = {
 			key,

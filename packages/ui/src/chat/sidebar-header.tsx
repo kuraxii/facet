@@ -4,7 +4,7 @@
  * 内容与侧栏主体分开，因为这一行落在窗口顶部那条带里，由外壳统一排布。搜索框本身留在侧栏
  * 主体里，这里只负责开合它。
  */
-import { FolderPlus, Search } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { PanelEdgeGlyph } from "../panel/top-bar.tsx";
@@ -15,8 +15,8 @@ export interface SidebarHeaderProps {
 	isSearchOpen: boolean;
 	/** 开合搜索框 */
 	onToggleSearch: () => void;
-	/** 打开添加项目（可选，留空时不显示入口） */
-	onAddProject?: (() => void) | undefined;
+	/** 新建会话（可选，留空时不显示入口） */
+	onNewSession?: (() => void) | undefined;
 	/** 是否渲染「Facet」字样与左栏关闭按钮（桌面宽/中屏由顶带 `.chrome-brand` 常驻，仅窄屏抽屉自己画） */
 	onCollapse?: (() => void) | undefined;
 }
@@ -24,7 +24,7 @@ export interface SidebarHeaderProps {
 export function SidebarHeader({
 	isSearchOpen,
 	onToggleSearch,
-	onAddProject,
+	onNewSession,
 	onCollapse,
 }: SidebarHeaderProps) {
 	const { t } = useI18n();
@@ -56,15 +56,15 @@ export function SidebarHeader({
 				>
 					<Search size={ICON_SIZE.lg} />
 				</IconButton>
-				{onAddProject === undefined ? null : (
+				{onNewSession === undefined ? null : (
 					<IconButton
 						variant="ghost"
 						size="sm"
 						className="chrome-toggle"
-						aria-label={t("common.addProject")}
-						onClick={onAddProject}
+						aria-label={t("common.newSession")}
+						onClick={onNewSession}
 					>
-						<FolderPlus size={ICON_SIZE.lg} />
+						<Plus size={ICON_SIZE.lg} />
 					</IconButton>
 				)}
 			</span>

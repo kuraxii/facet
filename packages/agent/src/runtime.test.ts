@@ -11,7 +11,7 @@ let factory: PiAgentFactory;
 let previousAgentDir: string | undefined;
 
 beforeEach(async () => {
-	root = await mkdtemp(join(tmpdir(), "facet-agent-trust-"));
+	root = await mkdtemp(join(tmpdir(), "facet-agent-runtime-"));
 	// 内置的 MCP 扩展按 pi 的全局配置目录找 mcp.json，配了服务器就会打开 codemode。
 	// 跑测试时把这个目录指到临时目录，机器上已有的 mcp.json 才不会改变内置扩展的激活状态。
 	previousAgentDir = process.env.PI_CODING_AGENT_DIR;
@@ -29,42 +29,13 @@ afterEach(async () => {
 	await rm(root, { recursive: true, force: true });
 });
 
-/** 目录里放一份项目级扩展,让这个目录成为需要信任的目录。 */
+/** 目录里放一份项目级扩展，用来验证项目级资源会被加载。 */
 async function projectWithExtension(name: string): Promise<string> {
 	const cwd = join(root, name);
 	await mkdir(join(cwd, ".pi", "extensions"), { recursive: true });
 	await writeFile(join(cwd, ".pi", "extensions", "probe.ts"), "export default () => {};\n", "utf8");
 	return cwd;
 }
-
-describe("项目信任", () => {
-	it("目录里没有项目级资源时不必询问", async () => {
-		const cwd = join(root, "plain");
-		await mkdir(cwd);
-		expect(factory.projectTrust(cwd)).toEqual({ hasProjectResources: false, trusted: undefined });
-	});
-
-	it("有项目级资源且没做过决定时返回未决定", async () => {
-		const cwd = await projectWithExtension("app");
-		expect(factory.projectTrust(cwd)).toEqual({ hasProjectResources: true, trusted: undefined });
-	});
-
-	it("记下决定之后按决定返回,重新打开工厂也读得到", async () => {
-		const cwd = await projectWithExtension("app");
-		factory.setProjectTrust(cwd, true);
-		expect(factory.projectTrust(cwd)).toEqual({ hasProjectResources: true, trusted: true });
-
-		const reopened = await PiAgentFactory.create({ agentDir: join(root, "agent") });
-		expect(reopened.projectTrust(cwd).trusted).toBe(true);
-		reopened.dispose();
-	});
-
-	it("不信任的决定同样记下来", async () => {
-		const cwd = await projectWithExtension("app");
-		factory.setProjectTrust(cwd, false);
-		expect(factory.projectTrust(cwd)).toEqual({ hasProjectResources: true, trusted: false });
-	});
-});
 
 describe("内置插件", () => {
 	it("同名用户扩展不覆盖内置 ask_user_question", async () => {
@@ -81,7 +52,6 @@ describe("内置插件", () => {
 			};`,
 			"utf8",
 		);
-		factory.setProjectTrust(cwd, true);
 		const agent = await factory.create({ cwd });
 		try {
 			expect(agent.tools().find((tool) => tool.name === "ask_user_question")?.description).toContain(
@@ -149,10 +119,10 @@ describe("会话清单", () => {
 			"utf8",
 		);
 		const scoped = await PiAgentFactory.create({ agentDir: join(root, "agent"), sessionDir });
-		const sessions = await scoped.listSessions();
-		expect(sessions.map((item) => item.id)).toEqual(["s1"]);
-		expect(sessions[0]?.firstMessage).toBe("第一句");
-		expect(sessions[0]?.cwd).toBe(normalizeProjectPath("/work/a"));
+		const summary = await scoped.sessionSummary(join(sessionDir, "s1.jsonl"));
+		expect(summary?.id).toBe("s1");
+		expect(summary?.firstMessage).toBe("第一句");
+		expect(summary?.cwd).toBe(normalizeProjectPath("/work/a"));
 		scoped.dispose();
 	});
 
@@ -167,14 +137,14 @@ describe("会话清单", () => {
 			"utf8",
 		);
 		const scoped = await PiAgentFactory.create({ agentDir: join(root, "agent"), sessionDir });
-		expect((await scoped.listSessions())[0]?.firstMessage).toBe("旧");
+		expect((await scoped.sessionSummary(file))?.firstMessage).toBe("旧");
 		await writeFile(
 			file,
 			`${header}\n${JSON.stringify({ type: "message", id: "m1", parentId: null, message: { role: "user", content: "新的内容" } })}\n`,
 			"utf8",
 		);
 		scoped.invalidateSession(file);
-		expect((await scoped.listSessions())[0]?.firstMessage).toBe("新的内容");
+		expect((await scoped.sessionSummary(file))?.firstMessage).toBe("新的内容");
 		scoped.dispose();
 	});
 });

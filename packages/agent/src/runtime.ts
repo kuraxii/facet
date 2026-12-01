@@ -16,11 +16,9 @@ import {
 	DefaultResourceLoader,
 	type ExtensionAPI,
 	type ExtensionUIContext,
-	hasTrustRequiringProjectResources,
 	type InlineExtension,
 	type LoadExtensionsResult,
 	ModelRuntime,
-	ProjectTrustStore,
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -47,7 +45,7 @@ import {
 } from "./model-config-store.ts";
 import { applyAgentDir } from "./paths.ts";
 import { PiAgent } from "./pi-agent.ts";
-import { normalizeProjectPath, type SessionProject, scanSessionProjects } from "./projects.ts";
+import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
@@ -227,8 +225,6 @@ export class PiAgentFactory {
 	readonly sessionsDir: string;
 	private readonly modelRuntime: ModelRuntime;
 	private readonly onError: ((error: unknown) => void) | undefined;
-	/** 项目信任记录，与 pi 命令行共用同一份 */
-	private readonly trustStore: ProjectTrustStore;
 	/** 凭证文件，写盘与运行态更新都经过它 */
 	private readonly credentials: FileCredentialStore;
 	/** 提供方配置：自定义提供方的名字、地址、协议与模型清单都写在这里 */
@@ -257,8 +253,7 @@ export class PiAgentFactory {
 		this.sessionDir = options.sessionDir;
 		this.sessionsDir = options.sessionDir ?? join(agentDir, "sessions");
 		this.onError = options.onError;
-		this.trustStore = new ProjectTrustStore(agentDir);
-		this.sessionCatalog = new SessionCatalog({ sessionsDir: this.sessionsDir });
+		this.sessionCatalog = new SessionCatalog();
 		this.providerLogin = new ProviderLoginService({
 			runtime: modelRuntime,
 			// OpenAI 的账号登录要一个稳定的安装标识，pi 把它存在自己的设置文件里
@@ -283,25 +278,6 @@ export class PiAgentFactory {
 			(await modelConfig.customProviders()).map((entry) => [entry.id, entry.baseUrl]),
 		);
 		return new PiAgentFactory(modelRuntime, credentials, modelConfig, customBaseUrls, options, agentDir);
-	}
-
-	/**
-	 * 某个目录的项目级资源需不需要信任。
-	 *
-	 * 目录里没有需要信任的资源(项目级扩展、MCP 配置、项目内的 skill)时不必询问；有这类资源
-	 * 但还没做过决定时，需要界面先问一次。
-	 */
-	projectTrust(cwd: string): { hasProjectResources: boolean; trusted: boolean | undefined } {
-		const decision = this.trustStore.get(cwd);
-		return {
-			hasProjectResources: hasTrustRequiringProjectResources(cwd),
-			trusted: decision === null ? undefined : decision,
-		};
-	}
-
-	/** 记下某个目录的信任决定，之后建会话按它决定是否加载项目级资源。 */
-	setProjectTrust(cwd: string, trusted: boolean): void {
-		this.trustStore.set(cwd, trusted);
 	}
 
 	/** 提供方清单，附带凭证来源，用于设置面板与模型选择器分组。 */
@@ -624,39 +600,19 @@ export class PiAgentFactory {
 		return model ? toModelInfo(model) : undefined;
 	}
 
-	/**
-	 * 扫描会话目录，取出含会话的工作目录。
-	 *
-	 * 只读每个会话文件的第一行，不校验目录是否存在，坏文件跳过。
-	 */
-	async scanProjects(): Promise<SessionProject[]> {
-		return await scanSessionProjects({
-			sessionsDir: this.sessionsDir,
-		});
-	}
-
-	/**
-	 * 列出会话。指定 cwd 时只列该目录的会话，否则列出全部。
-	 *
-	 * 摘要由缓存给出：没变过的文件不重读，会话目录到 GB 级时也不会卡住。
-	 */
-	async listSessions(cwd?: string): Promise<SessionSummary[]> {
-		return await this.sessionCatalog.list(cwd);
-	}
-
 	/** 会话文件变了，丢掉它的摘要缓存，下次取时重读。 */
 	invalidateSession(file: string): void {
 		this.sessionCatalog.invalidate(file);
 	}
 
-	/** 单个会话文件的摘要，读盘结果进缓存。文件不是会话文件时为空。 */
+	/**
+	 * 单个会话文件的摘要，读盘结果进缓存。文件不是会话文件时为空。
+	 *
+	 * 只给两条路用：会话文件变化/首次打开时校正记录，以及迁移补行。侧栏列表读会话记录，
+	 * 不走这里。
+	 */
 	async sessionSummary(file: string): Promise<SessionSummary | undefined> {
 		return await this.sessionCatalog.summaryOf(file);
-	}
-
-	/** 背景补齐名字没定下来的会话，返回变得不一样的几条。 */
-	async fillSessionNames(): Promise<SessionSummary[]> {
-		return await this.sessionCatalog.fillNames();
 	}
 
 	/** 新建会话。会话文件立即建立，后续每条完成的消息追加写盘。 */
@@ -773,8 +729,9 @@ export class PiAgentFactory {
 			extensionsOverride: prioritizeBuiltinExtensions,
 			noExtensions: options.noExtensions,
 		});
-		// 项目级扩展与 MCP 配置只在目录被信任时加载；没做过决定的一律按不信任处理
-		await resourceLoader.reload({ resolveProjectTrust: async () => this.trustStore.get(cwd) === true });
+		// 项目级扩展与 MCP 配置按目录内容直接加载：facet 把「用户在引导页选了这个目录、并在里面
+		// 开了会话」当成同意，不再另存一份信任决定。
+		await resourceLoader.reload({ resolveProjectTrust: async () => true });
 
 		const { session, extensionsResult, modelFallbackMessage } = await createAgentSession({
 			cwd,

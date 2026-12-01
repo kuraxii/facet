@@ -14,7 +14,6 @@ import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
-import type { ProjectInfo } from "./project.ts";
 import type { REQUEST_SCHEMAS } from "./schema/contracts.ts";
 import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "./session.ts";
 import type { FacetSettings } from "./settings.ts";
@@ -38,7 +37,7 @@ export type ClientRole = "admin" | "operator" | "viewer";
  * 连接从哪一端发起。
  *
  * desktop 是桌面主进程打开的通道，可能是本机 socket，也可能是 SSH 隧道；web 是浏览器页面里
- * 直接连的 WebSocket。凭证、设置与项目清单只在 desktop 入口放行：SSH 已经是一道认证，浏览器
+ * 直接连的 WebSocket。凭证与设置只在 desktop 入口放行：SSH 已经是一道认证，浏览器
  * 只有一个令牌。
  */
 export type ClientEntry = "desktop" | "web";
@@ -53,6 +52,8 @@ export type ErrorCode =
 	| "unknown_channel"
 	/** 会话不存在或已被释放 */
 	| "unknown_session"
+	/** 会话已归档：读得到历史，写一律拒绝，要先解档 */
+	| "session_archived"
 	/** 主机侧拒绝执行,例如会话正在运行而动作未指定投递方式 */
 	| "rejected"
 	/** 文件或目录不存在 */
@@ -88,7 +89,7 @@ export interface HelloFrame {
 	clientId: string;
 	/** 这条连接能做什么 */
 	role: ClientRole;
-	/** 这条连接能不能改设置、凭证与项目清单这类主机配置 */
+	/** 这条连接能不能改设置、凭证这类主机配置 */
 	canManage: boolean;
 	/** 主机实际生效的 pi 数据目录，远端排查时看它 */
 	agentDir: string;
@@ -247,15 +248,13 @@ export interface RequestResults {
 	gitCommits: GitCommits;
 	gitCommit: GitCommitDetail;
 	gitCommitDiff: GitDiff;
-	listProjects: { projects: ProjectInfo[] };
-	addProject: ProjectInfo;
-	renameProject: ProjectInfo;
-	removeProject: Record<string, never>;
-	projectTrust: { hasProjectResources: boolean; trusted: boolean | undefined };
-	setProjectTrust: Record<string, never>;
-	revealProject: Record<string, never>;
 	/** 在主机侧文件管理器打开一个目录，没有返回值 */
 	revealPath: Record<string, never>;
+	pinSession: Record<string, never>;
+	settleSession: Record<string, never>;
+	unsettleSession: Record<string, never>;
+	archiveSession: Record<string, never>;
+	unarchiveSession: Record<string, never>;
 	renameSession: Record<string, never>;
 	deleteSession: Record<string, never>;
 	markSessionsSeen: Record<string, never>;

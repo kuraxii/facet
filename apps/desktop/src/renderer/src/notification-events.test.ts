@@ -11,7 +11,7 @@ import { collectNotifications, type SignalMap, signalOf } from "./notification-e
 
 /** 造一份状态，缺省是"空闲、没有收尾、没人等"。 */
 function status(overrides: Partial<SessionStatus> = {}): SessionStatus {
-	return { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0, ...overrides };
+	return { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0, ...overrides };
 }
 
 /** 由若干个「文件 → 状态」造判据表。 */
@@ -23,17 +23,17 @@ describe("会话状态翻成系统通知", () => {
 	it("新出现的会话不弹：它的收尾是旧事", () => {
 		const events = collectNotifications(
 			new Map(),
-			signals({ "a.jsonl": status({ settle: { at: 100, outcome: "completed", message: undefined } }) }),
+			signals({ "a.jsonl": status({ turnOutcome: { at: 100, outcome: "completed", message: undefined } }) }),
 		);
 		expect(events).toEqual([]);
 	});
 
 	it("状态没变就不弹，重复推送也只弹一次", () => {
 		const before = signals({
-			"a.jsonl": status({ settle: { at: 100, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 100, outcome: "completed", message: undefined } }),
 		});
 		const after = signals({
-			"a.jsonl": status({ settle: { at: 100, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 100, outcome: "completed", message: undefined } }),
 		});
 		expect(collectNotifications(before, after)).toEqual([]);
 	});
@@ -41,27 +41,27 @@ describe("会话状态翻成系统通知", () => {
 	it("一轮正常收尾弹「回复结束」", () => {
 		const before = signals({ "a.jsonl": status({ activity: "running" }) });
 		const after = signals({
-			"a.jsonl": status({ settle: { at: 200, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 200, outcome: "completed", message: undefined } }),
 		});
-		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "settled" }]);
+		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "finished" }]);
 	});
 
 	it("收尾是失败时弹「出错」", () => {
 		const before = signals({ "a.jsonl": status({ activity: "running" }) });
 		const after = signals({
-			"a.jsonl": status({ settle: { at: 200, outcome: "failed", message: "请求超时" } }),
+			"a.jsonl": status({ turnOutcome: { at: 200, outcome: "failed", message: "请求超时" } }),
 		});
 		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "failed" }]);
 	});
 
 	it("上一轮的收尾换成新的收尾时再弹一次", () => {
 		const before = signals({
-			"a.jsonl": status({ settle: { at: 100, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 100, outcome: "completed", message: undefined } }),
 		});
 		const after = signals({
-			"a.jsonl": status({ settle: { at: 300, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 300, outcome: "completed", message: undefined } }),
 		});
-		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "settled" }]);
+		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "finished" }]);
 	});
 
 	it("从没人等变成有人等时弹「需要你回答」", () => {
@@ -79,7 +79,10 @@ describe("会话状态翻成系统通知", () => {
 	it("收尾与等人同帧出现时只弹等人那一条", () => {
 		const before = signals({ "a.jsonl": status({ activity: "running" }) });
 		const after = signals({
-			"a.jsonl": status({ pendingInput: 1, settle: { at: 400, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({
+				pendingInput: 1,
+				turnOutcome: { at: 400, outcome: "completed", message: undefined },
+			}),
 		});
 		expect(collectNotifications(before, after)).toEqual([{ file: "a.jsonl", kind: "needsInput" }]);
 	});
@@ -97,12 +100,12 @@ describe("会话状态翻成系统通知", () => {
 			"b.jsonl": status({ activity: "running" }),
 		});
 		const after = signals({
-			"a.jsonl": status({ settle: { at: 500, outcome: "failed", message: "boom" } }),
-			"b.jsonl": status({ settle: { at: 600, outcome: "completed", message: undefined } }),
+			"a.jsonl": status({ turnOutcome: { at: 500, outcome: "failed", message: "boom" } }),
+			"b.jsonl": status({ turnOutcome: { at: 600, outcome: "completed", message: undefined } }),
 		});
 		expect(collectNotifications(before, after)).toEqual([
 			{ file: "a.jsonl", kind: "failed" },
-			{ file: "b.jsonl", kind: "settled" },
+			{ file: "b.jsonl", kind: "finished" },
 		]);
 	});
 });

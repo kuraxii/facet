@@ -256,7 +256,7 @@ export type TurnOutcome = "completed" | "failed";
  * 只在活动状态回到 idle 之后才有值；新一轮开始时清掉，否则会话重新跑起来之后还会带着
  * 上一次的收尾去提示用户。
  */
-export interface SessionSettle {
+export interface TurnResult {
 	/** 收尾时刻，Unix 毫秒 */
 	at: number;
 	/** 这一轮的结果 */
@@ -269,13 +269,13 @@ export interface SessionSettle {
  * 会话此刻的状态，清单项与状态推送共用这一份。
  *
  * 它只陈述主机看到的事实：在不在忙、最近一轮怎么收的尾、有几个交互在等人。
- * 「用户看过没有」不在其中，由 seenAt 与 settle.at 比出来，界面据此推分档。
+ * 「用户看过没有」不在其中，由 seenAt 与 turnOutcome.at 比出来，界面据此推分档。
  */
 export interface SessionStatus {
 	/** 主机上此刻的活动状态 */
 	activity: SessionActivity;
 	/** 最近一轮的收尾；没跑完过、正在跑或用户中止时为空 */
-	settle: SessionSettle | undefined;
+	turnOutcome: TurnResult | undefined;
 	/** 待答的扩展交互数，大于零表示这一轮在等人 */
 	pendingInput: number;
 	/** 这一条被标记已读的时刻，Unix 毫秒；零表示从未标记 */
@@ -283,7 +283,34 @@ export interface SessionStatus {
 }
 
 /**
- * 清单里的一条：会话摘要加上它此刻的状态。
+ * 清单的作用域。
+ *
+ * workspace 是侧栏与默认搜索看到的那些（不含归档）；archived 只给「设置 / 归档管理」拉。
+ */
+export type SessionScope = "workspace" | "archived";
+
+/**
+ * 会话落在哪一档。
+ *
+ * 活跃 = 当前工作区；已收起 = 阶段性收起，仍可搜索、发消息即复活；已归档 = 冻结并移出
+ * 日常视野，写入一律被拒。层级不落盘，由主机按事实与意图现算后随清单推给端。
+ */
+export type SessionTier = "active" | "settled" | "archived";
+
+/**
+ * 主机算出的层级结论。
+ *
+ * 档位只在用户意图或扫描写入时变，端侧不做任何按时间的推导：层级是结论，不是公式。
+ */
+export interface SessionTierInfo {
+	/** 此刻落在哪一档 */
+	tier: SessionTier;
+	/** 进入当前这一档的时刻：收起区按它排序与显示相对时间；活跃区为空 */
+	since: number | null;
+}
+
+/**
+ * 清单里的一条：会话摘要、它此刻的状态与层级。
  *
  * 状态跟摘要分开，是因为两者的变化频率不同：状态一轮里要变好几次，摘要却很少动。
  */
@@ -292,6 +319,10 @@ export interface SessionListItem {
 	summary: SessionSummary;
 	/** 主机上此刻的状态 */
 	status: SessionStatus;
+	/** 主机算出的层级 */
+	tier: SessionTierInfo;
+	/** 是否置顶：置顶的会话在活跃区排在最前，且超期也不归档 */
+	pinned: boolean;
 }
 
 /** 接入方一次拿到的完整会话状态，用于对齐界面。消息体与历史走条目读取。 */

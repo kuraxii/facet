@@ -167,7 +167,7 @@ export function installWebBridge(): void {
 			};
 		},
 		// 浏览器里没有原生的目录选择与保存窗口，用最接近的替代
-		pickDirectory: async () => window.prompt(t("web.projectDirPrompt")) ?? undefined,
+		pickDirectory: async () => window.prompt(t("web.directoryPrompt")) ?? undefined,
 		// 选图用隐藏的文件输入框；用户取消时浏览器不一定给事件，这里按空结果收尾
 		pickImages: async () => {
 			const input = document.createElement("input");

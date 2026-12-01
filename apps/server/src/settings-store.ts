@@ -1,8 +1,8 @@
 /**
  * 界面偏好设置的持久化。
  *
- * 写在 `$XDG_DATA_HOME/facet/settings.json`，与项目清单分开：偏好读不出来时全部回到缺省，
- * 不影响项目与会话。整份设置一次读写，改动串行执行，写盘成功之后才替换内存。
+ * 写在 `$XDG_DATA_HOME/facet/settings.json`：偏好读不出来时全部回到缺省，
+ * 不影响会话。整份设置一次读写，改动串行执行，写盘成功之后才替换内存。
  */
 import { readFile, rename } from "node:fs/promises";
 import { writeFileAtomic } from "@facet/agent";
@@ -13,6 +13,7 @@ import {
 	type FacetSettings,
 	LIVE_MOTIONS,
 	type LiveMotion,
+	SESSION_RETENTION_DAYS,
 	type SendKey,
 	type ThemeMode,
 	UI_THEMES,
@@ -72,6 +73,7 @@ export function parseSettings(value: unknown): FacetSettings {
 	const input = isRecord(value.input) ? value.input : {};
 	const layout = isRecord(value.layout) ? value.layout : {};
 	const terminal = isRecord(value.terminal) ? value.terminal : {};
+	const session = isRecord(value.session) ? value.session : {};
 	return {
 		version: FILE_VERSION,
 		appearance: {
@@ -126,6 +128,14 @@ export function parseSettings(value: unknown): FacetSettings {
 		terminal: {
 			// 认不出来的标识照原样留着：它可能属于另一台主机，换回去还能对上
 			profile: readString(terminal.profile, DEFAULT_SETTINGS.terminal.profile),
+		},
+		session: {
+			retentionDays: readNumber(
+				session.retentionDays,
+				DEFAULT_SETTINGS.session.retentionDays,
+				SESSION_RETENTION_DAYS.min,
+				SESSION_RETENTION_DAYS.max,
+			),
 		},
 	};
 }

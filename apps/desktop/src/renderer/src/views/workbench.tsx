@@ -29,7 +29,6 @@ import {
 	baseName,
 	CodeThemeProvider,
 	type ComposerHandle,
-	CreateProjectDialog,
 	capabilitiesOf,
 	type DraftContextStore,
 	type DraftHostOption,
@@ -51,11 +50,7 @@ import {
 	SessionSidebar,
 	SettingsPage,
 	SidebarHeader,
-	type SidebarSettledItem,
-	type SidebarTaskCard,
 	SidebarToggle,
-	sessionTitle,
-	TrustDialog,
 	updateEndpointDraftMemory,
 	useI18n,
 	useModalPresence,
@@ -80,6 +75,7 @@ import type { Composer } from "../hooks/useComposer.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
+import { useSessionActions } from "../hooks/useSessionActions.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import { useSettingsData } from "../hooks/useSettingsData.ts";
 import type { TerminalPanel } from "../hooks/useTerminalPanel.ts";
@@ -92,7 +88,6 @@ import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
 import { type ActiveTarget, toSessionKey } from "../session-target.ts";
-import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
@@ -210,16 +205,44 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onDraftEndpointChange,
 	} = props;
 	const { t } = useI18n();
-	const toast = useToast();
 	const runtime = useHostRuntime();
 	const client = runtime.client;
 	const activeKey =
 		activeTarget === undefined ? undefined : toSessionKey(activeTarget.endpoint, activeTarget.file);
-	const activeSettled = activeKey !== undefined && inbox.isSettled(activeKey);
 	const activeCard = useMemo(
 		() => (activeKey === undefined ? undefined : inbox.activeCards.find((card) => card.key === activeKey)),
 		[activeKey, inbox.activeCards],
 	);
+
+	/** 设置页当前看的那台主机：归档页按它拉清单，主机条也按它显示 */
+	const [settingsEndpoint, setSettingsEndpoint] = useState<string>(LOCAL_TARGET);
+	const settingsHostOnline = hosts.hostStates.get(settingsEndpoint)?.link.status === "ready";
+
+	const actions = useSessionActions({
+		hosts,
+		inbox,
+		session,
+		activeKey,
+		activeCard,
+		activeTarget,
+		onActiveTargetChange,
+		settingsEndpoint,
+		settingsHostOnline,
+		settingsOpen: shell.view === "settings",
+		archivedOpen: shell.view === "settings" && shell.settingsSection === "archived",
+		searchOpen: shell.isSearchOpen,
+	});
+	const {
+		settleCard: handleSettleCard,
+		reopenItem: handleReopenItem,
+		archiveSettled: handleArchiveSettled,
+		renameSessionFor,
+		deleteSessionFor,
+		archiveSessionFor,
+		pinSessionFor,
+		revealSessionFolderFor,
+		archived,
+	} = actions;
 
 	const handleSelectTarget = useCallback(
 		(endpoint: string, file: string, knownCwd?: string) => {
@@ -238,75 +261,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[host.endpoint, hosts, onActiveTargetChange, onDraftCwdChange, session],
 	);
 
-	const handleSettleCard = useCallback(
-		(card: SidebarTaskCard) => {
-			inbox.settle(card.key);
-			if (activeKey === card.key) {
-				session.resetActive();
-				onActiveTargetChange(undefined);
-			}
-			toast.show({
-				level: "info",
-				message: t("inbox.settledToast", { title: card.title }),
-				action: {
-					label: t("inbox.undo"),
-					onClick: () => inbox.reopen(card.key),
-				},
-			});
-		},
-		[activeKey, inbox, onActiveTargetChange, session, t, toast],
-	);
-
-	const handleReopenItem = useCallback(
-		(item: SidebarSettledItem) => {
-			inbox.reopen(item.key);
-		},
-		[inbox],
-	);
-
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent): void => {
-			if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
-				return;
-			}
-			if (event.key.toLowerCase() !== "e" || activeCard === undefined) {
-				return;
-			}
-			event.preventDefault();
-			handleSettleCard(activeCard);
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [activeCard, handleSettleCard]);
-
-	const renameSessionFor = useCallback(
-		async (endpoint: string, path: string, name: string | undefined) => {
-			const runtime = hosts.getRuntime(endpoint);
-			await runtime.client.renameSession(path, name);
-			await runtime.client.refreshSessionList().catch(() => undefined);
-		},
-		[hosts],
-	);
-
-	const deleteSessionFor = useCallback(
-		async (endpoint: string, path: string) => {
-			const runtime = hosts.getRuntime(endpoint);
-			await runtime.client.deleteSession(path);
-			if (activeTarget?.endpoint === endpoint && activeTarget.file === path) {
-				session.resetActive();
-				onActiveTargetChange(undefined);
-			}
-			await runtime.client.refreshSessionList().catch(() => undefined);
-		},
-		[activeTarget, hosts, onActiveTargetChange, session],
-	);
-
-	const revealSessionFolderFor = useCallback(
-		async (endpoint: string, cwd: string) => {
-			await hosts.getRuntime(endpoint).client.revealPath(cwd);
-		},
-		[hosts],
-	);
 	const sessionView = client.sessionView();
 	const chat: ChatView | undefined = client.chatView();
 	const activity = chatActivity(sessionView);
@@ -334,19 +288,25 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			),
 		[canUseBrowser, canUseTerminal, docs.changes.status, isMac, t],
 	);
-	/** 主区顶带里的会话标题：跟着侧栏里那一条走，没名字时用首条消息 */
-	const activeSession = session.sessions.find((item) => item.path === session.activeFile);
-	const chromeTitle =
-		activeSession === undefined
-			? undefined
-			: sessionTitle(activeSession.name, activeSession.firstMessage, t("sidebar.untitled"));
+	/** 打开着的那一条在收起区时的样子：归档的会话装不进来，所以标题只查这两处 */
+	const activeSettled = useMemo(
+		() => (activeKey === undefined ? undefined : inbox.settledItems.find((item) => item.key === activeKey)),
+		[activeKey, inbox.settledItems],
+	);
+	/**
+	 * 主区顶带里的会话标题。
+	 *
+	 * 直接取侧栏那一份投影的结论：标题在 `buildInbox` 里已经按名字 / 首条消息 / 占位词算过一遍，
+	 * 这里再按 client store 自己算一次就是两份投影，改一处忘一处时界面会一半新一半旧。
+	 */
+	const chromeTitle = activeCard?.title ?? activeSettled?.title;
 
-	const [settingsEndpoint, setSettingsEndpoint] = useState<string>(LOCAL_TARGET);
 	const settingsRuntime = hosts.getRuntime(settingsEndpoint);
 	const refreshAgentsCallback = useCallback(() => {
 		void session.refreshAgents();
 	}, [session.refreshAgents]);
 	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback);
+
 	const targetHosts = useMemo(() => {
 		const localReady = hosts.hostStates.get(LOCAL_TARGET)?.link.status === "ready";
 		return [
@@ -629,6 +589,18 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftContexts, draftEndpoint, onDraftCwdChange, updateDraftContexts],
 	);
 
+	/** 现场选一个目录当落点：选中即生效，在这个目录里发首条消息就建出会话 */
+	const pickDraftFolder = useCallback(() => {
+		void bridge
+			.pickDirectory()
+			.then((picked) => {
+				if (picked !== undefined) {
+					handleSelectDraftCwd(picked);
+				}
+			})
+			.catch(() => undefined);
+	}, [handleSelectDraftCwd]);
+
 	const handleSelectDraftAgent = useCallback(
 		(agentId: string) => {
 			session.selectAgent(agentId);
@@ -642,7 +614,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	/**
 	 * 进入引导页时把该主机记住的那套上下文回填到 Project / Agent 选择器上。
 	 *
-	 * 逐字段匹配：项目目录已不在清单里、Agent 已被禁用时那一项保持默认（未选择项目 / 首个
+	 * 逐字段匹配：目录已不在清单里、Agent 已被禁用时那一项保持默认（未选择目录 / 首个
 	 * 可用 Agent），不把选择器带到一个不存在的值上。
 	 */
 	useEffect(() => {
@@ -656,13 +628,15 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		if (memory === undefined) {
 			return;
 		}
-		// 项目与 Agent 清单是连接就绪后异步取回的，缺一份会把对应字段误判成「匹配不上」
-		if (session.agents.length === 0 || (memory.cwd !== undefined && session.projects.length === 0)) {
+		// 目录与 Agent 清单是连接就绪后异步取回的，缺一份会把对应字段误判成「匹配不上」
+		if (session.agents.length === 0 || (memory.cwd !== undefined && session.directories.length === 0)) {
 			return;
 		}
 		refilledDraftEndpoint.current = draftEndpoint;
+		// 记忆里的目录可能还没有会话（刚选好就切走），一并作为候选；它是否还在磁盘上由主机
+		// 在 createSession 时核对
 		const target = matchDraftContext(memory, {
-			cwds: session.projects.map((project) => project.cwd),
+			cwds: memory.cwd === undefined ? session.directories : [...session.directories, memory.cwd],
 			agentIds: session.agents.filter((agent) => agent.enabled && agent.available).map((agent) => agent.id),
 		});
 		if (target.cwd !== undefined && target.cwd !== draftCwd) {
@@ -678,7 +652,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		host.phase,
 		onDraftCwdChange,
 		session.agents,
-		session.projects,
+		session.directories,
 		session.selectAgent,
 		session.selectedAgentId,
 		sessionView,
@@ -750,7 +724,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					selectedHostEndpoint={draftEndpoint}
 					onSelectHost={handleSelectDraftHost}
 					cwd={draftCwd}
-					projects={session.projects}
+					directories={session.directories}
 					agents={session.agents}
 					selectedAgentId={session.selectedAgentId}
 					onSelectCwd={handleSelectDraftCwd}
@@ -787,10 +761,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							});
 						});
 					}}
-					onAddProject={session.openProjectDialog}
-					onRenameProject={session.renameProject}
-					onRemoveProject={session.removeProject}
-					onRevealProject={session.revealProject}
+					onPickFolder={pickDraftFolder}
 					shiftEnterToSend={localInput.sendKey === "shiftEnter"}
 					capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
 					acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}
@@ -856,8 +827,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				mentionFiles={mentionFiles}
 				onOpenMentionFile={openMentionFile}
 				localInput={localInput}
-				isSettled={activeSettled}
-				onReopen={activeKey === undefined ? undefined : () => inbox.reopen(activeKey)}
 			/>
 		);
 
@@ -968,7 +937,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
-							onDraftCwdChange(draftCwd ?? session.projects[0]?.cwd);
+							onDraftCwdChange(draftCwd ?? session.directories[0]);
 							session.resetActive();
 							onActiveTargetChange(undefined);
 						}}
@@ -985,6 +954,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onRevealSessionFolder={revealSessionFolderFor}
 						onRenameSession={renameSessionFor}
 						onDeleteSession={deleteSessionFor}
+						onArchiveSession={archiveSessionFor}
+						onArchiveSettled={handleArchiveSettled}
+						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.view === "settings"}
 						isOpen={shell.isDrawerOpen}
@@ -1097,21 +1069,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							onLocalTerminalChange={onLocalTerminalChange}
 							// 浏览器入口改不了主机配置，桌面与 SSH 通道可以
 							canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
-						/>
-					) : null}
-
-					<CreateProjectDialog
-						isOpen={session.isProjectDialogOpen}
-						onPickFolder={() => bridge.pickDirectory()}
-						onCreate={session.createProject}
-						onClose={session.closeProjectDialog}
-					/>
-
-					{session.trustPrompt ? (
-						<TrustDialog
-							cwd={session.trustPrompt.cwd}
-							onDecide={session.decideTrust}
-							onCancel={session.cancelTrust}
+							archived={archived}
 						/>
 					) : null}
 				</div>

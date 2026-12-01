@@ -14,8 +14,8 @@ import { AuditLog } from "./audit.ts";
 import type { ServerConfig } from "./config.ts";
 import { startEndpoint } from "./endpoint.ts";
 import { ModelsChannel } from "./models-channel.ts";
-import { ProjectStore } from "./project-store.ts";
 import { SessionHub } from "./session-hub.ts";
+import { testSessionStore, testSessionTiers } from "./session-store.test-support.ts";
 import { SessionsChannel } from "./sessions-channel.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { testSocketPath } from "./socket.test-support.ts";
@@ -172,7 +172,8 @@ async function start(overrides: Partial<ServerConfig> = {}): Promise<void> {
 			sessionDir: dir,
 		} as never,
 		hub: hub as never,
-		projectStore: await ProjectStore.open({ file: join(dir, "projects.json") }),
+		sessionStore: testSessionStore(),
+		tiers: testSessionTiers(),
 		settingsStore,
 		hostId: "h",
 		sessions: new SessionsChannel(32),

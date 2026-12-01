@@ -12,8 +12,8 @@ import { AuditLog } from "./audit.ts";
 import type { ServerConfig } from "./config.ts";
 import { startEndpoint } from "./endpoint.ts";
 import { ModelsChannel } from "./models-channel.ts";
-import { ProjectStore } from "./project-store.ts";
 import { SessionHub } from "./session-hub.ts";
+import { testSessionStore, testSessionTiers } from "./session-store.test-support.ts";
 import { SessionsChannel } from "./sessions-channel.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { testSocketPath } from "./socket.test-support.ts";
@@ -66,7 +66,8 @@ async function start(source: string): Promise<void> {
 		hostId: "ui-host",
 		sessions: new SessionsChannel(8),
 		modelLog: new ModelsChannel(8),
-		projectStore: await ProjectStore.open({ file: join(dir, "projects.json") }),
+		sessionStore: testSessionStore(),
+		tiers: testSessionTiers(),
 		settingsStore: await SettingsStore.open({ file: join(dir, "settings.json") }),
 	});
 }

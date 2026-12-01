@@ -12,13 +12,8 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import {
-	collectInboxProjects,
-	type InboxSearchEntry,
-	type SidebarSettledItem,
-	type SidebarTaskCard,
-	searchInboxEntries,
-} from "./inbox-model.ts";
+import type { SidebarSettledItem, SidebarTaskCard } from "./inbox-model.ts";
+import { collectInboxProjects, type InboxSearchEntry, searchInboxEntries } from "./inbox-search.ts";
 import { SessionStatusMark } from "./session-status-mark.tsx";
 
 /** 结果最多给这么多条，再多靠打字或项目过滤收窄。 */

@@ -23,7 +23,7 @@ function assertEqual<A, B>(_proof: Equals<A, B> extends true ? true : never): tr
 interface FrozenRequestParams {
 	respondUi: { sessionId: string; requestId: string; response: UiResponse };
 	/** 列出会话。指定 cwd 时只列该目录。 */
-	listSessions: { cwd?: string; agentId?: string };
+	listSessions: { cwd?: string; agentId?: string; scope?: "workspace" | "archived" };
 	/** 列出某个会话里能用的命令：界面自带的几条，加上扩展命令、提示词模板与技能。 */
 	listCommands: { sessionId: string };
 	/** 列出正在运行的会话文件。退出前确认有没有任务会被带走。 */
@@ -98,25 +98,6 @@ interface FrozenRequestParams {
 	gitCommit: { cwd: string; sha: string };
 	/** 取一次提交里某个文件的补丁。 */
 	gitCommitDiff: { cwd: string; sha: string; path: string; oldPath?: string };
-	/** 列出用户添加的项目。 */
-	listProjects: Record<string, never>;
-	/** 添加项目，目录重复时主机侧拒绝。 */
-	addProject: { cwd: string; name?: string };
-	/** 重命名项目，名称为空时恢复目录名。 */
-	renameProject: { id: string; name?: string };
-	/** 移除项目。 */
-	removeProject: { id: string };
-	/**
-	 * 查某个目录的项目级资源需不需要信任。
-	 *
-	 * hasProjectResources 为假时目录里没有需要信任的资源，直接打开即可；为真而 trusted 缺省
-	 * 表示还没做过决定，界面要先问一次。
-	 */
-	projectTrust: { cwd: string };
-	/** 记下某个目录的信任决定。 */
-	setProjectTrust: { cwd: string; trusted: boolean };
-	/** 在主机的文件管理器里打开某个已添加项目的目录。 */
-	revealProject: { id: string };
 	/** 在主机的文件管理器里打开任意目录，路径由调用方给出。 */
 	revealPath: { path: string };
 	/**
@@ -215,15 +196,6 @@ describe("参数类型与重构前一致", () => {
 			gitCommits: assertEqual<RequestParams["gitCommits"], FrozenRequestParams["gitCommits"]>(true),
 			gitCommit: assertEqual<RequestParams["gitCommit"], FrozenRequestParams["gitCommit"]>(true),
 			gitCommitDiff: assertEqual<RequestParams["gitCommitDiff"], FrozenRequestParams["gitCommitDiff"]>(true),
-			listProjects: assertEqual<RequestParams["listProjects"], FrozenRequestParams["listProjects"]>(true),
-			addProject: assertEqual<RequestParams["addProject"], FrozenRequestParams["addProject"]>(true),
-			renameProject: assertEqual<RequestParams["renameProject"], FrozenRequestParams["renameProject"]>(true),
-			removeProject: assertEqual<RequestParams["removeProject"], FrozenRequestParams["removeProject"]>(true),
-			projectTrust: assertEqual<RequestParams["projectTrust"], FrozenRequestParams["projectTrust"]>(true),
-			setProjectTrust: assertEqual<RequestParams["setProjectTrust"], FrozenRequestParams["setProjectTrust"]>(
-				true,
-			),
-			revealProject: assertEqual<RequestParams["revealProject"], FrozenRequestParams["revealProject"]>(true),
 			revealPath: assertEqual<RequestParams["revealPath"], FrozenRequestParams["revealPath"]>(true),
 			renameSession: assertEqual<RequestParams["renameSession"], FrozenRequestParams["renameSession"]>(true),
 			deleteSession: assertEqual<RequestParams["deleteSession"], FrozenRequestParams["deleteSession"]>(true),
@@ -272,7 +244,8 @@ describe("参数类型与重构前一致", () => {
 			>(true),
 		};
 		expect(Object.values(proofs).every((value) => value === true)).toBe(true);
-		// 51 减去已经撤掉的 setProviderBaseUrl；新增的方法不进这份「重构前参数表」
-		expect(Object.keys(proofs)).toHaveLength(50);
+		// 51 减去已撤掉的 setProviderBaseUrl、listProjects、addProject、renameProject、removeProject、
+		// projectTrust、setProjectTrust、revealProject；新增的方法不进这份「重构前参数表」
+		expect(Object.keys(proofs)).toHaveLength(43);
 	});
 });

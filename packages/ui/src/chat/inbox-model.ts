@@ -1,12 +1,15 @@
 /**
- * 跨主机 Task Inbox 与手动 Settle 归档的纯数据模型。
+ * 跨主机 Task Inbox 的纯数据模型。
  *
- * 把多台主机各自的会话摘要、项目列表、实时运行态，与桌面端记录的 Settle 归档表及
- * 离线缓存合并成两个扁平列表：活跃任务卡（`active`）与已归档单行（`settled`）。
+ * 把多台主机各自的会话摘要、实时运行态与层级，加桌面端保留的离线快照，摊平成两份侧栏
+ * 数据：活跃任务卡（`active`）与收起区单行（`settled`）。归档的会话不进侧栏。
+ *
+ * 层级由主机算好随清单推下来（`SessionTierInfo`），这里只做一件端侧的事：把「当前窗口
+ * 打开着的那一条」留在活跃区（主机看不到焦点）。不再按时间或按未读推导档位。
  */
-
 import type { SupportedLanguage } from "@facet/i18n";
-import type { ProjectInfo, SessionStatus, SessionSummary } from "@facet/protocol";
+import type { SessionStatus, SessionSummary, SessionTierInfo } from "@facet/protocol";
+import { projectMonogram } from "./inbox-badges.ts";
 import { deriveBucket, type SessionStatusBucket } from "./session-status.ts";
 import { baseName, sessionTitle, shortTime } from "./sidebar-model.ts";
 
@@ -33,10 +36,12 @@ export interface HostSessionFeed {
 	isOnline: boolean;
 	/** 该主机的会话清单 */
 	sessions: readonly SessionSummary[];
-	/** 该主机上的项目清单 */
-	projects: readonly ProjectInfo[];
 	/** 该主机各会话的实时状态 */
 	statuses: ReadonlyMap<string, SessionStatus>;
+	/** 该主机各会话的层级，键是会话文件路径 */
+	tiers: ReadonlyMap<string, SessionTierInfo>;
+	/** 置顶的会话文件，活跃区里排在其余之前 */
+	pinned?: ReadonlySet<string>;
 }
 
 /** 远端主机意外断线时保留在本地的未解决任务快照。 */
@@ -70,11 +75,13 @@ export interface SidebarTaskCard {
 	attention: TaskAttentionState;
 	/** 原版会话行状态分档（用于渲染 SessionStatusMark） */
 	bucket: SessionStatusBucket;
+	/** 置顶标记：卡片上显示钉图标，并排在活跃区最前 */
+	isPinned: boolean;
 	updatedAt: number;
 	timeText: string;
 }
 
-/** Settled 抽屉里的单行已归档项。 */
+/** 收起区里的单行会话。 */
 export interface SidebarSettledItem {
 	key: SessionKey;
 	endpoint: string;
@@ -87,6 +94,7 @@ export interface SidebarSettledItem {
 	cwd: string;
 	title: string;
 	agentId: string;
+	/** 进入收起区的时刻：手动收起取操作时刻，自动收起取保留期边界 */
 	settledAt: number;
 	timeText: string;
 }
@@ -94,8 +102,6 @@ export interface SidebarSettledItem {
 /** `buildInbox` 的入参。 */
 export interface InboxBuildInput {
 	feeds: readonly HostSessionFeed[];
-	/** 已归档记录：`SessionKey -> settledAt(ms)` */
-	settled: Readonly<Record<string, number>>;
 	/** 离线主机保留的活跃任务快照 */
 	offlineCache?: readonly CachedOfflineTask[];
 	/** 占位标题 */
@@ -112,34 +118,6 @@ export interface InboxBuildInput {
 export interface InboxData {
 	active: readonly SidebarTaskCard[];
 	settled: readonly SidebarSettledItem[];
-}
-
-/** 项目徽标可用的配色分档数量。 */
-export const PROJECT_BADGE_TONE_COUNT = 5;
-
-/** 由项目名映射稳定的项目徽标配色分档（`0` 到 `PROJECT_BADGE_TONE_COUNT - 1`）。 */
-export function projectBadgeTone(projectName: string): number {
-	let hash = 2166136261;
-	for (let i = 0; i < projectName.length; i += 1) {
-		hash ^= projectName.charCodeAt(i);
-		hash = Math.imul(hash, 16777619);
-	}
-	return (hash >>> 0) % PROJECT_BADGE_TONE_COUNT;
-}
-
-/** 从目录名或项目名提炼 2 字符缩写徽标（纯大写 ASCII 或首字符）。 */
-export function projectMonogram(projectName: string): string {
-	const cleaned = projectName.trim();
-	if (cleaned.length === 0) {
-		return "--";
-	}
-	const parts = cleaned.split(/[-_.\s]+/).filter((p) => p.length > 0);
-	if (parts.length >= 2) {
-		const first = parts[0]?.[0] ?? "";
-		const second = parts[1]?.[0] ?? "";
-		return `${first}${second}`.toUpperCase();
-	}
-	return cleaned.slice(0, 2).toUpperCase();
 }
 
 /** 将底层会话状态归并成 Inbox 关注等级。 */
@@ -175,7 +153,7 @@ function resolveProjectName(cwd: string, isScratchCwd?: (cwd: string) => boolean
 	return baseName(cwd) || cwd;
 }
 
-/** 聚合多台主机实时流与离线缓存，生成活跃卡片与已归档列表。 */
+/** 聚合多台主机的实时流与离线缓存，生成活跃卡片与收起区单行。 */
 export function buildInbox(input: InboxBuildInput): InboxData {
 	const now = input.now ?? Date.now();
 	const locale = input.locale ?? "en";
@@ -198,8 +176,14 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 			const monogram = projectMonogram(projectName);
 			const title = sessionTitle(summary.name, summary.firstMessage, input.untitled);
 			const agentId = summary.agentId ?? "pi";
-			const settledAt = input.settled[key];
-			if (settledAt !== undefined) {
+			const tierInfo = feed.tiers.get(summary.path);
+			const tier = tierInfo?.tier ?? "active";
+			if (tier === "archived") {
+				continue;
+			}
+			if (tier === "settled") {
+				// 没有进入时刻时退回最后活动时刻：排序与相对时间都得有个时间点
+				const settledAt = tierInfo?.since ?? summary.modified;
 				settled.push({
 					key,
 					endpoint: feed.endpoint,
@@ -231,41 +215,17 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 				agentId,
 				attention,
 				bucket,
+				isPinned: feed.pinned?.has(summary.path) === true,
 				updatedAt: summary.modified,
-				timeText: shortTime(
-					summary.modified,
-					now,
-					attention === "running" || attention === "needs_approval" ? "running" : "today",
-					locale,
-				),
+				timeText: shortTime(summary.modified, now, "today", locale),
 			});
 		}
 	}
 
-	// 在线列表里没出现的（例如远端短暂掉线）从离线缓存补全，已显式归档的落在 Settled
+	// 在线列表里没出现的（例如远端短暂掉线）从离线缓存补全：缓存里只留未解决的任务
 	const liveOnlineEndpoints = new Set(input.feeds.filter((f) => f.isOnline).map((f) => f.endpoint));
 	for (const cached of input.offlineCache ?? []) {
 		if (seenKeys.has(cached.key) || liveOnlineEndpoints.has(cached.endpoint)) {
-			continue;
-		}
-		const monogram = projectMonogram(cached.projectName);
-		const settledAt = input.settled[cached.key];
-		if (settledAt !== undefined) {
-			settled.push({
-				key: cached.key,
-				endpoint: cached.endpoint,
-				file: cached.file,
-				hostLabel: cached.hostLabel,
-				isLocal: false,
-				hostOnline: false,
-				projectName: cached.projectName,
-				projectMonogram: monogram,
-				cwd: cached.cwd,
-				title: cached.title,
-				agentId: cached.agentId,
-				settledAt,
-				timeText: shortTime(settledAt, now, "earlier", locale),
-			});
 			continue;
 		}
 		active.push({
@@ -276,156 +236,27 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 			isLocal: false,
 			hostOnline: false,
 			projectName: cached.projectName,
-			projectMonogram: monogram,
+			projectMonogram: projectMonogram(cached.projectName),
 			cwd: cached.cwd,
 			title: cached.title,
 			agentId: cached.agentId,
 			attention: "idle",
 			bucket: "done",
+			// 离线快照保留的是未解决的任务，不参与置顶
+			isPinned: false,
 			updatedAt: cached.updatedAt,
 			timeText: shortTime(cached.updatedAt, now, "earlier", locale),
 		});
 	}
 
-	active.sort((left, right) => right.updatedAt - left.updatedAt);
+	// 置顶优先，其余按最近活动倒序
+	active.sort((left, right) => {
+		if (left.isPinned !== right.isPinned) {
+			return left.isPinned ? -1 : 1;
+		}
+		return right.updatedAt - left.updatedAt;
+	});
 	settled.sort((left, right) => right.settledAt - left.settledAt);
 
 	return { active, settled };
-}
-
-/** 跨主机全局搜索条目（同时覆盖活跃卡片与已归档会话）。 */
-export interface InboxSearchEntry {
-	/** 联合标识 */
-	key: SessionKey;
-	/** 所属主机端点 */
-	endpoint: string;
-	/** 会话文件路径 */
-	file: string;
-	/** 主机展示名 */
-	hostLabel: string;
-	/** 所属项目名（无项目时为空串） */
-	projectName: string;
-	/** 项目双字母徽标 */
-	projectMonogram: string;
-	/** 关联目录 */
-	cwd?: string;
-	/** 标题 */
-	title: string;
-	/** 关注状态（settled 条目固定为 idle） */
-	attention: TaskAttentionState;
-	/** 原版会话行状态分档（settled 条目固定为 done） */
-	bucket: SessionStatusBucket;
-	/** 是否已归档 */
-	settled: boolean;
-	/** 相对时间文案 */
-	timeText: string;
-	/** 排序时间戳 */
-	updatedAt: number;
-}
-
-/** 提取出现在活跃或归档任务中的去重项目列表（供搜索浮窗过滤）。 */
-export function collectInboxProjects(
-	activeCards: readonly SidebarTaskCard[],
-	settledItems: readonly SidebarSettledItem[],
-): Array<{ projectName: string; projectMonogram: string }> {
-	const seen = new Map<string, string>();
-	for (const card of activeCards) {
-		if (card.projectName.length > 0 && !seen.has(card.projectName)) {
-			seen.set(card.projectName, card.projectMonogram);
-		}
-	}
-	for (const item of settledItems) {
-		if (item.projectName.length > 0 && !seen.has(item.projectName)) {
-			seen.set(item.projectName, item.projectMonogram);
-		}
-	}
-	return [...seen.entries()]
-		.map(([projectName, projectMonogram]) => ({ projectName, projectMonogram }))
-		.sort((a, b) => a.projectName.localeCompare(b.projectName));
-}
-
-export interface InboxSearchInput {
-	/** 当前活跃卡片 */
-	activeCards: readonly SidebarTaskCard[];
-	/** 已归档列表 */
-	settledItems: readonly SidebarSettledItem[];
-	/** 关键词 */
-	keyword: string;
-	/** 指定项目名过滤（未传表示全部项目） */
-	projectFilter?: string | undefined;
-	/** 结果数量上限 */
-	limit: number;
-}
-
-/** 按关键词与可选项目过滤全部主机下的活跃与已归档任务。 */
-export function searchInboxEntries({
-	activeCards,
-	settledItems,
-	keyword,
-	projectFilter,
-	limit,
-}: InboxSearchInput): InboxSearchEntry[] {
-	const query = keyword.trim().toLowerCase();
-	const matches = (title: string, projectName: string, hostLabel: string): boolean => {
-		if (projectFilter !== undefined && projectName !== projectFilter) {
-			return false;
-		}
-		if (query.length === 0) {
-			return true;
-		}
-		return (
-			title.toLowerCase().includes(query) ||
-			projectName.toLowerCase().includes(query) ||
-			hostLabel.toLowerCase().includes(query)
-		);
-	};
-
-	const results: InboxSearchEntry[] = [];
-	for (const card of activeCards) {
-		if (!matches(card.title, card.projectName, card.hostLabel)) {
-			continue;
-		}
-		results.push({
-			key: card.key,
-			endpoint: card.endpoint,
-			file: card.file,
-			hostLabel: card.hostLabel,
-			projectName: card.projectName,
-			projectMonogram: card.projectMonogram,
-			cwd: card.cwd,
-			title: card.title,
-			attention: card.attention,
-			bucket: card.hostOnline ? card.bucket : "done",
-			settled: false,
-			timeText: card.timeText,
-			updatedAt: card.updatedAt,
-		});
-		if (results.length >= limit) {
-			return results;
-		}
-	}
-	for (const item of settledItems) {
-		if (!matches(item.title, item.projectName, item.hostLabel)) {
-			continue;
-		}
-		results.push({
-			key: item.key,
-			endpoint: item.endpoint,
-			file: item.file,
-			hostLabel: item.hostLabel,
-			projectName: item.projectName,
-			projectMonogram: item.projectMonogram,
-			cwd: item.cwd,
-			title: item.title,
-			attention: "idle",
-			bucket: "done",
-			settled: true,
-			timeText: item.timeText,
-			updatedAt: item.settledAt,
-		});
-		if (results.length >= limit) {
-			return results;
-		}
-	}
-	return results;
 }

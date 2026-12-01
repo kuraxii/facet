@@ -1,15 +1,8 @@
 import type { SessionSummary } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
-import {
-	buildInbox,
-	collectInboxProjects,
-	deriveAttention,
-	PROJECT_BADGE_TONE_COUNT,
-	projectBadgeTone,
-	projectMonogram,
-	searchInboxEntries,
-	sessionKeyOf,
-} from "./inbox-model.ts";
+import { PROJECT_BADGE_TONE_COUNT, projectBadgeTone, projectMonogram } from "./inbox-badges.ts";
+import { buildInbox, deriveAttention, sessionKeyOf } from "./inbox-model.ts";
+import { collectInboxProjects, searchInboxEntries } from "./inbox-search.ts";
 
 const NOW = 1_700_000_000_000;
 
@@ -49,9 +42,12 @@ describe("inbox-model", () => {
 					hostLabel: "This computer",
 					isLocal: true,
 					isOnline: true,
-					projects: [],
 					statuses: new Map([
-						["/s/a.jsonl", { activity: "running", pendingInput: 0, seenAt: NOW, settle: undefined }],
+						["/s/a.jsonl", { activity: "running", pendingInput: 0, seenAt: NOW, turnOutcome: undefined }],
+					]),
+					tiers: new Map([
+						["/s/a.jsonl", { tier: "active" as const, expiresAt: null, since: null }],
+						["/s/done.jsonl", { tier: "settled" as const, expiresAt: null, since: NOW - 3_000 }],
 					]),
 					sessions: [
 						summary({ id: "a", path: "/s/a.jsonl", modified: NOW - 1_000 }),
@@ -60,7 +56,7 @@ describe("inbox-model", () => {
 					],
 				},
 			],
-			settled: { [settledKey]: NOW - 3_000 },
+			// 收起区由主机给的层级决定：done 这条是手动收起
 			offlineCache: [
 				{
 					key: offlineKey,
@@ -85,7 +81,7 @@ describe("inbox-model", () => {
 		expect(data.active[1]?.projectName).toBe("facet");
 
 		expect(data.settled.map((item) => item.key)).toEqual([settledKey]);
-		expect(deriveAttention({ activity: "idle", pendingInput: 1, seenAt: NOW, settle: undefined })).toBe(
+		expect(deriveAttention({ activity: "idle", pendingInput: 1, seenAt: NOW, turnOutcome: undefined })).toBe(
 			"needs_approval",
 		);
 
@@ -108,5 +104,36 @@ describe("inbox-model", () => {
 			limit: 10,
 		});
 		expect(searchByProj.map((item) => item.key)).toEqual([settledKey]);
+	});
+});
+
+describe("置顶", () => {
+	/** 造一份只有活跃会话的 feed。 */
+	function feedOf(paths: readonly string[], pinned: readonly string[]) {
+		return {
+			endpoint: "local",
+			hostLabel: "This computer",
+			isLocal: true,
+			isOnline: true,
+			statuses: new Map(),
+			tiers: new Map(paths.map((path) => [path, { tier: "active" as const, since: null }])),
+			pinned: new Set(pinned),
+			sessions: paths.map((path, index) => summary({ id: `s${index}`, path, modified: NOW - index * 1_000 })),
+		} as const;
+	}
+
+	it("置顶的排在最前，即便它更旧", () => {
+		const data = buildInbox({
+			now: NOW,
+			feeds: [feedOf(["/s/new.jsonl", "/s/mid.jsonl", "/s/old.jsonl"], ["/s/old.jsonl"])],
+		});
+		expect(data.active.map((item) => item.file)).toEqual(["/s/old.jsonl", "/s/new.jsonl", "/s/mid.jsonl"]);
+		expect(data.active[0]?.isPinned).toBe(true);
+		expect(data.active[1]?.isPinned).toBe(false);
+	});
+
+	it("没有置顶时按最近活动倒序", () => {
+		const data = buildInbox({ now: NOW, feeds: [feedOf(["/s/new.jsonl", "/s/old.jsonl"], [])] });
+		expect(data.active.map((item) => item.file)).toEqual(["/s/new.jsonl", "/s/old.jsonl"]);
 	});
 });

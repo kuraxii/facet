@@ -4,13 +4,19 @@
  * 每个处理器只拿到已经校验过的参数与主机上下文，不做形状检查：参数由
  * `generated/checks.ts` 的契约在网关里挡过一道，这里只处理语义。
  */
+import { normalizeProjectPath } from "@facet/agent";
 import {
 	type Channel,
+	isAcpLocator,
 	PI_AGENT_ID,
 	parseChannel,
 	type RequestParams,
 	type RequestResults,
 } from "@facet/protocol";
+import { type ArchiveTargets, archiveSessionRecord } from "../../session-archive.ts";
+import { normalizeFile } from "../../session-hub/types.ts";
+import { type SessionRecord, toSessionSummary } from "../../session-store.ts";
+import { deriveTier } from "../../session-tier.ts";
 import { type Connection, RequestError, type RpcContext } from "../context.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import {
@@ -35,9 +41,58 @@ type SessionMethod =
 	| "entriesAfter"
 	| "subscribe"
 	| "unsubscribe"
+	| "pinSession"
+	| "settleSession"
+	| "unsettleSession"
+	| "archiveSession"
+	| "unarchiveSession"
 	| "renameSession"
 	| "deleteSession"
 	| "markSessionsSeen";
+
+/** 归档是冻结：改档位与排序的命令一律拒绝，先解档。 */
+function requireNotArchived(record: SessionRecord, file: string): void {
+	if (record.archivedAt !== undefined) {
+		throw new RequestError("session_archived", `Session is archived: ${file}`);
+	}
+}
+
+/**
+ * 把请求上下文摊成归档需要的三个出口。
+ *
+ * 驱逐走 hub：归档之后这条会话不再占内存、不再接收写入，文件本身一个字节都不动。
+ */
+function archiveTargetsOf(context: RpcContext): ArchiveTargets {
+	return {
+		store: context.sessionStore,
+		evict: (path) => {
+			const sessionId = context.hub.sessionIdByFile(path);
+			if (sessionId !== undefined) {
+				context.hub.release(sessionId);
+			}
+		},
+		touched: context.touchSession,
+	};
+}
+
+/**
+ * 按会话文件取记录，没登记过的按不存在拒绝。
+ *
+ * ACP 会话的事件组存在它自己的索引里，记录表只放用户意图，所以它的行是按命令懒建的：用户第一次
+ * 收起或归档时才落一行，没表过态的 ACP 会话在库里没有行。
+ */
+function requireRecord(context: RpcContext, file: string): SessionRecord {
+	const key = normalizeFile(file);
+	const record = context.sessionStore.findByPath(key);
+	if (record !== undefined) {
+		return record;
+	}
+	if (isAcpLocator(key) && context.acpRuntime?.index.get(key) !== undefined) {
+		// 行还不存在：先按定位符建一行空意图，后面的写入才有 id 可依
+		return context.sessionStore.ensureLocator(key);
+	}
+	throw new RequestError("unknown_session", `Session is not recorded: ${file}`);
+}
 
 export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	// 不经过 withSession，正在等待这份应答的初始化或命令才能继续。
@@ -52,24 +107,55 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 
 	listSessions: async (params, context: RpcContext): Promise<RequestResults["listSessions"]> => {
 		const agentFilter = params.agentId;
-		const piSessions =
+		// Pi 会话读记录表：名字、首条消息与最后活动时刻在事件发生时就记下了，这里不碰会话文件
+		const wantCwd = params.cwd === undefined ? undefined : normalizeProjectPath(params.cwd);
+		const scope = params.scope ?? "workspace";
+		// Pi 记录已经完整拿在手里，直接按这一行算层级与置顶，不再对每条再查一次表
+		const piItems =
 			agentFilter === undefined || agentFilter === PI_AGENT_ID
-				? (await context.factory.listSessions(params.cwd)).map((summary) => ({
-						agentId: PI_AGENT_ID,
-						...summary,
-					}))
+				? context.sessionStore
+						.list(scope)
+						// ACP 的意图行也在这张表里（只有用户组），摘要得由它自己的索引给，这里跳过
+						.filter((record) => record.path.length > 0 && !isAcpLocator(record.path))
+						.filter((record) => wantCwd === undefined || record.cwd === wantCwd)
+						.map((record) => {
+							const summary = { agentId: PI_AGENT_ID, ...toSessionSummary(record) };
+							return {
+								summary,
+								status: context.hub.statusOf(summary.path),
+								tier: deriveTier(record),
+								pinned: record.pinnedAt !== undefined,
+							};
+						})
 				: [];
-		const acpSessions =
+		// ACP 会话的摘要来自它自己的索引，归档与否看记录表里的意图：两处合起来才是一条完整条目
+		const acpItems =
 			agentFilter === undefined || agentFilter !== PI_AGENT_ID
-				? (context.acpRuntime?.index.list(params.cwd, agentFilter) ?? [])
+				? (context.acpRuntime?.index.list(params.cwd, agentFilter) ?? []).flatMap((summary) => {
+						const record = context.sessionStore.findByPath(summary.path);
+						const tier = deriveTier({
+							archivedAt: record?.archivedAt,
+							settledOverride: record?.settledOverride,
+							settledAt: record?.settledAt,
+							lastActivityAt: record?.lastActivityAt,
+						});
+						if ((tier.tier === "archived") !== (scope === "archived")) {
+							return [];
+						}
+						return [
+							{
+								summary,
+								status: context.hub.statusOf(summary.path),
+								tier,
+								pinned: record?.pinnedAt !== undefined,
+							},
+						];
+					})
 				: [];
-		const sessions = [...piSessions, ...acpSessions].sort((left, right) => right.modified - left.modified);
-		// 清单已经回给端了，可以在背景里补齐剩下的摘要
-		context.onSessionsListed?.();
-		// 每条带上主机侧此刻的状态，端重连之后一次往返就能把本地那份对齐
-		return {
-			sessions: sessions.map((summary) => ({ summary, status: context.hub.statusOf(summary.path) })),
-		};
+		const sessions = [...piItems, ...acpItems].sort(
+			(left, right) => right.summary.modified - left.summary.modified,
+		);
+		return { sessions };
 	},
 
 	busySessions: (_params, context: RpcContext): RequestResults["busySessions"] => ({
@@ -169,6 +255,80 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 			unsubscribeChannel(context, channel, sink);
 			connection.subscriptions.delete(channel);
 		}
+		return {};
+	},
+
+	/**
+	 * 置顶：把会话钉在活跃区最前，并且超期也不被扫描归档。
+	 *
+	 * 归档会话不接受置顶——它已经冻结，要先把冻结解开。也不接受运行态之类的额外条件：置顶只是
+	 * 排序与豁免，不影响任何一轮执行。
+	 */
+	pinSession: async (params, context: RpcContext): Promise<RequestResults["pinSession"]> => {
+		const record = requireRecord(context, params.sessionFile);
+		requireNotArchived(record, params.sessionFile);
+		context.sessionStore.noteIntent({
+			id: record.id,
+			pinnedAt: params.pinned ? Date.now() : undefined,
+		});
+		context.touchSession(record.path);
+		return {};
+	},
+
+	/**
+	 * 手动收起：阶段性收进侧栏的收起区，仍可搜索、发消息即复活。
+	 *
+	 * 运行中的会话拒绝：收起不是「暂停」，跑着的会话要停下再收；它的快捷键是「归档」。已归档的会话
+	 * 也拒绝——收起是改档位，冻结的东西不该被一个档位命令改写，先解档。
+	 *
+	 * **不动置顶**：置顶说的是「我还要用它」，收起说的是「先挪到折叠区」，两者不冲突；收起时清掉置顶
+	 * 还会让「置顶的收起会话不被扫描归档」这条豁免静默失效。
+	 */
+	settleSession: async (params, context: RpcContext): Promise<RequestResults["settleSession"]> => {
+		const record = requireRecord(context, params.sessionFile);
+		requireNotArchived(record, params.sessionFile);
+		if (record.path.length > 0 && context.hub.holdsOf(record.path)) {
+			throw new RequestError("rejected", "Session is running; stop it before settling");
+		}
+		context.sessionStore.noteIntent({
+			id: record.id,
+			settledOverride: "settled",
+			settledAt: Date.now(),
+		});
+		context.touchSession(record.path);
+		return {};
+	},
+
+	/** 展开：清掉手动收起，回到活跃区。两列一起清，只清标记会让记录看起来仍像被收起过。 */
+	unsettleSession: async (params, context: RpcContext): Promise<RequestResults["unsettleSession"]> => {
+		const record = requireRecord(context, params.sessionFile);
+		requireNotArchived(record, params.sessionFile);
+		context.sessionStore.noteIntent({ id: record.id, settledOverride: undefined, settledAt: undefined });
+		context.touchSession(record.path);
+		return {};
+	},
+
+	/**
+	 * 归档：冻结并移出日常视野。
+	 *
+	 * 运行中的会话拒绝（先中止再归档）。归档后立刻把它从会话登记里驱逐：它不该再占着内存，
+	 * 也不该继续接收写入。文件本身不动——`parentSession` 是绝对路径，搬动即断链。
+	 */
+	archiveSession: async (params, context: RpcContext): Promise<RequestResults["archiveSession"]> => {
+		const record = requireRecord(context, params.sessionFile);
+		if (record.path.length > 0 && context.hub.holdsOf(record.path)) {
+			throw new RequestError("rejected", "Session is running; stop it before archiving");
+		}
+		// 与超期归档共用同一份副作用，两条路写下去的东西才不会分叉
+		archiveSessionRecord(archiveTargetsOf(context), record, Date.now());
+		return {};
+	},
+
+	/** 解档：回到活跃区。收起标记与置顶在归档时已清掉，这里只清归档时刻。 */
+	unarchiveSession: async (params, context: RpcContext): Promise<RequestResults["unarchiveSession"]> => {
+		const record = requireRecord(context, params.sessionFile);
+		context.sessionStore.noteIntent({ id: record.id, archivedAt: undefined, settledOverride: undefined });
+		context.touchSession(record.path);
 		return {};
 	},
 

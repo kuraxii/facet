@@ -12,11 +12,10 @@ import {
 	type ProviderInfo,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
-import { Bot, Cpu, Info, Keyboard, Palette, SlidersHorizontal, Terminal, X } from "lucide-react";
-import { type ComponentType, Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
-import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -24,47 +23,23 @@ import { ModelsSection } from "./ModelsSection.tsx";
 import { AboutSection } from "./settings-about-section.tsx";
 import { SettingsAgentsSection } from "./settings-agents-section.tsx";
 import { AppearanceSection } from "./settings-appearance-section.tsx";
+import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { GeneralSection } from "./settings-general-section.tsx";
+import { SettingsHostBar } from "./settings-host-bar.tsx";
 import { InputSection } from "./settings-input-section.tsx";
 import { StatusNote } from "./settings-layout.tsx";
+import { SettingsNav, type SettingsSection, sectionLabelKey } from "./settings-nav.tsx";
+import { sectionScopeOf } from "./settings-scope.ts";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
-
-/** 设置分类。 */
-export type SettingsSection = "general" | "models" | "agents" | "appearance" | "input" | "terminal" | "about";
 
 /** 自动保存的延迟：改动停下后等这么久再提交，连续调整只保存最后一次。 */
 const AUTO_SAVE_DELAY_MS = 1000;
 
-/** 分类图标属性：只接收统一规格的尺寸与无障碍隐藏标记。 */
-type SectionIcon = ComponentType<{ size?: number; className?: string; "aria-hidden"?: boolean }>;
-
-/** 分类顺序、图标与标题文案键。 */
-const SECTIONS: ReadonlyArray<{
-	key: SettingsSection;
-	labelKey:
-		| "settings.general"
-		| "settings.models"
-		| "settings.agents"
-		| "settings.appearance"
-		| "settings.input"
-		| "settings.terminal"
-		| "settings.about";
-	icon: SectionIcon;
-	/** 这一项前是否插一条导航分隔线，把信息类入口与设置分组拉开 */
-	dividerBefore?: boolean;
-}> = [
-	{ key: "general", labelKey: "settings.general", icon: SlidersHorizontal },
-	{ key: "models", labelKey: "settings.models", icon: Cpu },
-	{ key: "agents", labelKey: "settings.agents", icon: Bot },
-	{ key: "appearance", labelKey: "settings.appearance", icon: Palette },
-	{ key: "input", labelKey: "settings.input", icon: Keyboard },
-	{ key: "terminal", labelKey: "settings.terminal", icon: Terminal },
-	{ key: "about", labelKey: "settings.about", icon: Info, dividerBefore: true },
-];
-
 /** 设置的读取与保存入口，由宿主接到主机上。 */
 export type { SettingsDataSource } from "./settings-data-source.ts";
+
+export type { SettingsSection } from "./settings-nav.tsx";
 
 /** 设置页参数。 */
 export interface SettingsPageProps {
@@ -123,6 +98,25 @@ export interface SettingsPageProps {
 	onSelectTargetHost?: (endpoint: string) => void;
 	/** 触发连接指定远程主机 */
 	onConnectTargetHost?: (endpoint: string) => void;
+	/**
+	 * 已归档的会话与它们的操作。
+	 *
+	 * 归档的会话不进侧栏，只在这里列出；不传时不显示这一分区的内容（归档页仍可点，只显示空态）。
+	 */
+	archived?: {
+		/** 已经拉到的归档会话 */
+		sessions: readonly ArchivedSessionRow[];
+		/** 正在读 */
+		isLoading: boolean;
+		/** 读取失败的原话 */
+		error: string | undefined;
+		/** 重新读取 */
+		onRefresh: () => void;
+		/** 恢复回活跃区 */
+		onRestore: (path: string) => Promise<void>;
+		/** 物理删除会话文件 */
+		onDelete: (path: string) => Promise<void>;
+	};
 }
 
 export function SettingsPage({
@@ -151,6 +145,7 @@ export function SettingsPage({
 	selectedHostEndpoint,
 	onSelectTargetHost,
 	onConnectTargetHost,
+	archived,
 }: SettingsPageProps) {
 	const { t } = useI18n();
 	/** 已加载的设置；为空表示还没读到 */
@@ -188,17 +183,14 @@ export function SettingsPage({
 
 	const appearanceLocal = localAppearance !== undefined && onLocalAppearanceChange !== undefined;
 	const inputLocal = localInput !== undefined && onLocalInputChange !== undefined;
-	const isHostScopedSection =
-		section === "models" || section === "agents" || (section === "terminal" && !appearanceLocal);
 	const activeTargetHost =
 		targetHosts?.find((item) => item.endpoint === selectedHostEndpoint) ?? targetHosts?.[0];
 	const targetHostOnline = activeTargetHost?.isOnline ?? true;
-	const needsHostSettings =
-		targetHostOnline &&
-		(section === "terminal" ||
-			section === "models" ||
-			(section === "appearance" && !appearanceLocal) ||
-			(section === "input" && !inputLocal));
+	const { hostScoped: isHostScopedSection, needsHostSettings } = sectionScopeOf(section, {
+		appearanceLocal,
+		inputLocal,
+		targetHostOnline,
+	});
 
 	// 切换目标主机（`data` 引用改变）时清空已缓存的主机配置，重新向对应节点读取
 	useEffect(() => {
@@ -287,7 +279,7 @@ export function SettingsPage({
 	}, [open, flushPending]);
 	useEffect(() => flushPending, [flushPending]);
 
-	const activeLabelKey = SECTIONS.find((item) => item.key === section)?.labelKey ?? "settings.models";
+	const activeLabelKey = sectionLabelKey(section);
 
 	return (
 		<Modal open={open} onClose={onClose} label={t("settings.title")} className="set-page">
@@ -295,27 +287,7 @@ export function SettingsPage({
 				<div className="set-sidebar-head">
 					<h1 className="set-title">{t("settings.title")}</h1>
 				</div>
-				<nav className="set-nav" aria-label={t("settings.categories")}>
-					{SECTIONS.map((item) => {
-						const Icon = item.icon;
-						return (
-							<Fragment key={item.key}>
-								{item.dividerBefore ? <div className="set-nav-divider" aria-hidden="true" /> : null}
-								<ListRow
-									as="button"
-									size="md"
-									selected={item.key === section}
-									className="set-nav-item"
-									aria-current={item.key === section}
-									onClick={() => onSectionChange(item.key)}
-								>
-									<Icon size={ICON_SIZE.lg} className="set-nav-icon" aria-hidden />
-									<span className="set-nav-label ell">{t(item.labelKey)}</span>
-								</ListRow>
-							</Fragment>
-						);
-					})}
-				</nav>
+				<SettingsNav section={section} onSectionChange={onSectionChange} />
 			</aside>
 
 			<div className="set-main">
@@ -336,28 +308,12 @@ export function SettingsPage({
 					{isHostScopedSection &&
 					targetHosts !== undefined &&
 					targetHosts.length > 0 &&
-					onSelectTargetHost !== undefined ? (
-						<div className="set-host-bar">
-							<span className="set-host-label">{t("settings.targetHost")}</span>
-							<div className="set-host-pills" role="tablist" aria-label={t("settings.targetHost")}>
-								{targetHosts.map((item) => {
-									const isSelected = item.endpoint === (selectedHostEndpoint ?? activeTargetHost?.endpoint);
-									return (
-										<button
-											type="button"
-											role="tab"
-											aria-selected={isSelected}
-											key={item.endpoint}
-											className={isSelected ? "set-host-pill is-on" : "set-host-pill"}
-											onClick={() => onSelectTargetHost(item.endpoint)}
-										>
-											<span className={item.isOnline ? "host-dot is-ready" : "host-dot"} aria-hidden="true" />
-											<span>{item.label}</span>
-										</button>
-									);
-								})}
-							</div>
-						</div>
+					onSelectTargetHost ? (
+						<SettingsHostBar
+							hosts={targetHosts}
+							selected={selectedHostEndpoint ?? activeTargetHost?.endpoint}
+							onSelect={onSelectTargetHost}
+						/>
 					) : null}
 
 					{section === "general" ? (
@@ -402,25 +358,7 @@ export function SettingsPage({
 						</section>
 					) : null}
 
-					{section === "agents" ? (
-						targetHostOnline ? (
-							<fieldset className="set-lock" disabled={!canEdit}>
-								<section className="set-section">
-									<SettingsAgentsSection data={data} />
-								</section>
-							</fieldset>
-						) : activeTargetHost !== undefined && onConnectTargetHost !== undefined ? (
-							<div className="set-host-offline">
-								<Button variant="primary" onClick={() => onConnectTargetHost(activeTargetHost.endpoint)}>
-									{`${t("host.connect")} · ${activeTargetHost.label}`}
-								</Button>
-							</div>
-						) : null
-					) : null}
-
-					{section === "about" ? <AboutSection about={about} data={data} /> : null}
-
-					{section === "models" &&
+					{isHostScopedSection &&
 					!targetHostOnline &&
 					activeTargetHost !== undefined &&
 					onConnectTargetHost !== undefined ? (
@@ -430,6 +368,16 @@ export function SettingsPage({
 							</Button>
 						</div>
 					) : null}
+
+					{section === "agents" && targetHostOnline ? (
+						<fieldset className="set-lock" disabled={!canEdit}>
+							<section className="set-section">
+								<SettingsAgentsSection data={data} />
+							</section>
+						</fieldset>
+					) : null}
+
+					{section === "about" ? <AboutSection about={about} data={data} /> : null}
 
 					{needsHostSettings ? (
 						<fieldset className="set-lock" disabled={!canEdit}>
@@ -441,6 +389,24 @@ export function SettingsPage({
 									/>
 								)}
 								{isLoading ? <p className="set-hint">{t("settings.loading")}</p> : null}
+								{/* 归档清单不依赖设置是否读到，所以不放在 draft 判空之后 */}
+								{section === "archived" ? (
+									<ArchivedSection
+										sessions={archived?.sessions ?? []}
+										isLoading={archived?.isLoading ?? false}
+										error={archived?.error}
+										onRefresh={archived?.onRefresh ?? (() => {})}
+										onRestore={archived?.onRestore ?? (async () => {})}
+										onDelete={archived?.onDelete ?? (async () => {})}
+										retentionDays={draft?.session.retentionDays}
+										onRetentionDaysChange={(days) =>
+											patch((current) => ({
+												...current,
+												session: { ...current.session, retentionDays: days },
+											}))
+										}
+									/>
+								) : null}
 								{draft === undefined ? null : (
 									<>
 										{section === "models" ? (

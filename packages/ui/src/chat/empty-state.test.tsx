@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { EmptyState } from "./EmptyState.tsx";
 
-const PROJECTS = [{ id: "p1", cwd: "/work/app", name: "custom-label", createdAt: 1 }];
+const DIRECTORIES = ["/work/app", "/work/other"];
 const AGENTS = [
 	{ id: "pi", kind: "pi" as const, name: "Pi", available: true, enabled: true, builtIn: true },
 	{
@@ -21,26 +21,26 @@ function render(cwd: string | undefined, canCreate: boolean): string {
 		createElement(EmptyState, {
 			hostName: "Local",
 			cwd,
-			projects: PROJECTS,
+			directories: DIRECTORIES,
 			agents: AGENTS,
 			selectedAgentId: "pi",
 			onSelectCwd: () => {},
 			onSelectAgent: () => {},
 			canCreate,
 			onSend: () => {},
-			onAddProject: () => {},
+			onPickFolder: () => {},
 		}),
 	);
 }
 
 describe("空状态页", () => {
-	it("未选择项目时显示默认欢迎语与未选择项目", () => {
+	it("未选择目录时显示默认欢迎语与未选择目录", () => {
 		const html = render(undefined, true);
 		expect(html).toContain("嘿，我们接下来做什么?");
-		expect(html).toContain("未选择项目");
+		expect(html).toContain("未选择目录");
 	});
 
-	it("选中项目时在欢迎语里带出项目名称", () => {
+	it("选中目录时在欢迎语里带出目录名", () => {
 		const html = render("/work/app", true);
 		expect(html).toContain("嘿，我们接下来在 app 里做什么？");
 		const winHtml = render("D:\\User\\Desktop\\ZTools", true);
@@ -65,14 +65,14 @@ describe("空状态页", () => {
 					{ endpoint: "ssh://laptop", name: "laptop", isLocal: false, phase: "ready" },
 				],
 				cwd: "/work/app",
-				projects: PROJECTS,
+				directories: DIRECTORIES,
 				agents: AGENTS,
 				selectedAgentId: "pi",
 				onSelectCwd: () => {},
 				onSelectAgent: () => {},
 				canCreate: true,
 				onSend: () => {},
-				onAddProject: () => {},
+				onPickFolder: () => {},
 			}),
 		);
 		expect(html).toContain("laptop");

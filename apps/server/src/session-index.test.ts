@@ -27,7 +27,7 @@ function summary(overrides: Partial<SessionSummary> = {}): SessionSummary {
 function source(overrides: Partial<SessionIndexSource> = {}): SessionIndexSource {
 	return {
 		summaryOf: async () => summary(),
-		statusOf: () => ({ activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 }),
+		statusOf: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
 		...overrides,
 	};
 }
@@ -43,10 +43,20 @@ function collector() {
 	return { channel, frames };
 }
 
+/** 推送时一起带上的层级，用例里恒为活跃。 */
+const TIER = () => ({ tier: "active" as const, since: null });
+
 describe("SessionIndex", () => {
 	it("会话变化后推一条摘要", async () => {
 		const { channel, frames } = collector();
-		const index = new SessionIndex({ channel, uri: URI, source: source(), debounceMs: 0 });
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 0,
+			tierOf: TIER,
+			pinnedOf: () => false,
+		});
 		index.note("/work/a/s1.jsonl");
 		await index.flush();
 		expect(frames).toEqual([
@@ -55,10 +65,48 @@ describe("SessionIndex", () => {
 				action: {
 					type: "sessions/changed",
 					summary: summary(),
-					status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+					status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+					tier: { tier: "active", since: null },
+					pinned: false,
 				},
 			},
 		]);
+	});
+
+	it("归档的会话不推进清单，按删除处理", async () => {
+		const { channel, frames } = collector();
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 0,
+			tierOf: () => ({ tier: "archived", since: 1 }),
+			pinnedOf: () => false,
+		});
+		index.note("/work/a/s1.jsonl");
+		await index.flush();
+		expect(frames).toEqual([
+			{ channel: URI, action: { type: "sessions/removed", path: "/work/a/s1.jsonl" } },
+		]);
+	});
+
+	it("归档的会话也不推状态", () => {
+		const { channel, frames } = collector();
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 0,
+			tierOf: () => ({ tier: "archived", since: 1 }),
+			pinnedOf: () => false,
+		});
+		index.noteStatus("/work/a/s1.jsonl", {
+			activity: "idle",
+			turnOutcome: undefined,
+			pendingInput: 0,
+			seenAt: 0,
+		});
+		expect(frames).toEqual([]);
 	});
 
 	it("主机上正在跑时带上运行状态", async () => {
@@ -66,8 +114,10 @@ describe("SessionIndex", () => {
 		const index = new SessionIndex({
 			channel,
 			uri: URI,
+			tierOf: TIER,
+			pinnedOf: () => false,
 			source: source({
-				statusOf: () => ({ activity: "running", settle: undefined, pendingInput: 0, seenAt: 0 }),
+				statusOf: () => ({ activity: "running", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
 			}),
 			debounceMs: 0,
 		});
@@ -75,13 +125,20 @@ describe("SessionIndex", () => {
 		await index.flush();
 		expect(frames[0]?.action).toMatchObject({
 			type: "sessions/changed",
-			status: { activity: "running", settle: undefined, pendingInput: 0, seenAt: 0 },
+			status: { activity: "running", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
 		});
 	});
 
 	it("文件已经不在了就推删除", async () => {
 		const { channel, frames } = collector();
-		const index = new SessionIndex({ channel, uri: URI, source: source(), debounceMs: 0 });
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 0,
+			tierOf: TIER,
+			pinnedOf: () => false,
+		});
 		index.note("/work/a/s1.jsonl", "removed");
 		await index.flush();
 		expect(frames).toEqual([
@@ -94,6 +151,8 @@ describe("SessionIndex", () => {
 		const index = new SessionIndex({
 			channel,
 			uri: URI,
+			tierOf: TIER,
+			pinnedOf: () => false,
 			source: source({ summaryOf: async () => undefined }),
 			debounceMs: 0,
 		});
@@ -107,6 +166,8 @@ describe("SessionIndex", () => {
 		const index = new SessionIndex({
 			channel,
 			uri: URI,
+			tierOf: TIER,
+			pinnedOf: () => false,
 			source: source({
 				summaryOf: async () => {
 					throw new Error("不存在");
@@ -121,7 +182,14 @@ describe("SessionIndex", () => {
 
 	it("同一会话在一个时间片里只推一次", async () => {
 		const { channel, frames } = collector();
-		const index = new SessionIndex({ channel, uri: URI, source: source(), debounceMs: 5 });
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 5,
+			tierOf: TIER,
+			pinnedOf: () => false,
+		});
 		index.note("/work/a/s1.jsonl");
 		index.note("/work/a/s1.jsonl");
 		await new Promise((resolve) => setTimeout(resolve, 20));
@@ -130,7 +198,14 @@ describe("SessionIndex", () => {
 
 	it("stop 之后不再推", async () => {
 		const { channel, frames } = collector();
-		const index = new SessionIndex({ channel, uri: URI, source: source(), debounceMs: 5 });
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 5,
+			tierOf: TIER,
+			pinnedOf: () => false,
+		});
 		index.note("/work/a/s1.jsonl");
 		index.stop();
 		await new Promise((resolve) => setTimeout(resolve, 20));

@@ -12,6 +12,7 @@ import type {
 	SessionStats,
 	SessionStatus,
 	SessionSummary,
+	SessionTierInfo,
 	TurnPhase,
 } from "./session.ts";
 import type { TerminalAction } from "./terminal.ts";
@@ -19,9 +20,23 @@ import type { TerminalAction } from "./terminal.ts";
 /** 会话清单动作。主机推给所有订阅清单通道的端,多端看到同一份列表。 */
 export type SessionsAction =
 	/** 新建、改名或一轮结束之后,用新的摘要覆盖同路径的那一条 */
-	| { type: "sessions/changed"; summary: SessionSummary; status: SessionStatus }
+	| {
+			type: "sessions/changed";
+			summary: SessionSummary;
+			status: SessionStatus;
+			tier: SessionTierInfo;
+			/** 是否置顶：置顶的会话在活跃区排在最前 */
+			pinned: boolean;
+	  }
 	/** 状态迁移，只改状态不动摘要：主机为此不读会话文件 */
-	| { type: "sessions/status"; path: string; status: SessionStatus }
+	| {
+			type: "sessions/status";
+			path: string;
+			status: SessionStatus;
+			tier: SessionTierInfo;
+			/** 是否置顶，与状态一起推免得端为一次置顶重拉整份清单 */
+			pinned: boolean;
+	  }
 	/** 会话文件被删掉 */
 	| { type: "sessions/removed"; path: string };
 
@@ -118,8 +133,8 @@ export type ChatAction =
 			isError: boolean;
 			durationMs?: number;
 	  }
-	/** 主机侧:会话不会再自动继续,唯一的终局信号 */
-	| { type: "chat/settled"; aborted: boolean }
+	/** 主机侧:本轮到此结束,会话不会再自动继续,唯一的终局信号 */
+	| { type: "chat/turnFinished"; aborted: boolean }
 	/** 主机侧:中止运行时回收全部未消费排队内容，仅由发起中止的那一端退回输入框 */
 	| {
 			type: "chat/queueReclaimed";

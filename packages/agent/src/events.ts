@@ -27,7 +27,7 @@ export type TurnInput =
 	| { readonly kind: "prompt_requested"; readonly streaming: boolean }
 	/** 收到停止请求 */
 	| { readonly kind: "abort_requested" }
-	/** 命令侧收尾；streaming 为真时交给 settled 收尾 */
+	/** 命令侧收尾；streaming 为真时交给 turnFinished 收尾 */
 	| { readonly kind: "command_finally"; readonly streaming: boolean };
 
 /** 两个状态是否相同。外壳据此决定要不要对外发一次 phase 事件。 */
@@ -45,7 +45,7 @@ export function sameTurnState(left: TurnState, right: TurnState): boolean {
  * - `agent_settled` 收回 idle，已经停在 idle 且没有维护动作时原样返回（重复到达不会发事件）；
  * - `prompt_requested` 只在空闲且不在流式时进入 starting；
  * - `abort_requested` 只在 running / starting 时进入 stopping；
- * - `command_finally` 在不再流式时把 starting / stopping 收回 idle；settled 先到时它已经是
+ * - `command_finally` 在不再流式时把 starting / stopping 收回 idle；turnFinished 先到时它已经是
  *   idle，原样返回。
  */
 export function reduceTurnState(current: TurnState, input: TurnInput): TurnState {
@@ -172,7 +172,7 @@ export function toSessionEvents(event: AgentSessionEvent): SessionEvent[] {
 			return [{ type: "run_end", willRetry: event.willRetry }];
 		case "agent_settled":
 			// 失败原因不在这里取：turn_end 的助手消息才有 stopReason，由 PiAgent 攒着后补上
-			return [{ type: "settled", aborted: event.aborted, failure: undefined }];
+			return [{ type: "turnFinished", aborted: event.aborted, failure: undefined }];
 		case "turn_start":
 			return [{ type: "turn_start" }];
 		case "turn_end":

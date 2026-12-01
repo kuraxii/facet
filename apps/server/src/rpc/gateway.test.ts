@@ -6,6 +6,7 @@
 import type { ServerActionFrame } from "@facet/protocol";
 import { DISPATCH_CONTRACTS, REQUEST_CONTRACTS } from "@facet/protocol";
 import { describe, expect, it, vi } from "vitest";
+import { testSessionStore, testSessionTiers } from "../session-store.test-support.ts";
 import type { Connection, RpcContext } from "./context.ts";
 import { DISPATCH_WINDOW } from "./dispatch-log.ts";
 import { handleDispatch, handleRequest } from "./gateway.ts";
@@ -49,7 +50,8 @@ function makeContext(patch: Record<string, unknown> = {}): RpcContext {
 	return {
 		config: { hostName: "host", dataDir: "/tmp", host: "127.0.0.1", port: 0, remotePermission: "operate" },
 		factory: {},
-		projectStore: {},
+		sessionStore: testSessionStore(),
+		tiers: testSessionTiers(),
 		settingsStore: {},
 		hostId: "host-1",
 		hostSource: "machine-id",
@@ -82,12 +84,12 @@ describe("请求分发", () => {
 
 	it("浏览器入口不能调 admin 档方法", async () => {
 		const connection = makeConnection({ role: "operator", entry: "web" });
-		await expect(handleRequest(makeContext(), connection, "addProject", { cwd: "/x" })).rejects.toMatchObject(
-			{
-				code: "rejected",
-				message: "This operation is only available in the desktop app",
-			},
-		);
+		await expect(
+			handleRequest(makeContext(), connection, "revealPath", { path: "/x" }),
+		).rejects.toMatchObject({
+			code: "rejected",
+			message: "This operation is only available in the desktop app",
+		});
 	});
 
 	it("参数形状不对按 bad_params 拒绝，不进处理器", async () => {
@@ -429,7 +431,7 @@ describe("派发去重", () => {
 
 describe("契约表", () => {
 	it("每个方法的权限档只在生成物里声明一次", () => {
-		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(64);
+		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(62);
 		expect(REQUEST_CONTRACTS.contextDetails?.auth).toBe("public");
 		expect(REQUEST_CONTRACTS.respondUi?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.saveCredential?.auth).toBe("admin");

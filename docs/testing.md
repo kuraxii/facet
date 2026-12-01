@@ -26,6 +26,13 @@
   会核对生成物与契约是否一致。
 - **改界面或交互**（`packages/ui*`、`apps/desktop/src/renderer`）：`typecheck` + `lint` +
   `test`，必要时 `npm run dev` 手动看效果。
+- **改会话记录（`session.db`）或清单来源**：`npm run test -w @facet/server` 里
+  `session-store.test.ts` 管建表、事件组与用户组分写、合并写、对账与损坏留档，
+  `session-backfill.test.ts` 管补行的续跑与「不覆盖用户意图」，`session-hub.test.ts` 的
+  「会话记录」与「已读水位」两组管事件驱动的那一半。端到端手动验一次：把
+  `PI_CODING_AGENT_DIR` 指到临时目录起主机，确认库按会话补行、`markSessionsSeen` 之后
+  `seen_at` 有值、重启后水位仍在；再改一条记录的 `name` 调一次 `listSessions`，列表应跟着
+  记录变——它变了就说明列表真在读表，而不是还在扫会话文件。
 - **改状态机或客户端核销**（`packages/agent`、`packages/client-core`、`apps/server`）：
   带上 `test`；改动涉及跨端异步确认时，先在 `tools/mock-server` 里补故障场景再写用例。
 - **改构建、打包或依赖**：`build` 必跑；动了原生模块或打包配置时实际出一个包看结果。

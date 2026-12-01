@@ -85,7 +85,6 @@ export function HostWorkspace({
 }: HostWorkspaceProps): React.JSX.Element {
 	const toast = useToast();
 	const hosts = useHostRegistry();
-	const inbox = useMultiHostInbox(hosts);
 	const runtime = useHostRuntime();
 	const client = runtime.client;
 	const terminalClient = runtime.terminalClient;
@@ -164,16 +163,17 @@ export function HostWorkspace({
 	const activity = chatActivity(sessionView);
 	/** 会话所在的目录，git 命令都在它下面跑 */
 	const sessionCwd = sessionView?.state.cwd;
-	/** 新建会话引导页选中的项目目录（undefined 表示未关联项目） */
+	/** 新建会话引导页选中的目录（undefined 表示未关联目录） */
 	const [draftCwd, setDraftCwd] = useState<string | undefined>(undefined);
 	const effectiveCwd = sessionCwd ?? draftCwd;
 	/** 终端能力：主机没装 pty 后端时不给入口 */
 	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
-	/** 新建终端的启动目录：依次取当前会话目录、首个项目目录、已保存的新建目录 */
+	/** 新建终端的启动目录：依次取当前会话目录、最近打开过的目录、已保存的新建目录 */
 	const terminalCwd =
-		sessionCwd ?? session.projects[0]?.cwd ?? (session.createCwd.length > 0 ? session.createCwd : undefined);
+		sessionCwd ?? session.directories[0] ?? (session.createCwd.length > 0 ? session.createCwd : undefined);
 
 	const sessionKey = workspaceSessionKey(session.activeFile);
+	const inbox = useMultiHostInbox(hosts);
 	const sessionKeyRef = useRef(sessionKey);
 	sessionKeyRef.current = sessionKey;
 	const shell = useWorkspaceShell({
@@ -234,7 +234,6 @@ export function HostWorkspace({
 		host: host.host,
 		storage: wsStorage,
 		setSessionError: session.setSessionError,
-		withTrust: session.withTrust,
 		runSessionAction: session.runSessionAction,
 		refreshSessions: session.refreshSessions,
 	});

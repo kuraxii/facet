@@ -30,7 +30,9 @@ describe("SessionsChannel", () => {
 		channel.publish(URI, {
 			type: "sessions/changed",
 			summary: summary("/a/s1.jsonl"),
-			status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+			status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+			tier: { tier: "active", since: null },
+			pinned: false,
 		});
 		expect(first).toEqual(second);
 		expect(first).toHaveLength(1);

@@ -323,7 +323,7 @@ describe("SessionStore", () => {
 		// 回执、轮次起止与重复的收尾都不改视图
 		store.apply(frame(chatChannel, 2, { type: "chat/inputHandled" }));
 		store.apply(frame(chatChannel, 3, { type: "chat/turnStarted", text: "hi" }));
-		store.apply(frame(chatChannel, 4, { type: "chat/settled", aborted: false }));
+		store.apply(frame(chatChannel, 4, { type: "chat/turnFinished", aborted: false }));
 		store.apply(frame(chatChannel, 5, { type: "chat/turnCancelled" }));
 		expect(store.getVersion()).toBe(1);
 		expect(versions).toEqual([1]);
@@ -442,7 +442,9 @@ describe("会话清单", () => {
 			action: {
 				type: "sessions/changed",
 				summary: summary("/a/s1.jsonl", 2),
-				status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		});
 		store.apply({
@@ -453,11 +455,44 @@ describe("会话清单", () => {
 			action: {
 				type: "sessions/changed",
 				summary: summary("/a/s2.jsonl", 5),
-				status: { activity: "running", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "running", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		});
 		expect(store.sessionList().map((entry) => entry.summary.path)).toEqual(["/a/s2.jsonl", "/a/s1.jsonl"]);
 		expect(store.sessionStatus("/a/s2.jsonl").activity).toBe("running");
+	});
+
+	it("主机没带层级时按活跃算，不因缺字段崩掉", () => {
+		const store = new SessionStore();
+		// 老版本主机的清单条目里没有 tier：端只要照常渲染，不能抛
+		store.apply({
+			type: "action",
+			channel: listChannel,
+			serverSeq: 1,
+			origin: undefined,
+			action: {
+				type: "sessions/changed",
+				summary: summary("/a/s1.jsonl", 2),
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+			} as never,
+		});
+		expect(store.sessionList()[0]?.tier).toEqual({ tier: "active", since: null });
+		// 随后的状态帧同样不带层级，比较时不抛错
+		store.apply({
+			type: "action",
+			channel: listChannel,
+			serverSeq: 2,
+			origin: undefined,
+			action: {
+				type: "sessions/status",
+				path: "/a/s1.jsonl",
+				status: { activity: "running", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+			} as never,
+		});
+		expect(store.sessionStatus("/a/s1.jsonl").activity).toBe("running");
+		expect(store.sessionList()[0]?.tier).toEqual({ tier: "active", since: null });
 	});
 
 	it("同路径的新摘要覆盖旧的", () => {
@@ -470,7 +505,9 @@ describe("会话清单", () => {
 			action: {
 				type: "sessions/changed",
 				summary: summary("/a/s1.jsonl", 1),
-				status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		});
 		store.apply({
@@ -481,7 +518,9 @@ describe("会话清单", () => {
 			action: {
 				type: "sessions/changed",
 				summary: { ...summary("/a/s1.jsonl", 9), name: "改过" },
-				status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		});
 		expect(store.sessionList()).toHaveLength(1);
@@ -498,7 +537,9 @@ describe("会话清单", () => {
 			action: {
 				type: "sessions/changed",
 				summary: summary("/a/s1.jsonl", 1),
-				status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		});
 		store.apply({
@@ -529,7 +570,9 @@ describe("会话清单", () => {
 		store.replaceSessionList([
 			{
 				summary: summary("/a/s1.jsonl", 1),
-				status: { activity: "idle", settle: undefined, pendingInput: 0, seenAt: 0 },
+				status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				tier: { tier: "active", since: null },
+				pinned: false,
 			},
 		]);
 		expect(store.sessionList()).toHaveLength(1);

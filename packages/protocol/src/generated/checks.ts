@@ -34,7 +34,7 @@ const checkRequestRespondUi = buildRequestRespondUi();
  */
 function buildRequestListSessions(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string")) && (value.agentId === undefined || (!("agentId" in value) || typeof value.agentId === "string")))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string")) && (value.agentId === undefined || (!("agentId" in value) || typeof value.agentId === "string"))) && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "workspace") || (typeof value.scope === "string" && value.scope === "archived")))))));
 	return check_0;
 }
 
@@ -417,127 +417,6 @@ function buildRequestGitCommitDiff(): (value: unknown) => boolean {
 const checkRequestGitCommitDiff = buildRequestGitCommitDiff();
 
 /**
- * listProjects 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestListProjects(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
-	return check_0;
-}
-
-const checkRequestListProjects = buildRequestListProjects();
-
-/**
- * addProject 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestAddProject(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && (typeof value.cwd === "string" && (value.name === undefined || (!("name" in value) || typeof value.name === "string"))))));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.cwd === "string" && source.cwd.length > 0
-		);
-	};
-}
-
-const checkRequestAddProject = buildRequestAddProject();
-
-/**
- * renameProject 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestRenameProject(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && (typeof value.id === "string" && (value.name === undefined || (!("name" in value) || typeof value.name === "string"))))));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.id === "string" && source.id.length > 0
-		);
-	};
-}
-
-const checkRequestRenameProject = buildRequestRenameProject();
-
-/**
- * removeProject 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestRemoveProject(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.id === "string" && source.id.length > 0
-		);
-	};
-}
-
-const checkRequestRemoveProject = buildRequestRemoveProject();
-
-/**
- * projectTrust 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestProjectTrust(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
-	return check_0;
-}
-
-const checkRequestProjectTrust = buildRequestProjectTrust();
-
-/**
- * setProjectTrust 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestSetProjectTrust(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "trusted" in value) && (typeof value.cwd === "string" && typeof value.trusted === "boolean"))));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.cwd === "string" && source.cwd.length > 0
-		);
-	};
-}
-
-const checkRequestSetProjectTrust = buildRequestSetProjectTrust();
-
-/**
- * revealProject 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestRevealProject(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.id === "string" && source.id.length > 0
-		);
-	};
-}
-
-const checkRequestRevealProject = buildRequestRevealProject();
-
-/**
  * revealPath 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -555,6 +434,101 @@ function buildRequestRevealPath(): (value: unknown) => boolean {
 }
 
 const checkRequestRevealPath = buildRequestRevealPath();
+
+/**
+ * pinSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestPinSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("sessionFile" in value && "pinned" in value) && (typeof value.sessionFile === "string" && typeof value.pinned === "boolean"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestPinSession = buildRequestPinSession();
+
+/**
+ * settleSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSettleSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionFile" in value && typeof value.sessionFile === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestSettleSession = buildRequestSettleSession();
+
+/**
+ * unsettleSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestUnsettleSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionFile" in value && typeof value.sessionFile === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestUnsettleSession = buildRequestUnsettleSession();
+
+/**
+ * archiveSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestArchiveSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionFile" in value && typeof value.sessionFile === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestArchiveSession = buildRequestArchiveSession();
+
+/**
+ * unarchiveSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestUnarchiveSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionFile" in value && typeof value.sessionFile === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestUnarchiveSession = buildRequestUnarchiveSession();
 
 /**
  * renameSession 的参数判断。
@@ -1291,14 +1265,12 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"gitCommits": { auth: "public", check: checkRequestGitCommits },
 	"gitCommit": { auth: "public", check: checkRequestGitCommit },
 	"gitCommitDiff": { auth: "public", check: checkRequestGitCommitDiff },
-	"listProjects": { auth: "public", check: checkRequestListProjects },
-	"addProject": { auth: "admin", check: checkRequestAddProject },
-	"renameProject": { auth: "admin", check: checkRequestRenameProject },
-	"removeProject": { auth: "admin", check: checkRequestRemoveProject },
-	"projectTrust": { auth: "public", check: checkRequestProjectTrust },
-	"setProjectTrust": { auth: "admin", check: checkRequestSetProjectTrust },
-	"revealProject": { auth: "admin", check: checkRequestRevealProject },
 	"revealPath": { auth: "admin", check: checkRequestRevealPath },
+	"pinSession": { auth: "write", check: checkRequestPinSession },
+	"settleSession": { auth: "write", check: checkRequestSettleSession },
+	"unsettleSession": { auth: "write", check: checkRequestUnsettleSession },
+	"archiveSession": { auth: "write", check: checkRequestArchiveSession },
+	"unarchiveSession": { auth: "write", check: checkRequestUnarchiveSession },
 	"renameSession": { auth: "write", check: checkRequestRenameSession },
 	"deleteSession": { auth: "write", check: checkRequestDeleteSession },
 	"markSessionsSeen": { auth: "public", check: checkRequestMarkSessionsSeen },

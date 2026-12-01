@@ -1,9 +1,9 @@
 /**
  * 诊断导出。
  *
- * 生成一份可以直接贴进问题的文本：版本、平台、数据目录、模型与提供方状态、项目与会话计数
- * 都在里面；凭证、令牌与密钥一律不写，因为唯一带密钥的文件是 auth.json，这里只报它有没有
- * 配置，不读内容。
+ * 生成一份可以直接贴进问题的文本：版本、平台、数据目录、模型与提供方状态、会话计数都在
+ * 里面；凭证、令牌与密钥一律不写，因为唯一带密钥的文件是 auth.json，这里只报它有没有配置，
+ * 不读内容。
  */
 import { stat } from "node:fs/promises";
 import { arch, platform, release } from "node:os";
@@ -26,8 +26,6 @@ export interface DiagnosticsInput {
 	sessionDir: string | undefined;
 	/** 会话数 */
 	sessionCount: number;
-	/** 项目清单 */
-	projects: readonly { cwd: string; name: string | undefined }[];
 	/** 提供方与其凭证状态 */
 	providers: readonly { id: string; authenticated: boolean; modelCount: number; authSource?: string }[];
 	/** 界面偏好设置 */
@@ -63,12 +61,10 @@ export async function buildDiagnostics(input: DiagnosticsInput): Promise<string>
 			dataDir: input.dataDir,
 			sessionDir: input.sessionDir ?? null,
 			authFileSize: (await fileSize(`${input.agentDir}/auth.json`)) ?? null,
-			projectsFileSize: (await fileSize(`${input.dataDir}/projects.json`)) ?? null,
 			settingsFileSize: (await fileSize(`${input.dataDir}/settings.json`)) ?? null,
 		},
 		counts: {
 			sessions: input.sessionCount,
-			projects: input.projects.length,
 			providers: input.providers.length,
 			configuredProviders: input.providers.filter((provider) => provider.authenticated).length,
 		},
@@ -78,7 +74,6 @@ export async function buildDiagnostics(input: DiagnosticsInput): Promise<string>
 			modelCount: provider.modelCount,
 			authSource: provider.authSource ?? null,
 		})),
-		projects: input.projects.map((project) => ({ cwd: project.cwd, name: project.name ?? null })),
 		settings: input.settings,
 	};
 	return `${JSON.stringify(report, null, 2)}\n`;

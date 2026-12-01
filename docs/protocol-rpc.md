@@ -19,7 +19,7 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 
 `src/schema/contracts.ts` 里有三张表：
 
-- `REQUEST_SCHEMAS`：56 个请求方法的参数 Schema 与权限档。`RequestParams` 由它推导，
+- `REQUEST_SCHEMAS`：59 个请求方法的参数 Schema 与权限档。`RequestParams` 由它推导，
   `src/schema/parity.test.ts` 冻结了重构前手写的声明确认两者逐方法完全相同。
 - `DISPATCH_SCHEMAS`：8 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
   客户端不能伪造 `sessions/*`、`chat/delta` 这类只由主机产生的动作。

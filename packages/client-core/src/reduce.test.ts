@@ -101,7 +101,7 @@ describe("reduceChat", () => {
 
 	it("回合终局不改变对话内容", () => {
 		const base = chat();
-		expect(reduceChat(base, { type: "chat/settled", aborted: true })).toBe(base);
+		expect(reduceChat(base, { type: "chat/turnFinished", aborted: true })).toBe(base);
 	});
 
 	it("会话动作对对话视图无影响", () => {

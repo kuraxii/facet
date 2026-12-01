@@ -19,6 +19,7 @@ function makeCard(overrides: Partial<SidebarTaskCard>): SidebarTaskCard {
 		agentId: "pi",
 		attention: "idle",
 		bucket: "done",
+		isPinned: false,
 		updatedAt: 1_700_000_000_000,
 		timeText: "2m",
 		...overrides,

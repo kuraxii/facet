@@ -22,7 +22,7 @@ import {
 
 /** 通知正文的文案键；标题由主进程给，界面不管。 */
 const BODY_KEYS = {
-	settled: "notification.settled",
+	finished: "notification.finished",
 	needsInput: "notification.needsInput",
 	failed: "notification.failed",
 } as const satisfies Record<NotificationKind, string>;

@@ -109,7 +109,11 @@ export const REQUEST_SCHEMAS = {
 	},
 	listSessions: {
 		auth: "public",
-		params: Type.Object({ cwd: Type.Optional(Cwd), agentId: Type.Optional(Id) }),
+		params: Type.Object({
+			cwd: Type.Optional(Cwd),
+			agentId: Type.Optional(Id),
+			scope: Type.Optional(Type.Union([Type.Literal("workspace"), Type.Literal("archived")])),
+		}),
 	},
 	listCommands: {
 		auth: "public",
@@ -229,37 +233,35 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ cwd: Cwd, sha: Id, path: Path, oldPath: Type.Optional(Path) }),
 		nonEmpty: ["cwd", "sha", "path"],
 	},
-	listProjects: { auth: "public", params: NoParams },
-	addProject: {
-		auth: "admin",
-		params: Type.Object({ cwd: Cwd, name: Type.Optional(Type.String()) }),
-		nonEmpty: ["cwd"],
-	},
-	renameProject: {
-		auth: "admin",
-		params: Type.Object({ id: Id, name: Type.Optional(Type.String()) }),
-		nonEmpty: ["id"],
-	},
-	removeProject: {
-		auth: "admin",
-		params: Type.Object({ id: Id }),
-		nonEmpty: ["id"],
-	},
-	projectTrust: { auth: "public", params: Type.Object({ cwd: Cwd }) },
-	setProjectTrust: {
-		auth: "admin",
-		params: Type.Object({ cwd: Cwd, trusted: Type.Boolean() }),
-		nonEmpty: ["cwd"],
-	},
-	revealProject: {
-		auth: "admin",
-		params: Type.Object({ id: Id }),
-		nonEmpty: ["id"],
-	},
 	revealPath: {
 		auth: "admin",
 		params: Type.Object({ path: Path }),
 		nonEmpty: ["path"],
+	},
+	pinSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile, pinned: Type.Boolean() }),
+		nonEmpty: ["sessionFile"],
+	},
+	settleSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile }),
+		nonEmpty: ["sessionFile"],
+	},
+	unsettleSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile }),
+		nonEmpty: ["sessionFile"],
+	},
+	archiveSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile }),
+		nonEmpty: ["sessionFile"],
+	},
+	unarchiveSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile }),
+		nonEmpty: ["sessionFile"],
 	},
 	renameSession: {
 		auth: "write",

@@ -35,14 +35,7 @@ export {
 	resolveFacetHome,
 } from "./paths.ts";
 export { FACET_COMMANDS, PiAgent } from "./pi-agent.ts";
-export type { ScanSessionProjectsOptions, SessionProject } from "./projects.ts";
-export {
-	listSessionFiles,
-	normalizeProjectPath,
-	projectIdOf,
-	projectPathKey,
-	scanSessionProjects,
-} from "./projects.ts";
+export { listSessionFiles, normalizeProjectPath } from "./projects.ts";
 export type {
 	ProviderLoginListener,
 	ProviderLoginRuntime,
@@ -57,7 +50,6 @@ export type {
 	PiAgentLaunchOptions,
 } from "./runtime.ts";
 export { PiAgentFactory } from "./runtime.ts";
-export type { SessionCatalogOptions } from "./session-catalog.ts";
 export { SessionCatalog } from "./session-catalog.ts";
 export { renamePersistedSession } from "./session-rename.ts";
 export type { SessionFileHeader, SessionFileStats } from "./session-scan.ts";

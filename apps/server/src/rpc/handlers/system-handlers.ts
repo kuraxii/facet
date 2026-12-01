@@ -1,14 +1,12 @@
 /**
- * 主机系统域的请求处理器：模型与凭证、项目清单、文件与 git、设置与诊断。
+ * 主机系统域的请求处理器：模型与凭证、文件与 git、设置与诊断。
  *
- * 参数形状已由生成物校验，这里只处理语义：目录必须存在且在项目根内、项目必须登记过。
+ * 参数形状已由生成物校验，这里只处理语义：目录必须存在且在项目根内。
  */
 import { type CustomProviderEntry, fetchUpstreamModels } from "@facet/agent";
 import { type CustomProviderInfo, PROTOCOL_VERSION, type RequestResults } from "@facet/protocol";
 import { buildDiagnostics } from "../../diagnostics.ts";
 import { listDirectory, readTextFile, writeTextFile } from "../../files.ts";
-
-import { ProjectNotFoundError } from "../../project-store.ts";
 import { revealInFileManager } from "../../reveal.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
@@ -27,13 +25,6 @@ type SystemMethod =
 	| "gitCommits"
 	| "gitCommit"
 	| "gitCommitDiff"
-	| "listProjects"
-	| "addProject"
-	| "renameProject"
-	| "removeProject"
-	| "projectTrust"
-	| "setProjectTrust"
-	| "revealProject"
 	| "revealPath"
 	| "getSettings"
 	| "updateSettings"
@@ -122,39 +113,6 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 			params.oldPath,
 		),
 
-	listProjects: (_params, context): RequestResults["listProjects"] => ({
-		projects: [...context.projectStore.list()],
-	}),
-
-	addProject: async (params, context): Promise<RequestResults["addProject"]> => {
-		const cwd = await resolveProjectDirectory(params.cwd);
-		return await context.projectStore.add({ cwd, name: params.name });
-	},
-
-	renameProject: async (params, context): Promise<RequestResults["renameProject"]> =>
-		await context.projectStore.rename(params.id, params.name),
-
-	removeProject: async (params, context): Promise<RequestResults["removeProject"]> => {
-		await context.projectStore.remove(params.id);
-		return {};
-	},
-
-	projectTrust: async (params, context): Promise<RequestResults["projectTrust"]> =>
-		context.factory.projectTrust(await resolveProjectDirectory(params.cwd)),
-
-	setProjectTrust: async (params, context): Promise<RequestResults["setProjectTrust"]> => {
-		context.factory.setProjectTrust(await resolveProjectDirectory(params.cwd), params.trusted);
-		return {};
-	},
-
-	revealProject: async (params, context): Promise<RequestResults["revealProject"]> => {
-		const project = context.projectStore.get(params.id);
-		if (project === undefined) {
-			throw new ProjectNotFoundError(params.id);
-		}
-		await revealInFileManager(project.cwd);
-		return {};
-	},
 	// 目录由端点指定（会话所在的工作目录），不查项目登记：没添加成项目的目录也要能打开
 	revealPath: async (params): Promise<RequestResults["revealPath"]> => {
 		await revealInFileManager(params.path);
@@ -165,9 +123,20 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 		settings: context.settingsStore.get(),
 	}),
 
-	updateSettings: async (params, context): Promise<RequestResults["updateSettings"]> => ({
-		settings: await context.settingsStore.save(params.settings),
-	}),
+	/**
+	 * 保存设置。
+	 *
+	 * 保留天数决定「已收起多少天后自动归档」，改小之后可能有会话立刻超期，所以存盘后立刻扫
+	 * 一次：用户改完就生效，不必等下一次每日扫描。
+	 */
+	updateSettings: async (params, context): Promise<RequestResults["updateSettings"]> => {
+		const before = context.settingsStore.get().session.retentionDays;
+		const settings = await context.settingsStore.save(params.settings);
+		if (settings.session.retentionDays !== before) {
+			context.sweepSessions();
+		}
+		return { settings };
+	},
 
 	getAgentDefaults: (_params, context): RequestResults["getAgentDefaults"] => context.factory.agentDefaults(),
 
@@ -207,10 +176,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	},
 
 	diagnostics: async (_params, context): Promise<RequestResults["diagnostics"]> => {
-		const [sessions, settings] = await Promise.all([
-			context.factory.listSessions(),
-			Promise.resolve(context.settingsStore.get()),
-		]);
+		const settings = context.settingsStore.get();
 		return {
 			text: await buildDiagnostics({
 				protocolVersion: PROTOCOL_VERSION,
@@ -220,8 +186,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 				agentDir: context.factory.agentDir,
 				dataDir: context.config.dataDir,
 				sessionDir: context.factory.sessionDir,
-				sessionCount: sessions.length,
-				projects: context.projectStore.list().map((project) => ({ cwd: project.cwd, name: project.name })),
+				sessionCount: context.sessionStore.list().length,
 				providers: context.factory.providers(),
 				settings,
 				now: Date.now(),

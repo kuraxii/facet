@@ -130,44 +130,6 @@
 	background: var(--bg-elevated);
 }
 
-.sb-filter {
-	position: relative;
-	flex: none;
-	margin: 0 var(--sidebar-edge) 6px;
-}
-
-.sb-filter-btn {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	width: 100%;
-	height: 28px;
-	padding: 0 var(--space-4);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-ui);
-	text-align: left;
-	transition:
-		border-color var(--dur-fast) var(--ease-standard),
-		background-color var(--dur-fast) var(--ease-standard),
-		color var(--dur-fast) var(--ease-standard);
-}
-
-.sb-filter-btn:hover,
-.sb-filter-btn.is-open {
-	border-color: var(--border-default);
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.sb-filter-name {
-	flex: 1;
-	min-width: 0;
-	font-weight: 500;
-}
-
 .sb-pop {
 	position: absolute;
 	top: calc(100% + 4px);
@@ -183,89 +145,6 @@
 .sb-pop.is-up {
 	top: auto;
 	bottom: calc(100% + 4px);
-}
-
-.sb-search {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	height: 28px;
-	padding: 0 var(--space-4);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
-	background: var(--bg-canvas);
-	color: var(--fg-subtle);
-	font-size: var(--text-ui);
-}
-
-.sb-search input {
-	flex: 1;
-	min-width: 0;
-	border: 0;
-	outline: 0;
-	background: transparent;
-	color: var(--fg-default);
-	font: inherit;
-	font-size: var(--text-ui);
-}
-
-.sb-search input::placeholder {
-	color: var(--fg-subtle);
-}
-
-/* 弹层里的滚动条跟着弹层自己的内边距走，不追求贴窗口边缘 */
-.sb-opts {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	max-height: 260px;
-	margin: 6px 0;
-	overflow-x: hidden;
-	overflow-y: auto;
-	scrollbar-gutter: stable;
-}
-
-.sb-opt {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	width: 100%;
-	height: 28px;
-	padding: 0 var(--space-4);
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-ui);
-	text-align: left;
-}
-
-.sb-opt:hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.sb-opt.is-on {
-	background: var(--bg-active);
-	color: var(--fg-default);
-}
-
-.sb-opt-name {
-	flex: 1;
-	min-width: 0;
-}
-
-.sb-opt.is-add {
-	margin-top: 2px;
-	padding-top: var(--space-1);
-	border-top: 1px solid var(--border-subtle);
-	border-radius: 0 0 var(--radius-md) var(--radius-md);
-	height: 30px;
-}
-
-.sb-opt-item {
-	display: flex;
-	flex-direction: column;
 }
 
 .sb-session-menu {
@@ -350,17 +229,6 @@
 	line-height: var(--leading-ui);
 }
 
-.sb-opt-stale {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	margin-top: 2px;
-	padding: var(--space-2) var(--space-4);
-	border-top: 1px solid var(--border-subtle);
-	color: var(--fg-subtle);
-	font-size: var(--text-xs);
-}
-
 .sb-opt-action {
 	flex: none;
 	height: 22px;
@@ -375,13 +243,6 @@
 .sb-opt-action:hover {
 	background: var(--bg-active);
 	color: var(--fg-default);
-}
-
-.sb-opt-empty {
-	margin: 0;
-	padding: var(--space-4);
-	color: var(--fg-subtle);
-	font-size: var(--text-xs);
 }
 
 .sb-queue {
@@ -1021,7 +882,8 @@
 	max-height: calc(var(--space-10) * 4);
 	margin: var(--space-1) 0 0;
 	padding: 0;
-	overflow-y: auto;
+	/* 滚动行为与细悬浮滚动条由 `.scroll-y` 统一给；条数少时不必预留沟槽，右缘与上方开关对齐 */
+	scrollbar-gutter: auto;
 	list-style: none;
 }
 
@@ -1029,31 +891,14 @@
 	display: flex;
 	align-items: center;
 	gap: var(--space-1);
-	border-radius: var(--radius-md);
 }
 
-.settled-item.is-on {
-	background: var(--bg-active);
-}
-
+/* 行本身是原语按钮，这里只给它一行里应占的宽度与收起区自己的字号配色 */
 .settled-main {
-	display: flex;
 	flex: 1;
-	align-items: center;
-	gap: var(--space-2);
 	min-width: 0;
-	padding: var(--space-1) var(--space-2);
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);
-	text-align: left;
-}
-
-.settled-main:hover {
-	background: var(--bg-hover);
-	color: var(--fg-muted);
 }
 
 .settled-title {
@@ -1064,23 +909,6 @@
 .settled-time {
 	flex: none;
 	color: var(--fg-subtle);
-}
-
-.settled-reopen {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	padding: var(--space-1);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--fg-subtle);
-}
-
-.settled-reopen:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
 }
 
 /* 窄档：侧栏收成贴左缘的全高抽屉，从窗口顶边到底边 */
@@ -1110,4 +938,13 @@
 .app.is-narrow .sb.is-open {
 	transform: none;
 	box-shadow: var(--shadow-modal);
+}
+
+/* 置顶标记：只在卡片右上角占一个图标位，不写状态词 */
+.inbox-card-pin {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	margin-inline-end: var(--space-1);
+	color: var(--fg-subtle);
 }

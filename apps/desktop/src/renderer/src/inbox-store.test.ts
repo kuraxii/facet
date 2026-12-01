@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	purgeOfflineEndpoint,
 	readOfflineCache,
-	readSettledMap,
 	syncOfflineEndpoint,
 	writeOfflineCache,
-	writeSettledMap,
 } from "./inbox-store.ts";
 import type { ScopedStorage } from "./local-storage.ts";
 
@@ -23,17 +21,13 @@ function memoryStorage(): ScopedStorage {
 }
 
 describe("inbox-store", () => {
-	it("读写 Settle 归档映射与离线缓存并支持按主机清理", () => {
+	it("读写离线快照并支持按主机清理", () => {
 		const storage = memoryStorage();
-		writeSettledMap(storage, { "local::/a.jsonl": 1000 });
-		expect(readSettledMap(storage)).toEqual({ "local::/a.jsonl": 1000 });
-
 		const synced = syncOfflineEndpoint(
 			{},
 			{
 				endpoint: "ssh://laptop",
 				hostLabel: "laptop",
-				settled: {},
 				untitled: "Untitled",
 				sessions: [
 					{

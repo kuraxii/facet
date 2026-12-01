@@ -117,7 +117,6 @@ function Probe({ client, view, sink }: ProbeProps): null {
 			activity: "idle",
 			host: undefined,
 			setSessionError: () => {},
-			withTrust: (_cwd, run) => run(),
 			runSessionAction: (action) => void action(),
 			refreshSessions: async () => {},
 		}),

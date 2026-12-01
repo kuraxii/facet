@@ -12,7 +12,6 @@ import {
 	readFirstUserMessage,
 	readSessionHeader,
 	readSessionName,
-	readSessionNameFully,
 	readSessionSummary,
 } from "./session-scan.ts";
 
@@ -104,7 +103,7 @@ describe("readSessionName", () => {
 		const dir = await tempDir();
 		const file = join(dir, "s1.jsonl");
 		await writeFile(file, header() + sessionInfo("开头起的名字") + filler(20_000), "utf8");
-		expect((await readSessionName(file, await sizeOf(file))).name).toBe("开头起的名字");
+		expect(await readSessionName(file)).toBe("开头起的名字");
 	});
 
 	it("名字在末尾时取最后一条", async () => {
@@ -112,26 +111,10 @@ describe("readSessionName", () => {
 		const file = join(dir, "s1.jsonl");
 		const body = `${header()}${filler(400_000)}${sessionInfo("先起的名字")}${sessionInfo("后起的名字")}`;
 		await writeFile(file, body, "utf8");
-		expect((await readSessionName(file, await sizeOf(file))).name).toBe("后起的名字");
+		expect(await readSessionName(file)).toBe("后起的名字");
 	});
 
-	it("最后一条是清空时按没有名字处理", async () => {
-		const dir = await tempDir();
-		const file = join(dir, "s1.jsonl");
-		const body = `${header()}${filler(400_000)}${sessionInfo("名字")}${sessionInfo(undefined)}`;
-		await writeFile(file, body, "utf8");
-		const found = await readSessionName(file, await sizeOf(file));
-		expect(found.name).toBeUndefined();
-		expect(found.complete).toBe(true);
-	});
-
-	it("文件不在时返回空且不算扫过", async () => {
-		const found = await readSessionName("/nonexistent/s1.jsonl", 100);
-		expect(found.name).toBeUndefined();
-		expect(found.complete).toBe(false);
-	});
-
-	it("头尾都扫不到时标为没扫全", async () => {
+	it("名字夹在中间也能取到最后一条", async () => {
 		const dir = await tempDir();
 		const file = join(dir, "s1.jsonl");
 		await writeFile(
@@ -139,11 +122,19 @@ describe("readSessionName", () => {
 			`${header()}${filler(400_000)}${sessionInfo("中段的名字")}${filler(400_000)}`,
 			"utf8",
 		);
-		const found = await readSessionName(file, await sizeOf(file));
-		expect(found.name).toBeUndefined();
-		expect(found.complete).toBe(false);
-		// 整份扫一遍能拿到中段的名字
-		expect(await readSessionNameFully(file)).toBe("中段的名字");
+		expect(await readSessionName(file)).toBe("中段的名字");
+	});
+
+	it("最后一条是清空时按没有名字处理", async () => {
+		const dir = await tempDir();
+		const file = join(dir, "s1.jsonl");
+		const body = `${header()}${filler(400_000)}${sessionInfo("名字")}${sessionInfo(undefined)}`;
+		await writeFile(file, body, "utf8");
+		expect(await readSessionName(file)).toBeUndefined();
+	});
+
+	it("文件不在时返回空", async () => {
+		expect(await readSessionName("/nonexistent/s1.jsonl")).toBeUndefined();
 	});
 });
 
@@ -168,14 +159,14 @@ describe("readFirstUserMessage", () => {
 });
 
 describe("readSessionSummary", () => {
-	it("有名字时不再去找首条消息", async () => {
+	it("名字与首条消息各存一份", async () => {
 		const dir = await tempDir();
 		const file = join(dir, "s1.jsonl");
-		await writeFile(file, header() + sessionInfo("会话名") + userMessage("不该被读出来"), "utf8");
-		const result = await readSessionSummary(file, { size: await sizeOf(file), mtimeMs: 1_700_000_000_000 });
-		const summary = result?.summary;
+		await writeFile(file, header() + sessionInfo("会话名") + userMessage("第一句"), "utf8");
+		const summary = await readSessionSummary(file, { size: await sizeOf(file), mtimeMs: 1_700_000_000_000 });
 		expect(summary?.name).toBe("会话名");
-		expect(summary?.firstMessage).toBe("");
+		// 清空名字之后标题要能退回首条消息，两列互不清空
+		expect(summary?.firstMessage).toBe("第一句");
 		expect(summary?.modified).toBe(1_700_000_000_000);
 		expect(summary?.cwd).toBe(normalizeProjectPath("/work/a"));
 	});
@@ -184,7 +175,7 @@ describe("readSessionSummary", () => {
 		const dir = await tempDir();
 		const file = join(dir, "s1.jsonl");
 		await writeFile(file, header() + userMessage("第一句"), "utf8");
-		const summary = (await readSessionSummary(file, { size: await sizeOf(file), mtimeMs: 1 }))?.summary;
+		const summary = await readSessionSummary(file, { size: await sizeOf(file), mtimeMs: 1 });
 		expect(summary?.name).toBeUndefined();
 		expect(summary?.firstMessage).toBe("第一句");
 	});

@@ -40,7 +40,7 @@ export interface ServerConfig {
 	sessionDir: string | undefined;
 	/** 宿主机运行态目录（socket、发现文件、审计日志），缺省为 `<FACET_HOME>/host` */
 	dataDir: string;
-	/** Facet 配置目录（projects.json、settings.json、acp-agents.json），缺省为 `<FACET_HOME>/config` */
+	/** Facet 配置目录（settings.json、acp-agents.json），缺省为 `<FACET_HOME>/config` */
 	configDir: string;
 	/** ACP 会话索引与占位探针目录，缺省为 `<FACET_HOME>/acp` */
 	acpDir: string;

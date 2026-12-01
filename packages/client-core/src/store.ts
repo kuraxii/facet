@@ -14,6 +14,7 @@ import type {
 	SessionListItem,
 	SessionSnapshot,
 	SessionStatus,
+	SessionTierInfo,
 } from "@facet/protocol";
 import { makeChannel, parseChannel } from "@facet/protocol";
 import { applyHistoryTrim, type HistoryTrimCut, planHistoryTrim } from "./history-trim.ts";
@@ -32,7 +33,7 @@ import {
 /** 清单里没有的会话按这份空闲态算，省得每处都写一遍字面量。 */
 const IDLE_SESSION_STATUS: SessionStatus = {
 	activity: "idle",
-	settle: undefined,
+	turnOutcome: undefined,
 	pendingInput: 0,
 	seenAt: 0,
 };
@@ -46,14 +47,32 @@ function sameStatus(left: SessionStatus, right: SessionStatus): boolean {
 	) {
 		return false;
 	}
-	if (left.settle === undefined || right.settle === undefined) {
-		return left.settle === right.settle;
+	if (left.turnOutcome === undefined || right.turnOutcome === undefined) {
+		return left.turnOutcome === right.turnOutcome;
 	}
 	return (
-		left.settle.at === right.settle.at &&
-		left.settle.outcome === right.settle.outcome &&
-		left.settle.message === right.settle.message
+		left.turnOutcome.at === right.turnOutcome.at &&
+		left.turnOutcome.outcome === right.turnOutcome.outcome &&
+		left.turnOutcome.message === right.turnOutcome.message
 	);
+}
+
+/**
+ * 主机没带层级时的兜底：按活跃算。
+ *
+ * 老版本主机的清单条目里没有这个字段，端不该因此崩掉——一条会话显示在活跃区，总好过整个侧栏
+ * 白屏。
+ */
+const ACTIVE_TIER: SessionTierInfo = { tier: "active", since: null };
+
+/** 取一条动作带的层级，缺省按活跃算。 */
+function tierOf(action: { tier?: SessionTierInfo }): SessionTierInfo {
+	return action.tier ?? ACTIVE_TIER;
+}
+
+/** 两份层级结论是否一样：档位与进入时刻都没变才算没变。 */
+function sameTier(left: SessionTierInfo | undefined, right: SessionTierInfo | undefined): boolean {
+	return left?.tier === right?.tier && left?.since === right?.since;
 }
 
 /** 通道上出现序号缺口。 */
@@ -212,7 +231,11 @@ export class SessionStore {
 	replaceSessionList(entries: readonly SessionListItem[]): void {
 		this.sessionIndex.clear();
 		for (const entry of entries) {
-			this.sessionIndex.set(entry.summary.path, entry);
+			this.sessionIndex.set(entry.summary.path, {
+				...entry,
+				tier: tierOf(entry),
+				pinned: entry.pinned === true,
+			});
 		}
 		this.markChanged();
 	}
@@ -477,17 +500,32 @@ export class SessionStore {
 	/** 归约一条清单动作。认不出的动作原样跳过，清单仍然可用。 */
 	private applySessionList(action: Action): void {
 		if (action.type === "sessions/changed") {
-			this.sessionIndex.set(action.summary.path, { summary: action.summary, status: action.status });
+			this.sessionIndex.set(action.summary.path, {
+				summary: action.summary,
+				status: action.status,
+				tier: tierOf(action),
+				pinned: action.pinned === true,
+			});
 			this.markChanged();
 			return;
 		}
 		if (action.type === "sessions/status") {
 			// 清单里还没有这条摘要时先忽略：摘要到了会连同当时的状态一起带上
 			const current = this.sessionIndex.get(action.path);
-			if (current === undefined || sameStatus(current.status, action.status)) {
+			if (
+				current === undefined ||
+				(sameStatus(current.status, action.status) &&
+					sameTier(current.tier, tierOf(action)) &&
+					current.pinned === (action.pinned === true))
+			) {
 				return;
 			}
-			this.sessionIndex.set(action.path, { ...current, status: action.status });
+			this.sessionIndex.set(action.path, {
+				...current,
+				status: action.status,
+				tier: tierOf(action),
+				pinned: action.pinned === true,
+			});
 			this.markChanged();
 			return;
 		}

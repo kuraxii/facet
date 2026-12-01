@@ -2,7 +2,7 @@
  * 未关联会话时的新建引导页。
  *
  * 居中展示欢迎语与输入区（复用对话区的 Composer），支持独立选择 Host（含连接触发）、
- * Project（含内联管理）与 Agent，发送首条消息时才真正创建并打开会话。
+ * 打开过的目录（或现场选一个文件夹）与 Agent，发送首条消息时才真正创建并打开会话。
  */
 import type {
 	AcpConfigOption,
@@ -10,7 +10,6 @@ import type {
 	AgentAvailability,
 	AgentCapabilities,
 	ModelInfo,
-	ProjectInfo,
 	ThinkingLevel,
 } from "@facet/protocol";
 import { useState } from "react";
@@ -29,10 +28,10 @@ export interface EmptyStateProps {
 	selectedHostEndpoint?: string;
 	/** 切换引导页目标 Host */
 	onSelectHost?: (endpoint: string) => void;
-	/** 当前选中的项目目录；缺省表示未关联项目 */
+	/** 当前选中的目录；缺省表示未关联目录 */
 	cwd: string | undefined;
-	/** 可选项目列表 */
-	projects: readonly ProjectInfo[];
+	/** 打开过的目录，最近在前 */
+	directories: readonly string[];
 	/** 可选 Agent 列表 */
 	agents: readonly AgentAvailability[];
 	/** 当前选中的 Agent 标识 */
@@ -45,14 +44,8 @@ export interface EmptyStateProps {
 	canCreate: boolean;
 	/** 发送首条消息：由上层创建会话并投递 */
 	onSend: (text: string) => void;
-	/** 打开添加项目对话框 */
-	onAddProject: () => void;
-	/** 在下拉内就地重命名项目 */
-	onRenameProject?: (id: string, name: string) => Promise<void>;
-	/** 在下拉内移除项目 */
-	onRemoveProject?: (id: string) => Promise<void>;
-	/** 在系统文件管理器打开项目目录 */
-	onRevealProject?: (id: string) => Promise<void>;
+	/** 打开系统文件夹选择器，选中的目录成为落点 */
+	onPickFolder: () => void;
 	/** 发送键位：true 表示 Shift+回车发送 */
 	shiftEnterToSend?: boolean;
 	/** 当前模型 */
@@ -101,17 +94,14 @@ export function EmptyState({
 	selectedHostEndpoint,
 	onSelectHost,
 	cwd,
-	projects,
+	directories,
 	agents,
 	selectedAgentId,
 	onSelectCwd,
 	onSelectAgent,
 	canCreate,
 	onSend,
-	onAddProject,
-	onRenameProject,
-	onRemoveProject,
-	onRevealProject,
+	onPickFolder,
 	shiftEnterToSend = false,
 	model,
 	models,
@@ -135,7 +125,7 @@ export function EmptyState({
 }: EmptyStateProps) {
 	const { t } = useI18n();
 	const [draft, setDraft] = useState("");
-	const projectName =
+	const directoryName =
 		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
 
 	const submit = (): void => {
@@ -150,7 +140,9 @@ export function EmptyState({
 	return (
 		<div className="empty-main">
 			<h1 className="empty-title">
-				{projectName === undefined ? t("empty.title") : t("empty.titleInProject", { project: projectName })}
+				{directoryName === undefined
+					? t("empty.title")
+					: t("empty.titleInProject", { project: directoryName })}
 			</h1>
 
 			<Composer
@@ -161,12 +153,9 @@ export function EmptyState({
 						selectedHostEndpoint={selectedHostEndpoint}
 						onSelectHost={onSelectHost}
 						cwd={cwd}
-						projects={projects}
+						directories={directories}
 						onSelectCwd={onSelectCwd}
-						onAddProject={onAddProject}
-						onRenameProject={onRenameProject}
-						onRemoveProject={onRemoveProject}
-						onRevealProject={onRevealProject}
+						onPickFolder={onPickFolder}
 						agents={agents}
 						selectedAgentId={selectedAgentId}
 						onSelectAgent={onSelectAgent}

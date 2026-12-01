@@ -126,8 +126,9 @@ describe("pi-turn-context", () => {
 		const textWithVision =
 			(withVision?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
 				?.text ?? "";
-		expect(textWithVision).toContain('<image id="img_1" name="shot.png" />');
-		expect(textWithVision).toContain('image-id="img_1"');
+		expect(textWithVision).not.toContain("<image ");
+		expect(textWithVision).not.toContain("image-id=");
+		expect(textWithVision).not.toContain('image-status="missing"');
 		expect(textWithVision.endsWith("修这个")).toBe(true);
 		// 原消息与图片块都不被篡改
 		expect((m1 as { content: Array<{ type: string; text?: string; id?: string }> }).content[0]?.text).toBe(

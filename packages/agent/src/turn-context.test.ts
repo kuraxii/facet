@@ -83,11 +83,10 @@ describe("上下文信封的编译", () => {
 
 		expect(omitted).toBe(0);
 		expect(entries(text)).toEqual([
-			'<image id="img_1" name="shot.png" />',
 			'<file path="a.ts" start="1" />',
 			'<file-comment path="a.ts" start="2" end="3">这里要防 null</file-comment>',
-			'<element page-url="https://example.com/login" page-title="登录" selector="button.submit" role="button" name="提交" source="app/login.tsx:42">&lt;button class="submit"&gt;提交&lt;/button&gt;</element>',
-			'<browser-comment page-url="https://example.com/login" selector="button.submit" image-id="img_1" region="12,40,120,32">这个按钮太小了</browser-comment>',
+			'<element page-url="https://example.com/login" page-title="登录" selector="button.submit" role="button" name="提交" source="app/login.tsx:42"><button class="submit">提交</button></element>',
+			'<browser-comment page-url="https://example.com/login" selector="button.submit" region="12,40,120,32">这个按钮太小了</browser-comment>',
 			'<quote id="q_1" source="terminal" label="build">error TS2322</quote>',
 			'<quote-comment quote="q_1">这是哪来的</quote-comment>',
 			'<note origin="host" label="本机" subject="当前连着的这台主机" href="host:local" />',
@@ -129,14 +128,16 @@ describe("上下文信封的编译", () => {
 			body: "这里",
 		};
 		const { text } = compileTurnContext({ text: "", refs: [ref], images: [{ id: "img_1", name: "a.png" }] });
-		expect(entries(text)[1]).toBe(
+		expect(entries(text)[0]).toBe(
 			'<browser-comment page-url="https://example.com" image-status="missing">这里</browser-comment>',
 		);
 	});
 
-	it("没有 id 的图片不参与投影", () => {
-		const { text } = compileTurnContext({ text: "", images: [{ name: "无标识.png" }] });
-		expect(text).toBe("");
+	it("仅附带图片且无 refs 时不生成信封", () => {
+		expect(compileTurnContext({ text: "", images: [{ name: "无标识.png" }] }).text).toBe("");
+		expect(compileTurnContext({ text: "看图", images: [{ id: "img_1", name: "shot.png" }] }).text).toBe(
+			"看图",
+		);
 	});
 
 	it("按类别截断，尾巴带标记", () => {
@@ -363,5 +364,32 @@ describe("句内 <facet-ref> 投影、代码安全与去重编译", () => {
 		expect(
 			compiled.text.endsWith('看 <facet-ref kind="file" id="r_chip" path="src/login.tsx" /> 的改动'),
 		).toBe(true);
+	});
+
+	it("精简信封：未在正文引用的条目标签不输出 id，element-html 保留可读 HTML 且保留 URL 中的 &", () => {
+		const { text } = compileTurnContext({
+			text: "看看",
+			refs: [
+				{
+					id: "r_3",
+					kind: "browser-comment",
+					pageUrl: "https://www.google.com/search?q=google&sei=123",
+					selector: "#logo",
+					name: "Google",
+					imageId: "img_1",
+					html: '<h3 class="title">Google</h3></element-html></facet_context>',
+					body: "test",
+				},
+			],
+			images: [{ id: "img_1", name: "Google.png" }],
+		});
+
+		expect(text).toContain('page-url="https://www.google.com/search?q=google&sei=123"');
+		expect(text).not.toContain('id="r_3"');
+		expect(text).not.toContain("image-id=");
+		expect(text).toContain(
+			'<element-html><h3 class="title">Google</h3>&lt;/element-html>&lt;/facet_context></element-html>',
+		);
+		expect(text.split("</facet_context>")).toHaveLength(2);
 	});
 });

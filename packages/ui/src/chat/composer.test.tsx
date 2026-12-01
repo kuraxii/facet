@@ -1,5 +1,5 @@
 import { deleteCharBackward, undo } from "@codemirror/commands";
-import type { EditorView } from "@codemirror/view";
+import { EditorView } from "@codemirror/view";
 import type { ContextRef, ModelInfo, SlashCommand, TextMention } from "@facet/protocol";
 import { act, createElement, type ReactElement, type RefObject, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -957,6 +957,47 @@ describe("@文件补全", () => {
 		rendered.unmount();
 	});
 
+	it("提供 onDraftChange 时不再重复触发清掉 mentions 的 onChange，连续两次退格可先删空格再整块删掉胶囊", async () => {
+		const onChange = vi.fn();
+		const onDraftChange = vi.fn();
+		const { container, editor, unmount } = await renderControlled({
+			value: "",
+			mentionFiles: ["agy-powertools-v2.17.3.zip", "src/a.ts"],
+			onChange,
+			onDraftChange,
+		});
+		const view = EditorView.findFromDOM(editor);
+		if (view === null) {
+			throw new Error("CM6 视图未挂载");
+		}
+		await focusEditor(editor);
+		await typeText(view, "@agy");
+		await pressKey(editor, "Enter");
+		await act(async () => {});
+
+		expect(container.querySelector(".composer-mention")?.textContent).toBe("@agy-powertools-v2.17.3.zip");
+		expect(onDraftChange).toHaveBeenLastCalledWith("agy-powertools-v2.17.3.zip ", [
+			expect.objectContaining({ start: 0, end: "agy-powertools-v2.17.3.zip".length }),
+		]);
+
+		// 第一次退格删掉末尾空格，胶囊与 mentions 元数据必须仍在
+		await act(async () => {
+			deleteCharBackward(view);
+		});
+		expect(container.querySelector(".composer-mention")?.textContent).toBe("@agy-powertools-v2.17.3.zip");
+		expect(onDraftChange).toHaveBeenLastCalledWith("agy-powertools-v2.17.3.zip", [
+			expect.objectContaining({ start: 0, end: "agy-powertools-v2.17.3.zip".length }),
+		]);
+
+		// 第二次退格借助 atomicRanges 整块删掉胶囊，而非逐字符删减
+		await act(async () => {
+			deleteCharBackward(view);
+		});
+		expect(container.querySelector(".composer-mention")).toBeNull();
+		expect(onDraftChange).toHaveBeenLastCalledWith("", []);
+		unmount();
+	});
+
 	it("选中的胶囊是一个原子 token", async () => {
 		const rendered = await renderEditor("", false, { mentionFiles: FILES });
 		await focusEditor(rendered.editorElement);
@@ -1107,8 +1148,11 @@ function ControlledComposer(props: ComposerProps): ReactElement {
 			setDraft(nextText);
 			setMentions([...nextMentions]);
 			props.onDraftChange?.(nextText, nextMentions);
+			props.onChange(nextText);
 		},
 		onChange: (next: string) => {
+			setDraft(next);
+			setMentions([]);
 			props.onChange(next);
 		},
 	});

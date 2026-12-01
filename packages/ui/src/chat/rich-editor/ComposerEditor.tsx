@@ -192,8 +192,12 @@ export function ComposerEditor({
 			} else {
 				navStateRef.current = resetHistoryNav();
 			}
-			onDraftChangeRef.current?.(nextText, nextMentions);
-			onChangeRef.current(nextText);
+			// 已提供结构化双参回调时走单一原子通道，避免再触发旧版纯文本 onChange 清掉刚写入的 mentions
+			if (onDraftChangeRef.current !== undefined) {
+				onDraftChangeRef.current(nextText, nextMentions);
+			} else {
+				onChangeRef.current(nextText);
+			}
 		},
 		onStateChange: (state, docChanged, selectionSet) => {
 			stateCacheRef.current.set(activeDraftKeyRef.current, state);

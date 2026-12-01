@@ -17,10 +17,10 @@ import {
 	PI_AGENT_CAPABILITIES,
 	type SessionStats,
 	type SlashCommand,
+	type TextMention,
 	type ThinkingLevel,
 } from "@facet/protocol";
 import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
-import { FACET_FILE_DRAG_MIME, partitionDroppedFiles } from "../common/file-drag.ts";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -33,6 +33,7 @@ import { ComposerModelBar } from "./ComposerModelBar.tsx";
 import { ComposerStatusBar } from "./ComposerStatusBar.tsx";
 import { ContextRefChips } from "./ContextRefChips.tsx";
 import { ComposerEditor, type ComposerHandle } from "./rich-editor/ComposerEditor.tsx";
+import { useComposerDrop } from "./useComposerDrop.ts";
 import { useDismiss } from "./useDismiss.ts";
 
 /** 输入区里一张待发的图片。 */
@@ -45,16 +46,18 @@ export interface ComposerAttachment {
 	previewUrl: string;
 }
 
-function pickedFiles(list: FileList | null | undefined): File[] {
-	return [...(list ?? [])];
-}
-
 /** 输入区参数。 */
 export interface ComposerProps {
 	/** 输入内容 */
 	value: string;
+	/** 正文中内联胶囊对应的 UTF-16 偏移区间 */
+	mentions?: readonly TextMention[];
 	/** 输入变化 */
 	onChange: (value: string) => void;
+	/** 输入文本与 `mentions` 同步更新的原子回调 */
+	onDraftChange?: ((value: string, mentions: readonly TextMention[]) => void) | undefined;
+	/** 为内联选中的工作区文件注册或复用 `placement: "inline"` 的结构化引用 */
+	onEnsureInlineFileRef?: ((filePath: string) => ContextRef) | undefined;
 	/** 发送当前内容 */
 	onSend: () => void;
 	/** 待发的图片，按添加顺序显示在输入框上方 */
@@ -159,7 +162,10 @@ export interface ComposerProps {
 
 export function Composer({
 	value,
+	mentions,
 	onChange,
+	onDraftChange,
+	onEnsureInlineFileRef,
 	onSend,
 	onStop,
 	attachments = [],
@@ -216,16 +222,16 @@ export function Composer({
 	const canQueueWhileRunning = caps.supportsSteering || caps.supportsFollowUp;
 	const isQueuing = activity === "running" && canQueueWhileRunning;
 
-	// 正文、图片或结构化引用有其一即可发送；正在确认上一次发送时锁住
+	// 正文、图片或可见顶部引用有其一即可发送；正在确认上一次发送时锁住
+	const hasVisibleRefs = refs.some((item) => item.placement !== "inline");
 	const canSend =
 		isBlocked !== true &&
 		!isSending &&
-		(value.trim().length > 0 || attachments.length > 0 || refs.length > 0) &&
+		(value.trim().length > 0 || attachments.length > 0 || hasVisibleRefs) &&
 		(activity === "idle" || isQueuing);
 	const showsStop = activity !== "idle" && !canSend && !isSending;
 
 	const [openMenu, setOpenMenu] = useState<string | undefined>(undefined);
-	const [isDropping, setIsDropping] = useState(false);
 	const boxRef = useRef<HTMLDivElement>(null);
 	const editorHandle = useRef<ComposerHandle | null>(null);
 	const handleRef = useCallback(
@@ -265,60 +271,24 @@ export function Composer({
 		[onAddFileRef],
 	);
 
+	const { isDropping, onDragOver, onDragLeave, onDrop, onPaste } = useComposerDrop({
+		acceptsImages,
+		acceptsDroppedFiles,
+		resolveDroppedFilePaths: resolveDroppedFilePaths ?? (() => []),
+		onAddImages,
+		insertFilePaths,
+		editorHandle,
+	});
+
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: 拖拽与粘贴是浏览器原生行为，这块只做事件委托，不承担键盘操作
 		<div
 			ref={boxRef}
 			className={isDropping ? "composer is-drop" : "composer"}
-			onDragOver={(event) => {
-				const isReference = event.dataTransfer.types.includes(FACET_FILE_DRAG_MIME);
-				const acceptsOsFiles =
-					(acceptsImages || acceptsDroppedFiles) && event.dataTransfer.types.includes("Files");
-				if (!isReference && !acceptsOsFiles) {
-					return;
-				}
-				event.preventDefault();
-				setIsDropping(true);
-			}}
-			onDragLeave={() => setIsDropping(false)}
-			onDrop={(event) => {
-				setIsDropping(false);
-				const filePath = event.dataTransfer.getData(FACET_FILE_DRAG_MIME);
-				if (filePath.length > 0) {
-					event.preventDefault();
-					editorHandle.current?.insertMention(filePath);
-					return;
-				}
-				const files = pickedFiles(event.dataTransfer.files);
-				if (files.length === 0) {
-					return;
-				}
-				event.preventDefault();
-				const { images, otherFiles } = partitionDroppedFiles(files);
-				if (acceptsImages && images.length > 0) {
-					onAddImages?.(images);
-				}
-				// 非图片文件只在本地会话中按路径引用接入（与“添加文件”一致）；远程会话静默忽略，不走图片错误提示
-				if (acceptsDroppedFiles && otherFiles.length > 0) {
-					insertFilePaths(resolveDroppedFilePaths(otherFiles));
-				}
-			}}
-			onPaste={(event) => {
-				const files = pickedFiles(event.clipboardData.files);
-				if (files.length === 0) {
-					return;
-				}
-				const { images, otherFiles } = partitionDroppedFiles(files);
-				if (acceptsImages && images.length > 0) {
-					event.preventDefault();
-					onAddImages?.(images);
-					return;
-				}
-				if (acceptsDroppedFiles && otherFiles.length > 0) {
-					event.preventDefault();
-					insertFilePaths(resolveDroppedFilePaths(otherFiles));
-				}
-			}}
+			onDragOver={onDragOver}
+			onDragLeave={onDragLeave}
+			onDrop={onDrop}
+			onPaste={onPaste}
 		>
 			{header}
 			<ComposerAttachments
@@ -333,6 +303,7 @@ export function Composer({
 					handleRef={handleRef}
 					mentionFiles={mentionFiles}
 					refs={refs}
+					mentions={mentions}
 					commands={commands}
 					onRunCommand={onRunCommand}
 					draftKey={draftKey}
@@ -348,6 +319,8 @@ export function Composer({
 								: t("composer.shiftEnterPlaceholder")
 					}
 					onChange={onChange}
+					onDraftChange={onDraftChange}
+					onEnsureInlineFileRef={onEnsureInlineFileRef}
 					routes={{ canSend, shiftEnterToSend, onSend }}
 				/>
 			</div>

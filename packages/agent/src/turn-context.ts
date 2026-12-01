@@ -16,7 +16,14 @@
  * 4. 截断与顺序无关：预算在拼接之前按条目组裁，用户正文永远保留，因此不需要靠物理位置去
  *    保它。
  */
-import type { ContextRef, ImageBlock } from "@facet/protocol";
+import {
+	type ContextRef,
+	type ImageBlock,
+	pruneOrphanInlineRefs,
+	type TextMention,
+	trimTextWithMentions,
+} from "@facet/protocol";
+import type { FileLineMeta } from "./file-stat.ts";
 
 /** 一整段信封的字符预算。 */
 export interface TurnContextBudget {
@@ -52,8 +59,12 @@ export interface CompileTurnInput {
 	text: string;
 	/** 用户指向的东西 */
 	refs?: readonly ContextRef[] | undefined;
+	/** 正文中与 `refs` 通过 `refId` 绑定的 UTF-16 偏移区间 */
+	mentions?: readonly TextMention[] | undefined;
 	/** 这一轮会随消息发出的图片，顺序与 `images` 数组一致 */
 	images?: readonly ImageIdentity[] | undefined;
+	/** 文件路径到行数/体积探测结果的映射（由外部边界按需异步采集） */
+	fileStats?: ReadonlyMap<string, FileLineMeta> | undefined;
 	/** 缺省用 {@link DEFAULT_TURN_CONTEXT_BUDGET} */
 	budget?: TurnContextBudget | undefined;
 }
@@ -91,9 +102,52 @@ function escapeAttribute(value: string): string {
 		.replace(/[\r\n\t]+/g, " ");
 }
 
-/** 转义文本节点：只换三种字符，换行保留（引文与评论按行读才通顺）。 */
+/** 转义文本节点（信封内部全量转义）。 */
 function escapeText(value: string): string {
 	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * 用户正文外部的最小化协议标签中和。
+ *
+ * 不全量转义 `&` / `<` / `>`，完整保留 `a < b && c > d`、`Vec<u8>` 等代码表达式；仅把
+ * 可能与协议保留标签冲突的字面 `<facet_context`、`</facet_context` 与 `<facet-ref` 的前导 `<` 中和。
+ */
+function escapeUserBodyProtocolTags(value: string): string {
+	return value.replace(/<(\/?facet_context\b|facet-ref\b)/gi, "&lt;$1");
+}
+
+function formatByteSize(bytes: number): string {
+	if (bytes < 1024) {
+		return `${bytes}B`;
+	}
+	if (bytes < 1024 * 1024) {
+		return `${Math.round(bytes / 1024)}KB`;
+	}
+	return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
+
+function fileStatAttributes(
+	filePath: string,
+	fileStats: ReadonlyMap<string, FileLineMeta> | undefined,
+): Attributes {
+	const stat = fileStats?.get(filePath);
+	if (stat === undefined) {
+		return {};
+	}
+	if (stat.binary === true) {
+		return {
+			binary: "true",
+			...(stat.bytes === undefined ? {} : { size: formatByteSize(stat.bytes) }),
+		};
+	}
+	if (stat.lines !== undefined) {
+		return { lines: stat.lines };
+	}
+	if (stat.bytes !== undefined) {
+		return { size: formatByteSize(stat.bytes) };
+	}
+	return {};
 }
 
 /** 属性表。值为 `undefined` 或空串时整条属性不出现。 */
@@ -133,6 +187,214 @@ function formatRegion(region: readonly number[]): string | undefined {
 	return region.join(",");
 }
 
+interface ResolvedContextEntry {
+	readonly ref: ContextRef;
+	readonly anchorId: string | undefined;
+}
+
+function isPlainInlineFileRef(ref: ContextRef): ref is Extract<ContextRef, { kind: "file" }> {
+	return (
+		ref.kind === "file" &&
+		ref.placement === "inline" &&
+		ref.start === undefined &&
+		ref.end === undefined &&
+		ref.symbol === undefined
+	);
+}
+
+function fileRefSpecificityScore(ref: ContextRef): number {
+	if (ref.kind === "file-comment") {
+		return 30;
+	}
+	if (ref.kind === "file") {
+		let score = ref.placement !== "inline" ? 10 : 0;
+		if (ref.start !== undefined || ref.end !== undefined || ref.symbol !== undefined) {
+			score += 20;
+		}
+		return score;
+	}
+	return -1;
+}
+
+function nextSyntheticId(seen: Set<string>): string {
+	let seq = 1;
+	while (seen.has(`r${seq}`)) {
+		seq += 1;
+	}
+	const candidate = `r${seq}`;
+	seen.add(candidate);
+	return candidate;
+}
+
+/**
+ * 合并同路径重复引用（内联全文件与显式区间引用重叠时保留区间引用）并生成去重后的锚点 `id` 映射。
+ */
+function resolveContextEntries(
+	refs: readonly ContextRef[],
+	mentions: readonly TextMention[],
+): {
+	readonly entries: ResolvedContextEntry[];
+	readonly byId: ReadonlyMap<string, ResolvedContextEntry>;
+	readonly aliasIdMap: ReadonlyMap<string, string>;
+} {
+	// 选出每个文件路径最具代表性的条目（区间/注释/芯片 > 仅内联全文件）
+	const bestFileIndexByPath = new Map<string, number>();
+	for (let i = 0; i < refs.length; i += 1) {
+		const ref = refs[i];
+		if (ref === undefined || (ref.kind !== "file" && ref.kind !== "file-comment")) {
+			continue;
+		}
+		const prevIdx = bestFileIndexByPath.get(ref.path);
+		if (prevIdx === undefined) {
+			bestFileIndexByPath.set(ref.path, i);
+			continue;
+		}
+		const prevRef = refs[prevIdx];
+		if (prevRef !== undefined && fileRefSpecificityScore(ref) > fileRefSpecificityScore(prevRef)) {
+			bestFileIndexByPath.set(ref.path, i);
+		}
+	}
+
+	const referencedIds = new Set(mentions.map((item) => item.refId));
+	const usedIds = new Set<string>();
+	const resolvedByIndex = new Map<number, ResolvedContextEntry>();
+	const droppedToBestIndex = new Map<number, number>();
+	const entries: ResolvedContextEntry[] = [];
+
+	// 先占位所有保留项的既有 id
+	for (let i = 0; i < refs.length; i += 1) {
+		const ref = refs[i];
+		if (ref === undefined) {
+			continue;
+		}
+		if (isPlainInlineFileRef(ref)) {
+			const bestIdx = bestFileIndexByPath.get(ref.path);
+			if (bestIdx !== undefined && bestIdx !== i) {
+				droppedToBestIndex.set(i, bestIdx);
+				continue;
+			}
+		}
+		if (ref.id !== undefined && ref.id.length > 0 && !usedIds.has(ref.id)) {
+			usedIds.add(ref.id);
+		}
+	}
+
+	// 检查哪些代表项被已合并项引用到、需要确保分配稳定 id
+	const bestNeedsId = new Set<number>();
+	for (const [droppedIdx, bestIdx] of droppedToBestIndex) {
+		const dropped = refs[droppedIdx];
+		if (dropped?.id !== undefined && referencedIds.has(dropped.id)) {
+			bestNeedsId.add(bestIdx);
+		}
+	}
+
+	const localUsed = new Set<string>();
+	for (let i = 0; i < refs.length; i += 1) {
+		const ref = refs[i];
+		if (ref === undefined || droppedToBestIndex.has(i)) {
+			continue;
+		}
+		let anchorId: string | undefined;
+		if (ref.id !== undefined && ref.id.length > 0 && !localUsed.has(ref.id)) {
+			anchorId = ref.id;
+			localUsed.add(anchorId);
+		} else if (bestNeedsId.has(i)) {
+			anchorId = nextSyntheticId(usedIds);
+			localUsed.add(anchorId);
+		}
+		const entry: ResolvedContextEntry = { ref, anchorId };
+		resolvedByIndex.set(i, entry);
+		entries.push(entry);
+	}
+
+	const byId = new Map<string, ResolvedContextEntry>();
+	for (const entry of entries) {
+		if (entry.anchorId !== undefined) {
+			byId.set(entry.anchorId, entry);
+		}
+	}
+
+	const aliasIdMap = new Map<string, string>();
+	for (const [droppedIdx, bestIdx] of droppedToBestIndex) {
+		const dropped = refs[droppedIdx];
+		const bestEntry = resolvedByIndex.get(bestIdx);
+		if (dropped?.id !== undefined && bestEntry?.anchorId !== undefined) {
+			aliasIdMap.set(dropped.id, bestEntry.anchorId);
+		}
+	}
+
+	return { entries, byId, aliasIdMap };
+}
+
+function refInlineLabel(ref: ContextRef, fallbackText: string): string {
+	switch (ref.kind) {
+		case "element":
+		case "browser-comment":
+			return ref.name ?? ref.selector ?? ref.pageTitle ?? fallbackText;
+		case "quote":
+			return ref.label ?? fallbackText;
+		case "note":
+			return ref.label;
+		default:
+			return fallbackText;
+	}
+}
+
+function renderInlineFacetRef(entry: ResolvedContextEntry, rawSlice: string): string | undefined {
+	const { ref, anchorId } = entry;
+	switch (ref.kind) {
+		case "file":
+		case "file-comment":
+			return selfClosing("facet-ref", {
+				kind: ref.kind,
+				id: anchorId,
+				path: ref.path,
+			});
+		case "element":
+		case "browser-comment":
+		case "quote":
+		case "note":
+			return selfClosing("facet-ref", {
+				kind: ref.kind,
+				id: anchorId,
+				label: refInlineLabel(ref, rawSlice),
+			});
+		default:
+			return undefined;
+	}
+}
+
+function compileUserBody(
+	text: string,
+	mentions: readonly TextMention[],
+	byId: ReadonlyMap<string, ResolvedContextEntry>,
+	aliasIdMap: ReadonlyMap<string, string>,
+): string {
+	if (mentions.length === 0) {
+		return escapeUserBodyProtocolTags(text);
+	}
+	const parts: string[] = [];
+	let cursor = 0;
+	for (const mention of mentions) {
+		if (mention.start < cursor || mention.end > text.length || mention.start >= mention.end) {
+			continue;
+		}
+		if (mention.start > cursor) {
+			parts.push(escapeUserBodyProtocolTags(text.slice(cursor, mention.start)));
+		}
+		const targetId = aliasIdMap.get(mention.refId) ?? mention.refId;
+		const resolved = byId.get(targetId);
+		const rawSlice = text.slice(mention.start, mention.end);
+		const tag = resolved === undefined ? undefined : renderInlineFacetRef(resolved, rawSlice);
+		parts.push(tag ?? escapeUserBodyProtocolTags(rawSlice));
+		cursor = mention.end;
+	}
+	if (cursor < text.length) {
+		parts.push(escapeUserBodyProtocolTags(text.slice(cursor)));
+	}
+	return parts.join("");
+}
+
 /**
  * 把一条引用投成信封里的一组原子行（例如 `quote` + `quote-comment`、`browser-comment` + `element-html`）。
  *
@@ -140,30 +402,41 @@ function formatRegion(region: readonly number[]): string | undefined {
  * 以整条引用为单位分组，避免预算裁剪时留下引文原文却把用户评论单独丢掉。
  */
 function renderRef(
-	ref: ContextRef,
+	entry: ResolvedContextEntry,
 	imageIds: ReadonlySet<string>,
 	budget: TurnContextBudget,
+	fileStats: ReadonlyMap<string, FileLineMeta> | undefined,
 ): readonly string[] | undefined {
+	const { ref, anchorId } = entry;
 	switch (ref.kind) {
 		case "file":
 			return [
 				selfClosing("file", {
+					id: anchorId,
 					path: ref.path,
 					start: ref.start,
 					end: ref.end,
 					symbol: ref.symbol,
+					...fileStatAttributes(ref.path, fileStats),
 				}),
 			];
 		case "file-comment": {
 			const line = withContent(
 				"file-comment",
-				{ path: ref.path, start: ref.start, end: ref.end },
+				{
+					id: anchorId,
+					path: ref.path,
+					start: ref.start,
+					end: ref.end,
+					...fileStatAttributes(ref.path, fileStats),
+				},
 				truncate(ref.body, budget.commentChars),
 			);
 			return [line];
 		}
 		case "element": {
 			const attributes: Attributes = {
+				id: anchorId,
 				"page-url": ref.pageUrl,
 				"page-title": ref.pageTitle,
 				selector: ref.selector,
@@ -181,6 +454,7 @@ function renderRef(
 			const imageId = ref.imageId !== undefined && ref.imageId.length > 0 ? ref.imageId : undefined;
 			const hasImage = imageId !== undefined && imageIds.has(imageId);
 			const attributes: Attributes = {
+				id: anchorId,
 				"page-url": ref.pageUrl,
 				"page-title": ref.pageTitle,
 				selector: ref.selector,
@@ -202,12 +476,18 @@ function renderRef(
 			const lines = [
 				withContent(
 					"quote",
-					{ id: ref.id, source: ref.source, ref: ref.ref, label: ref.label },
+					{ id: anchorId ?? ref.id, source: ref.source, ref: ref.ref, label: ref.label },
 					truncate(ref.text, budget.quoteChars),
 				),
 			];
 			if (ref.body !== undefined && ref.body.trim().length > 0) {
-				lines.push(withContent("quote-comment", { quote: ref.id }, truncate(ref.body, budget.commentChars)));
+				lines.push(
+					withContent(
+						"quote-comment",
+						{ quote: anchorId ?? ref.id },
+						truncate(ref.body, budget.commentChars),
+					),
+				);
 			}
 			return lines;
 		}
@@ -215,6 +495,7 @@ function renderRef(
 			return [
 				ref.body === undefined
 					? selfClosing("note", {
+							id: anchorId,
 							origin: ref.origin,
 							label: ref.label,
 							subject: ref.subject,
@@ -222,7 +503,7 @@ function renderRef(
 						})
 					: withContent(
 							"note",
-							{ origin: ref.origin, label: ref.label, subject: ref.subject, href: ref.href },
+							{ id: anchorId, origin: ref.origin, label: ref.label, subject: ref.subject, href: ref.href },
 							truncate(ref.body, budget.commentChars),
 						),
 			];
@@ -254,7 +535,10 @@ function measureEnvelopeLength(groups: readonly (readonly string[])[], omitted: 
  */
 export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 	const budget = input.budget ?? DEFAULT_TURN_CONTEXT_BUDGET;
-	const refs = input.refs ?? [];
+	const trimmed = trimTextWithMentions(input.text, input.mentions);
+	const rawRefs = input.refs ?? [];
+	const activeRefs = pruneOrphanInlineRefs(rawRefs, trimmed.mentions);
+	const { entries, byId, aliasIdMap } = resolveContextEntries(activeRefs, trimmed.mentions);
 	const images = (input.images ?? []).filter(
 		(image): image is ImageIdentity & { id: string } => image.id !== undefined && image.id.length > 0,
 	);
@@ -264,8 +548,8 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 		selfClosing("image", { id: image.id, name: image.name }),
 	]);
 	let omitted = 0;
-	for (const ref of refs) {
-		const rendered = renderRef(ref, imageIds, budget);
+	for (const entry of entries) {
+		const rendered = renderRef(entry, imageIds, budget, input.fileStats);
 		if (rendered === undefined) {
 			omitted += 1;
 			continue;
@@ -273,7 +557,7 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 		groups.push([...rendered]);
 	}
 
-	const body = input.text.trim();
+	const body = compileUserBody(trimmed.text, trimmed.mentions, byId, aliasIdMap);
 	if (groups.length === 0 && omitted === 0) {
 		return { text: body, omitted: 0 };
 	}

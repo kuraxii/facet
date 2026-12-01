@@ -49,6 +49,7 @@ import {
 	type UiResponse,
 } from "@facet/protocol";
 import type { ManagedAgent } from "../agent-contract.ts";
+import { collectFileStatsForRefs } from "../file-stat.ts";
 import type { QueuedMessageItem } from "../queue-state.ts";
 import { compileTurnContext, stripImageIdentity } from "../turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "../types.ts";
@@ -590,7 +591,13 @@ export class AcpAgent implements ManagedAgent {
 		this.emit({ type: "turn_start" });
 		this.setPhase("running");
 
-		const userEntry = this.builder.recordUserTurn(text, options.images, undefined, options.refs);
+		const userEntry = this.builder.recordUserTurn(
+			text,
+			options.images,
+			undefined,
+			options.refs,
+			options.mentions,
+		);
 		const userMessage = userEntry.message;
 		if (userMessage !== undefined) {
 			this.emitTrackedEvent({ type: "message_start", message: userMessage });
@@ -602,10 +609,15 @@ export class AcpAgent implements ManagedAgent {
 			let aborted = false;
 			let failure: string | undefined;
 			try {
+				const fileStats = options.refs?.some((ref) => ref.kind === "file" || ref.kind === "file-comment")
+					? await collectFileStatsForRefs(options.refs, this.cwd)
+					: undefined;
 				const compiled = compileTurnContext({
 					text,
 					refs: options.refs,
+					mentions: options.mentions,
 					images: this.caps.supportsImages ? options.images : [],
+					...(fileStats === undefined ? {} : { fileStats }),
 				});
 				const blocks = toAcpPromptBlocks(
 					compiled.text,

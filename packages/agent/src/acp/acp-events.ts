@@ -26,6 +26,7 @@ import type {
 	Message,
 	SessionEvent,
 	SlashCommand,
+	TextMention,
 	ToolOutput,
 	UiPrompt,
 	UserMessage,
@@ -438,6 +439,7 @@ export class AcpStreamBuilder {
 		images?: readonly ImageBlock[],
 		timestamp = Date.now(),
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	): Entry {
 		const content: InputBlock[] = [];
 		if (text.length > 0) {
@@ -450,6 +452,7 @@ export class AcpStreamBuilder {
 			role: "user",
 			content,
 			...(refs !== undefined && refs.length > 0 ? { refs: [...refs] } : {}),
+			...(mentions !== undefined && mentions.length > 0 ? { mentions: [...mentions] } : {}),
 			timestamp,
 		};
 		return this.appendEntry(message, timestamp);

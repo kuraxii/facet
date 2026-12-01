@@ -5,7 +5,7 @@
  * 与状态回收。
  */
 import type { HostHandshake, MessageImage, SessionClient, SessionView } from "@facet/client-core";
-import type { ContextRef, ImageBlock, SlashCommand, ThinkingLevel } from "@facet/protocol";
+import type { ContextRef, ImageBlock, SlashCommand, TextMention, ThinkingLevel } from "@facet/protocol";
 import type { useI18n } from "@facet/ui";
 import type { ScopedStorage } from "../local-storage.ts";
 import type { DraftImage } from "./useComposerImages.ts";
@@ -40,6 +40,7 @@ export interface ComposerOptions {
 export interface Composer {
 	draftKey: string;
 	draft: string;
+	draftMentions: readonly TextMention[];
 	pendingImages: readonly DraftImage[];
 	pendingRefs: readonly ContextRef[];
 	isSending: boolean;
@@ -47,6 +48,7 @@ export interface Composer {
 	dismissImageNotice: () => void;
 	commands: readonly SlashCommand[];
 	updateDraft: (change: string | ((current: string) => string)) => void;
+	updateDraftContent: (text: string, mentions: readonly TextMention[]) => void;
 	send: () => void;
 	demoteSteering: () => void;
 	promoteFollowUp: (index: number) => void;
@@ -59,6 +61,7 @@ export interface Composer {
 	pickImages: () => void;
 	removeImage: (id: string) => void;
 	addRef: (ref: ContextRef) => void;
+	ensureInlineFileRef: (filePath: string) => ContextRef;
 	removeRef: (index: number) => void;
 	runFacetCommand: (name: string, args: string) => boolean;
 	revertTo: (
@@ -66,16 +69,18 @@ export interface Composer {
 		text: string,
 		images: readonly MessageImage[],
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	) => void;
 	retryTurn: (
 		entryId: string,
 		text: string,
 		images: readonly MessageImage[],
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	) => void;
 	forgetDraft: (file: string) => void;
 	takePendingImages: () => Promise<ImageBlock[]>;
-	takePendingRefs: () => ContextRef[];
+	takePendingRefs: (activeMentions?: readonly TextMention[]) => ContextRef[];
 }
 
 export interface ExecuteFacetCommandInput {

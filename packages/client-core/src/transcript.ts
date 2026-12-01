@@ -5,7 +5,15 @@
  * 实时是流式累积加上按调用 id 记录的工具状态。这里把两者归一成同一套渲染单元,
  * 判定规则只写一份,避免界面在两条链路上各写一遍。
  */
-import type { ContentBlock, ContextRef, InputBlock, Message, StopReason, ToolOutput } from "@facet/protocol";
+import type {
+	ContentBlock,
+	ContextRef,
+	InputBlock,
+	Message,
+	StopReason,
+	TextMention,
+	ToolOutput,
+} from "@facet/protocol";
 import type { ChatView, EntryView, StreamedPart, ToolCallView } from "./state.ts";
 
 /** 工具调用在投影里的状态。skipped 表示这一轮被中止,调用没有被执行。 */
@@ -93,6 +101,8 @@ export interface TranscriptItem {
 	isStreaming: boolean;
 	/** 附着在这条用户消息上的结构化上下文引用 */
 	refs?: readonly ContextRef[];
+	/** 正文中与 `refs` 关联的内联偏移区间 */
+	mentions?: readonly TextMention[];
 	/** 这一条开始的时间,消息取自身时间戳;没有时间信息时为空 */
 	startedAt: number | undefined;
 	/**
@@ -557,8 +567,17 @@ function buildEntryItem(
 	if (message.role === "assistant" && parts.length === 0) {
 		return undefined;
 	}
-	if (message.role === "user" && message.refs !== undefined && message.refs.length > 0) {
-		return { ...base, parts, refs: message.refs };
+	if (message.role === "user") {
+		const hasRefs = message.refs !== undefined && message.refs.length > 0;
+		const hasMentions = message.mentions !== undefined && message.mentions.length > 0;
+		if (hasRefs || hasMentions) {
+			return {
+				...base,
+				parts,
+				...(hasRefs ? { refs: message.refs } : {}),
+				...(hasMentions ? { mentions: message.mentions } : {}),
+			};
+		}
 	}
 	return { ...base, parts };
 }

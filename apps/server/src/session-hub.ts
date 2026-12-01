@@ -31,6 +31,7 @@ import type {
 	SessionSnapshot,
 	SessionStatus,
 	SlashCommand,
+	TextMention,
 } from "@facet/protocol";
 import { isAcpLocator, makeChannel, PI_AGENT_ID, parseAcpLocator, parseChannel } from "@facet/protocol";
 import { ActionProjector } from "./action-projector.ts";
@@ -584,7 +585,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	reclaimQueue(
 		sessionId: string,
 		targetClientId: string | undefined,
-		items: ReadonlyArray<{ text: string; images?: ImageBlock[]; refs?: readonly ContextRef[] }>,
+		items: ReadonlyArray<{
+			text: string;
+			images?: ImageBlock[];
+			refs?: readonly ContextRef[];
+			mentions?: readonly TextMention[];
+		}>,
 	): void {
 		if (items.length === 0) {
 			return;
@@ -600,6 +606,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				text: item.text,
 				...(item.images === undefined ? {} : { images: item.images }),
 				...(item.refs === undefined ? {} : { refs: [...item.refs] }),
+				...(item.mentions === undefined ? {} : { mentions: [...item.mentions] }),
 			})),
 		});
 	}

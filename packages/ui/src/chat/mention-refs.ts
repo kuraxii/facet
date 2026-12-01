@@ -1,34 +1,83 @@
 /**
- * 输入区与用户消息气泡共用的 `@` 引用候选、显示投影及句内分段解析。
+ * 输入区与用户消息气泡共用的结构化引用候选、显示元数据及偏移分段投影。
  *
- * 将「已挂载的结构化引用（`ContextRef[]`）」与「项目文件列表（`mentionFiles`）」合成为统一的 `@`
- * 候选项，保证：
- * 1. 输入正文中输入 `@` 即可引用工作区文件或已挂载在 `ContextRefChips` 里的对象；
- * 2. 编辑器胶囊与发送后的用户消息气泡（`.bub`）遵循完全一致的匹配与短名称展示规则。
+ * 与 `@` 正则扫描彻底解耦：
+ * 1. 输入正文中所有内联胶囊都以 `TextMention`（`[start, end) + refId`）绑定到 `ContextRef`；
+ * 2. 编辑器装饰与发送后的用户气泡（`.bub`）按 `mentions` 偏移与 `refs` 做 O(1) 严格切片映射；
+ * 3. 正文底层字符串保存可读纯文本（文件存路径，元素/引用存短名），复制退化干净可读。
  */
-import type { ContextRef } from "@facet/protocol";
+import type { ContextRef, TextMention } from "@facet/protocol";
 import { formatContextRef } from "./context-ref-label.ts";
 import { fileBasename, fileDirname, MAX_MENTION_OPTIONS } from "./rich-editor/composer-triggers.ts";
 
-/** `@` 候选项或胶囊的展示元数据。 */
+let refSequence = 0;
+
+/** 生成在单次会话输入生命周期内唯一的短引用 id。 */
+export function createRefId(existingIds?: ReadonlySet<string>): string {
+	do {
+		refSequence += 1;
+	} while (existingIds?.has(`r_${refSequence}`));
+	return `r_${refSequence}`;
+}
+
+/** 若 `ContextRef` 尚未携带 `id`，返回一个补齐唯一 `id` 的副本。 */
+export function ensureContextRefId(
+	ref: ContextRef,
+	existingIds?: ReadonlySet<string>,
+): ContextRef & { id: string } {
+	if (ref.id !== undefined && ref.id.length > 0) {
+		return ref as ContextRef & { id: string };
+	}
+	return { ...ref, id: createRefId(existingIds) };
+}
+
+/** 检查两组引用条目的轻量引用相等性，避免无意义重算与视图同步抖动。 */
+export function sameTextMentions(a: readonly TextMention[], b: readonly TextMention[]): boolean {
+	if (a === b) {
+		return true;
+	}
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i += 1) {
+		const left = a[i];
+		const right = b[i];
+		if (
+			left === undefined ||
+			right === undefined ||
+			left.start !== right.start ||
+			left.end !== right.end ||
+			left.refId !== right.refId
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/** `@` 候选项或已绑定胶囊的展示元数据。 */
 export interface MentionDisplayMeta {
-	/** 写入正文文本的唯一无空白 token（不含前导 `@`） */
-	readonly token: string;
+	/** 对应的 `ContextRef.id`（未挂载的工作区文件选入时按需创建） */
+	readonly refId?: string;
+	/** 写入底文本的可读字符串（不含强制 `@` 前缀） */
+	readonly insertText: string;
 	/** 胶囊内展示的短标签（不含前导 `@`） */
 	readonly label: string;
 	/** 悬浮提示完整内容 */
 	readonly title: string;
-	/** 来源类别，决定候选项图标与是否可作为项目文件点击打开 */
+	/** 来源类别，决定候选项图标 */
 	readonly source: "workspace" | ContextRef["kind"];
-	/** 若对应工作区文件，则给出可打开的相对路径 */
+	/** 若对应可点击打开的工作区文件，则给出其路径 */
 	readonly openablePath?: string;
 }
 
 /** 补全下拉里的单个候选项。 */
 export interface MentionCandidate extends MentionDisplayMeta {
-	/** 列表右侧辅助描述（目录路径、元素页面标题、评论或来源） */
+	/** 列表稳定 React key */
+	readonly key: string;
+	/** 列表右侧辅助描述（目录路径、元素页面标题或评论） */
 	readonly detail: string;
-	/** 关联的结构化引用对象（工作区文件时为空） */
+	/** 关联的结构化引用对象（未挂载工作区文件时为空） */
 	readonly ref?: ContextRef;
 }
 
@@ -37,37 +86,12 @@ export type UserBubbleSegment =
 	| { readonly kind: "text"; readonly text: string }
 	| {
 			readonly kind: "mention";
-			readonly raw: string;
-			readonly token: string;
+			readonly refId: string;
 			readonly label: string;
 			readonly title: string;
-			readonly source: MentionDisplayMeta["source"];
+			readonly source: ContextRef["kind"];
 			readonly openablePath?: string;
 	  };
-
-const MENTION_MATCH_PATTERN = /(^|[\s，。；：、,.!?;:([【《「])@([^\s@，。；：、,!?;:)\]】》」]+)/g;
-
-function normalizeRefToken(raw: string, fallback: string): string {
-	const cleaned = raw
-		.trim()
-		.replace(/[\s@]+/g, "-")
-		.replace(/^-+|-+$/g, "");
-	return cleaned.length > 0 ? cleaned : fallback;
-}
-
-function uniqueToken(base: string, seen: Set<string>): string {
-	if (!seen.has(base)) {
-		seen.add(base);
-		return base;
-	}
-	let index = 2;
-	while (seen.has(`${base}-${index}`)) {
-		index += 1;
-	}
-	const candidate = `${base}-${index}`;
-	seen.add(candidate);
-	return candidate;
-}
 
 function contextRefDirOrDetail(ref: ContextRef, fallbackDetail: string | undefined): string {
 	if (ref.kind === "file" || ref.kind === "file-comment") {
@@ -76,57 +100,97 @@ function contextRefDirOrDetail(ref: ContextRef, fallbackDetail: string | undefin
 	return fallbackDetail ?? "";
 }
 
+/** 计算一条结构化引用写入底文本时使用的可读纯文本（不含 `@` 前缀）。 */
+export function readableTextForRef(ref: ContextRef): string {
+	switch (ref.kind) {
+		case "file":
+		case "file-comment":
+			return ref.path;
+		case "element":
+		case "browser-comment":
+			return ref.name ?? ref.selector ?? ref.pageTitle ?? ref.pageUrl;
+		case "quote":
+			return ref.label ?? ref.ref ?? ref.source;
+		case "note":
+			return ref.label;
+	}
+}
+
+/** 按单条 `ContextRef` 生成编辑器胶囊与消息气泡共用的展示元数据。 */
+export function displayMetaForRef(ref: ContextRef, workspaceFiles?: ReadonlySet<string>): MentionDisplayMeta {
+	const formatted = formatContextRef(ref);
+	const insertText = readableTextForRef(ref);
+	const openablePath =
+		(ref.kind === "file" || ref.kind === "file-comment") && workspaceFiles?.has(ref.path)
+			? ref.path
+			: undefined;
+	return {
+		...(ref.id === undefined ? {} : { refId: ref.id }),
+		insertText,
+		label: formatted.label,
+		title: formatted.title,
+		source: ref.kind,
+		...(openablePath === undefined ? {} : { openablePath }),
+	};
+}
+
+/** 构建 `refId -> ContextRef` 索引表。 */
+export function indexRefsById(refs: readonly ContextRef[]): ReadonlyMap<string, ContextRef> {
+	const map = new Map<string, ContextRef>();
+	for (const ref of refs) {
+		if (ref.id !== undefined && ref.id.length > 0) {
+			map.set(ref.id, ref);
+		}
+	}
+	return map;
+}
+
 /**
  * 合并当前已挂载的 `refs` 与工作区 `mentionFiles` 为有序 `@` 候选项列表。
  *
- * 用户刚刚挂到 `ContextRefChips` 的引用排在前面且默认跳过同路径的工作区重复项；若工作区列表
- * 里有同路径项，保留其 `openablePath` 以支持点击打开文件树。
+ * 用户已在输入区挂载的引用排在前面；同一文件路径若已存在于显式引用的 `chip` 中，工作区列表
+ * 不重复出现。
  */
 export function buildMentionCandidates(
 	refs: readonly ContextRef[],
 	mentionFiles: readonly string[],
 ): MentionCandidate[] {
 	const workspaceSet = new Set(mentionFiles);
-	const seenTokens = new Set<string>();
+	const seenFilePaths = new Set<string>();
 	const candidates: MentionCandidate[] = [];
 
-	for (const ref of refs) {
-		const formatted = formatContextRef(ref);
-		if ((ref.kind === "file" || ref.kind === "file-comment") && !/\s/.test(ref.path)) {
-			if (seenTokens.has(ref.path)) {
-				continue;
-			}
-			seenTokens.add(ref.path);
-			candidates.push({
-				token: ref.path,
-				label: formatted.label,
-				detail: contextRefDirOrDetail(ref, formatted.detail),
-				title: formatted.title,
-				source: ref.kind,
-				...(workspaceSet.has(ref.path) ? { openablePath: ref.path } : {}),
-				ref,
-			});
+	for (let index = 0; index < refs.length; index += 1) {
+		const ref = refs[index];
+		if (ref === undefined) {
 			continue;
 		}
-		const baseToken = normalizeRefToken(formatted.label, ref.kind);
-		const token = uniqueToken(baseToken, seenTokens);
+		const meta = displayMetaForRef(ref, workspaceSet);
+		const formatted = formatContextRef(ref);
+		if (ref.kind === "file" || ref.kind === "file-comment") {
+			if (ref.placement === "chip" || ref.placement === undefined) {
+				seenFilePaths.add(ref.path);
+			} else if (seenFilePaths.has(ref.path)) {
+				continue;
+			} else {
+				seenFilePaths.add(ref.path);
+			}
+		}
 		candidates.push({
-			token,
-			label: formatted.label,
+			...meta,
+			key: ref.id !== undefined && ref.id.length > 0 ? `ref:${ref.id}` : `ref-idx:${index}`,
 			detail: contextRefDirOrDetail(ref, formatted.detail),
-			title: formatted.title,
-			source: ref.kind,
 			ref,
 		});
 	}
 
 	for (const filePath of mentionFiles) {
-		if (seenTokens.has(filePath)) {
+		if (seenFilePaths.has(filePath)) {
 			continue;
 		}
-		seenTokens.add(filePath);
+		seenFilePaths.add(filePath);
 		candidates.push({
-			token: filePath,
+			key: `workspace:${filePath}`,
+			insertText: filePath,
 			label: fileBasename(filePath),
 			detail: fileDirname(filePath),
 			title: filePath,
@@ -138,7 +202,7 @@ export function buildMentionCandidates(
 	return candidates;
 }
 
-/** 按查询串过滤与排序候选项：标签前缀命中优先，其次标签包含，最后详情/token 包含。 */
+/** 按查询串过滤与排序候选项：标签前缀命中优先，其次标签包含，最后详情/插入文本包含。 */
 export function rankMentionCandidates(
 	candidates: readonly MentionCandidate[],
 	query: string,
@@ -154,7 +218,7 @@ export function rankMentionCandidates(
 		} else if (lowerLabel.includes(needle)) {
 			labelHit.push(item);
 		} else if (
-			item.token.toLowerCase().includes(needle) ||
+			item.insertText.toLowerCase().includes(needle) ||
 			item.detail.toLowerCase().includes(needle) ||
 			item.title.toLowerCase().includes(needle)
 		) {
@@ -164,72 +228,53 @@ export function rankMentionCandidates(
 	return [...prefix, ...labelHit, ...detailHit].slice(0, MAX_MENTION_OPTIONS);
 }
 
-/** 把候选项列表转成 `token -> MentionDisplayMeta` 查询表，供编辑器装饰与消息气泡共用。 */
-export function buildMentionMetaMap(
-	candidates: readonly MentionDisplayMeta[],
-): ReadonlyMap<string, MentionDisplayMeta> {
-	const map = new Map<string, MentionDisplayMeta>();
-	for (const item of candidates) {
-		if (!map.has(item.token)) {
-			map.set(item.token, item);
-		}
-	}
-	return map;
-}
-
 /**
- * 将已发用户消息的纯文本按行内 `@token` 拆分成文本段与胶囊段。
+ * 严格按 `mentions` 偏移表与 `refs` 将已发用户消息正文切成文本段与胶囊段。
  *
- * 命中当前 `metaByToken` 的 token（包括 `refs` 与当前工作区文件）按其展示元数据出胶囊；历史消息里
- * 若存在形如 `@dir/file`（含 `/` 且非 `//` 协议头）的裸路径引用，即使原文件已被删或位于工作区外，
- * 也按短文件名出胶囊，同时放过 `@alice` 与 `a@b.com` 等普通文本。
+ * 不做正则扫描或字符串反查；旧消息（`mentions` 为空）与失效/孤立条目一律原样保留纯文本。
  */
-export function splitUserBubbleMentions(
+export function splitUserBubbleSegments(
 	text: string,
-	metaByToken: ReadonlyMap<string, MentionDisplayMeta>,
+	mentions: readonly TextMention[],
+	refs: readonly ContextRef[],
+	workspaceFiles?: ReadonlySet<string>,
 ): UserBubbleSegment[] {
 	if (text.length === 0) {
 		return [];
 	}
+	if (mentions.length === 0 || refs.length === 0) {
+		return [{ kind: "text", text }];
+	}
+	const refById = indexRefsById(refs);
+	if (refById.size === 0) {
+		return [{ kind: "text", text }];
+	}
+
+	const sorted = [...mentions].sort((a, b) => a.start - b.start || a.end - b.end);
 	const segments: UserBubbleSegment[] = [];
 	let cursor = 0;
 
-	for (const match of text.matchAll(MENTION_MATCH_PATTERN)) {
-		const rawToken = match[2] ?? "";
-		const token =
-			!metaByToken.has(rawToken) && rawToken.endsWith(".") ? rawToken.replace(/\.+$/, "") : rawToken;
-		const known = metaByToken.get(token);
-		const looksLikePath = token.includes("/") && !token.startsWith("//");
-		if (known === undefined && !looksLikePath) {
+	for (const mention of sorted) {
+		if (mention.start < cursor || mention.end > text.length || mention.start >= mention.end) {
 			continue;
 		}
-		const leadSpace = match[1]?.length ?? 0;
-		const mentionStart = (match.index ?? 0) + leadSpace;
-		const mentionEnd = mentionStart + 1 + token.length;
-		if (mentionStart > cursor) {
-			segments.push({ kind: "text", text: text.slice(cursor, mentionStart) });
+		const ref = refById.get(mention.refId);
+		if (ref === undefined) {
+			continue;
 		}
-		if (known !== undefined) {
-			segments.push({
-				kind: "mention",
-				raw: `@${token}`,
-				token,
-				label: known.label,
-				title: known.title,
-				source: known.source,
-				...(known.openablePath === undefined ? {} : { openablePath: known.openablePath }),
-			});
-		} else {
-			segments.push({
-				kind: "mention",
-				raw: `@${token}`,
-				token,
-				label: fileBasename(token),
-				title: token,
-				source: "workspace",
-			});
+		if (mention.start > cursor) {
+			segments.push({ kind: "text", text: text.slice(cursor, mention.start) });
 		}
-		cursor = mentionEnd;
+		const meta = displayMetaForRef(ref, workspaceFiles);
+		segments.push({
+			kind: "mention",
+			refId: mention.refId,
+			label: meta.label,
+			title: meta.title,
+			source: ref.kind,
+			...(meta.openablePath === undefined ? {} : { openablePath: meta.openablePath }),
+		});
+		cursor = mention.end;
 	}
 
 	if (cursor < text.length) {

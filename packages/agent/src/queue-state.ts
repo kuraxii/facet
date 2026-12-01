@@ -6,13 +6,14 @@
  * 1. 已进入模型生成（`message_start`）的插话按真实消耗从队列头移除；
  * 2. 点击撤回或中止回收时尽量保留对应的图片附件，并兜底兼容扩展直接入队的纯文本。
  */
-import type { ContextRef, ImageBlock } from "@facet/protocol";
+import type { ContextRef, ImageBlock, TextMention } from "@facet/protocol";
 
-/** 排队中的单条用户输入快照（含可选图片附件与结构化上下文引用）。 */
+/** 排队中的单条用户输入快照（含可选图片附件、结构化引用及正文偏移表）。 */
 export interface QueuedMessageItem {
 	readonly text: string;
 	readonly images?: ImageBlock[];
 	readonly refs?: readonly ContextRef[];
+	readonly mentions?: readonly TextMention[];
 }
 
 /**
@@ -80,4 +81,46 @@ export function mergeClearedSteering(
 	clearedTexts: readonly string[],
 ): QueuedMessageItem[] {
 	return syncSteeringMirror(mirror, clearedTexts);
+}
+
+/** 合并多条排队的后续消息，保持各自正文在 `\n\n` 连接后的 `mentions` 偏移对齐。 */
+export function mergeQueuedTurns(items: readonly QueuedMessageItem[]): {
+	readonly text: string;
+	readonly images: ImageBlock[];
+	readonly refs: ContextRef[];
+	readonly mentions: TextMention[];
+} {
+	const textParts: string[] = [];
+	const images: ImageBlock[] = [];
+	const refs: ContextRef[] = [];
+	const mentions: TextMention[] = [];
+	let offset = 0;
+
+	for (const item of items) {
+		if (item.images !== undefined) {
+			images.push(...item.images);
+		}
+		if (item.refs !== undefined) {
+			refs.push(...item.refs);
+		}
+		if (item.text.length === 0) {
+			continue;
+		}
+		if (textParts.length > 0) {
+			offset += 2;
+		}
+		if (item.mentions !== undefined) {
+			for (const mention of item.mentions) {
+				mentions.push({
+					start: mention.start + offset,
+					end: mention.end + offset,
+					refId: mention.refId,
+				});
+			}
+		}
+		textParts.push(item.text);
+		offset += item.text.length;
+	}
+
+	return { text: textParts.join("\n\n"), images, refs, mentions };
 }

@@ -756,8 +756,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					onSelectAgent={handleSelectDraftAgent}
 					canCreate={host.phase === "ready"}
 					value={composer.draft}
+					mentions={composer.draftMentions}
 					onChange={composer.updateDraft}
-					onSend={(text) => {
+					onDraftChange={composer.updateDraftContent}
+					onEnsureInlineFileRef={composer.ensureInlineFileRef}
+					onSend={(text, mentions) => {
 						updateDraftContexts(
 							updateEndpointDraftMemory(draftContexts, draftEndpoint, {
 								cwd: draftCwd,
@@ -768,7 +771,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
 							}),
 						);
-						const refs = composer.takePendingRefs();
+						const refs = composer.takePendingRefs(mentions);
 						void composer.takePendingImages().then((images) => {
 							const acpConfig =
 								session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
@@ -787,6 +790,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
 								...(images.length === 0 ? {} : { images }),
 								...(refs.length === 0 ? {} : { refs }),
+								...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
 							});
 						});
 					}}

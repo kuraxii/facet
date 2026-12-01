@@ -3,13 +3,15 @@
  *
  * 不依赖 React：草稿文本读写、跨重启清理悬空 `imageId`、图片标识生成都收敛在这里，便于单测。
  */
-import type { ContextRef } from "@facet/protocol";
+import type { ContextRef, TextMention } from "@facet/protocol";
 import type { ScopedStorage } from "../local-storage.ts";
 
 /** 草稿正文在本地保存的键 */
 export const DRAFTS_KEY = "facet.drafts";
 /** 草稿结构化引用在本地保存的键（不含图片字节） */
 export const DRAFT_REFS_KEY = "facet.draftRefs";
+/** 草稿正文内联引用偏移表在本地保存的键 */
+export const DRAFT_MENTIONS_KEY = "facet.draftMentions";
 /** 还没打开会话时草稿用的键 */
 export const NEW_DRAFT_KEY = "__new__";
 /** 草稿写入持久化存储的防抖间隔，避免每次击键整表同步序列化 */
@@ -129,4 +131,124 @@ export function writePersistedDraftRefs(
 		return;
 	}
 	writer.setItem(DRAFT_REFS_KEY, JSON.stringify(serializable));
+}
+
+function isValidMentionEntry(item: unknown): item is TextMention {
+	if (typeof item !== "object" || item === null) {
+		return false;
+	}
+	const record = item as Record<string, unknown>;
+	return (
+		typeof record.start === "number" &&
+		typeof record.end === "number" &&
+		typeof record.refId === "string" &&
+		Number.isInteger(record.start) &&
+		Number.isInteger(record.end) &&
+		record.start >= 0 &&
+		record.end > record.start &&
+		record.refId.length > 0
+	);
+}
+
+/** 读出各会话跨重启保留的正文引用偏移表，并按对应草稿文本长度裁剪合法项。 */
+export function readPersistedDraftMentions(
+	storage: ScopedStorage | undefined,
+	drafts: Readonly<Record<string, string>>,
+): Map<string, readonly TextMention[]> {
+	const reader = storage ?? defaultDraftStorage();
+	try {
+		const parsed: unknown = JSON.parse(reader?.getItem(DRAFT_MENTIONS_KEY) ?? "{}");
+		if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+			return new Map();
+		}
+		const result = new Map<string, readonly TextMention[]>();
+		for (const [key, value] of Object.entries(parsed)) {
+			const text = drafts[key];
+			if (text === undefined || !Array.isArray(value) || value.length === 0) {
+				continue;
+			}
+			const valid = value
+				.filter((item): item is TextMention => isValidMentionEntry(item) && item.end <= text.length)
+				.sort((left, right) => left.start - right.start || left.end - right.end);
+			if (valid.length > 0) {
+				result.set(key, valid);
+			}
+		}
+		return result;
+	} catch {
+		return new Map();
+	}
+}
+
+/** 将各会话正文引用偏移表写回持久化存储；全部为空时移除键。 */
+export function writePersistedDraftMentions(
+	storage: ScopedStorage | undefined,
+	mentionsByKey: ReadonlyMap<string, readonly TextMention[]>,
+): void {
+	const writer = storage ?? defaultDraftStorage();
+	if (writer === undefined) {
+		return;
+	}
+	const serializable: Record<string, readonly TextMention[]> = {};
+	for (const [key, list] of mentionsByKey.entries()) {
+		if (list.length > 0) {
+			serializable[key] = list;
+		}
+	}
+	if (Object.keys(serializable).length === 0) {
+		writer.removeItem(DRAFT_MENTIONS_KEY);
+		return;
+	}
+	writer.setItem(DRAFT_MENTIONS_KEY, JSON.stringify(serializable));
+}
+
+/**
+ * 将一段前置文本（如队列回收/followUp 文本及其自带 `mentions`）与当前草稿按 `\n\n` 拼合，
+ * 并同步平移前后两段的 `mentions` 偏移。
+ */
+export function prependDraftWithMentions(
+	prependedItems: ReadonlyArray<{ readonly text: string; readonly mentions?: readonly TextMention[] }>,
+	currentText: string,
+	currentMentions: readonly TextMention[],
+): { readonly text: string; readonly mentions: TextMention[] } {
+	const parts: string[] = [];
+	const mergedMentions: TextMention[] = [];
+	let offset = 0;
+
+	for (const item of prependedItems) {
+		if (item.text.length === 0) {
+			continue;
+		}
+		if (parts.length > 0) {
+			offset += 2;
+		}
+		if (item.mentions !== undefined) {
+			for (const mention of item.mentions) {
+				mergedMentions.push({
+					start: mention.start + offset,
+					end: mention.end + offset,
+					refId: mention.refId,
+				});
+			}
+		}
+		parts.push(item.text);
+		offset += item.text.length;
+	}
+
+	if (parts.length === 0) {
+		return { text: currentText, mentions: [...currentMentions] };
+	}
+	if (currentText.trim().length === 0) {
+		return { text: parts.join("\n\n"), mentions: mergedMentions };
+	}
+	offset += 2;
+	for (const mention of currentMentions) {
+		mergedMentions.push({
+			start: mention.start + offset,
+			end: mention.end + offset,
+			refId: mention.refId,
+		});
+	}
+	parts.push(currentText);
+	return { text: parts.join("\n\n"), mentions: mergedMentions };
 }

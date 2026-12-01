@@ -9,7 +9,7 @@ export * from "./agent.ts";
 export * from "./channel.ts";
 export type * from "./command.ts";
 export type * from "./content.ts";
-export type * from "./context.ts";
+export * from "./context.ts";
 export type * from "./contract.ts";
 export * from "./discovery.ts";
 export type * from "./event.ts";

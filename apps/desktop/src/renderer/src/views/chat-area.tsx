@@ -173,7 +173,10 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		<Composer
 			ref={composerInput}
 			value={composer.draft}
+			mentions={composer.draftMentions}
 			onChange={composer.updateDraft}
+			onDraftChange={composer.updateDraftContent}
+			onEnsureInlineFileRef={composer.ensureInlineFileRef}
 			onSend={composer.send}
 			isSending={composer.isSending}
 			refs={composer.pendingRefs}

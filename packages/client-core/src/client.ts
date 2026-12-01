@@ -42,6 +42,7 @@ import type {
 	SessionSummary,
 	SlashCommand,
 	TerminalProfileInfo,
+	TextMention,
 	ThinkingLevel,
 	UiResponse,
 	UpstreamModel,
@@ -65,6 +66,8 @@ export interface SendOptions {
 	images?: readonly ImageBlock[];
 	/** 随消息一起发出的结构化上下文引用 */
 	refs?: readonly ContextRef[];
+	/** 正文中与 `refs` 通过 `refId` 绑定的 UTF-16 偏移表 */
+	mentions?: readonly TextMention[];
 	/** 会话正在运行时用什么方式投递：插入当前回合，或排到本轮之后 */
 	streamingBehavior?: "steer" | "followUp";
 }
@@ -170,6 +173,8 @@ export interface ReclaimedQueueItem {
 	images?: ImageBlock[];
 	/** 附带的结构化上下文引用。 */
 	refs?: ContextRef[];
+	/** 正文中与 `refs` 绑定的 UTF-16 偏移区间。 */
+	mentions?: TextMention[];
 }
 
 export class SessionClient {
@@ -1190,6 +1195,9 @@ export class SessionClient {
 			text,
 			...(options.images === undefined || options.images.length === 0 ? {} : { images: [...options.images] }),
 			...(options.refs === undefined || options.refs.length === 0 ? {} : { refs: [...options.refs] }),
+			...(options.mentions === undefined || options.mentions.length === 0
+				? {}
+				: { mentions: [...options.mentions] }),
 			...(options.streamingBehavior === undefined ? {} : { streamingBehavior: options.streamingBehavior }),
 		});
 		runtime.pendingSend.set(clientSeq, { clientSeq, text, kind: "turn" });

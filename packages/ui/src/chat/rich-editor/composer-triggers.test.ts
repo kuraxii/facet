@@ -3,7 +3,7 @@ import {
 	appendQuoteText,
 	fileBasename,
 	fileDirname,
-	findDecorations,
+	findCommandDecorations,
 	mentionTrigger,
 	rankMentionFiles,
 	slashTrigger,
@@ -37,15 +37,13 @@ describe("composer-triggers 触发与胶囊范围", () => {
 		expect(slashTrigger("line1\n/comp", 11, known)).toBeNull();
 	});
 
-	it("计算文首 /命令 与文中 @文件 胶囊范围且不影响其余符号", () => {
-		const files = new Set(["src/a.ts"]);
+	it("只计算文首已知 /命令 的胶囊范围且在紧跟空白后才落定", () => {
 		const cmds = new Set(["review"]);
-		expect(findDecorations("/review 看 @src/a.ts *.ts", files, cmds)).toEqual([
+		expect(findCommandDecorations("/review 看下 *.ts", cmds)).toEqual([
 			{ kind: "command", from: 0, to: 7, name: "review" },
-			{ kind: "mention", from: 10, to: 19, filePath: "src/a.ts" },
 		]);
 		// 尚未输入空白时不提前折叠正在输入的 `/review`
-		expect(findDecorations("/review", files, cmds)).toEqual([]);
+		expect(findCommandDecorations("/review", cmds)).toEqual([]);
 	});
 
 	it("appendQuoteText 按纯文本引用格式拼接", () => {

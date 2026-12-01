@@ -21,6 +21,7 @@ import type {
 	SessionSnapshot,
 	SessionStats,
 	SlashCommand,
+	TextMention,
 	ThinkingLevel,
 	ToolInfo,
 	UiResponse,
@@ -46,8 +47,18 @@ export interface ManagedAgent {
 	subscribe(listener: SessionEventListener): () => void;
 
 	prompt(text: string, options?: PromptOptions): Promise<PromptDisposition>;
-	steer(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition>;
-	followUp(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition>;
+	steer(
+		text: string,
+		images?: ImageBlock[],
+		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
+	): Promise<QueueDisposition>;
+	followUp(
+		text: string,
+		images?: ImageBlock[],
+		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
+	): Promise<QueueDisposition>;
 	abort(): Promise<QueuedMessageItem[]>;
 	demoteSteering(): void;
 	clearQueue(): QueuedInput;

@@ -6,22 +6,22 @@
  * `row-parts.tsx`，外壳与计时在 `row-shell.tsx`，消息里的图片在 `message-images.tsx`。
  */
 import type { MessageImage, TranscriptItem } from "@facet/client-core";
-import type { ContextRef, Maintenance } from "@facet/protocol";
+import type { ContextRef, Maintenance, TextMention } from "@facet/protocol";
 import { ListCollapse } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { buildMentionCandidates, buildMentionMetaMap } from "../chat/mention-refs.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { type DisplayRow, groupRows, isTurnTimingLive, reuseRows } from "./group.ts";
 import { imagesOf } from "./message-images.tsx";
 import { forgetRowMeasure, measureStaleRows, ROW_MEASURE_SETTLE_MS } from "./row-measure.ts";
 import { isCollapsedByDefault, retryDelayText, Shell, textOf, useNow } from "./row-shell.tsx";
-import { RowView } from "./row-view.tsx";
+import { collectUserRowTextAndMentions, RowView } from "./row-view.tsx";
 import { type HistoryReclaimOptions, useHistoryReclaim } from "./use-history-reclaim.ts";
 
-/** 没有附带图片或引用时共用这一份空数组，行复用时不必每帧新建。 */
+/** 没有附带图片、引用或正文偏移时共用这一份空数组，行复用时不必每帧新建。 */
 const NO_IMAGES: readonly MessageImage[] = [];
 const NO_REFS: readonly ContextRef[] = [];
+const NO_MENTIONS: readonly TextMention[] = [];
 
 /** 面板参数。 */
 export interface ChatTranscriptProps {
@@ -33,17 +33,24 @@ export interface ChatTranscriptProps {
 	onFork: (beforeEntryId: string | undefined) => void;
 	/** 是否允许回退到某条用户消息之前,本轮结束前不允许 */
 	canRevert: boolean;
-	/** 回退到这条用户消息之前的一轮末尾,连同这条消息的文本、图片与结构化引用一起带出 */
+	/** 回退到这条用户消息之前的一轮末尾,连同这条消息的文本、图片、结构化引用与正文偏移一起带出 */
 	onRevert: (
 		entryId: string,
 		text: string,
 		images: readonly MessageImage[],
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	) => void;
 	maintenance?: Maintenance | undefined;
 	/** 重试这一轮:按最后一条用户消息重新发一次,不重复添加用户消息 */
 	onRetryTurn?:
-		| ((entryId: string, text: string, images: readonly MessageImage[], refs?: readonly ContextRef[]) => void)
+		| ((
+				entryId: string,
+				text: string,
+				images: readonly MessageImage[],
+				refs?: readonly ContextRef[],
+				mentions?: readonly TextMention[],
+		  ) => void)
 		| undefined;
 	/** 复制错误详情 */
 	onCopyDetails?: ((text: string) => void) | undefined;
@@ -91,10 +98,7 @@ export function ChatTranscript({
 	onOpenMentionFile,
 }: ChatTranscriptProps) {
 	const { t } = useI18n();
-	const workspaceMentionMeta = useMemo(
-		() => buildMentionMetaMap(buildMentionCandidates([], mentionFiles ?? [])),
-		[mentionFiles],
-	);
+	const workspaceFiles = useMemo(() => new Set(mentionFiles ?? []), [mentionFiles]);
 	// 分组每帧都会重算，内容没变的行沿用上一帧的对象，行组件据此跳过重渲染
 	const lastRows = useRef<DisplayRow[]>([]);
 	const rows = useMemo(() => {
@@ -260,7 +264,7 @@ export function ChatTranscript({
 
 	// 分叉行要复制的是这一轮最后一条答复，重试要的是最后一条用户消息，都先配好，
 	// 行组件就不依赖渲染顺序
-	const { forkTexts, retryEntryId, retryText, retryImages, retryRefs } = useMemo(() => {
+	const { forkTexts, retryEntryId, retryText, retryImages, retryRefs, retryMentions } = useMemo(() => {
 		const texts = new Map<string, string>();
 		let lastAnswer = "";
 		let lastUser: DisplayRow | undefined;
@@ -278,12 +282,17 @@ export function ChatTranscript({
 			}
 		}
 		const refs = lastUser === undefined ? NO_REFS : lastUser.items.flatMap((item) => item.refs ?? []);
+		const userContent =
+			lastUser === undefined
+				? { text: "", mentions: NO_MENTIONS }
+				: collectUserRowTextAndMentions(lastUser.items);
 		return {
 			forkTexts: texts,
 			retryEntryId: lastUser?.items[0]?.entryId,
-			retryText: lastUser === undefined ? "" : textFor(lastUser),
+			retryText: userContent.text,
 			retryImages: lastUser === undefined ? NO_IMAGES : imagesOf(lastUser.items),
 			retryRefs: refs.length === 0 ? NO_REFS : refs,
+			retryMentions: userContent.mentions.length === 0 ? NO_MENTIONS : userContent.mentions,
 		};
 	}, [rows, textFor]);
 
@@ -322,6 +331,7 @@ export function ChatTranscript({
 					retryText={retryText}
 					retryImages={retryImages}
 					retryRefs={retryRefs}
+					retryMentions={retryMentions}
 					now={row.kind === "fork" ? now : undefined}
 					canFork={canFork}
 					canRevert={canRevert}
@@ -331,7 +341,7 @@ export function ChatTranscript({
 					onRetryTurn={onRetryTurn}
 					onCopyDetails={onCopyDetails}
 					onCopyText={onCopyText}
-					workspaceMentionMeta={row.kind === "user" ? workspaceMentionMeta : undefined}
+					workspaceFiles={row.kind === "user" ? workspaceFiles : undefined}
 					onOpenMentionFile={row.kind === "user" ? onOpenMentionFile : undefined}
 				/>
 			))}

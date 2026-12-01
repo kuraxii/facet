@@ -8,7 +8,8 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ImageContent } from "@earendil-works/pi-ai";
 import type { InlineExtension, SessionEntry } from "@earendil-works/pi-coding-agent";
-import type { ContextRef, Entry, InputBlock, Message } from "@facet/protocol";
+import type { ContextRef, Entry, InputBlock, Message, TextMention } from "@facet/protocol";
+import { collectFileStatsForRefs, type FileLineMeta } from "./file-stat.ts";
 import { compileTurnContext, extractImageIdentities, type ImageIdentity } from "./turn-context.ts";
 
 /** 写入 Pi 分支树的结构化上下文条目类型名。 */
@@ -18,6 +19,8 @@ export const FACET_CONTEXT_ENTRY_TYPE = "facet:context";
 export interface TurnContextPayload {
 	/** 结构化引用列表 */
 	readonly refs?: readonly ContextRef[];
+	/** 正文中与 `refs` 绑定的 UTF-16 偏移区间 */
+	readonly mentions?: readonly TextMention[];
 	/** 与用户消息里图片块按位置对应的标识对照表 */
 	readonly images?: readonly ImageIdentity[];
 }
@@ -34,22 +37,52 @@ function isNonEmptyPayload(payload: TurnContextPayload | undefined): payload is 
 	}
 	return (
 		(payload.refs !== undefined && payload.refs.length > 0) ||
+		(payload.mentions !== undefined && payload.mentions.length > 0) ||
 		(payload.images !== undefined && payload.images.length > 0)
 	);
 }
 
-/** 从图片与引用输入构造标准载荷；两者均为空时返回 undefined。 */
+/** 从图片、引用与正文偏移构造标准载荷；全为空时返回 undefined。 */
 export function buildTurnContextPayload(
 	refs: readonly ContextRef[] | undefined,
 	images: readonly ImageIdentity[] | undefined,
+	mentions?: readonly TextMention[],
 ): TurnContextPayload | undefined {
 	const cleanRefs = refs !== undefined && refs.length > 0 ? [...refs] : undefined;
+	const cleanMentions = mentions !== undefined && mentions.length > 0 ? [...mentions] : undefined;
 	const cleanImages = extractImageIdentities(images);
 	const payload: TurnContextPayload = {
 		...(cleanRefs === undefined ? {} : { refs: cleanRefs }),
+		...(cleanMentions === undefined ? {} : { mentions: cleanMentions }),
 		...(cleanImages === undefined ? {} : { images: cleanImages }),
 	};
 	return isNonEmptyPayload(payload) ? payload : undefined;
+}
+
+function parseTextMentions(raw: unknown): TextMention[] | undefined {
+	if (!Array.isArray(raw)) {
+		return undefined;
+	}
+	const list: TextMention[] = [];
+	for (const item of raw) {
+		if (typeof item !== "object" || item === null) {
+			continue;
+		}
+		const record = item as Record<string, unknown>;
+		if (
+			typeof record.start === "number" &&
+			typeof record.end === "number" &&
+			typeof record.refId === "string" &&
+			record.refId.length > 0 &&
+			Number.isInteger(record.start) &&
+			Number.isInteger(record.end) &&
+			record.start >= 0 &&
+			record.end > record.start
+		) {
+			list.push({ start: record.start, end: record.end, refId: record.refId });
+		}
+	}
+	return list.length > 0 ? list : undefined;
 }
 
 function parseImageIdentities(raw: unknown): ImageIdentity[] | undefined {
@@ -90,13 +123,15 @@ export function readTurnContextByEntryId(
 			continue;
 		}
 		const refs = Array.isArray(record.refs) ? (record.refs as ContextRef[]) : undefined;
+		const mentions = parseTextMentions(record.mentions);
 		const images = parseImageIdentities(record.images);
-		if (!isNonEmptyPayload({ refs, images })) {
+		if (!isNonEmptyPayload({ refs, mentions, images })) {
 			continue;
 		}
 		map.set(record.targetEntryId, {
 			targetEntryId: record.targetEntryId,
 			...(refs !== undefined && refs.length > 0 ? { refs } : {}),
+			...(mentions !== undefined ? { mentions } : {}),
 			...(images !== undefined ? { images } : {}),
 		});
 	}
@@ -134,6 +169,9 @@ export function attachTurnContextToMessage(
 		...message,
 		content: nextContent,
 		...(context.refs !== undefined && context.refs.length > 0 ? { refs: [...context.refs] } : {}),
+		...(context.mentions !== undefined && context.mentions.length > 0
+			? { mentions: [...context.mentions] }
+			: {}),
 	};
 }
 
@@ -255,6 +293,7 @@ export function injectTurnContextMessages(input: {
 	messages: readonly AgentMessage[];
 	branch: readonly SessionEntry[];
 	supportsImages: boolean;
+	fileStats?: ReadonlyMap<string, FileLineMeta>;
 	inFlightByMessage?: WeakMap<object, TurnContextPayload>;
 }): AgentMessage[] | undefined {
 	const byEntryId = readTurnContextByEntryId(input.branch);
@@ -281,7 +320,9 @@ export function injectTurnContextMessages(input: {
 		const compiled = compileTurnContext({
 			text: rawText,
 			refs: payload.refs,
+			mentions: payload.mentions,
 			images: effectiveImages,
+			fileStats: input.fileStats,
 		});
 		if (compiled.text === rawText) {
 			return message;
@@ -316,12 +357,30 @@ export function createTurnContextObserver(): TurnContextObserver {
 			builtin: true,
 			replaceable: false,
 			factory(pi) {
-				pi.on("context", (event, ctx) => {
+				pi.on("context", async (event, ctx) => {
 					const supportsImages = ctx.model?.input.includes("image") ?? true;
+					const branch = ctx.sessionManager.getBranch();
+					const byEntryId = readTurnContextByEntryId(branch);
+					const matched = matchBranchContextsForMessages(
+						event.messages,
+						branch,
+						byEntryId,
+						inFlightByMessage,
+					);
+					const allRefs: ContextRef[] = [];
+					for (const payload of matched.values()) {
+						if (payload.refs !== undefined) {
+							allRefs.push(...payload.refs);
+						}
+					}
+					const fileStats = allRefs.some((ref) => ref.kind === "file" || ref.kind === "file-comment")
+						? await collectFileStatsForRefs(allRefs, ctx.cwd)
+						: undefined;
 					const injected = injectTurnContextMessages({
 						messages: event.messages,
-						branch: ctx.sessionManager.getBranch(),
+						branch,
 						supportsImages,
+						...(fileStats === undefined ? {} : { fileStats }),
 						inFlightByMessage,
 					});
 					if (injected !== undefined) {

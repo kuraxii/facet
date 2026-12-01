@@ -1,16 +1,15 @@
 /**
  * 基于 CodeMirror 6 的聊天输入区编辑器。
  *
- * 底层真值始终是纯文本字符串，不渲染复杂 Markdown 块、不转义任何字符；仅将文首 `/命令`
- * 与文中 `@文件` 渲染为原子胶囊装饰，并在行首有序/无序列表按下换行时自动续写编号或退出。
+ * 底层真值始终是可读纯文本字符串 + `mentions` UTF-16 偏移表：不渲染复杂 Markdown 块、
+ * 不转义任何字符；文首 `/命令` 与精确锚定的 `mentions` 区间渲染为原子胶囊装饰，
+ * 并通过 `transactionFilter` + `invertedEffects` 保证触碰整块删除与撤销/重做闭环。
  */
 import { Compartment, type EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import type { ContextRef, SlashCommand } from "@facet/protocol";
+import type { ContextRef, SlashCommand, TextMention } from "@facet/protocol";
+import type { ReactNode, Ref, RefObject } from "react";
 import {
-	type ReactNode,
-	type Ref,
-	type RefObject,
 	useCallback,
 	useEffect,
 	useImperativeHandle,
@@ -20,7 +19,7 @@ import {
 	useState,
 } from "react";
 import { type HistoryNavState, normalizeHistory, resetHistoryNav } from "../history-nav.ts";
-import { buildMentionCandidates, buildMentionMetaMap } from "../mention-refs.ts";
+import { buildMentionCandidates, type MentionCandidate, sameTextMentions } from "../mention-refs.ts";
 import {
 	type ActiveAutocomplete,
 	type AutocompleteHandle,
@@ -34,7 +33,10 @@ import {
 	createComposerEditorState,
 	detectAutocomplete,
 } from "./composer-extensions.ts";
+import { dispatchMentionInsertion, setMentionsEffect } from "./composer-mentions.ts";
 import { appendQuoteText } from "./composer-triggers.ts";
+import { useEditorInlineRefs } from "./useEditorInlineRefs.ts";
+import { editorCacheDefaultKey, useEditorViewSync } from "./useEditorViewSync.ts";
 
 export type { ComposerKeyRoutes } from "./composer-extensions.ts";
 
@@ -46,7 +48,7 @@ export interface ComposerHandle {
 	appendQuote: (text: string) => void;
 	/** 把光标放到内容末尾 */
 	placeCaretAtEnd: () => void;
-	/** 在光标处插一枚 `@文件` 胶囊文本，光标落在它后面的空格里 */
+	/** 在光标处插一枚结构化文件胶囊，写入干净路径并绑定 `refId` 偏移 */
 	insertMention: (filePath: string) => void;
 }
 
@@ -54,8 +56,14 @@ export interface ComposerHandle {
 export interface ComposerEditorProps {
 	/** 当前内容文本 */
 	value: string;
-	/** 内容变化后给出最新文本 */
+	/** 正文中内联胶囊对应的 UTF-16 偏移区间 */
+	mentions?: readonly TextMention[];
+	/** 纯文本变化回调（保持单参以兼容只关心字符串的用法） */
 	onChange: (value: string) => void;
+	/** 文本与 `mentions` 同步变更的原子回调 */
+	onDraftChange?: ((value: string, mentions: readonly TextMention[]) => void) | undefined;
+	/** 为内联选中的工作区文件注册或复用 `placement: "inline"` 的结构化引用 */
+	onEnsureInlineFileRef?: ((filePath: string) => ContextRef) | undefined;
 	/** 占位符文案，同时作为输入域的 `aria-label` */
 	placeholder: string;
 	/** 发送按键落点 */
@@ -66,11 +74,11 @@ export interface ComposerEditorProps {
 	onRunCommand?: ((command: SlashCommand, args: string) => void) | undefined;
 	/** 可 `@` 引用的文件路径 */
 	mentionFiles?: readonly string[];
-	/** 已挂载的结构化引用，输入区 `@` 可直接引用并在文中显示为胶囊 */
+	/** 当前消息关联的 `ContextRef`（包含顶部芯片与仅正文内联引用） */
 	refs?: readonly ContextRef[];
 	/** 当前草稿的键（会话文件），撤销栈按它隔离保存 */
 	draftKey?: string;
-	/** 点 `@文件` 胶囊时打开对应文件 */
+	/** 点工作区文件胶囊时打开对应文件 */
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
 	/** 当前会话里已发消息，从旧到新：`↑`/`↓` 按它回溯 */
 	sentHistory?: readonly string[];
@@ -82,11 +90,11 @@ export interface ComposerEditorProps {
 	editorRef?: RefObject<EditorView | null>;
 }
 
-const DRAFT_HISTORY_LIMIT = 50;
-const DEFAULT_DRAFT_KEY = "facet.composer.default";
+const DEFAULT_DRAFT_KEY = editorCacheDefaultKey();
 const EMPTY_COMMANDS: readonly SlashCommand[] = [];
 const EMPTY_FILES: readonly string[] = [];
 const EMPTY_REFS: readonly ContextRef[] = [];
+const EMPTY_MENTIONS: readonly TextMention[] = [];
 const EMPTY_HISTORY: readonly string[] = [];
 
 function sameAutocomplete(a: ActiveAutocomplete, b: ActiveAutocomplete): boolean {
@@ -102,7 +110,10 @@ function sameAutocomplete(a: ActiveAutocomplete, b: ActiveAutocomplete): boolean
 /** 聊天输入区编辑器。 */
 export function ComposerEditor({
 	value,
+	mentions,
 	onChange,
+	onDraftChange,
+	onEnsureInlineFileRef,
 	placeholder,
 	routes,
 	commands = EMPTY_COMMANDS,
@@ -116,43 +127,39 @@ export function ComposerEditor({
 	handleRef,
 	editorRef,
 }: ComposerEditorProps): ReactNode {
+	const isMentionsControlled = mentions !== undefined;
+	const resolvedMentions = mentions ?? EMPTY_MENTIONS;
 	const hostRef = useRef<HTMLDivElement>(null);
 	const viewRef = useRef<EditorView | null>(null);
 	const stateCacheRef = useRef(new Map<string, EditorState>());
 	const activeDraftKeyRef = useRef(draftKey ?? DEFAULT_DRAFT_KEY);
-	const lastEmittedRef = useRef(value);
+	const lastEmittedRef = useRef<{ text: string; mentions: readonly TextMention[] }>({
+		text: value,
+		mentions: resolvedMentions,
+	});
 	const importedHistoryRef = useRef<string | null>(null);
 	const navStateRef = useRef<HistoryNavState>(resetHistoryNav());
 	const autocompleteRef = useRef<AutocompleteHandle | null>(null);
 	const contentAttrsSlot = useRef(new Compartment());
-	/** 从文件树拖拽插进来的文件引用，即使尚未出现在 mentionFiles 里也保持胶囊显示 */
-	const extraFilesRef = useRef(new Set<string>());
-	const [extraFiles, setExtraFiles] = useState<ReadonlySet<string>>(() => new Set());
 
+	const { effectiveRefs, ensureInlineFile, clearLocalInlineRefs } = useEditorInlineRefs(
+		refs,
+		onEnsureInlineFileRef,
+	);
 	const [trigger, setTrigger] = useState<ActiveAutocomplete>(null);
 
-	const mentionCandidates = useMemo(() => buildMentionCandidates(refs, mentionFiles), [mentionFiles, refs]);
-	const mentionMeta = useMemo(() => buildMentionMetaMap(mentionCandidates), [mentionCandidates]);
+	const workspaceFiles = useMemo(() => new Set(mentionFiles), [mentionFiles]);
+	const mentionCandidates = useMemo(
+		() => buildMentionCandidates(effectiveRefs, mentionFiles),
+		[effectiveRefs, mentionFiles],
+	);
 	const hasMentionTargets = mentionCandidates.length > 0;
-	const files = useMemo(() => {
-		const next = new Set(mentionCandidates.map((item) => item.token));
-		for (const item of extraFiles) {
-			next.add(item);
-		}
-		return next;
-	}, [extraFiles, mentionCandidates]);
 	const knownCommands = useMemo(() => new Set(commands.map((command) => command.name)), [commands]);
 	const normalizedHistory = useMemo(() => normalizeHistory(sentHistory), [sentHistory]);
 
 	const refreshTrigger = useCallback(
-		(
-			state: EditorState,
-			nextFiles: ReadonlySet<string>,
-			nextCommands: ReadonlySet<string>,
-			hasFiles: boolean,
-			hasCommands: boolean,
-		) => {
-			const next = detectAutocomplete(state, nextFiles, nextCommands, hasFiles, hasCommands);
+		(state: EditorState, hasMentions: boolean, nextCommands: ReadonlySet<string>, hasCommands: boolean) => {
+			const next = detectAutocomplete(state, hasMentions, nextCommands, hasCommands);
 			setTrigger((current) => (sameAutocomplete(current, next) ? current : next));
 		},
 		[],
@@ -160,41 +167,47 @@ export function ComposerEditor({
 
 	const onChangeRef = useRef(onChange);
 	onChangeRef.current = onChange;
+	const onDraftChangeRef = useRef(onDraftChange);
+	onDraftChangeRef.current = onDraftChange;
 
 	const runtimeRef = useRef<ComposerEditorRuntime>({
 		routes,
-		files,
-		mentionMeta,
+		workspaceFiles,
+		refs: effectiveRefs,
 		knownCommands,
-		hasFiles: hasMentionTargets,
+		hasMentions: hasMentionTargets,
 		hasCommands: commands.length > 0,
 		history: normalizedHistory,
 		onOpenMentionFile,
-		onDocChange: (nextText) => {
-			if (nextText === lastEmittedRef.current) {
+		onDocChange: (nextText, nextMentions) => {
+			if (
+				nextText === lastEmittedRef.current.text &&
+				sameTextMentions(nextMentions, lastEmittedRef.current.mentions)
+			) {
 				return;
 			}
-			lastEmittedRef.current = nextText;
+			lastEmittedRef.current = { text: nextText, mentions: nextMentions };
 			if (nextText === importedHistoryRef.current) {
 				importedHistoryRef.current = null;
 			} else {
 				navStateRef.current = resetHistoryNav();
 			}
+			onDraftChangeRef.current?.(nextText, nextMentions);
 			onChangeRef.current(nextText);
 		},
 		onStateChange: (state, docChanged, selectionSet) => {
 			stateCacheRef.current.set(activeDraftKeyRef.current, state);
 			if (docChanged || selectionSet) {
 				const cur = runtimeRef.current;
-				refreshTrigger(state, cur.files, cur.knownCommands, cur.hasFiles, cur.hasCommands);
+				refreshTrigger(state, cur.hasMentions, cur.knownCommands, cur.hasCommands);
 			}
 		},
 	});
 	runtimeRef.current.routes = routes;
-	runtimeRef.current.files = files;
-	runtimeRef.current.mentionMeta = mentionMeta;
+	runtimeRef.current.workspaceFiles = workspaceFiles;
+	runtimeRef.current.refs = effectiveRefs;
 	runtimeRef.current.knownCommands = knownCommands;
-	runtimeRef.current.hasFiles = hasMentionTargets;
+	runtimeRef.current.hasMentions = hasMentionTargets;
 	runtimeRef.current.hasCommands = commands.length > 0;
 	runtimeRef.current.history = normalizedHistory;
 	runtimeRef.current.onOpenMentionFile = onOpenMentionFile;
@@ -210,6 +223,7 @@ export function ComposerEditor({
 		activeDraftKeyRef.current = initialKey;
 		const initialState = createComposerEditorState({
 			docText: value,
+			initialMentions: resolvedMentions,
 			placeholder,
 			clickable: onOpenMentionFile !== undefined,
 			contentAttrsSlot: contentAttrsSlot.current,
@@ -233,75 +247,58 @@ export function ComposerEditor({
 		};
 	}, []);
 
-	// 切换草稿键时切换或创建对应会话的 EditorState（保留各自撤销栈）
-	// biome-ignore lint/correctness/useExhaustiveDependencies: 仅在 draftKey 切换时换状态；同会话 value 变化由下方同步效应接管
+	useEditorViewSync({
+		viewRef,
+		stateCacheRef,
+		activeDraftKeyRef,
+		lastEmittedRef,
+		navStateRef,
+		importedHistoryRef,
+		autocompleteRef,
+		contentAttrsSlot,
+		runtimeRef,
+		draftKey,
+		value,
+		resolvedMentions,
+		isMentionsControlled,
+		placeholder,
+		onOpenMentionFile,
+		knownCommands,
+		effectiveRefs,
+		workspaceFiles,
+		hasMentionTargets,
+		hasCommands: commands.length > 0,
+		refreshTrigger,
+	});
+
+	// 同一会话下的外部改值（清空、历史回退重编等）同步进文档与 mentionsField
 	useLayoutEffect(() => {
 		const view = viewRef.current;
 		if (view === null) {
 			return;
 		}
-		const nextKey = draftKey ?? DEFAULT_DRAFT_KEY;
-		if (activeDraftKeyRef.current === nextKey) {
+		const textChanged = value !== lastEmittedRef.current.text;
+		const mentionsChanged =
+			isMentionsControlled && !sameTextMentions(resolvedMentions, lastEmittedRef.current.mentions);
+		if (!textChanged && !mentionsChanged) {
 			return;
 		}
-		activeDraftKeyRef.current = nextKey;
-		navStateRef.current = resetHistoryNav();
-		importedHistoryRef.current = null;
-		lastEmittedRef.current = value;
-
-		const cache = stateCacheRef.current;
-		const existing = cache.get(nextKey);
-		let nextState: EditorState;
-		if (existing !== undefined && existing.doc.toString() === value) {
-			cache.delete(nextKey);
-			cache.set(nextKey, existing);
-			nextState = existing;
-		} else {
-			nextState = createComposerEditorState({
-				docText: value,
-				placeholder,
-				clickable: onOpenMentionFile !== undefined,
-				contentAttrsSlot: contentAttrsSlot.current,
-				runtimeRef,
-				autocompleteRef,
-				navStateRef,
-				importedHistoryRef,
-			});
-			cache.set(nextKey, nextState);
-			for (const oldest of cache.keys()) {
-				if (cache.size <= DRAFT_HISTORY_LIMIT) {
-					break;
-				}
-				cache.delete(oldest);
-			}
+		lastEmittedRef.current = {
+			text: value,
+			mentions: isMentionsControlled ? resolvedMentions : textChanged ? [] : lastEmittedRef.current.mentions,
+		};
+		if (value.length === 0) {
+			clearLocalInlineRefs();
 		}
-		view.setState(nextState);
 		view.dispatch({
-			effects: [
-				setDecorationConfig.of({ files, knownCommands, meta: mentionMeta }),
-				contentAttrsSlot.current.reconfigure(
-					EditorView.contentAttributes.of(contentAttributesFor(placeholder, onOpenMentionFile !== undefined)),
-				),
-			],
-		});
-		refreshTrigger(view.state, files, knownCommands, hasMentionTargets, commands.length > 0);
-	}, [draftKey]);
-
-	// 同一会话下的外部改值同步进文档
-	useLayoutEffect(() => {
-		const view = viewRef.current;
-		if (view === null || value === lastEmittedRef.current) {
-			return;
-		}
-		lastEmittedRef.current = value;
-		view.dispatch({
-			changes: { from: 0, to: view.state.doc.length, insert: value },
-			selection: { anchor: value.length },
+			...(textChanged ? { changes: { from: 0, to: view.state.doc.length, insert: value } } : {}),
+			...(textChanged ? { selection: { anchor: value.length } } : {}),
+			...(mentionsChanged || textChanged ? { effects: setMentionsEffect.of(resolvedMentions) } : {}),
 			annotations: Transaction.addToHistory.of(false),
 		});
-	}, [value]);
+	}, [clearLocalInlineRefs, isMentionsControlled, resolvedMentions, value]);
 
-	// 占位符、点击态或目录/命令清单变化时重配视图扩展
+	// 占位符、点击态或引用/目录/命令清单变化时重配视图装饰
 	useEffect(() => {
 		const view = viewRef.current;
 		if (view === null) {
@@ -309,22 +306,22 @@ export function ComposerEditor({
 		}
 		view.dispatch({
 			effects: [
-				setDecorationConfig.of({ files, knownCommands, meta: mentionMeta }),
+				setDecorationConfig.of({ knownCommands, refs: effectiveRefs, workspaceFiles }),
 				contentAttrsSlot.current.reconfigure(
 					EditorView.contentAttributes.of(contentAttributesFor(placeholder, onOpenMentionFile !== undefined)),
 				),
 			],
 		});
-		refreshTrigger(view.state, files, knownCommands, hasMentionTargets, commands.length > 0);
+		refreshTrigger(view.state, hasMentionTargets, knownCommands, commands.length > 0);
 	}, [
 		commands.length,
-		files,
+		effectiveRefs,
 		hasMentionTargets,
 		knownCommands,
-		mentionMeta,
 		onOpenMentionFile,
 		placeholder,
 		refreshTrigger,
+		workspaceFiles,
 	]);
 
 	const applyAutocompleteText = useCallback((from: number, to: number, insert: string) => {
@@ -338,6 +335,39 @@ export function ComposerEditor({
 			userEvent: "input.complete",
 		});
 	}, []);
+
+	const applyAutocompleteMention = useCallback(
+		(from: number, to: number, candidate: MentionCandidate) => {
+			const view = viewRef.current;
+			if (view === null) {
+				return;
+			}
+			let refId = candidate.refId;
+			let nextRefs = runtimeRef.current.refs;
+			if (refId === undefined) {
+				const targetPath = candidate.openablePath ?? candidate.insertText;
+				const ensured = ensureInlineFile(targetPath, runtimeRef.current.refs);
+				refId = ensured.refId;
+				nextRefs = ensured.refs;
+				runtimeRef.current.refs = nextRefs;
+			}
+			dispatchMentionInsertion(view, {
+				from,
+				to,
+				insertText: candidate.insertText,
+				refId,
+				userEvent: "input.complete",
+				extraEffects: [
+					setDecorationConfig.of({
+						knownCommands: runtimeRef.current.knownCommands,
+						refs: nextRefs,
+						workspaceFiles: runtimeRef.current.workspaceFiles,
+					}),
+				],
+			});
+		},
+		[ensureInlineFile],
+	);
 
 	useImperativeHandle(
 		handleRef,
@@ -369,28 +399,27 @@ export function ComposerEditor({
 				if (view === null) {
 					return;
 				}
-				if (!extraFilesRef.current.has(filePath)) {
-					extraFilesRef.current.add(filePath);
-					setExtraFiles(new Set(extraFilesRef.current));
-				}
-				const mergedFiles = new Set([...runtimeRef.current.files, filePath]);
-				runtimeRef.current.files = mergedFiles;
+				const ensured = ensureInlineFile(filePath, runtimeRef.current.refs);
+				runtimeRef.current.refs = ensured.refs;
 				view.focus();
-				const text = `@${filePath} `;
 				const sel = view.state.selection.main;
-				view.dispatch({
-					changes: { from: sel.from, to: sel.to, insert: text },
-					selection: { anchor: sel.from + text.length },
-					effects: setDecorationConfig.of({
-						files: mergedFiles,
-						knownCommands: runtimeRef.current.knownCommands,
-						...(runtimeRef.current.mentionMeta === undefined ? {} : { meta: runtimeRef.current.mentionMeta }),
-					}),
+				dispatchMentionInsertion(view, {
+					from: sel.from,
+					to: sel.to,
+					insertText: filePath,
+					refId: ensured.refId,
 					userEvent: "input",
+					extraEffects: [
+						setDecorationConfig.of({
+							knownCommands: runtimeRef.current.knownCommands,
+							refs: ensured.refs,
+							workspaceFiles: runtimeRef.current.workspaceFiles,
+						}),
+					],
 				});
 			},
 		}),
-		[],
+		[ensureInlineFile],
 	);
 
 	return (
@@ -409,6 +438,7 @@ export function ComposerEditor({
 				menuContainerRef={menuContainerRef}
 				onRunCommand={onRunCommand}
 				onApplyText={applyAutocompleteText}
+				onApplyMention={applyAutocompleteMention}
 				handleRef={autocompleteRef}
 			/>
 		</>

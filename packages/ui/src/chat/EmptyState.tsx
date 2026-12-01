@@ -4,14 +4,16 @@
  * 居中展示欢迎语与输入区（复用对话区的 Composer），支持独立选择 Host（含连接触发）、
  * 打开过的目录（或现场选一个文件夹）与 Agent，发送首条消息时才真正创建并打开会话。
  */
-import type {
-	AcpConfigOption,
-	AcpModeState,
-	AgentAvailability,
-	AgentCapabilities,
-	ContextRef,
-	ModelInfo,
-	ThinkingLevel,
+import {
+	type AcpConfigOption,
+	type AcpModeState,
+	type AgentAvailability,
+	type AgentCapabilities,
+	type ContextRef,
+	type ModelInfo,
+	type TextMention,
+	type ThinkingLevel,
+	trimTextWithMentions,
 } from "@facet/protocol";
 import { useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -44,7 +46,7 @@ export interface EmptyStateProps {
 	/** 新建会话是否可用 */
 	canCreate: boolean;
 	/** 发送首条消息：由上层创建会话并投递 */
-	onSend: (text: string) => void;
+	onSend: (text: string, mentions?: readonly TextMention[]) => void;
 	/** 打开系统文件夹选择器，选中的目录成为落点 */
 	onPickFolder: () => void;
 	/** 发送键位：true 表示 Shift+回车发送 */
@@ -69,8 +71,14 @@ export interface EmptyStateProps {
 	attachments?: readonly ComposerAttachment[];
 	/** 受控草稿正文（接入 useComposer 时与右侧拾取共用 __new__ 草稿槽） */
 	value?: string | undefined;
+	/** 正文中内联胶囊偏移区间 */
+	mentions?: readonly TextMention[] | undefined;
 	/** 更新受控草稿正文 */
 	onChange?: ((value: string) => void) | undefined;
+	/** 正文与 `mentions` 同步变更回调 */
+	onDraftChange?: ((value: string, mentions: readonly TextMention[]) => void) | undefined;
+	/** 为内联选中的工作区文件注册或复用 `placement: "inline"` 的结构化引用 */
+	onEnsureInlineFileRef?: ((filePath: string) => ContextRef) | undefined;
 	/** 待发结构化上下文引用 */
 	refs?: readonly ContextRef[];
 	/** 移除一条结构化上下文引用 */
@@ -132,7 +140,10 @@ export function EmptyState({
 	capabilities,
 	attachments,
 	value,
+	mentions,
 	onChange,
+	onDraftChange,
+	onEnsureInlineFileRef,
 	refs,
 	onRemoveRef,
 	onPickImages,
@@ -153,20 +164,32 @@ export function EmptyState({
 }: EmptyStateProps) {
 	const { t } = useI18n();
 	const [localDraft, setLocalDraft] = useState("");
+	const [localMentions, setLocalMentions] = useState<readonly TextMention[]>([]);
 	const draft = value ?? localDraft;
+	const draftMentions = mentions ?? localMentions;
 	const setDraft = onChange ?? setLocalDraft;
+	const handleDraftChange = (nextText: string, nextMentions: readonly TextMention[]): void => {
+		if (onDraftChange !== undefined) {
+			onDraftChange(nextText, nextMentions);
+		} else {
+			setDraft(nextText);
+			if (mentions === undefined) {
+				setLocalMentions(nextMentions);
+			}
+		}
+	};
 	const directoryName =
 		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
 
 	const submit = (): void => {
-		const trimmed = draft.trim();
+		const trimmed = trimTextWithMentions(draft, draftMentions);
 		const hasImages = (attachments?.length ?? 0) > 0;
-		const hasRefs = (refs?.length ?? 0) > 0;
-		if (!canCreate || (trimmed.length === 0 && !hasImages && !hasRefs)) {
+		const hasVisibleRefs = (refs ?? []).some((item) => item.placement !== "inline");
+		if (!canCreate || (trimmed.text.length === 0 && !hasImages && !hasVisibleRefs)) {
 			return;
 		}
-		setDraft("");
-		onSend(trimmed);
+		handleDraftChange("", []);
+		onSend(trimmed.text, trimmed.mentions);
 	};
 
 	return (
@@ -195,7 +218,10 @@ export function EmptyState({
 				}
 				showStatusChips={false}
 				value={draft}
+				mentions={draftMentions}
 				onChange={setDraft}
+				onDraftChange={handleDraftChange}
+				onEnsureInlineFileRef={onEnsureInlineFileRef}
 				onSend={submit}
 				onStop={() => {}}
 				activity="idle"

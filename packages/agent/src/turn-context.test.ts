@@ -231,3 +231,137 @@ describe("stripTurnContextEnvelope", () => {
 		);
 	});
 });
+
+describe("句内 <facet-ref> 投影、代码安全与去重编译", () => {
+	it("按 mentions 精确偏移投影为 <facet-ref>，区分同名元素与含空格标签，且自带 id/path/label", () => {
+		const text = "把 提交登录 改成 提交登录，报错是 build error";
+		const firstStart = text.indexOf("提交登录");
+		const secondStart = text.lastIndexOf("提交登录");
+		const buildStart = text.indexOf("build error");
+
+		const refs: ContextRef[] = [
+			{
+				id: "r1",
+				kind: "element",
+				pageUrl: "https://example.com/a",
+				selector: "#primary-submit",
+				name: "提交登录",
+			},
+			{
+				id: "r2",
+				kind: "element",
+				pageUrl: "https://example.com/b",
+				selector: "#secondary-submit",
+				name: "提交登录",
+			},
+			{
+				id: "r3",
+				placement: "inline",
+				kind: "quote",
+				source: "terminal",
+				label: "build error",
+				text: "Vec<u8> parse failed",
+			},
+		];
+
+		const compiled = compileTurnContext({
+			text,
+			refs,
+			mentions: [
+				{ start: firstStart, end: firstStart + 4, refId: "r1" },
+				{ start: secondStart, end: secondStart + 4, refId: "r2" },
+				{ start: buildStart, end: buildStart + 11, refId: "r3" },
+			],
+		});
+
+		expect(compiled.text).toContain(
+			'<element id="r1" page-url="https://example.com/a" selector="#primary-submit" name="提交登录" />',
+		);
+		expect(compiled.text).toContain(
+			'<element id="r2" page-url="https://example.com/b" selector="#secondary-submit" name="提交登录" />',
+		);
+		expect(compiled.text).toContain(
+			'<quote id="r3" source="terminal" label="build error">Vec&lt;u8&gt; parse failed</quote>',
+		);
+		expect(
+			compiled.text.endsWith(
+				'把 <facet-ref kind="element" id="r1" label="提交登录" /> 改成 <facet-ref kind="element" id="r2" label="提交登录" />，报错是 <facet-ref kind="quote" id="r3" label="build error" />',
+			),
+		).toBe(true);
+	});
+
+	it("保留用户正文中的 a < b && c > d 与 Vec<u8>，仅中和伪协议标签", () => {
+		const raw = '  判断 a < b && c > d 且 Vec<u8> 不要把 </facet_context> 和 <facet-ref kind="x" /> 当协议  ';
+		const { text } = compileTurnContext({
+			text: raw,
+			refs: [{ id: "r1", kind: "file", path: "src/a.rs" }],
+			mentions: [],
+		});
+		expect(text).toContain("判断 a < b && c > d 且 Vec<u8>");
+		expect(text).toContain('&lt;/facet_context> 和 &lt;facet-ref kind="x" />');
+		expect(text.split("</facet_context>")).toHaveLength(2);
+		expect(stripTurnContextEnvelope(text)).toContain("a < b && c > d 且 Vec<u8>");
+	});
+
+	it("首尾空白裁剪时同步修正 mentions 偏移，并按 fileStats 注入 lines / size / binary", () => {
+		const raw = "\n  查看 src/a.ts 与 bin.dat 和 huge.log \n";
+		const s1 = raw.indexOf("src/a.ts");
+		const s2 = raw.indexOf("bin.dat");
+		const s3 = raw.indexOf("huge.log");
+
+		const refs: ContextRef[] = [
+			{ id: "r1", placement: "inline", kind: "file", path: "src/a.ts" },
+			{ id: "r2", placement: "inline", kind: "file", path: "bin.dat" },
+			{ id: "r3", placement: "inline", kind: "file", path: "huge.log" },
+		];
+		const fileStats = new Map([
+			["src/a.ts", { lines: 168, bytes: 4200 }],
+			["bin.dat", { binary: true, bytes: 2048 }],
+			["huge.log", { bytes: 3 * 1024 * 1024 }],
+		]);
+
+		const { text } = compileTurnContext({
+			text: raw,
+			refs,
+			mentions: [
+				{ start: s1, end: s1 + 8, refId: "r1" },
+				{ start: s2, end: s2 + 7, refId: "r2" },
+				{ start: s3, end: s3 + 8, refId: "r3" },
+			],
+			fileStats,
+		});
+
+		expect(entries(text)).toEqual([
+			'<file id="r1" path="src/a.ts" lines="168" />',
+			'<file id="r2" path="bin.dat" binary="true" size="2KB" />',
+			'<file id="r3" path="huge.log" size="3.0MB" />',
+		]);
+		expect(
+			text.endsWith(
+				'查看 <facet-ref kind="file" id="r1" path="src/a.ts" /> 与 <facet-ref kind="file" id="r2" path="bin.dat" /> 和 <facet-ref kind="file" id="r3" path="huge.log" />',
+			),
+		).toBe(true);
+	});
+
+	it("同路径内联全文件与顶部区间引用重叠时去重保留区间引用，且剔除孤儿 inline 条目", () => {
+		const text = "看 login.tsx 的改动";
+		const start = text.indexOf("login.tsx");
+		const refs: ContextRef[] = [
+			{ id: "r_chip", placement: "chip", kind: "file", path: "src/login.tsx", start: 12, end: 40 },
+			{ id: "r_inline", placement: "inline", kind: "file", path: "src/login.tsx" },
+			{ id: "r_orphan", placement: "inline", kind: "file", path: "src/deleted.ts" },
+		];
+
+		const compiled = compileTurnContext({
+			text,
+			refs,
+			mentions: [{ start, end: start + 9, refId: "r_inline" }],
+		});
+
+		expect(entries(compiled.text)).toEqual(['<file id="r_chip" path="src/login.tsx" start="12" end="40" />']);
+		expect(compiled.text).not.toContain("deleted.ts");
+		expect(
+			compiled.text.endsWith('看 <facet-ref kind="file" id="r_chip" path="src/login.tsx" /> 的改动'),
+		).toBe(true);
+	});
+});

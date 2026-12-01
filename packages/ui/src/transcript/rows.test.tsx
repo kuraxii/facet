@@ -357,19 +357,40 @@ describe("工具结果里的图片", () => {
 		expect(withoutImage).not.toContain("tr-images");
 	});
 
-	it("用户消息气泡把句中 @path 与 @引用 渲染为胶囊", () => {
+	it("用户消息气泡严格按 mentions 偏移将句中引用渲染为胶囊，且隐藏 inline 顶部芯片", () => {
+		const text = "看 src/app.ts 和 提交按钮 与 build error 对照一下";
+		const s1 = text.indexOf("src/app.ts");
+		const s2 = text.indexOf("提交按钮");
+		const s3 = text.indexOf("build error");
+
 		const html = renderToStaticMarkup(
 			createElement(ChatTranscript, {
 				items: [
 					{
-						...userItem("e:u10", "u10", "看 @src/app.ts 和 @提交按钮 对照一下"),
+						...userItem("e:u10", "u10", text),
 						refs: [
+							{ id: "r_file", placement: "inline", kind: "file", path: "src/app.ts" },
 							{
+								id: "r_elem",
+								placement: "chip",
 								kind: "element",
 								pageUrl: "https://example.com",
 								selector: "button#submit",
 								name: "提交按钮",
 							},
+							{
+								id: "r_quote",
+								placement: "inline",
+								kind: "quote",
+								source: "terminal",
+								label: "build error",
+								text: "TS2322",
+							},
+						],
+						mentions: [
+							{ start: s1, end: s1 + 10, refId: "r_file" },
+							{ start: s2, end: s2 + 4, refId: "r_elem" },
+							{ start: s3, end: s3 + 11, refId: "r_quote" },
 						],
 					},
 				],
@@ -381,9 +402,16 @@ describe("工具结果里的图片", () => {
 				onOpenMentionFile: () => {},
 			}),
 		);
+		expect(html).toContain('data-ref-id="r_file"');
 		expect(html).toContain('data-file-path="src/app.ts"');
 		expect(html).toContain(">@app.ts<");
-		expect(html).toContain('data-file-path="提交按钮"');
+		expect(html).toContain('data-ref-id="r_elem"');
 		expect(html).toContain(">@提交按钮<");
+		expect(html).toContain('data-ref-id="r_quote"');
+		expect(html).toContain(">@build error<");
+		// 顶部 ContextRefChips 只显示 placement !== "inline" 的 r_elem，不显示 r_file / r_quote
+		expect(html).toContain('data-ref-kind="element"');
+		expect(html).not.toContain('data-ref-kind="file"');
+		expect(html).not.toContain('data-ref-kind="quote"');
 	});
 });

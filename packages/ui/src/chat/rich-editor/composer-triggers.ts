@@ -15,10 +15,13 @@ export interface TriggerMatch {
 	readonly query: string;
 }
 
-/** 一处原子胶囊在文档中的覆盖范围。 */
-export type ComposerDecorationRange =
-	| { readonly kind: "command"; readonly from: number; readonly to: number; readonly name: string }
-	| { readonly kind: "mention"; readonly from: number; readonly to: number; readonly filePath: string };
+/** 一处斜杠命令胶囊在文档中的覆盖范围。 */
+export interface CommandDecorationRange {
+	readonly kind: "command";
+	readonly from: number;
+	readonly to: number;
+	readonly name: string;
+}
 
 /** 路径的最后一段，也就是文件名。 */
 export function fileBasename(filePath: string): string {
@@ -91,54 +94,34 @@ export function slashTrigger(
 	return { from: 0, to: caretOffset, query };
 }
 
-/** 行首/空白后的 `@路径` 匹配。 */
-const MENTION_PATTERN = /(^|\s)@([^\s@]+)/g;
-
 /** 文首 `/命令名` 匹配（后面必须紧跟空白或文末，与 `parseCommand` 切法一致）。 */
 const SLASH_PREFIX = /^\/([^\s]+)(?=\s|$)/;
 
 /**
- * 计算整篇纯文本草稿中需要渲染成胶囊装饰的所有区间，按起点升序且互不重叠。
+ * 计算整篇纯文本草稿中需要渲染成斜杠命令胶囊的区间。
+ *
+ * 文中 `@` 引用胶囊已迁移至 `composer-mentions.ts` 的精确偏移状态字段，这里不再做正则扫描。
  */
-export function findDecorations(
+export function findCommandDecorations(
 	docText: string,
-	files: ReadonlySet<string>,
 	knownCommands: ReadonlySet<string>,
-): ComposerDecorationRange[] {
-	const result: ComposerDecorationRange[] = [];
-
-	if (knownCommands.size > 0) {
-		const slash = SLASH_PREFIX.exec(docText);
-		const name = slash?.[1];
-		// 只有文首后紧跟空白才说明命令已经落定成胶囊，避免用户还在输入 `/comp` 时就把字吞成胶囊
-		if (
-			slash !== null &&
-			name !== undefined &&
-			knownCommands.has(name) &&
-			docText.length > slash[0].length &&
-			/\s/.test(docText[slash[0].length] ?? "")
-		) {
-			result.push({ kind: "command", from: 0, to: slash[0].length, name });
-		}
+): CommandDecorationRange[] {
+	if (knownCommands.size === 0) {
+		return [];
 	}
-
-	if (files.size > 0) {
-		for (const match of docText.matchAll(MENTION_PATTERN)) {
-			const filePath = match[2] ?? "";
-			if (!files.has(filePath)) {
-				continue;
-			}
-			const from = (match.index ?? 0) + (match[1]?.length ?? 0);
-			const to = from + 1 + filePath.length;
-			const first = result[0];
-			if (first !== undefined && from < first.to) {
-				continue;
-			}
-			result.push({ kind: "mention", from, to, filePath });
-		}
+	const slash = SLASH_PREFIX.exec(docText);
+	const name = slash?.[1];
+	// 只有文首后紧跟空白才说明命令已经落定成胶囊，避免用户还在输入 `/comp` 时就把字吞成胶囊
+	if (
+		slash !== null &&
+		name !== undefined &&
+		knownCommands.has(name) &&
+		docText.length > slash[0].length &&
+		/\s/.test(docText[slash[0].length] ?? "")
+	) {
+		return [{ kind: "command", from: 0, to: slash[0].length, name }];
 	}
-
-	return result;
+	return [];
 }
 
 /**

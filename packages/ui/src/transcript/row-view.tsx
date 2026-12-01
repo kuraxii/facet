@@ -8,11 +8,10 @@
  * 那一两行真的重建。
  */
 import type { MessageImage } from "@facet/client-core";
-import type { ContextRef } from "@facet/protocol";
+import { type ContextRef, type TextMention, trimTextWithMentions } from "@facet/protocol";
 import { CircleAlert, ListCollapse, Split, Undo2, Wrench } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { ContextRefChips } from "../chat/ContextRefChips.tsx";
-import type { MentionDisplayMeta } from "../chat/mention-refs.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Markdown } from "../markdown/Markdown.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -43,6 +42,8 @@ export interface RowViewProps {
 	retryImages: readonly MessageImage[];
 	/** 最后一条用户消息附带的结构化上下文引用 */
 	retryRefs: readonly ContextRef[];
+	/** 最后一条用户消息附带的正文偏移区间 */
+	retryMentions: readonly TextMention[];
 	/** 计时的当前时刻，只有分叉行需要 */
 	now: number | undefined;
 	/** 是否允许分叉 */
@@ -57,16 +58,50 @@ export interface RowViewProps {
 		text: string,
 		images: readonly MessageImage[],
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	) => void;
 	onRetryTurn?:
-		| ((entryId: string, text: string, images: readonly MessageImage[], refs?: readonly ContextRef[]) => void)
+		| ((
+				entryId: string,
+				text: string,
+				images: readonly MessageImage[],
+				refs?: readonly ContextRef[],
+				mentions?: readonly TextMention[],
+		  ) => void)
 		| undefined;
 	onCopyDetails?: ((text: string) => void) | undefined;
 	onCopyText?: ((text: string) => void) | undefined;
-	/** 工作区可 `@` 引用的文件展示元数据，用于用户气泡句中胶囊 */
-	workspaceMentionMeta?: ReadonlyMap<string, MentionDisplayMeta>;
+	/** 工作区可引用文件集合，用于判断用户气泡内文件胶囊是否支持点击打开 */
+	workspaceFiles?: ReadonlySet<string>;
 	/** 点用户气泡内工作区文件胶囊时打开文件 */
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
+}
+
+/** 聚合用户行各条目的原始文本并同步校准首尾空白裁剪后的 `mentions` 偏移。 */
+export function collectUserRowTextAndMentions(items: DisplayRow["items"]): {
+	readonly text: string;
+	readonly mentions: readonly TextMention[];
+} {
+	let raw = "";
+	const rawMentions: TextMention[] = [];
+	for (const item of items) {
+		const baseOffset = raw.length;
+		for (const part of item.parts) {
+			if (part.kind === "text") {
+				raw += part.text;
+			}
+		}
+		if (item.mentions !== undefined) {
+			for (const mention of item.mentions) {
+				rawMentions.push({
+					start: mention.start + baseOffset,
+					end: mention.end + baseOffset,
+					refId: mention.refId,
+				});
+			}
+		}
+	}
+	return trimTextWithMentions(raw, rawMentions);
 }
 
 /**
@@ -84,6 +119,7 @@ export const RowView = memo(function RowView({
 	retryText,
 	retryImages,
 	retryRefs,
+	retryMentions,
 	now,
 	canFork,
 	canRevert,
@@ -93,7 +129,7 @@ export const RowView = memo(function RowView({
 	onRetryTurn,
 	onCopyDetails,
 	onCopyText,
-	workspaceMentionMeta,
+	workspaceFiles,
 	onOpenMentionFile,
 }: RowViewProps): ReactNode {
 	const { t } = useI18n();
@@ -179,7 +215,9 @@ export const RowView = memo(function RowView({
 									<button
 										type="button"
 										className="error-btn"
-										onClick={() => onRetryTurn(retryEntryId as string, retryText, retryImages, retryRefs)}
+										onClick={() =>
+											onRetryTurn(retryEntryId as string, retryText, retryImages, retryRefs, retryMentions)
+										}
 									>
 										{t("transcript.retry")}
 									</button>
@@ -198,8 +236,8 @@ export const RowView = memo(function RowView({
 	}
 
 	if (row.kind === "user") {
-		const text = textOf(row.items.flatMap((item) => item.parts));
-		// 回退要把图片与结构化引用一起带回输入区
+		const { text, mentions } = collectUserRowTextAndMentions(row.items);
+		// 回退要把图片、结构化引用与正文偏移一起带回输入区
 		const images = imagesOf(row.items);
 		const refs = row.items.flatMap((item) => item.refs ?? []);
 		// 回退要有落地过的条目:流式消息写入持久化前还没有条目 id
@@ -216,8 +254,9 @@ export const RowView = memo(function RowView({
 						<div className="bub">
 							<UserBubbleText
 								text={text}
+								mentions={mentions}
 								refs={refs}
-								workspaceMentionMeta={workspaceMentionMeta}
+								workspaceFiles={workspaceFiles}
 								onOpenMentionFile={onOpenMentionFile}
 							/>
 						</div>
@@ -231,7 +270,15 @@ export const RowView = memo(function RowView({
 								action="revert"
 								label={t("transcript.revert")}
 								isReveal
-								onClick={() => onRevert(entryId, text, images, refs.length === 0 ? undefined : refs)}
+								onClick={() =>
+									onRevert(
+										entryId,
+										text,
+										images,
+										refs.length === 0 ? undefined : refs,
+										mentions.length === 0 ? undefined : mentions,
+									)
+								}
 							>
 								<Undo2 size={ICON_SIZE.md} />
 							</MessageAction>

@@ -2,34 +2,51 @@ import type { ContextRef } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import {
 	buildMentionCandidates,
-	buildMentionMetaMap,
+	createRefId,
 	rankMentionCandidates,
-	splitUserBubbleMentions,
+	splitUserBubbleSegments,
 } from "./mention-refs.ts";
 
 describe("mention-refs", () => {
-	it("合并已挂载的 ContextRef 与工作区文件，跳过重复工作区项并保留可打开路径", () => {
+	it("合并已挂载 ContextRef 与工作区文件，不强制 @ 前缀，且区分同名元素各自 refId", () => {
 		const refs: ContextRef[] = [
-			{ kind: "file", path: "src/app.ts" },
-			{ kind: "file", path: "/home/user/Desktop/分析报告.pdf" },
-			{ kind: "element", pageUrl: "https://example.com", selector: "#btn", name: "提交按钮" },
-			{ kind: "element", pageUrl: "https://example.com", selector: "#btn2", name: "提交按钮" },
+			{ id: "r1", placement: "chip", kind: "file", path: "src/app.ts" },
+			{ id: "r2", placement: "chip", kind: "file", path: "/home/user/Desktop/分析报告.pdf" },
+			{
+				id: "r3",
+				placement: "chip",
+				kind: "element",
+				pageUrl: "https://example.com",
+				selector: "#a",
+				name: "提交按钮",
+			},
+			{
+				id: "r4",
+				placement: "chip",
+				kind: "element",
+				pageUrl: "https://example.com",
+				selector: "#b",
+				name: "提交按钮",
+			},
 		];
 		const candidates = buildMentionCandidates(refs, ["src/app.ts", "README.md"]);
 
-		expect(candidates.map((item) => [item.token, item.label, item.openablePath ?? null])).toEqual([
-			["src/app.ts", "app.ts", "src/app.ts"],
-			["/home/user/Desktop/分析报告.pdf", "分析报告.pdf", null],
-			["提交按钮", "提交按钮", null],
-			["提交按钮-2", "提交按钮", null],
-			["README.md", "README.md", "README.md"],
+		expect(
+			candidates.map((item) => [item.refId ?? null, item.insertText, item.label, item.openablePath ?? null]),
+		).toEqual([
+			["r1", "src/app.ts", "app.ts", "src/app.ts"],
+			["r2", "/home/user/Desktop/分析报告.pdf", "分析报告.pdf", null],
+			["r3", "提交按钮", "提交按钮", null],
+			["r4", "提交按钮", "提交按钮", null],
+			[null, "README.md", "README.md", "README.md"],
 		]);
 	});
 
-	it("按标签前缀、包含与详情排序候选并保留结构化引用图标来源", () => {
+	it("按标签前缀、包含与详情排序候选并保留来源类别", () => {
 		const candidates = buildMentionCandidates(
 			[
 				{
+					id: "r1",
 					kind: "browser-comment",
 					pageUrl: "https://example.com",
 					selector: "button.save",
@@ -40,50 +57,77 @@ describe("mention-refs", () => {
 			["src/save-dialog.ts", "README.md"],
 		);
 		const ranked = rankMentionCandidates(candidates, "save");
-		expect(ranked.map((item) => item.token)).toEqual(["src/save-dialog.ts", "保存"]);
+		expect(ranked.map((item) => item.insertText)).toEqual(["src/save-dialog.ts", "保存"]);
 	});
 
-	it("用户消息气泡分段只把已知引用和路径形如 @dir/file 的片段转为胶囊，放过邮箱与普通 @名字", () => {
-		const meta = buildMentionMetaMap(
-			buildMentionCandidates(
-				[{ kind: "element", pageUrl: "https://example.com", selector: "#btn", name: "提交按钮" }],
-				["src/app.ts"],
-			),
+	it("用户气泡严格按 mentions 偏移切片渲染胶囊，允许含空格、同类重名且放过纯文本 @", () => {
+		const refs: ContextRef[] = [
+			{ id: "r1", placement: "inline", kind: "file", path: "src/app.ts" },
+			{
+				id: "r2",
+				placement: "inline",
+				kind: "quote",
+				source: "terminal",
+				label: "build error",
+				text: "TS2322",
+			},
+			{
+				id: "r3",
+				placement: "chip",
+				kind: "element",
+				pageUrl: "https://example.com",
+				selector: "#btn",
+				name: "提交按钮",
+			},
+		];
+		const text = "联系 @alice 看 src/app.ts、build error 与 提交按钮";
+		const s1 = text.indexOf("src/app.ts");
+		const s2 = text.indexOf("build error");
+		const s3 = text.indexOf("提交按钮");
+
+		const segments = splitUserBubbleSegments(
+			text,
+			[
+				{ start: s1, end: s1 + 10, refId: "r1" },
+				{ start: s2, end: s2 + 11, refId: "r2" },
+				{ start: s3, end: s3 + 4, refId: "r3" },
+			],
+			refs,
+			new Set(["src/app.ts"]),
 		);
-		const segments = splitUserBubbleMentions(
-			"联系 a@b.com 或 @alice，看 @src/app.ts、@/tmp/外置.pdf 和 @提交按钮 对不对",
-			meta,
-		);
+
 		expect(segments).toEqual([
-			{ kind: "text", text: "联系 a@b.com 或 @alice，看 " },
+			{ kind: "text", text: "联系 @alice 看 " },
 			{
 				kind: "mention",
-				raw: "@src/app.ts",
-				token: "src/app.ts",
+				refId: "r1",
 				label: "app.ts",
 				title: "src/app.ts",
-				source: "workspace",
+				source: "file",
 				openablePath: "src/app.ts",
 			},
 			{ kind: "text", text: "、" },
 			{
 				kind: "mention",
-				raw: "@/tmp/外置.pdf",
-				token: "/tmp/外置.pdf",
-				label: "外置.pdf",
-				title: "/tmp/外置.pdf",
-				source: "workspace",
+				refId: "r2",
+				label: "build error",
+				title: "TS2322",
+				source: "quote",
 			},
-			{ kind: "text", text: " 和 " },
+			{ kind: "text", text: " 与 " },
 			{
 				kind: "mention",
-				raw: "@提交按钮",
-				token: "提交按钮",
+				refId: "r3",
 				label: "提交按钮",
 				title: "#btn\nhttps://example.com",
 				source: "element",
 			},
-			{ kind: "text", text: " 对不对" },
 		]);
+	});
+
+	it("createRefId 生成唯一标识", () => {
+		const a = createRefId();
+		const b = createRefId(new Set([a]));
+		expect(a).not.toBe(b);
 	});
 });

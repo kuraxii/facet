@@ -74,9 +74,13 @@ const ModelRef = Type.Object({ provider: Id, id: Id });
  * 逐项校验形状，不能像 `in` 方向的领域结构那样整块 `Unsafe`。
  * 跨引用（`imageId` 指向哪张图、`quote` 指向哪条引文）不在这里查，留给处理器。
  */
+const ContextRefPlacementSchema = Type.Optional(Type.Union([Type.Literal("chip"), Type.Literal("inline")]));
+
 const ContextRefSchema = Type.Union([
 	Type.Object({
 		kind: Type.Literal("file"),
+		id: Type.Optional(Id),
+		placement: ContextRefPlacementSchema,
 		path: Path,
 		start: Type.Optional(Type.Number()),
 		end: Type.Optional(Type.Number()),
@@ -84,6 +88,8 @@ const ContextRefSchema = Type.Union([
 	}),
 	Type.Object({
 		kind: Type.Literal("file-comment"),
+		id: Type.Optional(Id),
+		placement: ContextRefPlacementSchema,
 		path: Path,
 		start: Type.Optional(Type.Number()),
 		end: Type.Optional(Type.Number()),
@@ -91,6 +97,8 @@ const ContextRefSchema = Type.Union([
 	}),
 	Type.Object({
 		kind: Type.Literal("element"),
+		id: Type.Optional(Id),
+		placement: ContextRefPlacementSchema,
 		pageUrl: Type.String(),
 		pageTitle: Type.Optional(Type.String()),
 		selector: Type.String(),
@@ -101,6 +109,8 @@ const ContextRefSchema = Type.Union([
 	}),
 	Type.Object({
 		kind: Type.Literal("browser-comment"),
+		id: Type.Optional(Id),
+		placement: ContextRefPlacementSchema,
 		pageUrl: Type.String(),
 		pageTitle: Type.Optional(Type.String()),
 		selector: Type.Optional(Type.String()),
@@ -115,6 +125,7 @@ const ContextRefSchema = Type.Union([
 	Type.Object({
 		kind: Type.Literal("quote"),
 		id: Id,
+		placement: ContextRefPlacementSchema,
 		source: Type.Union([
 			Type.Literal("message"),
 			Type.Literal("terminal"),
@@ -128,6 +139,8 @@ const ContextRefSchema = Type.Union([
 	}),
 	Type.Object({
 		kind: Type.Literal("note"),
+		id: Type.Optional(Id),
+		placement: ContextRefPlacementSchema,
 		origin: Type.String(),
 		label: Type.String(),
 		subject: Type.String(),
@@ -138,6 +151,15 @@ const ContextRefSchema = Type.Union([
 
 /** 随一条消息发送的结构化上下文引用。条数上限是入站保护，模型的预算由主机侧控制。 */
 const ContextRefsSchema = Type.Optional(Type.Array(ContextRefSchema, { maxItems: 64 }));
+
+/** 正文字符串里的内联引用偏移表。精确边界和单调不重叠约束交由 `hasValidContextIdentities` 校验。 */
+const TextMentionSchema = Type.Object({
+	start: Type.Number(),
+	end: Type.Number(),
+	refId: Id,
+});
+
+const TextMentionsSchema = Type.Optional(Type.Array(TextMentionSchema, { maxItems: 256 }));
 
 /** 会话里的定位参数，五个会话命令共用同一组字段。 */
 /**
@@ -548,6 +570,7 @@ export const DISPATCH_SCHEMAS = {
 				),
 			),
 			refs: ContextRefsSchema,
+			mentions: TextMentionsSchema,
 			streamingBehavior: Type.Optional(StreamingBehaviorSchema),
 		}),
 	},

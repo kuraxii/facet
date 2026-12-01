@@ -192,15 +192,20 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 引文与它的评论拆成两个条目，是因为引文原文不是用户写的：混进同一个文本节点后，模型分不开
 哪句是谁说的。
 
-四条硬规则：
+三条硬规则补充（句内锚点与偏移绑定升级）：
 
 1. **顺序固定**：信封在前、正文压轴（理由见 5.3）。
-2. **一个容器、自闭合、位置无关**：所有引用平铺在 `<facet_context>` 里，只有一层，不嵌套子
-   标签。引用之间靠 `id`/`image-id` 互相指，不靠顺序，所以运行期丢图不会让全部对不上。
-3. **转义到不可闭合**：属性值转义 `& " < >` 并把换行折成空格；文本节点转义 `& < >`。用户
-   在评论里写 `</facet_context>` 只会得到 `&lt;/facet_context&gt;`。不用 CDATA。
-4. **缺失写在属性上**：`images` 里没有的 `imageId` 不写 `image-id`，改写
-   `image-status="missing"`——模型因此知道"用户提了图但没送到"，而不是以为自己看漏了。
+2. **结构化偏移与句内 `<facet-ref>`**：每条引用带有稳定 `id` 与 `placement?: "chip" | "inline"`；
+   正文中插入的引用通过 `mentions?: TextMention[]`（UTF-16 码元偏移 `[start, end)` + `refId`）
+   绑定，底层 `text` 存可读纯文本（不含 `@` 前缀）。送往模型时按偏移投出自闭合的
+   `<facet-ref kind="..." id="..." path="..." />` 或 `<facet-ref kind="..." id="..." label="..." />`；
+   同路径的内联全文件与显式区间引用重叠时合并为单一区间条目并重绑锚点。
+3. **内外区分转义**：信封内部全量转义属性（`& " < >` 与换行折叠）和文本节点（`& < >`）；
+   信封外部的用户正文不做全量转义（保留 `a < b && c > d` 与 `Vec<u8>` 等代码），仅对字面协议前缀
+   `<facet_context`、`</facet_context` 与 `<facet-ref` 的前导 `<` 做最小化中和。
+4. **体积与二进制熔断 + 缺失显式化**：`<file>` / `<file-comment>` 在发送边界异步探测行数，
+   超过 `2 MiB` 或检测到二进制字节时跳过全扫并降级输出 `size="..."` / `binary="true"`；
+   `images` 里没有的 `imageId` 改写 `image-status="missing"`。
 
 ### 5.5 不变量
 
@@ -245,8 +250,11 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
   改用 `useComposer` 的 `__new__` 草稿通道（带 `images` 与 `refs`）经 `createSession` + `client.send` 送出首轮。
 - **退回输入框**：`encodeImage` 与 `restoreImages` 保留图片原本的 `id`/`name`，`chat/queueReclaimed`
   与 `revertTo` / `retryTurn` 拿回来的 `{ text, images, refs }` 原样放回草稿，引用仍然对得上。
-- **文件粒度前置约束**：`useComposer.ts`（683 行）与 `Composer.tsx`（684 行）已超过 `AGENTS.md` 的
-  450 行上限，M3 新增 `refs` 状态、芯片区与拾取动作前必须先按职责拆分。
+- **编辑区 `@` 偏移引擎与撤销闭环**：CM6 通过 `mentionsField` 随 `mapPos(start, 1)` /
+  `mapPos(end, -1)` 维护紧贴左右输入不串位，`transactionFilter` 在非 undo/redo 修改碰及胶囊时
+  向外扩张整块清除，`invertedEffects` + `isolateHistory` 保证删改可单步撤销并完整复活元数据；
+  `inline` 引用保留至发送前由 `pruneOrphanInlineRefs` 统一回收，删顶部 `chip` 时若正文仍在引用
+  自动降级为 `inline`。
 
 ## 7. 分步计划
 

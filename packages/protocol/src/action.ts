@@ -1,6 +1,6 @@
 import type { AcpConfigOption, AcpModeState } from "./agent.ts";
 import type { ImageBlock, ToolOutput } from "./content.ts";
-import type { ContextRef } from "./context.ts";
+import type { ContextRef, TextMention } from "./context.ts";
 import type { DeltaKind, NoticeLevel } from "./event.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
 import type { Message } from "./message.ts";
@@ -140,7 +140,7 @@ export type ChatAction =
 	| {
 			type: "chat/queueReclaimed";
 			targetClientId?: string;
-			items: Array<{ text: string; images?: ImageBlock[]; refs?: ContextRef[] }>;
+			items: Array<{ text: string; images?: ImageBlock[]; refs?: ContextRef[]; mentions?: TextMention[] }>;
 	  }
 	/** 主机侧:提示,例如扩展发出的通知 */
 	| { type: "chat/notice"; level: NoticeLevel; message: string }
@@ -150,6 +150,7 @@ export type ChatAction =
 			text: string;
 			images?: ImageBlock[];
 			refs?: ContextRef[];
+			mentions?: TextMention[];
 			streamingBehavior?: StreamingBehavior;
 	  }
 	/** 客户端可派发:中止当前运行 */

@@ -4,13 +4,14 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { type Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
+import type { ContextRef, TextMention } from "@facet/protocol";
 import type { RefObject } from "react";
 import { FACET_FILE_DRAG_MIME } from "../../common/file-drag.ts";
 import { isComposingKey } from "../../keys.ts";
 import { type HistoryNavState, stepHistoryDown, stepHistoryUp } from "../history-nav.ts";
-import type { MentionDisplayMeta } from "../mention-refs.ts";
 import type { ActiveAutocomplete, AutocompleteHandle } from "./ComposerAutocomplete.tsx";
 import { composerDecorationsExtension } from "./composer-decorations.ts";
+import { composerMentionsExtension, mentionsField, setMentionsEffect } from "./composer-mentions.ts";
 import { mentionTrigger, slashTrigger } from "./composer-triggers.ts";
 import { computeListNewlineEdit } from "./list-continuation.ts";
 
@@ -27,20 +28,21 @@ export interface ComposerKeyRoutes {
 /** `ComposerEditor` 供 CM6 回调读取的动态上下文快照。 */
 export interface ComposerEditorRuntime {
 	routes: ComposerKeyRoutes;
-	files: ReadonlySet<string>;
-	mentionMeta?: ReadonlyMap<string, MentionDisplayMeta>;
+	workspaceFiles: ReadonlySet<string>;
+	refs: readonly ContextRef[];
 	knownCommands: ReadonlySet<string>;
-	hasFiles: boolean;
+	hasMentions: boolean;
 	hasCommands: boolean;
 	history: readonly string[];
 	onOpenMentionFile: ((filePath: string) => void) | undefined;
-	onDocChange: (nextText: string) => void;
+	onDocChange: (nextText: string, nextMentions: readonly TextMention[]) => void;
 	onStateChange: (state: EditorState, docChanged: boolean, selectionSet: boolean) => void;
 }
 
 /** 供编辑器创建 `EditorState` 时传入的可变引用与隔间。 */
 export interface CreateComposerStateInput {
 	readonly docText: string;
+	readonly initialMentions?: readonly TextMention[];
 	readonly placeholder: string;
 	readonly clickable: boolean;
 	readonly contentAttrsSlot: Compartment;
@@ -52,9 +54,8 @@ export interface CreateComposerStateInput {
 
 export function detectAutocomplete(
 	state: EditorState,
-	files: ReadonlySet<string>,
+	hasMentions: boolean,
 	knownCommands: ReadonlySet<string>,
-	hasFiles: boolean,
 	hasCommands: boolean,
 ): ActiveAutocomplete {
 	const sel = state.selection.main;
@@ -68,10 +69,10 @@ export function detectAutocomplete(
 			return { kind: "command", match };
 		}
 	}
-	if (hasFiles) {
+	if (hasMentions) {
 		const line = state.doc.lineAt(head);
 		const match = mentionTrigger(line.text.slice(0, head - line.from), head);
-		if (match !== null && (match.query.length === 0 || files.size > 0)) {
+		if (match !== null) {
 			return { kind: "mention", match };
 		}
 	}
@@ -173,6 +174,7 @@ function handleHistoryArrow(
 	view.dispatch({
 		changes: { from: 0, to: docText.length, insert: step.text },
 		selection: { anchor: step.text.length },
+		effects: setMentionsEffect.of([]),
 		annotations: Transaction.addToHistory.of(false),
 	});
 	return true;
@@ -192,10 +194,11 @@ export function createComposerEditorState(input: CreateComposerStateInput): Edit
 			input.contentAttrsSlot.of(
 				EditorView.contentAttributes.of(contentAttributesFor(input.placeholder, input.clickable)),
 			),
+			composerMentionsExtension(input.initialMentions ?? []),
 			composerDecorationsExtension({
-				files: runtime.files,
 				knownCommands: runtime.knownCommands,
-				...(runtime.mentionMeta === undefined ? {} : { meta: runtime.mentionMeta }),
+				refs: runtime.refs,
+				workspaceFiles: runtime.workspaceFiles,
 			}),
 			Prec.highest(
 				EditorView.domEventHandlers({
@@ -262,22 +265,28 @@ export function createComposerEditorState(input: CreateComposerStateInput): Edit
 						if (open === undefined || !(event.target instanceof HTMLElement)) {
 							return false;
 						}
-						const filePath = event.target.closest<HTMLElement>(".composer-mention")?.dataset.filePath;
-						if (filePath !== undefined && view.state.selection.main.empty) {
-							const meta = input.runtimeRef.current.mentionMeta?.get(filePath);
-							const targetPath = meta === undefined ? filePath : meta.openablePath;
-							if (targetPath !== undefined) {
-								open(targetPath);
-							}
+						const mentionEl = event.target.closest<HTMLElement>(".composer-mention");
+						if (
+							mentionEl !== null &&
+							mentionEl.dataset.openable !== "0" &&
+							mentionEl.dataset.filePath !== undefined &&
+							view.state.selection.main.empty
+						) {
+							open(mentionEl.dataset.filePath);
 						}
 						return false;
 					},
 				}),
 			),
 			EditorView.updateListener.of((update) => {
+				const mentionsChanged =
+					update.state.field(mentionsField, false) !== update.startState.field(mentionsField, false);
 				input.runtimeRef.current.onStateChange(update.state, update.docChanged, update.selectionSet);
-				if (update.docChanged) {
-					input.runtimeRef.current.onDocChange(update.state.doc.toString());
+				if (update.docChanged || mentionsChanged) {
+					input.runtimeRef.current.onDocChange(
+						update.state.doc.toString(),
+						update.state.field(mentionsField),
+					);
 				}
 			}),
 		],

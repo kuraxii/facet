@@ -56,8 +56,10 @@ export interface ComposerAutocompleteProps {
 	menuContainerRef?: RefObject<HTMLElement | null> | undefined;
 	/** 执行内置命令 */
 	onRunCommand?: ((command: SlashCommand, args: string) => void) | undefined;
-	/** 将文档区间的触发文本替换为选中的文本 */
+	/** 将文档区间的触发文本替换为选中的文本（用于命令与兜底文本） */
 	onApplyText: (from: number, to: number, insert: string) => void;
+	/** 选中 `@` 引用候选项：写入可读文本并在 CM6 状态里精确绑定 `refId` */
+	onApplyMention?: ((from: number, to: number, candidate: MentionCandidate) => void) | undefined;
 	/** 控制句柄 */
 	handleRef: RefObject<AutocompleteHandle | null>;
 }
@@ -71,6 +73,7 @@ export function ComposerAutocomplete({
 	menuContainerRef,
 	onRunCommand,
 	onApplyText,
+	onApplyMention,
 	handleRef,
 }: ComposerAutocompleteProps): ReactNode {
 	const { t } = useI18n();
@@ -134,9 +137,13 @@ export function ComposerAutocomplete({
 			if (trigger?.kind !== "mention") {
 				return;
 			}
-			onApplyText(trigger.match.from, trigger.match.to, `@${candidate.token} `);
+			if (onApplyMention !== undefined) {
+				onApplyMention(trigger.match.from, trigger.match.to, candidate);
+				return;
+			}
+			onApplyText(trigger.match.from, trigger.match.to, `${candidate.insertText} `);
 		},
-		[onApplyText, trigger],
+		[onApplyMention, onApplyText, trigger],
 	);
 
 	useImperativeHandle(
@@ -227,7 +234,7 @@ export function ComposerAutocomplete({
 			className="composer-mention-pop"
 			label={t("composer.fileMentionList")}
 			items={mentionOptions}
-			keyOf={(item) => item.token}
+			keyOf={(item) => item.key}
 			activeIndex={activeIndex}
 			onHighlight={setSelectedIndex}
 			onPick={(item) => pickMention(item)}
@@ -254,7 +261,9 @@ function mentionIcon(item: MentionCandidate): ReactNode {
 		case "file-comment":
 			return (
 				<FileSymbolIcon
-					name={item.ref?.kind === "file" || item.ref?.kind === "file-comment" ? item.ref.path : item.token}
+					name={
+						item.ref?.kind === "file" || item.ref?.kind === "file-comment" ? item.ref.path : item.insertText
+					}
 					className="cmd-file-icon"
 				/>
 			);

@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ContextRef } from "./context.ts";
+import {
+	type ContextRef,
+	pruneOrphanInlineRefs,
+	removeChipRefPreservingInlines,
+	trimTextWithMentions,
+} from "./context.ts";
 import { DISPATCH_CONTRACTS } from "./generated/checks.ts";
 
 /**
@@ -92,5 +97,96 @@ describe("结构化上下文引用的入站守卫", () => {
 		}));
 		expect(checkTurn({ text: "", refs: many })).toBe(false);
 		expect(checkTurn({ text: "", refs: many.slice(0, 64) })).toBe(true);
+	});
+
+	it("携带合法 id、placement 与 mentions 偏移表通过", () => {
+		expect(
+			checkTurn({
+				text: "按 提交登录 和 build error 修复",
+				refs: [
+					{
+						id: "r1",
+						placement: "chip",
+						kind: "element",
+						pageUrl: "https://example.com",
+						selector: "#submit",
+						name: "提交登录",
+					},
+					{
+						id: "r2",
+						placement: "inline",
+						kind: "quote",
+						source: "terminal",
+						label: "build error",
+						text: "err",
+					},
+				],
+				mentions: [
+					{ start: 2, end: 6, refId: "r1" },
+					{ start: 9, end: 20, refId: "r2" },
+				],
+			}),
+		).toBe(true);
+	});
+
+	it("非法 ref.id、placement 或越界/重叠/空 refId 的 mentions 被拒", () => {
+		expect(checkTurn({ text: "hello", refs: [{ id: "", kind: "file", path: "a.ts" }] })).toBe(false);
+		expect(
+			checkTurn({ text: "hello", refs: [{ id: "r1", placement: "footer", kind: "file", path: "a.ts" }] }),
+		).toBe(false);
+		expect(checkTurn({ text: "hello", mentions: [{ start: -1, end: 2, refId: "r1" }] })).toBe(false);
+		expect(checkTurn({ text: "hello", mentions: [{ start: 2, end: 2, refId: "r1" }] })).toBe(false);
+		expect(checkTurn({ text: "hello", mentions: [{ start: 0, end: 6, refId: "r1" }] })).toBe(false);
+		expect(checkTurn({ text: "hello", mentions: [{ start: 0, end: 2, refId: "" }] })).toBe(false);
+		expect(
+			checkTurn({
+				text: "hello world",
+				mentions: [
+					{ start: 0, end: 4, refId: "r1" },
+					{ start: 3, end: 6, refId: "r2" },
+				],
+			}),
+		).toBe(false);
+	});
+});
+
+describe("mentions 与 refs 辅助清理函数", () => {
+	it("trimTextWithMentions 在去掉首尾空白时同步修正偏移", () => {
+		const raw = "  \n对比 login.tsx 与 提交登录 \n ";
+		const start1 = raw.indexOf("login.tsx");
+		const start2 = raw.indexOf("提交登录");
+		const result = trimTextWithMentions(raw, [
+			{ start: start2, end: start2 + 4, refId: "r2" },
+			{ start: start1, end: start1 + 9, refId: "r1" },
+		]);
+		expect(result.text).toBe("对比 login.tsx 与 提交登录");
+		expect(result.mentions.map((m) => result.text.slice(m.start, m.end))).toEqual(["login.tsx", "提交登录"]);
+	});
+
+	it("pruneOrphanInlineRefs 清理未被引用的 inline 条目并保留 chip", () => {
+		const refs: ContextRef[] = [
+			{ id: "r1", placement: "chip", kind: "file", path: "a.ts" },
+			{ id: "r2", placement: "inline", kind: "file", path: "b.ts" },
+			{ id: "r3", placement: "inline", kind: "file", path: "c.ts" },
+			{ kind: "note", origin: "host", label: "x", subject: "s" },
+		];
+		const pruned = pruneOrphanInlineRefs(refs, [{ start: 0, end: 4, refId: "r2" }]);
+		expect(pruned.map((item) => item.id ?? item.kind)).toEqual(["r1", "r2", "note"]);
+	});
+
+	it("removeChipRefPreservingInlines 删芯片时若正文仍引用则转为 inline，否则删除", () => {
+		const refs: ContextRef[] = [
+			{ id: "r1", placement: "chip", kind: "file", path: "a.ts" },
+			{ id: "r2", placement: "inline", kind: "file", path: "b.ts" },
+			{ id: "r3", kind: "file", path: "c.ts" },
+		];
+		const afterRemoveQuoted = removeChipRefPreservingInlines(refs, 0, [{ start: 0, end: 4, refId: "r1" }]);
+		expect(afterRemoveQuoted).toHaveLength(3);
+		expect(afterRemoveQuoted[0]?.placement).toBe("inline");
+
+		const afterRemoveUnreferenced = removeChipRefPreservingInlines(refs, 1, [
+			{ start: 0, end: 4, refId: "r1" },
+		]);
+		expect(afterRemoveUnreferenced.map((item) => item.id)).toEqual(["r1", "r2"]);
 	});
 });

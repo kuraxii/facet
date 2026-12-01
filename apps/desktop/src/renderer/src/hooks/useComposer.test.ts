@@ -427,7 +427,9 @@ describe("输入区的发送闸门", () => {
 			await Promise.resolve();
 			await Promise.resolve();
 		});
-		expect(fake.state.sentCalls).toEqual([{ text: "", options: { refs: [firstRef] } }]);
+		expect(fake.state.sentCalls).toEqual([
+			{ text: "", options: { refs: [expect.objectContaining(firstRef)] } },
+		]);
 
 		// 回执还没回来前用户新加了一条引用
 		await act(async () => {
@@ -436,7 +438,7 @@ describe("输入区的发送闸门", () => {
 		await act(async () => {
 			fake.emitSent("");
 		});
-		expect(current.pendingRefs).toEqual([lateRef]);
+		expect(current.pendingRefs).toEqual([expect.objectContaining(lateRef)]);
 
 		await act(async () => {
 			root.unmount();
@@ -478,7 +480,7 @@ describe("输入区的发送闸门", () => {
 		});
 		expect(current.draft).toBe("修一下按钮");
 		expect(current.pendingImages[0]).toMatchObject({ id: "shot-1", name: "save.png", mimeType: "image/png" });
-		expect(current.pendingRefs).toEqual([commentRef]);
+		expect(current.pendingRefs).toEqual([expect.objectContaining(commentRef)]);
 
 		await act(async () => {
 			current.removeRef(0);
@@ -495,7 +497,7 @@ describe("输入区的发送闸门", () => {
 		expect(fake.state.reverted).toEqual(["entry-1"]);
 		expect(current.draft).toBe("回到这一步");
 		expect(current.pendingImages[0]).toMatchObject({ id: "shot-2", name: "card.png" });
-		expect(current.pendingRefs).toEqual([{ kind: "file", path: "README.md" }]);
+		expect(current.pendingRefs).toEqual([expect.objectContaining({ kind: "file", path: "README.md" })]);
 
 		await act(async () => {
 			current.retryTurn(
@@ -587,5 +589,76 @@ describe("输入区的发送闸门", () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("发送前自动清理孤儿 inline 引用，且删掉正文中仍在使用的 chip 芯片会降级为 inline 保留", async () => {
+		const fake = fakeClient();
+		let current!: Composer;
+		const host = document.createElement("div");
+		const root = createRoot(host);
+		await act(async () => {
+			root.render(
+				createElement(Probe, {
+					client: fake.client,
+					view: { file: "/w/a.jsonl", hasPendingSend: false, pending: false },
+					sink: (value) => {
+						current = value;
+					},
+				}),
+			);
+		});
+
+		let orphanInlineId = "";
+		let activeInlineId = "";
+		await act(async () => {
+			orphanInlineId = current.ensureInlineFileRef("src/orphan.ts").id ?? "";
+			activeInlineId = current.ensureInlineFileRef("src/active.ts").id ?? "";
+			current.addRef({
+				id: "chip_quoted",
+				kind: "element",
+				pageUrl: "https://example.com",
+				selector: "#ok",
+				name: "提交",
+			});
+			// 正文引用了 src/active.ts 和 #ok，同时包含首尾空格（验证发送时对齐偏移）
+			const body = "  看 src/active.ts 和 提交  ";
+			const s1 = body.indexOf("src/active.ts");
+			const s2 = body.indexOf("提交");
+			current.updateDraftContent(body, [
+				{ start: s1, end: s1 + 13, refId: activeInlineId },
+				{ start: s2, end: s2 + 2, refId: "chip_quoted" },
+			]);
+		});
+
+		expect(orphanInlineId.length).toBeGreaterThan(0);
+
+		// 删除顶部 chip_quoted：因为正文仍引用了它，所以改为 placement: "inline" 而非物理删除
+		await act(async () => {
+			const idx = current.pendingRefs.findIndex((item) => item.id === "chip_quoted");
+			current.removeRef(idx);
+		});
+		expect(current.pendingRefs.find((item) => item.id === "chip_quoted")?.placement).toBe("inline");
+
+		await act(async () => {
+			current.send();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const call = fake.state.sentCalls[0];
+		if (call === undefined) {
+			throw new Error("未发出消息");
+		}
+		expect(call.text).toBe("看 src/active.ts 和 提交");
+		expect(call.options?.mentions).toEqual([
+			{ start: 2, end: 15, refId: activeInlineId },
+			{ start: 18, end: 20, refId: "chip_quoted" },
+		]);
+		// 孤儿 inline 引用被清理，活跃的 activeInlineId 与降级为 inline 的 chip_quoted 被正常发出
+		expect(call.options?.refs?.map((item) => item.id)).toEqual([activeInlineId, "chip_quoted"]);
+
+		await act(async () => {
+			root.unmount();
+		});
 	});
 });

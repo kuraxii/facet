@@ -20,6 +20,7 @@ import {
 	type SessionSnapshot,
 	type SessionStats,
 	type SlashCommand,
+	type TextMention,
 	type ThinkingLevel,
 	type ToolInfo,
 	type TurnPhase,
@@ -55,6 +56,7 @@ import {
 } from "./pi-turn-context.ts";
 import {
 	mergeClearedSteering,
+	mergeQueuedTurns,
 	partitionSteeringMirror,
 	type QueuedMessageItem,
 	syncSteeringMirror,
@@ -159,9 +161,13 @@ export class PiAgent {
 	private steeringQueue: QueuedMessageItem[] = [];
 	/** 刚被 SDK 取出准备依次触发 `message_start` 的插话项 */
 	private deliveringSteering: QueuedMessageItem[] = [];
-	/** `prompt(..., { streamingBehavior: "steer" })` 在同步入队瞬间附带的图片与引用 */
+	/** `prompt(..., { streamingBehavior: "steer" })` 在同步入队瞬间附带的图片、引用与偏移 */
 	private pendingPromptSteer:
-		| { readonly images?: ImageBlock[]; readonly refs?: readonly ContextRef[] }
+		| {
+				readonly images?: ImageBlock[];
+				readonly refs?: readonly ContextRef[];
+				readonly mentions?: readonly TextMention[];
+		  }
 		| undefined;
 	/** 正常启动的一轮尚未绑定到 `message_start` 用户消息的上下文载荷 */
 	private pendingTurnContext: TurnContextPayload | undefined;
@@ -323,6 +329,9 @@ export class PiAgent {
 				text,
 				...(options.images === undefined || options.images.length === 0 ? {} : { images: options.images }),
 				...(options.refs === undefined || options.refs.length === 0 ? {} : { refs: options.refs }),
+				...(options.mentions === undefined || options.mentions.length === 0
+					? {}
+					: { mentions: options.mentions }),
 			});
 			this.emitQueue();
 			return "queued";
@@ -338,16 +347,20 @@ export class PiAgent {
 		if (
 			hadPendingSteer &&
 			((options.images !== undefined && options.images.length > 0) ||
-				(options.refs !== undefined && options.refs.length > 0))
+				(options.refs !== undefined && options.refs.length > 0) ||
+				(options.mentions !== undefined && options.mentions.length > 0))
 		) {
 			this.pendingPromptSteer = {
 				...(options.images !== undefined && options.images.length > 0 ? { images: options.images } : {}),
 				...(options.refs !== undefined && options.refs.length > 0 ? { refs: options.refs } : {}),
+				...(options.mentions !== undefined && options.mentions.length > 0
+					? { mentions: options.mentions }
+					: {}),
 			};
 		}
 		const normalTurnContext = hadPendingSteer
 			? undefined
-			: buildTurnContextPayload(options.refs, options.images);
+			: buildTurnContextPayload(options.refs, options.images, options.mentions);
 		if (normalTurnContext !== undefined) {
 			this.pendingTurnContext = normalTurnContext;
 		}
@@ -406,12 +419,18 @@ export class PiAgent {
 	}
 
 	/** 排队一条消息，在当前助手回合的工具调用执行完后插入。 */
-	async steer(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition> {
+	async steer(
+		text: string,
+		images?: ImageBlock[],
+		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
+	): Promise<QueueDisposition> {
 		this.ui?.resume();
 		const entry: QueuedMessageItem = {
 			text,
 			...(images === undefined || images.length === 0 ? {} : { images }),
 			...(refs === undefined || refs.length === 0 ? {} : { refs }),
+			...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
 		};
 		this.steeringQueue.push(entry);
 		try {
@@ -430,6 +449,7 @@ export class PiAgent {
 		text: string,
 		images?: ImageBlock[],
 		refs?: readonly ContextRef[],
+		mentions?: readonly TextMention[],
 	): Promise<QueueDisposition> {
 		this.ui?.resume();
 		if (this.session.isStreaming) {
@@ -437,6 +457,7 @@ export class PiAgent {
 				text,
 				...(images === undefined || images.length === 0 ? {} : { images }),
 				...(refs === undefined || refs.length === 0 ? {} : { refs }),
+				...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
 			});
 			this.emitQueue();
 			return "queued";
@@ -521,12 +542,13 @@ export class PiAgent {
 		}
 		this.emitQueue();
 		if (this.session.isStreaming) {
-			await this.steer(item.text, item.images, item.refs);
+			await this.steer(item.text, item.images, item.refs, item.mentions);
 			return;
 		}
 		await this.prompt(item.text, {
 			...(item.images === undefined ? {} : { images: item.images }),
 			...(item.refs === undefined ? {} : { refs: item.refs }),
+			...(item.mentions === undefined ? {} : { mentions: item.mentions }),
 		});
 	}
 
@@ -901,7 +923,7 @@ export class PiAgent {
 					}
 					const claimed = this.deliveringSteering.shift();
 					if (claimed !== undefined) {
-						payload = buildTurnContextPayload(claimed.refs, claimed.images);
+						payload = buildTurnContextPayload(claimed.refs, claimed.images, claimed.mentions);
 					}
 				}
 				if (payload !== undefined) {
@@ -931,11 +953,17 @@ export class PiAgent {
 			if (pendingSteer !== undefined && nextMirror.length > 0) {
 				const lastIndex = nextMirror.length - 1;
 				const last = nextMirror[lastIndex];
-				if (last !== undefined && last.images === undefined && last.refs === undefined) {
+				if (
+					last !== undefined &&
+					last.images === undefined &&
+					last.refs === undefined &&
+					last.mentions === undefined
+				) {
 					nextMirror[lastIndex] = {
 						text: last.text,
 						...(pendingSteer.images === undefined ? {} : { images: pendingSteer.images }),
 						...(pendingSteer.refs === undefined ? {} : { refs: pendingSteer.refs }),
+						...(pendingSteer.mentions === undefined ? {} : { mentions: pendingSteer.mentions }),
 					};
 				}
 			}
@@ -981,15 +1009,11 @@ export class PiAgent {
 			const pending = this.followUpQueue;
 			this.followUpQueue = [];
 			this.emitQueue();
-			const mergedText = pending
-				.map((item) => item.text)
-				.filter((text) => text.length > 0)
-				.join("\n\n");
-			const mergedImages = pending.flatMap((item) => item.images ?? []);
-			const mergedRefs = pending.flatMap((item) => item.refs ?? []);
-			void this.prompt(mergedText, {
-				...(mergedImages.length > 0 ? { images: mergedImages } : {}),
-				...(mergedRefs.length > 0 ? { refs: mergedRefs } : {}),
+			const merged = mergeQueuedTurns(pending);
+			void this.prompt(merged.text, {
+				...(merged.images.length > 0 ? { images: merged.images } : {}),
+				...(merged.refs.length > 0 ? { refs: merged.refs } : {}),
+				...(merged.mentions.length > 0 ? { mentions: merged.mentions } : {}),
 			}).catch((error: unknown) => {
 				this.emit({
 					type: "notice",

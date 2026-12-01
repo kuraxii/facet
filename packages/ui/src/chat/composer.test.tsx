@@ -1,6 +1,6 @@
 import { deleteCharBackward, undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
-import type { ContextRef, ModelInfo, SlashCommand } from "@facet/protocol";
+import type { ContextRef, ModelInfo, SlashCommand, TextMention } from "@facet/protocol";
 import { act, createElement, type ReactElement, type RefObject, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -763,21 +763,28 @@ function EditorHost(props: {
 	handleRef: RefObject<ComposerHandle | null>;
 	mentionFiles?: readonly string[];
 	refs?: readonly ContextRef[];
+	mentions?: readonly TextMention[];
 	commands?: readonly SlashCommand[];
 	sentHistory?: readonly string[];
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
 	onDraft: (draft: string) => void;
 }): ReactElement {
 	const [draft, setDraft] = useState(props.initial);
+	const [mentions, setMentions] = useState(props.mentions);
 	const boxRef = useRef<HTMLDivElement>(null);
 	return (
 		<div className="composer" ref={boxRef}>
 			<ComposerEditor
 				value={draft}
-				onChange={(next) => {
+				mentions={mentions}
+				onDraftChange={(next, nextMentions) => {
 					setDraft(next);
+					if (mentions !== undefined) {
+						setMentions([...nextMentions]);
+					}
 					props.onDraft(next);
 				}}
+				onChange={() => {}}
 				placeholder="输入消息"
 				routes={editorRoutes(props.shiftEnterToSend)}
 				commands={props.commands}
@@ -812,6 +819,7 @@ async function renderEditor(
 	options: {
 		mentionFiles?: readonly string[];
 		refs?: readonly ContextRef[];
+		mentions?: readonly TextMention[];
 		commands?: readonly SlashCommand[];
 		sentHistory?: readonly string[];
 		onOpenMentionFile?: ((filePath: string) => void) | undefined;
@@ -828,6 +836,7 @@ async function renderEditor(
 			handleRef,
 			mentionFiles: options.mentionFiles,
 			refs: options.refs,
+			mentions: options.mentions,
 			commands: options.commands,
 			sentHistory: options.sentHistory,
 			onOpenMentionFile: options.onOpenMentionFile,
@@ -938,12 +947,12 @@ describe("@文件补全", () => {
 		// 屏幕上只有文件名，完整路径在 title 上
 		expect(mention?.textContent).toBe("@Composer.tsx");
 		expect(mention?.getAttribute("title")).toBe("src/chat/Composer.tsx");
-		// 胶囊后面补了一个空格，草稿对外是完整路径
-		expect(rendered.draft()).toBe("@src/chat/Composer.tsx ");
+		// 胶囊后面补了一个空格，底层草稿写的是干净路径而非 @ 前缀
+		expect(rendered.draft()).toBe("src/chat/Composer.tsx ");
 
 		// 接着打字落在胶囊之后，胶囊本身不受影响
 		await typeInEditor(rendered, "看一下");
-		expect(rendered.draft()).toBe("@src/chat/Composer.tsx 看一下");
+		expect(rendered.draft()).toBe("src/chat/Composer.tsx 看一下");
 		expect(rendered.container.querySelector(".composer-mention")?.textContent).toBe("@Composer.tsx");
 		rendered.unmount();
 	});
@@ -955,11 +964,11 @@ describe("@文件补全", () => {
 		await pressKey(rendered.editorElement, "Enter");
 		await act(async () => {});
 
-		expect(rendered.draft()).toBe("@src/a.ts ");
+		expect(rendered.draft()).toBe("src/a.ts ");
 
 		// 紧挨着胶囊末尾退格：atomicRanges 保证整块删掉胶囊，而不是只删末尾字符
 		await act(async () => {
-			rendered.editor.dispatch({ selection: { anchor: "@src/a.ts".length } });
+			rendered.editor.dispatch({ selection: { anchor: "src/a.ts".length } });
 			deleteCharBackward(rendered.editor);
 		});
 		expect(rendered.draft()).toBe(" ");
@@ -1089,11 +1098,17 @@ describe("命令式句柄", () => {
  */
 function ControlledComposer(props: ComposerProps): ReactElement {
 	const [draft, setDraft] = useState(props.value);
+	const [mentions, setMentions] = useState(props.mentions ?? []);
 	return createElement(Composer, {
 		...props,
 		value: draft,
+		mentions,
+		onDraftChange: (nextText, nextMentions) => {
+			setDraft(nextText);
+			setMentions([...nextMentions]);
+			props.onDraftChange?.(nextText, nextMentions);
+		},
 		onChange: (next: string) => {
-			setDraft(next);
 			props.onChange(next);
 		},
 	});
@@ -1220,8 +1235,10 @@ describe("@文件胶囊的双向联动", () => {
 
 	it("点胶囊把完整路径交给宿主", async () => {
 		const onOpenMentionFile = vi.fn();
-		const rendered = await renderEditor("看 @src/a.ts 这个", false, {
+		const rendered = await renderEditor("看 src/a.ts 这个", false, {
 			mentionFiles: FILES,
+			refs: [{ id: "r_a", placement: "inline", kind: "file", path: "src/a.ts" }],
+			mentions: [{ start: 2, end: 10, refId: "r_a" }],
 			onOpenMentionFile,
 		});
 		await focusEditor(rendered.editorElement);
@@ -1239,7 +1256,11 @@ describe("@文件胶囊的双向联动", () => {
 	});
 
 	it("没接打开动作时胶囊不带可点的样子", async () => {
-		const rendered = await renderEditor("看 @src/a.ts 这个", false, { mentionFiles: FILES });
+		const rendered = await renderEditor("看 src/a.ts 这个", false, {
+			mentionFiles: FILES,
+			refs: [{ id: "r_a", placement: "inline", kind: "file", path: "src/a.ts" }],
+			mentions: [{ start: 2, end: 10, refId: "r_a" }],
+		});
 		expect(rendered.container.querySelector(".composer-editor")?.className).not.toContain(
 			"is-mention-clickable",
 		);
@@ -1272,8 +1293,8 @@ describe("@文件胶囊的双向联动", () => {
 		});
 		const capsule = container.querySelector(".composer-mention");
 		expect(capsule?.getAttribute("data-file-path")).toBe("src/chat/Composer.tsx");
-		// 落下来是一段草稿：胶囊加一个空格
-		expect(onChange).toHaveBeenLastCalledWith("@src/chat/Composer.tsx ");
+		// 落下来是一段草稿：干净路径加一个空格
+		expect(onChange).toHaveBeenLastCalledWith("src/chat/Composer.tsx ");
 		expect(box.className).not.toContain("is-drop");
 		// 文件引用不走进图片那条路
 		expect(onAddImages).not.toHaveBeenCalled();
@@ -1321,7 +1342,7 @@ describe("@文件胶囊的双向联动", () => {
 
 		const mention = rendered.container.querySelector(".composer-mention");
 		expect(mention?.textContent).toBe("@提交按钮");
-		expect(rendered.draft()).toBe("@提交按钮 ");
+		expect(rendered.draft()).toBe("提交按钮 ");
 		rendered.unmount();
 	});
 
@@ -1418,7 +1439,7 @@ describe("@文件胶囊的双向联动", () => {
 				createElement(
 					Composer,
 					composerProps({
-						value: "@src/chat/Composer.tsx ",
+						value: "src/chat/Composer.tsx ",
 						onChange,
 						commands: commands2,
 					}),

@@ -37,13 +37,16 @@ function refIcon(kind: ContextRef["kind"]): ReactNode {
 
 export function ContextRefChips({ refs, onRemove, align = "start" }: ContextRefChipsProps): ReactNode {
 	const { t } = useI18n();
-	if (refs.length === 0) {
+	const visibleRefs = refs
+		.map((ref, originalIndex) => ({ ref, originalIndex }))
+		.filter(({ ref }) => ref.placement !== "inline");
+	if (visibleRefs.length === 0) {
 		return null;
 	}
 	const counts = new Map<string, number>();
 	return (
 		<div className={align === "end" ? "ref-chips is-end" : "ref-chips"}>
-			{refs.map((ref, index) => {
+			{visibleRefs.map(({ ref, originalIndex }) => {
 				const formatted = formatContextRef(ref);
 				const baseKey = `${ref.kind}:${formatted.title}`;
 				const seen = (counts.get(baseKey) ?? 0) + 1;
@@ -67,7 +70,7 @@ export function ContextRefChips({ refs, onRemove, align = "start" }: ContextRefC
 								type="button"
 								className="ref-chip-x"
 								aria-label={`${t("composer.removeRef")}: ${formatted.label}`}
-								onClick={() => onRemove(index)}
+								onClick={() => onRemove(originalIndex)}
 							>
 								<X size={ICON_SIZE.sm} />
 							</button>

@@ -5,23 +5,26 @@
  * 队列操作、回退/重试与中止回收编排起来。
  */
 import type { MessageImage } from "@facet/client-core";
-import type { ContextRef, SlashCommand } from "@facet/protocol";
+import {
+	type ContextRef,
+	pruneOrphanInlineRefs,
+	type SlashCommand,
+	type TextMention,
+	trimTextWithMentions,
+} from "@facet/protocol";
 import { parseCommand, useI18n } from "@facet/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Composer, type ComposerOptions, executeFacetCommand } from "./composer-commands.ts";
-import {
-	DRAFT_SAVE_DEBOUNCE_MS,
-	defaultDraftStorage,
-	NEW_DRAFT_KEY,
-	readDrafts,
-	writeDrafts,
-} from "./composer-drafts.ts";
+import { NEW_DRAFT_KEY, prependDraftWithMentions } from "./composer-drafts.ts";
 import { createSendGate } from "./send-gate.ts";
+import { useComposerDraftState } from "./useComposerDraftState.ts";
 import { useComposerImages } from "./useComposerImages.ts";
 import { useComposerRefs } from "./useComposerRefs.ts";
 
 export type { Composer, ComposerOptions } from "./composer-commands.ts";
 export type { DraftImage } from "./useComposerImages.ts";
+
+const EMPTY_MENTIONS: readonly TextMention[] = [];
 
 export function useComposer(options: ComposerOptions): Composer {
 	const {
@@ -37,11 +40,9 @@ export function useComposer(options: ComposerOptions): Composer {
 		refreshSessions,
 	} = options;
 	const { t } = useI18n();
-	const [drafts, setDrafts] = useState<Record<string, string>>(() => readDrafts(storage));
 	const [commands, setCommands] = useState<SlashCommand[]>([]);
-
 	const draftKey = activeFile ?? NEW_DRAFT_KEY;
-	const draft = drafts[draftKey] ?? "";
+
 	const imagesState = useComposerImages(draftKey);
 	const {
 		pendingImages,
@@ -58,15 +59,40 @@ export function useComposer(options: ComposerOptions): Composer {
 		encodePendingImages,
 	} = imagesState;
 	const refsState = useComposerRefs(draftKey, storage);
-	const { pendingRefs, addRef, removeRef, clearRefs, restoreRefs, forgetRefs, takePendingRefs } = refsState;
+	const {
+		pendingRefs,
+		addRef,
+		ensureInlineFileRef,
+		removeRef,
+		clearRefs,
+		restoreRefs,
+		forgetRefs,
+		takePendingRefs,
+	} = refsState;
+	const {
+		draft,
+		draftMentions,
+		getLatestDraft,
+		getLatestMentions,
+		updateDraft,
+		updateDraftContent,
+		forgetDraft,
+	} = useComposerDraftState({
+		draftKey,
+		session,
+		host,
+		storage,
+		forgetImages,
+		forgetRefs,
+	});
 	const queued = session?.state.queued ?? { steering: [], followUp: [] };
 
-	/** 记下刚才发送出去的图片 id 集合与引用数量，回执到达时只清掉已发出的那部分。 */
+	/** 记下刚才发送出去的图片 id 集合与引用 id 集合，回执到达时精确核销。 */
 	const sentSnapshotRef = useRef<
 		| {
 				readonly key: string;
 				readonly imageIds?: ReadonlySet<string>;
-				readonly refCount?: number;
+				readonly refIds?: ReadonlySet<string>;
 		  }
 		| undefined
 	>(undefined);
@@ -83,51 +109,6 @@ export function useComposer(options: ComposerOptions): Composer {
 				onChange: setEncodingKeys,
 			}),
 		[],
-	);
-
-	const updateDraft = useCallback(
-		(change: string | ((current: string) => string)) => {
-			setDrafts((current) => {
-				const value = typeof change === "function" ? change(current[draftKey] ?? "") : change;
-				const next = { ...current };
-				if (value.length === 0) {
-					delete next[draftKey];
-				} else {
-					next[draftKey] = value;
-				}
-				return next;
-			});
-		},
-		[draftKey],
-	);
-
-	const latestDraftsRef = useRef(drafts);
-	latestDraftsRef.current = drafts;
-	useEffect(() => {
-		const timer = window.setTimeout(() => {
-			writeDrafts(storage, drafts);
-		}, DRAFT_SAVE_DEBOUNCE_MS);
-		return () => window.clearTimeout(timer);
-	}, [drafts, storage]);
-
-	useEffect(() => {
-		return () => writeDrafts(storage, latestDraftsRef.current);
-	}, [storage]);
-
-	const forgetDraft = useCallback(
-		(file: string) => {
-			setDrafts((current) => {
-				if (!Object.hasOwn(current, file)) {
-					return current;
-				}
-				const next = { ...current };
-				delete next[file];
-				return next;
-			});
-			forgetImages(file);
-			forgetRefs(file);
-		},
-		[forgetImages, forgetRefs],
 	);
 
 	useEffect(() => {
@@ -153,27 +134,6 @@ export function useComposer(options: ComposerOptions): Composer {
 		};
 	}, [client, openedSessionId, session?.state.initialization.kind]);
 
-	const editorUpdate = session?.state.extensionUi.editor;
-	const editorSource =
-		host === undefined || session === undefined
-			? undefined
-			: `facet.extensionEditor.${host.hostId}.${session.channel}`;
-	const editorDraftKey = session?.state.file;
-	useEffect(() => {
-		if (
-			editorUpdate === undefined ||
-			editorSource === undefined ||
-			editorDraftKey === undefined ||
-			host?.role === "viewer"
-		) {
-			return;
-		}
-		const extStorage = storage ?? defaultDraftStorage();
-		if (extStorage?.getItem(editorSource) === editorUpdate.id) return;
-		setDrafts((current) => ({ ...current, [editorDraftKey]: editorUpdate.text }));
-		extStorage?.setItem(editorSource, editorUpdate.id);
-	}, [editorUpdate, editorSource, editorDraftKey, host?.role, storage]);
-
 	const runFacetCommand = useCallback(
 		(name: string, args: string): boolean =>
 			executeFacetCommand({
@@ -194,40 +154,49 @@ export function useComposer(options: ComposerOptions): Composer {
 		if (ticket === undefined) {
 			return;
 		}
-		const text = draft.trim();
+		const trimmed = trimTextWithMentions(draft, draftMentions);
+		const text = trimmed.text;
+		const mentionsSnapshot = trimmed.mentions;
 		const imagesSnapshot = pendingImages;
-		const refsSnapshot = pendingRefs;
+		const refsSnapshot = pruneOrphanInlineRefs(pendingRefs, mentionsSnapshot);
 		if (text.length === 0 && imagesSnapshot.length === 0 && refsSnapshot.length === 0) {
 			ticket.close();
 			return;
 		}
 		// 仅纯文本输入才走客户端本地 slash 命令分派；带图或带引用时正常走回合发送
-		const command = imagesSnapshot.length === 0 && refsSnapshot.length === 0 ? parseCommand(text) : undefined;
+		const command =
+			imagesSnapshot.length === 0 && refsSnapshot.length === 0 && mentionsSnapshot.length === 0
+				? parseCommand(text)
+				: undefined;
 		if (
 			command !== undefined &&
 			commands.some((item) => item.name === command.name && item.handler === "facet")
 		) {
 			ticket.close();
 			if (runFacetCommand(command.name, command.args)) {
-				updateDraft("");
+				updateDraftContent("", []);
 			}
 			return;
 		}
 		const key = draftKey;
 		const imageIds = imagesSnapshot.length > 0 ? new Set(imagesSnapshot.map((item) => item.id)) : undefined;
-		const refCount = refsSnapshot.length > 0 ? refsSnapshot.length : undefined;
+		const refIds =
+			refsSnapshot.length > 0
+				? new Set(refsSnapshot.map((item) => item.id).filter((id): id is string => id !== undefined))
+				: undefined;
 		void (async () => {
 			try {
 				const encodedImages = await encodePendingImages(imagesSnapshot);
 				sentSnapshotRef.current = {
 					key,
 					...(imageIds === undefined ? {} : { imageIds }),
-					...(refCount === undefined ? {} : { refCount }),
+					...(refIds === undefined || refIds.size === 0 ? {} : { refIds }),
 				};
 				client.send(text, {
 					...(activity === "running" ? { streamingBehavior: "followUp" as const } : {}),
 					...(encodedImages.length === 0 ? {} : { images: encodedImages }),
 					...(refsSnapshot.length === 0 ? {} : { refs: refsSnapshot }),
+					...(mentionsSnapshot.length === 0 ? {} : { mentions: mentionsSnapshot }),
 				});
 			} finally {
 				ticket.close();
@@ -239,12 +208,13 @@ export function useComposer(options: ComposerOptions): Composer {
 		commands,
 		draft,
 		draftKey,
+		draftMentions,
 		encodePendingImages,
 		pendingImages,
 		pendingRefs,
 		runFacetCommand,
 		sendGate,
-		updateDraft,
+		updateDraftContent,
 	]);
 
 	const demoteSteering = useCallback(() => client.demoteSteering(), [client]);
@@ -263,14 +233,19 @@ export function useComposer(options: ComposerOptions): Composer {
 			if (text === undefined || text.length === 0) {
 				return;
 			}
-			updateDraft((current) => (current.trim().length === 0 ? text : `${text}\n\n${current}`));
+			const merged = prependDraftWithMentions([{ text }], draft, draftMentions);
+			updateDraftContent(merged.text, merged.mentions);
 		},
-		[client, queued.followUp, updateDraft],
+		[client, draft, draftMentions, queued.followUp, updateDraftContent],
 	);
 
 	useEffect(() => {
 		return client.onSent((text) => {
-			updateDraft((current) => (current.trim() === text ? "" : current));
+			const currentText = getLatestDraft(draftKey);
+			const clearedWholeDraft = currentText.trim() === text;
+			if (clearedWholeDraft) {
+				updateDraftContent("", []);
+			}
 			const snapshot = sentSnapshotRef.current;
 			if (snapshot !== undefined) {
 				sentSnapshotRef.current = undefined;
@@ -278,25 +253,43 @@ export function useComposer(options: ComposerOptions): Composer {
 				if (snapshot.imageIds !== undefined) {
 					clearImages(snapshot.key, snapshot.imageIds);
 				}
-				if (snapshot.refCount !== undefined) {
-					clearRefs(snapshot.key, snapshot.refCount);
+				const activeMentions = clearedWholeDraft ? EMPTY_MENTIONS : getLatestMentions(snapshot.key);
+				if (snapshot.refIds !== undefined) {
+					clearRefs(snapshot.key, snapshot.refIds, activeMentions);
+				} else {
+					clearRefs(snapshot.key, new Set(), activeMentions);
 				}
 			} else {
 				dismissImageNotice();
 			}
 		});
-	}, [clearImages, clearRefs, client, dismissImageNotice, updateDraft]);
+	}, [
+		clearImages,
+		clearRefs,
+		client,
+		dismissImageNotice,
+		draftKey,
+		getLatestDraft,
+		getLatestMentions,
+		updateDraftContent,
+	]);
 
 	const revertTo = useCallback(
-		(entryId: string, text: string, images: readonly MessageImage[], refs?: readonly ContextRef[]) => {
+		(
+			entryId: string,
+			text: string,
+			images: readonly MessageImage[],
+			refs?: readonly ContextRef[],
+			mentions?: readonly TextMention[],
+		) => {
 			client.revert(entryId);
-			updateDraft(() => text);
+			updateDraftContent(text, mentions ?? []);
 			restoreImages(images);
 			if (refs !== undefined) {
 				restoreRefs(refs);
 			}
 		},
-		[client, restoreImages, restoreRefs, updateDraft],
+		[client, restoreImages, restoreRefs, updateDraftContent],
 	);
 
 	useEffect(() => {
@@ -304,25 +297,41 @@ export function useComposer(options: ComposerOptions): Composer {
 			if (openedSessionId !== undefined && sessionId !== openedSessionId) {
 				return;
 			}
-			const texts = items.map((item) => item.text).filter((text) => text.length > 0);
-			if (texts.length > 0) {
-				updateDraft((current) => {
-					const restored = texts.join("\n\n");
-					return current.trim().length === 0 ? restored : `${restored}\n\n${current}`;
-				});
+			const currentText = getLatestDraft(draftKey);
+			const currentMentions = getLatestMentions(draftKey);
+			const merged = prependDraftWithMentions(items, currentText, currentMentions);
+			if (merged.text !== currentText || merged.mentions.length !== currentMentions.length) {
+				updateDraftContent(merged.text, merged.mentions);
 			}
 			restoreImages(items.flatMap((item) => item.images ?? []));
 			restoreRefs(items.flatMap((item) => item.refs ?? []));
 		});
-	}, [client, openedSessionId, restoreImages, restoreRefs, updateDraft]);
+	}, [
+		client,
+		draftKey,
+		getLatestDraft,
+		getLatestMentions,
+		openedSessionId,
+		restoreImages,
+		restoreRefs,
+		updateDraftContent,
+	]);
 
 	const retryTurn = useCallback(
-		(entryId: string, text: string, images: readonly MessageImage[], refs?: readonly ContextRef[]) => {
+		(
+			entryId: string,
+			text: string,
+			images: readonly MessageImage[],
+			refs?: readonly ContextRef[],
+			mentions?: readonly TextMention[],
+		) => {
 			runSessionAction(
 				async () => (await client.fork(entryId)).file,
 				() => {
-					updateDraft(() => text);
-					client.send(text, {
+					const trimmed = trimTextWithMentions(text, mentions);
+					const cleanRefs = refs === undefined ? undefined : pruneOrphanInlineRefs(refs, trimmed.mentions);
+					updateDraftContent(trimmed.text, trimmed.mentions);
+					client.send(trimmed.text, {
 						...(images.length === 0
 							? {}
 							: {
@@ -334,17 +343,31 @@ export function useComposer(options: ComposerOptions): Composer {
 										...(image.name !== undefined ? { name: image.name } : {}),
 									})),
 								}),
-						...(refs !== undefined && refs.length > 0 ? { refs } : {}),
+						...(cleanRefs !== undefined && cleanRefs.length > 0 ? { refs: cleanRefs } : {}),
+						...(trimmed.mentions.length > 0 ? { mentions: trimmed.mentions } : {}),
 					});
 				},
 			);
 		},
-		[client, runSessionAction, updateDraft],
+		[client, runSessionAction, updateDraftContent],
+	);
+
+	const removeRefForDraft = useCallback(
+		(index: number) => {
+			removeRef(index, getLatestMentions());
+		},
+		[getLatestMentions, removeRef],
+	);
+
+	const takePendingRefsForDraft = useCallback(
+		(activeMentions?: readonly TextMention[]) => takePendingRefs(activeMentions ?? getLatestMentions()),
+		[getLatestMentions, takePendingRefs],
 	);
 
 	return {
 		draftKey,
 		draft,
+		draftMentions,
 		pendingImages,
 		pendingRefs,
 		isSending: encodingKeys.has(draftKey) || (session?.state.hasPendingSend ?? false),
@@ -352,6 +375,7 @@ export function useComposer(options: ComposerOptions): Composer {
 		dismissImageNotice,
 		commands,
 		updateDraft,
+		updateDraftContent,
 		send,
 		demoteSteering,
 		promoteFollowUp,
@@ -364,12 +388,13 @@ export function useComposer(options: ComposerOptions): Composer {
 		pickImages,
 		removeImage,
 		addRef,
-		removeRef,
+		ensureInlineFileRef,
+		removeRef: removeRefForDraft,
 		runFacetCommand,
 		revertTo,
 		retryTurn,
 		forgetDraft,
 		takePendingImages,
-		takePendingRefs,
+		takePendingRefs: takePendingRefsForDraft,
 	};
 }

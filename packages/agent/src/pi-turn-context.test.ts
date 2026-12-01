@@ -166,4 +166,55 @@ describe("pi-turn-context", () => {
 		expect(text.startsWith("<facet_context>")).toBe(true);
 		expect(text).toContain('<file path="src/app.ts" start="10" end="20" />');
 	});
+
+	it("持久化与重放时保留 mentions 偏移表并在注入模型时投影句内标签", () => {
+		const fileRef: ContextRef = { id: "r1", placement: "inline", kind: "file", path: "src/app.ts" };
+		const msg = userMsg("请看 app.ts 这里", 3000, false);
+		const branch = [
+			{
+				type: "message",
+				id: "u3",
+				parentId: null,
+				timestamp: "2026-12-01T00:00:03.000Z",
+				message: msg,
+			},
+			{
+				type: "custom",
+				id: "c3",
+				parentId: "u3",
+				timestamp: "2026-12-01T00:00:03.001Z",
+				customType: FACET_CONTEXT_ENTRY_TYPE,
+				data: {
+					targetEntryId: "u3",
+					refs: [fileRef],
+					mentions: [{ start: 3, end: 9, refId: "r1" }],
+				},
+			},
+		] as unknown as SessionEntry[];
+
+		const byId = readTurnContextByEntryId(branch);
+		expect(byId.get("u3")?.mentions).toEqual([{ start: 3, end: 9, refId: "r1" }]);
+
+		const protocolUser: Message = {
+			role: "user",
+			content: [{ type: "text", text: "请看 app.ts 这里" }],
+			timestamp: 3000,
+		};
+		const enriched = attachTurnContextToMessage(protocolUser, byId.get("u3"));
+		expect((enriched as Extract<Message, { role: "user" }>).mentions).toEqual([
+			{ start: 3, end: 9, refId: "r1" },
+		]);
+
+		const injected = injectTurnContextMessages({
+			messages: [msg],
+			branch,
+			supportsImages: true,
+			fileStats: new Map([["src/app.ts", { lines: 42, bytes: 900 }]]),
+		});
+		const compiledText =
+			(injected?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]?.text ??
+			"";
+		expect(compiledText).toContain('<file id="r1" path="src/app.ts" lines="42" />');
+		expect(compiledText.endsWith('请看 <facet-ref kind="file" id="r1" path="src/app.ts" /> 这里')).toBe(true);
+	});
 });

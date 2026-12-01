@@ -1342,18 +1342,20 @@ describe("扩展交互状态", () => {
 		expect(client.chatView()?.items).toEqual([]);
 	});
 
-	it("send 透传结构化 refs 与带身份图片", async () => {
+	it("send 透传结构化 refs、mentions 与带身份图片", async () => {
 		const { client, transport } = createClient(0);
 		await client.openSession("/tmp/s1.jsonl");
-		const refs = [{ kind: "file" as const, path: "src/app.ts", start: 3, end: 9 }];
+		const refs = [{ id: "r1", kind: "file" as const, path: "src/app.ts", start: 3, end: 9 }];
+		const mentions = [{ start: 2, end: 8, refId: "r1" }];
 		const images = [
 			{ type: "image" as const, data: "AAAA", mimeType: "image/png", id: "img_1", name: "a.png" },
 		];
-		client.send("", { refs, images });
+		client.send("看看 app.ts", { refs, mentions, images });
 		expect(transport.dispatched.at(-1)?.action).toEqual({
 			type: "chat/turnStarted",
-			text: "",
+			text: "看看 app.ts",
 			refs,
+			mentions,
 			images,
 		});
 	});

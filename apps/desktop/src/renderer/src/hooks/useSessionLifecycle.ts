@@ -12,7 +12,9 @@ import {
 	PI_AGENT_ID,
 	type SessionStatus,
 	type SessionSummary,
+	type TextMention,
 	type ThinkingLevel,
+	trimTextWithMentions,
 } from "@facet/protocol";
 import { recentSessionCwds, resolveAgentSelection, samePath } from "@facet/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -180,6 +182,8 @@ export interface CreateSessionOptions {
 	images?: readonly ImageBlock[];
 	/** 随首条消息一起发送的结构化上下文引用 */
 	refs?: readonly ContextRef[];
+	/** 首条消息正文里与 `refs` 绑定的内联偏移区间 */
+	mentions?: readonly TextMention[];
 }
 
 export interface SessionLifecycle {
@@ -608,17 +612,18 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 							client.setAcpConfigOption(configId, configValue);
 						}
 					}
-					const trimmed = initialPrompt?.trim() ?? "";
+					const trimmed = trimTextWithMentions(initialPrompt ?? "", options?.mentions);
 					const images = options?.images;
 					const refs = options?.refs;
 					if (
-						trimmed.length > 0 ||
+						trimmed.text.length > 0 ||
 						(images !== undefined && images.length > 0) ||
 						(refs !== undefined && refs.length > 0)
 					) {
-						client.send(trimmed, {
+						client.send(trimmed.text, {
 							...(images !== undefined && images.length > 0 ? { images: [...images] } : {}),
 							...(refs !== undefined && refs.length > 0 ? { refs: [...refs] } : {}),
+							...(trimmed.mentions.length > 0 ? { mentions: trimmed.mentions } : {}),
 						});
 					}
 				},

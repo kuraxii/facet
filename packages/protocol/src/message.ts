@@ -4,6 +4,7 @@
  * 角色与字段与持久化记录一致，界面按 role 分派渲染，未知角色降级为占位消息。
  */
 import type { ContentBlock, InputBlock } from "./content.ts";
+import type { ContextRef } from "./context.ts";
 import type { Cost } from "./model.ts";
 
 /** 模型调用的用量。reasoning 已包含在 output 内，不重复累加。 */
@@ -44,6 +45,8 @@ export interface UserMessage {
 	role: "user";
 	/** 文本与图片内容块 */
 	content: InputBlock[];
+	/** 随消息附带的结构化上下文引用（用于界面芯片展示、回放与回退还原，不并入模型正文） */
+	refs?: ContextRef[];
 	timestamp: number;
 }
 

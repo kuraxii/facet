@@ -6,7 +6,7 @@
  */
 import { Compartment, type EditorState, Transaction } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import type { SlashCommand } from "@facet/protocol";
+import type { ContextRef, SlashCommand } from "@facet/protocol";
 import {
 	type ReactNode,
 	type Ref,
@@ -20,6 +20,7 @@ import {
 	useState,
 } from "react";
 import { type HistoryNavState, normalizeHistory, resetHistoryNav } from "../history-nav.ts";
+import { buildMentionCandidates, buildMentionMetaMap } from "../mention-refs.ts";
 import {
 	type ActiveAutocomplete,
 	type AutocompleteHandle,
@@ -65,6 +66,8 @@ export interface ComposerEditorProps {
 	onRunCommand?: ((command: SlashCommand, args: string) => void) | undefined;
 	/** 可 `@` 引用的文件路径 */
 	mentionFiles?: readonly string[];
+	/** 已挂载的结构化引用，输入区 `@` 可直接引用并在文中显示为胶囊 */
+	refs?: readonly ContextRef[];
 	/** 当前草稿的键（会话文件），撤销栈按它隔离保存 */
 	draftKey?: string;
 	/** 点 `@文件` 胶囊时打开对应文件 */
@@ -83,6 +86,7 @@ const DRAFT_HISTORY_LIMIT = 50;
 const DEFAULT_DRAFT_KEY = "facet.composer.default";
 const EMPTY_COMMANDS: readonly SlashCommand[] = [];
 const EMPTY_FILES: readonly string[] = [];
+const EMPTY_REFS: readonly ContextRef[] = [];
 const EMPTY_HISTORY: readonly string[] = [];
 
 function sameAutocomplete(a: ActiveAutocomplete, b: ActiveAutocomplete): boolean {
@@ -104,6 +108,7 @@ export function ComposerEditor({
 	commands = EMPTY_COMMANDS,
 	onRunCommand,
 	mentionFiles = EMPTY_FILES,
+	refs = EMPTY_REFS,
 	draftKey,
 	onOpenMentionFile,
 	sentHistory = EMPTY_HISTORY,
@@ -122,15 +127,20 @@ export function ComposerEditor({
 	const contentAttrsSlot = useRef(new Compartment());
 	/** 从文件树拖拽插进来的文件引用，即使尚未出现在 mentionFiles 里也保持胶囊显示 */
 	const extraFilesRef = useRef(new Set<string>());
+	const [extraFiles, setExtraFiles] = useState<ReadonlySet<string>>(() => new Set());
 
 	const [trigger, setTrigger] = useState<ActiveAutocomplete>(null);
 
+	const mentionCandidates = useMemo(() => buildMentionCandidates(refs, mentionFiles), [mentionFiles, refs]);
+	const mentionMeta = useMemo(() => buildMentionMetaMap(mentionCandidates), [mentionCandidates]);
+	const hasMentionTargets = mentionCandidates.length > 0;
 	const files = useMemo(() => {
-		if (extraFilesRef.current.size === 0) {
-			return new Set(mentionFiles);
+		const next = new Set(mentionCandidates.map((item) => item.token));
+		for (const item of extraFiles) {
+			next.add(item);
 		}
-		return new Set([...mentionFiles, ...extraFilesRef.current]);
-	}, [mentionFiles]);
+		return next;
+	}, [extraFiles, mentionCandidates]);
 	const knownCommands = useMemo(() => new Set(commands.map((command) => command.name)), [commands]);
 	const normalizedHistory = useMemo(() => normalizeHistory(sentHistory), [sentHistory]);
 
@@ -154,8 +164,9 @@ export function ComposerEditor({
 	const runtimeRef = useRef<ComposerEditorRuntime>({
 		routes,
 		files,
+		mentionMeta,
 		knownCommands,
-		hasFiles: mentionFiles.length > 0,
+		hasFiles: hasMentionTargets,
 		hasCommands: commands.length > 0,
 		history: normalizedHistory,
 		onOpenMentionFile,
@@ -181,8 +192,9 @@ export function ComposerEditor({
 	});
 	runtimeRef.current.routes = routes;
 	runtimeRef.current.files = files;
+	runtimeRef.current.mentionMeta = mentionMeta;
 	runtimeRef.current.knownCommands = knownCommands;
-	runtimeRef.current.hasFiles = mentionFiles.length > 0;
+	runtimeRef.current.hasFiles = hasMentionTargets;
 	runtimeRef.current.hasCommands = commands.length > 0;
 	runtimeRef.current.history = normalizedHistory;
 	runtimeRef.current.onOpenMentionFile = onOpenMentionFile;
@@ -266,13 +278,13 @@ export function ComposerEditor({
 		view.setState(nextState);
 		view.dispatch({
 			effects: [
-				setDecorationConfig.of({ files, knownCommands }),
+				setDecorationConfig.of({ files, knownCommands, meta: mentionMeta }),
 				contentAttrsSlot.current.reconfigure(
 					EditorView.contentAttributes.of(contentAttributesFor(placeholder, onOpenMentionFile !== undefined)),
 				),
 			],
 		});
-		refreshTrigger(view.state, files, knownCommands, mentionFiles.length > 0, commands.length > 0);
+		refreshTrigger(view.state, files, knownCommands, hasMentionTargets, commands.length > 0);
 	}, [draftKey]);
 
 	// 同一会话下的外部改值同步进文档
@@ -297,18 +309,19 @@ export function ComposerEditor({
 		}
 		view.dispatch({
 			effects: [
-				setDecorationConfig.of({ files, knownCommands }),
+				setDecorationConfig.of({ files, knownCommands, meta: mentionMeta }),
 				contentAttrsSlot.current.reconfigure(
 					EditorView.contentAttributes.of(contentAttributesFor(placeholder, onOpenMentionFile !== undefined)),
 				),
 			],
 		});
-		refreshTrigger(view.state, files, knownCommands, mentionFiles.length > 0, commands.length > 0);
+		refreshTrigger(view.state, files, knownCommands, hasMentionTargets, commands.length > 0);
 	}, [
 		commands.length,
 		files,
+		hasMentionTargets,
 		knownCommands,
-		mentionFiles.length,
+		mentionMeta,
 		onOpenMentionFile,
 		placeholder,
 		refreshTrigger,
@@ -356,7 +369,10 @@ export function ComposerEditor({
 				if (view === null) {
 					return;
 				}
-				extraFilesRef.current.add(filePath);
+				if (!extraFilesRef.current.has(filePath)) {
+					extraFilesRef.current.add(filePath);
+					setExtraFiles(new Set(extraFilesRef.current));
+				}
 				const mergedFiles = new Set([...runtimeRef.current.files, filePath]);
 				runtimeRef.current.files = mergedFiles;
 				view.focus();
@@ -368,6 +384,7 @@ export function ComposerEditor({
 					effects: setDecorationConfig.of({
 						files: mergedFiles,
 						knownCommands: runtimeRef.current.knownCommands,
+						...(runtimeRef.current.mentionMeta === undefined ? {} : { meta: runtimeRef.current.mentionMeta }),
 					}),
 					userEvent: "input",
 				});
@@ -388,6 +405,7 @@ export function ComposerEditor({
 				trigger={trigger}
 				commands={commands}
 				mentionFiles={mentionFiles}
+				candidates={mentionCandidates}
 				menuContainerRef={menuContainerRef}
 				onRunCommand={onRunCommand}
 				onApplyText={applyAutocompleteText}

@@ -37,8 +37,19 @@ export function blobFromBase64(data: string, mimeType: string): Blob {
 	return new Blob([base64ToBytes(data)], { type: mimeType });
 }
 
-/** 把一张图片读成协议里的图片块。 */
-export async function encodeImage(image: { blob: Blob; mimeType: string }): Promise<ImageBlock> {
+/** 把一张图片读成协议里的图片块，保留输入区赋予的 `id` 与文件名供结构化引用定位。 */
+export async function encodeImage(image: {
+	blob: Blob;
+	mimeType: string;
+	id?: string;
+	name?: string;
+}): Promise<ImageBlock> {
 	const bytes = new Uint8Array(await image.blob.arrayBuffer());
-	return { type: "image", data: bytesToBase64(bytes), mimeType: image.mimeType };
+	return {
+		type: "image",
+		data: bytesToBase64(bytes),
+		mimeType: image.mimeType,
+		...(image.id !== undefined && image.id.length > 0 ? { id: image.id } : {}),
+		...(image.name !== undefined && image.name.length > 0 ? { name: image.name } : {}),
+	};
 }

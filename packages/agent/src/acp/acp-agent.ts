@@ -50,6 +50,7 @@ import {
 } from "@facet/protocol";
 import type { ManagedAgent } from "../agent-contract.ts";
 import type { QueuedMessageItem } from "../queue-state.ts";
+import { compileTurnContext, stripImageIdentity } from "../turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "../types.ts";
 import {
 	type AcpAgentAdapter,
@@ -589,7 +590,7 @@ export class AcpAgent implements ManagedAgent {
 		this.emit({ type: "turn_start" });
 		this.setPhase("running");
 
-		const userEntry = this.builder.recordUserTurn(text, options.images);
+		const userEntry = this.builder.recordUserTurn(text, options.images, undefined, options.refs);
 		const userMessage = userEntry.message;
 		if (userMessage !== undefined) {
 			this.emitTrackedEvent({ type: "message_start", message: userMessage });
@@ -601,7 +602,16 @@ export class AcpAgent implements ManagedAgent {
 			let aborted = false;
 			let failure: string | undefined;
 			try {
-				const blocks = toAcpPromptBlocks(text, options.images, this.caps.supportsImages);
+				const compiled = compileTurnContext({
+					text,
+					refs: options.refs,
+					images: this.caps.supportsImages ? options.images : [],
+				});
+				const blocks = toAcpPromptBlocks(
+					compiled.text,
+					stripImageIdentity(options.images),
+					this.caps.supportsImages,
+				);
 				const response = await connection.agent.request("session/prompt", {
 					sessionId: externalSessionId,
 					prompt: blocks,

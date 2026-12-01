@@ -1,6 +1,6 @@
 import { deleteCharBackward, undo } from "@codemirror/commands";
 import type { EditorView } from "@codemirror/view";
-import type { ModelInfo, SlashCommand } from "@facet/protocol";
+import type { ContextRef, ModelInfo, SlashCommand } from "@facet/protocol";
 import { act, createElement, type ReactElement, type RefObject, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -762,6 +762,7 @@ function EditorHost(props: {
 	editorRef: RefObject<EditorView | null>;
 	handleRef: RefObject<ComposerHandle | null>;
 	mentionFiles?: readonly string[];
+	refs?: readonly ContextRef[];
 	commands?: readonly SlashCommand[];
 	sentHistory?: readonly string[];
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
@@ -781,6 +782,7 @@ function EditorHost(props: {
 				routes={editorRoutes(props.shiftEnterToSend)}
 				commands={props.commands}
 				mentionFiles={props.mentionFiles}
+				refs={props.refs}
 				sentHistory={props.sentHistory}
 				onOpenMentionFile={props.onOpenMentionFile}
 				menuContainerRef={boxRef}
@@ -809,6 +811,7 @@ async function renderEditor(
 	shiftEnterToSend: boolean,
 	options: {
 		mentionFiles?: readonly string[];
+		refs?: readonly ContextRef[];
 		commands?: readonly SlashCommand[];
 		sentHistory?: readonly string[];
 		onOpenMentionFile?: ((filePath: string) => void) | undefined;
@@ -824,6 +827,7 @@ async function renderEditor(
 			editorRef,
 			handleRef,
 			mentionFiles: options.mentionFiles,
+			refs: options.refs,
 			commands: options.commands,
 			sentHistory: options.sentHistory,
 			onOpenMentionFile: options.onOpenMentionFile,
@@ -1297,6 +1301,221 @@ describe("@文件胶囊的双向联动", () => {
 		expect(container.querySelector(".composer-mention")).toBeNull();
 		unmount();
 	});
+
+	it("正文打 @ 时可同时选择并插入已挂载在 ContextRefChips 里的结构化引用", async () => {
+		const refs = [
+			{ kind: "file" as const, path: "/home/zjzhu/Desktop/分析报告.pdf" },
+			{ kind: "element" as const, pageUrl: "https://example.com", selector: "#btn", name: "提交按钮" },
+		];
+		const rendered = await renderEditor("", false, { refs, mentionFiles: [] });
+		await focusEditor(rendered.editorElement);
+		await typeText(rendered.editor, "@");
+		const listbox = rendered.container.querySelector(".composer-mention-pop");
+		expect(listbox).not.toBeNull();
+		expect(listbox?.textContent).toContain("分析报告.pdf");
+		expect(listbox?.textContent).toContain("提交按钮");
+
+		await pressKey(rendered.editorElement, "ArrowDown");
+		await pressKey(rendered.editorElement, "Enter");
+		await act(async () => {});
+
+		const mention = rendered.container.querySelector(".composer-mention");
+		expect(mention?.textContent).toBe("@提交按钮");
+		expect(rendered.draft()).toBe("@提交按钮 ");
+		rendered.unmount();
+	});
+
+	it("本地会话往编辑区拖入非图片文件时生成 FileRef 引用芯片,不走图片通道也不插入文本", async () => {
+		const onAddImages = vi.fn();
+		const onAddFileRef = vi.fn();
+		const onChange = vi.fn();
+		const { container, editor, unmount } = await renderControlled({
+			value: "",
+			onChange,
+			onAddImages,
+			canAddFiles: true,
+			resolveDroppedFilePaths: (files) => files.map((item) => `/home/zjzhu/Desktop/${item.name}`),
+			onAddFileRef,
+		});
+		await focusEditor(editor);
+		const file = new File(["pdf"], "灵宝换流站OWS1宕机分析报告.pdf", {
+			type: "application/pdf",
+		});
+
+		let dropEvent!: Event;
+		await act(async () => {
+			dropEvent = dragEvent("drop", ["Files"], () => "", [file]);
+			editor.dispatchEvent(dropEvent);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(dropEvent.defaultPrevented).toBe(true);
+		expect(onAddImages).not.toHaveBeenCalled();
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onAddFileRef).toHaveBeenCalledWith("/home/zjzhu/Desktop/灵宝换流站OWS1宕机分析报告.pdf");
+		expect(container.querySelector(".composer-mention")).toBeNull();
+		unmount();
+	});
+
+	it("本地会话点击添加文件按钮与拖入文件一样生成 FileRef 引用芯片", async () => {
+		const onChange = vi.fn();
+		const onAddFileRef = vi.fn();
+		const onPickFiles = vi.fn(async () => ["apps/app.ts", "/tmp/My Notes.md"]);
+		const { container, unmount } = await renderControlled({
+			value: "",
+			onChange,
+			canAddFiles: true,
+			onPickFiles,
+			onAddFileRef,
+		});
+		const addButton = container.querySelector<HTMLButtonElement>(".chip-wrap button");
+		if (addButton === null) {
+			throw new Error("添加按钮未渲染");
+		}
+		await act(async () => {
+			addButton.click();
+		});
+		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")).find(
+			(item) => item.getAttribute("role") === "menuitem",
+		);
+		expect(addFileItem?.disabled).toBe(false);
+		await act(async () => {
+			addFileItem?.click();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(onPickFiles).toHaveBeenCalledTimes(1);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onAddFileRef).toHaveBeenNthCalledWith(1, "apps/app.ts");
+		expect(onAddFileRef).toHaveBeenNthCalledWith(2, "/tmp/My Notes.md");
+		unmount();
+	});
+
+	it("从文件树拖入的 @文件 胶囊在 commands 等扩展重配后仍保留胶囊样式", async () => {
+		const onChange = vi.fn();
+		const commands1: SlashCommand[] = [
+			{ name: "compact", description: "compact", source: "builtin", handler: "facet" },
+		];
+		const commands2: SlashCommand[] = [
+			{ name: "compact", description: "compact", source: "builtin", handler: "facet" },
+		];
+		const rendered = await renderComposer({
+			value: "",
+			onChange,
+			commands: commands1,
+		});
+		const box = rendered.container.querySelector<HTMLElement>(".composer");
+		await act(async () => {
+			box?.dispatchEvent(dragEvent("drop", [FACET_FILE_DRAG_MIME], () => "src/chat/Composer.tsx"));
+		});
+		expect(rendered.container.querySelector(".composer-mention")?.getAttribute("data-file-path")).toBe(
+			"src/chat/Composer.tsx",
+		);
+
+		// 模拟父层传出新的 commands 数组引用触发 ComposerEditor 重配扩展
+		await act(async () => {
+			rendered.rerender(
+				createElement(
+					Composer,
+					composerProps({
+						value: "@src/chat/Composer.tsx ",
+						onChange,
+						commands: commands2,
+					}),
+				),
+			);
+		});
+		expect(rendered.container.querySelector(".composer-mention")?.getAttribute("data-file-path")).toBe(
+			"src/chat/Composer.tsx",
+		);
+		rendered.unmount();
+	});
+
+	it("远程会话禁用添加文件按钮并忽略拖入的非图片文件,拖入图片仍可接收", async () => {
+		const onAddImages = vi.fn();
+		const onChange = vi.fn();
+		const onPickFiles = vi.fn(async () => ["unused.ts"]);
+		const resolveDroppedFilePaths = vi.fn((files: readonly File[]) => files.map((item) => item.name));
+		const { container, editor, unmount } = await renderComposer({
+			value: "",
+			onChange,
+			onAddImages,
+			canAddFiles: false,
+			onPickFiles,
+			resolveDroppedFilePaths,
+		});
+		const addButton = container.querySelector<HTMLButtonElement>(".chip-wrap button");
+		await act(async () => {
+			addButton?.click();
+		});
+		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")).find(
+			(item) => item.getAttribute("role") === "menuitem",
+		);
+		expect(addFileItem?.disabled).toBe(true);
+
+		await focusEditor(editor);
+		const yamlFile = new File(["provider: generic\n"], "app-update.yml", { type: "text/yaml" });
+		let yamlDrop!: Event;
+		await act(async () => {
+			yamlDrop = dragEvent("drop", ["Files"], () => "", [yamlFile]);
+			editor.dispatchEvent(yamlDrop);
+			await Promise.resolve();
+		});
+		expect(yamlDrop.defaultPrevented).toBe(true);
+		expect(resolveDroppedFilePaths).not.toHaveBeenCalled();
+		expect(onAddImages).not.toHaveBeenCalled();
+		expect(onChange).not.toHaveBeenCalled();
+
+		const pngFile = new File(["png"], "shot.png", { type: "image/png" });
+		await act(async () => {
+			editor.dispatchEvent(dragEvent("drop", ["Files"], () => "", [pngFile]));
+			await Promise.resolve();
+		});
+		expect(onAddImages).toHaveBeenCalledWith([pngFile]);
+		unmount();
+	});
+
+	it("模型不支持图片时往编辑区拖入文件同样不会插入文本或收进图片", async () => {
+		const onAddImages = vi.fn();
+		const onChange = vi.fn();
+		const { editor, unmount } = await renderComposer({
+			value: "",
+			onChange,
+			onAddImages,
+			canAddImages: false,
+		});
+		await focusEditor(editor);
+		const file = new File(["hello"], "notes.md", { type: "text/markdown" });
+
+		let dropEvent!: Event;
+		await act(async () => {
+			dropEvent = dragEvent("drop", ["Files"], () => "", [file]);
+			editor.dispatchEvent(dropEvent);
+			await Promise.resolve();
+		});
+		expect(dropEvent.defaultPrevented).toBe(true);
+		expect(onChange).not.toHaveBeenCalled();
+		expect(onAddImages).not.toHaveBeenCalled();
+		unmount();
+	});
+
+	it("图片提示条支持手动点叉号关掉", async () => {
+		const onDismissAttachmentNotice = vi.fn();
+		const { container, unmount } = await renderComposer({
+			value: "",
+			attachmentNotice: "app-update.yml is not a supported image",
+			onDismissAttachmentNotice,
+		});
+		const note = container.querySelector(".composer-note");
+		expect(note?.textContent).toContain("app-update.yml is not a supported image");
+		const closeButton = note?.querySelector<HTMLButtonElement>("button");
+		expect(closeButton).not.toBeNull();
+		await act(async () => {
+			closeButton?.click();
+		});
+		expect(onDismissAttachmentNotice).toHaveBeenCalledTimes(1);
+		unmount();
+	});
 });
 
 describe("已发消息的历史回溯", () => {
@@ -1421,5 +1640,40 @@ describe("纯文本与零转义", () => {
 		await pressKey(rendered.editorElement, "ArrowUp");
 		expect(rendered.draft()).toBe(PROMPT);
 		rendered.unmount();
+	});
+});
+
+describe("结构化上下文引用胶囊", () => {
+	it("空正文附带 refs 时允许发送并支持移除胶囊", async () => {
+		const onSend = vi.fn();
+		const onRemoveRef = vi.fn();
+		const { container, unmount } = await renderComposer({
+			value: "",
+			onSend,
+			onRemoveRef,
+			refs: [
+				{ kind: "file", path: "src/login.tsx", start: 10, end: 20 },
+				{ kind: "browser-comment", pageUrl: "https://example.com", selector: "button.ok", body: "太小了" },
+			],
+		});
+
+		const chips = container.querySelectorAll(".ref-chip");
+		expect(chips).toHaveLength(2);
+		expect(chips[0]?.textContent).toContain("login.tsx:10-20");
+		expect(chips[1]?.textContent).toContain("太小了");
+
+		const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送"]');
+		expect(sendBtn?.disabled).toBe(false);
+		await act(async () => {
+			sendBtn?.click();
+		});
+		expect(onSend).toHaveBeenCalledTimes(1);
+
+		const removeBtn = container.querySelector<HTMLButtonElement>(".ref-chip-x");
+		await act(async () => {
+			removeBtn?.click();
+		});
+		expect(onRemoveRef).toHaveBeenCalledWith(0);
+		unmount();
 	});
 });

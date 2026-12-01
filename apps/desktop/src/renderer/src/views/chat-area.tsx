@@ -67,8 +67,12 @@ export interface ChatAreaProps {
 	onOpenMentionFile: (filePath: string) => void;
 	/** 本机优先的输入偏好（决定发送键位） */
 	localInput: InputSettings;
-	/** 当前会话是否已归档（Settled）；为 true 时顶部显示 Reopen 入口并在发送时自动恢复 */
-	/** 从 Settled 恢复到活跃 Inbox */
+	/** 是否允许添加本地文件引用 */
+	canAddFiles: boolean;
+	/** 打开系统选文件窗口返回待引用路径 */
+	onPickFiles: () => Promise<readonly string[]>;
+	/** 从拖入的本地 `File` 解析待引用路径（远程会话为 undefined） */
+	resolveDroppedFilePaths: ((files: readonly File[]) => readonly string[]) | undefined;
 }
 
 /** 当前会话里用户发过的文字，从旧到新：输入区的 `↑`/`↓` 按它回溯。 */
@@ -110,6 +114,9 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		mentionFiles,
 		onOpenMentionFile,
 		localInput,
+		canAddFiles,
+		onPickFiles,
+		resolveDroppedFilePaths,
 	} = props;
 	const { t } = useI18n();
 	const client = useHostClient();
@@ -169,13 +176,19 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			onChange={composer.updateDraft}
 			onSend={composer.send}
 			isSending={composer.isSending}
+			refs={composer.pendingRefs}
+			onRemoveRef={composer.removeRef}
 			attachments={composer.pendingImages.map((item) => ({
 				id: item.id,
 				name: item.name,
 				previewUrl: item.previewUrl,
 			}))}
 			onPickImages={composer.pickImages}
+			onPickFiles={onPickFiles}
+			resolveDroppedFilePaths={resolveDroppedFilePaths}
+			onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
 			onAddImages={composer.addImages}
+			canAddFiles={canAddFiles}
 			canAddImages={
 				capabilities.configStyle === "acp"
 					? capabilities.supportsImages
@@ -183,6 +196,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			}
 			onRemoveAttachment={composer.removeImage}
 			attachmentNotice={composer.imageNotice}
+			onDismissAttachmentNotice={composer.dismissImageNotice}
 			onStop={() => client.cancel()}
 			activity={activity}
 			model={sessionView.state.model}
@@ -212,7 +226,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			draftKey={composer.draftKey}
 			sentHistory={sentHistory}
 			onOpenMentionFile={onOpenMentionFile}
-			commands={[...composer.commands]}
+			commands={composer.commands}
 			onRunCommand={(command, args) => {
 				composer.runFacetCommand(command.name, args);
 			}}
@@ -277,6 +291,8 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 							onCopyText={copyText}
 							scrollElement={transcript.scrollElement}
 							reclaim={reclaim}
+							mentionFiles={mentionFiles}
+							onOpenMentionFile={onOpenMentionFile}
 						/>
 						<SteeringMessages steering={queued.steering} onDemoteSteering={composer.demoteSteering} />
 					</div>

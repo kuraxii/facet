@@ -358,6 +358,36 @@ describe("派发去重", () => {
 		await vi.waitFor(() => expect(abort).toHaveBeenCalledTimes(2));
 	});
 
+	it("chat/turnStarted 将结构化 refs 与带标识图片原样传给 agent.prompt", async () => {
+		const prompt = vi.fn(async () => "started");
+		const context = makeContext({
+			hub: {
+				busyFiles: () => [],
+				lastSeq: () => 0,
+				hold: () => ({ release: () => {} }),
+				agent: () => ({ abort: async () => [] }),
+				withSession: async (_id: string, work: (agent: never) => Promise<void>) => {
+					await work({ isStreaming: false, prompt } as never);
+				},
+			},
+		});
+		const connection = makeConnection();
+		const refs = [{ kind: "file" as const, path: "src/login.tsx", start: 10, end: 20 }];
+		const images = [
+			{ type: "image" as const, data: "AAAA", mimeType: "image/png", id: "img_1", name: "a.png" },
+		];
+		await handleDispatch(context, connection, {
+			channel: "chat:/s1",
+			action: { type: "chat/turnStarted", text: "修一下", images, refs },
+			clientSeq: 12,
+		});
+		expect(prompt).toHaveBeenCalledWith("修一下", {
+			images,
+			refs,
+			streamingBehavior: undefined,
+		});
+	});
+
 	it("中止时若返回了未消费的排队消息，向触发端下发回收列表", async () => {
 		const reclaimed = [{ text: "插话 1" }, { text: "后续 2" }];
 		const reclaimQueue = vi.fn();

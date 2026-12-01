@@ -19,6 +19,7 @@ import type {
 	AcpModeState,
 	AssistantMessage,
 	ContentBlock,
+	ContextRef,
 	Entry,
 	ImageBlock,
 	InputBlock,
@@ -29,6 +30,7 @@ import type {
 	UiPrompt,
 	UserMessage,
 } from "@facet/protocol";
+import { stripImageIdentity, stripTurnContextEnvelope } from "../turn-context.ts";
 
 const EMPTY_USAGE = {
 	input: 0,
@@ -269,7 +271,7 @@ export function toAcpPromptBlocks(
 		blocks.push({ type: "text", text });
 	}
 	if (supportsImages && images !== undefined) {
-		for (const img of images) {
+		for (const img of stripImageIdentity(images)) {
 			blocks.push({ type: "image", data: img.data, mimeType: img.mimeType });
 		}
 	}
@@ -431,7 +433,12 @@ export class AcpStreamBuilder {
 	}
 
 	/** 在用户发起一条真实回合时落入用户条目（供分页与本地实时一致性）。 */
-	recordUserTurn(text: string, images?: readonly ImageBlock[], timestamp = Date.now()): Entry {
+	recordUserTurn(
+		text: string,
+		images?: readonly ImageBlock[],
+		timestamp = Date.now(),
+		refs?: readonly ContextRef[],
+	): Entry {
 		const content: InputBlock[] = [];
 		if (text.length > 0) {
 			content.push({ type: "text", text });
@@ -439,7 +446,12 @@ export class AcpStreamBuilder {
 		if (images !== undefined) {
 			content.push(...images);
 		}
-		const message: UserMessage = { role: "user", content, timestamp };
+		const message: UserMessage = {
+			role: "user",
+			content,
+			...(refs !== undefined && refs.length > 0 ? { refs: [...refs] } : {}),
+			timestamp,
+		};
 		return this.appendEntry(message, timestamp);
 	}
 
@@ -689,7 +701,18 @@ export class AcpStreamBuilder {
 		if (this.currentUser === undefined) {
 			return;
 		}
-		const entry = this.appendEntry(this.currentUser, ts);
+		const sanitizedContent: InputBlock[] = [];
+		for (const block of this.currentUser.content) {
+			if (block.type !== "text") {
+				sanitizedContent.push(block);
+				continue;
+			}
+			const text = stripTurnContextEnvelope(block.text);
+			if (text.length > 0) {
+				sanitizedContent.push({ type: "text", text });
+			}
+		}
+		const entry = this.appendEntry({ ...this.currentUser, content: sanitizedContent }, ts);
 		this.currentUser = undefined;
 		if (!replay) {
 			events.push({ type: "entry_committed", entry });

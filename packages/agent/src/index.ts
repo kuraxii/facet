@@ -68,6 +68,14 @@ export {
 	normalizeLevels,
 	THINKING_LEVELS,
 } from "./thinking-levels.ts";
+export type { CompiledTurn, CompileTurnInput, ImageIdentity, TurnContextBudget } from "./turn-context.ts";
+export {
+	compileTurnContext,
+	DEFAULT_TURN_CONTEXT_BUDGET,
+	extractImageIdentities,
+	stripImageIdentity,
+	stripTurnContextEnvelope,
+} from "./turn-context.ts";
 export type * from "./types.ts";
 export type {
 	CatalogIndex,

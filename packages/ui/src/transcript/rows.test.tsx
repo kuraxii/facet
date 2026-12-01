@@ -356,4 +356,34 @@ describe("工具结果里的图片", () => {
 		const withoutImage = render([assistantItem("e:a10", "只有文字")], true);
 		expect(withoutImage).not.toContain("tr-images");
 	});
+
+	it("用户消息气泡把句中 @path 与 @引用 渲染为胶囊", () => {
+		const html = renderToStaticMarkup(
+			createElement(ChatTranscript, {
+				items: [
+					{
+						...userItem("e:u10", "u10", "看 @src/app.ts 和 @提交按钮 对照一下"),
+						refs: [
+							{
+								kind: "element",
+								pageUrl: "https://example.com",
+								selector: "button#submit",
+								name: "提交按钮",
+							},
+						],
+					},
+				],
+				canFork: false,
+				onFork: () => {},
+				canRevert: false,
+				onRevert: () => {},
+				mentionFiles: ["src/app.ts"],
+				onOpenMentionFile: () => {},
+			}),
+		);
+		expect(html).toContain('data-file-path="src/app.ts"');
+		expect(html).toContain(">@app.ts<");
+		expect(html).toContain('data-file-path="提交按钮"');
+		expect(html).toContain(">@提交按钮<");
+	});
 });

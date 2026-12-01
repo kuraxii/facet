@@ -17,6 +17,7 @@ import type {
 	Channel,
 	ClientRole,
 	ContextBreakdown,
+	ContextRef,
 	CustomProviderInfo,
 	CustomProviderInput,
 	Entry,
@@ -62,6 +63,8 @@ import { SessionStore } from "./store.ts";
 export interface SendOptions {
 	/** 随消息一起发出去的图片，按用户选择的顺序 */
 	images?: readonly ImageBlock[];
+	/** 随消息一起发出的结构化上下文引用 */
+	refs?: readonly ContextRef[];
 	/** 会话正在运行时用什么方式投递：插入当前回合，或排到本轮之后 */
 	streamingBehavior?: "steer" | "followUp";
 }
@@ -161,10 +164,12 @@ function isUnknownSession(error: unknown): boolean {
 
 /** 中止回合时被主机退回给发起端的待发送排队消息。 */
 export interface ReclaimedQueueItem {
-	/** 消息纯文本（可能为空字符串，如仅附图）。 */
+	/** 消息纯文本（可能为空字符串，如仅附图或仅带引用）。 */
 	text: string;
-	/** 附带的图片列表。 */
+	/** 附带的图片列表（含 id/name 标识）。 */
 	images?: ImageBlock[];
+	/** 附带的结构化上下文引用。 */
+	refs?: ContextRef[];
 }
 
 export class SessionClient {
@@ -1184,6 +1189,7 @@ export class SessionClient {
 			type: "chat/turnStarted",
 			text,
 			...(options.images === undefined || options.images.length === 0 ? {} : { images: [...options.images] }),
+			...(options.refs === undefined || options.refs.length === 0 ? {} : { refs: [...options.refs] }),
 			...(options.streamingBehavior === undefined ? {} : { streamingBehavior: options.streamingBehavior }),
 		});
 		runtime.pendingSend.set(clientSeq, { clientSeq, text, kind: "turn" });

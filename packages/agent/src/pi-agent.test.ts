@@ -1,8 +1,9 @@
 import type { ExtensionUIContext, SessionEntry } from "@earendil-works/pi-coding-agent";
-import type { SessionEvent } from "@facet/protocol";
+import type { ContextRef, SessionEvent } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import { ExtensionUi } from "./extension-ui.ts";
 import { PiAgent, type PiAgentContext } from "./pi-agent.ts";
+import { createTurnContextObserver, FACET_CONTEXT_ENTRY_TYPE } from "./pi-turn-context.ts";
 
 interface FakeRun {
 	/** 取会话给的回执回调,用例自己决定何时回执 */
@@ -461,5 +462,162 @@ describe("PiAgent 历史分页缓存", () => {
 		);
 		const { agent } = createAgent({ branch: { leafId: "e2001", entries } });
 		expect(() => agent.entriesAfter(null)).toThrow("exceed 2000");
+	});
+});
+
+describe("PiAgent 结构化上下文分离与排队", () => {
+	const REF: ContextRef = {
+		kind: "browser-comment",
+		pageUrl: "https://example.com",
+		selector: "button.submit",
+		imageId: "img_1",
+		body: "这个提交按钮没反应",
+	};
+
+	it("prompt 只给 SDK 传干净正文和去标识图片，落盘 custom 条目并在对外消息保留 refs", async () => {
+		let listener: ((event: unknown) => void) | undefined;
+		const promptCalls: Array<{ text: string; images?: unknown }> = [];
+		const branchEntries: SessionEntry[] = [];
+		let leafId: string | null = null;
+		const turnContext = createTurnContextObserver();
+		const session = {
+			sessionId: "s1",
+			sessionFile: "/tmp/s1.jsonl",
+			isStreaming: false,
+			isCompacting: false,
+			sessionManager: {
+				getCwd: () => "/tmp",
+				getLeafId: () => leafId,
+				getBranch: () => branchEntries,
+				getEntry: (id: string) => branchEntries.find((entry) => entry.id === id),
+				appendCustomEntry: (customType: string, data: unknown) => {
+					const id = `c${branchEntries.length + 1}`;
+					branchEntries.push({
+						type: "custom",
+						id,
+						parentId: leafId,
+						timestamp: "2026-12-01T00:00:00Z",
+						customType,
+						data,
+					} as SessionEntry);
+					leafId = id;
+					return id;
+				},
+			},
+			subscribe: (next: (event: unknown) => void) => {
+				listener = next;
+				return () => {
+					listener = undefined;
+				};
+			},
+			prompt: async (text: string, run: FakeRun & { images?: unknown }) => {
+				promptCalls.push({ text, images: run.images });
+				run.preflightResult?.("started");
+				const userMessage = {
+					role: "user" as const,
+					content: [
+						{ type: "text" as const, text },
+						{ type: "image" as const, data: "AAAA", mimeType: "image/png" },
+					],
+					timestamp: 1234,
+				};
+				listener?.({ type: "message_start", message: userMessage });
+				const userId = "u1";
+				branchEntries.push({
+					type: "message",
+					id: userId,
+					parentId: leafId,
+					timestamp: "2026-12-01T00:00:00Z",
+					message: userMessage,
+				} as unknown as SessionEntry);
+				leafId = userId;
+				listener?.({ type: "message_end", message: userMessage });
+			},
+			clearQueue: () => ({ steering: [], followUp: [] }),
+			getSteeringMessages: () => [],
+			getFollowUpMessages: () => [],
+			dispose: () => {},
+			abort: async () => {},
+		} as unknown as PiAgentContext["session"];
+
+		const agent = new PiAgent({
+			session,
+			modelRuntime: {} as PiAgentContext["modelRuntime"],
+			turnContext,
+		});
+		const events: SessionEvent[] = [];
+		agent.subscribe((event) => events.push(event));
+
+		await agent.prompt("/skill:debug 看按钮", {
+			images: [{ type: "image", data: "AAAA", mimeType: "image/png", id: "img_1", name: "shot.png" }],
+			refs: [REF],
+		});
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		// SDK 收到的正文没有被前置 XML，图片块已剥离 id/name
+		expect(promptCalls).toEqual([
+			{
+				text: "/skill:debug 看按钮",
+				images: [{ type: "image", data: "AAAA", mimeType: "image/png" }],
+			},
+		]);
+		// 写入 custom 条目记录了 refs 与图片身份
+		const customEntry = branchEntries.find((e) => e.type === "custom");
+		expect(customEntry).toMatchObject({
+			type: "custom",
+			customType: FACET_CONTEXT_ENTRY_TYPE,
+			data: {
+				targetEntryId: "u1",
+				refs: [REF],
+				images: [{ id: "img_1", name: "shot.png" }],
+			},
+		});
+		// 对外事件与分页恢复携带 refs 与图片身份
+		const startedEvent = events.find((e) => e.type === "message_start");
+		expect(
+			startedEvent?.type === "message_start" &&
+				startedEvent.message.role === "user" &&
+				startedEvent.message.refs,
+		).toEqual([REF]);
+		const page = agent.entryPage(undefined, 10);
+		const userEntry = page.entries.find((e) => e.id === "u1");
+		expect(userEntry?.message?.role === "user" && userEntry.message.refs).toEqual([REF]);
+		expect(
+			userEntry?.message?.role === "user" && userEntry.message.content[1]?.type === "image"
+				? userEntry.message.content[1]
+				: undefined,
+		).toEqual({ type: "image", data: "AAAA", mimeType: "image/png", id: "img_1", name: "shot.png" });
+	});
+
+	it("followUp 排队与中止回收原样保留未编译的 text、带 id 图片与 refs", async () => {
+		const { agent, emitToAgent } = createAgent({ streaming: true });
+		const img = { type: "image" as const, data: "AAA", mimeType: "image/png", id: "img_q1", name: "q.png" };
+		await expect(
+			agent.prompt("后续修这个", {
+				streamingBehavior: "followUp",
+				images: [img],
+				refs: [REF],
+			}),
+		).resolves.toBe("queued");
+		expect(agent.queued()).toEqual({ steering: [], followUp: ["后续修这个"] });
+
+		// promote -> steer 再 demote -> followUp，refs 与图片始终保留
+		await agent.promoteFollowUp(0);
+		expect(agent.queued()).toEqual({ steering: ["后续修这个"], followUp: [] });
+		agent.demoteSteering();
+		expect(agent.queued()).toEqual({ steering: [], followUp: ["后续修这个"] });
+
+		const reclaimed = await agent.abort();
+		expect(reclaimed).toEqual([{ text: "后续修这个", images: [img], refs: [REF] }]);
+
+		// 正常收尾合并发出 followUp
+		await agent.prompt("一条排队", {
+			streamingBehavior: "followUp",
+			images: [img],
+			refs: [REF],
+		});
+		emitToAgent({ type: "agent_settled", aborted: false });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(agent.queued()).toEqual({ steering: [], followUp: [] });
 	});
 });

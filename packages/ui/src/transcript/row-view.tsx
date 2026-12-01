@@ -8,8 +8,11 @@
  * 那一两行真的重建。
  */
 import type { MessageImage } from "@facet/client-core";
+import type { ContextRef } from "@facet/protocol";
 import { CircleAlert, ListCollapse, Split, Undo2, Wrench } from "lucide-react";
 import { memo, type ReactNode } from "react";
+import { ContextRefChips } from "../chat/ContextRefChips.tsx";
+import type { MentionDisplayMeta } from "../chat/mention-refs.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Markdown } from "../markdown/Markdown.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -20,6 +23,7 @@ import { MessageAction } from "./message-action.tsx";
 import { imagesOf, MessageImages } from "./message-images.tsx";
 import { bodyOf, isAborted, PartView, StoppedNote } from "./row-parts.tsx";
 import { CopyButton, Shell, textOf, useUntilFound } from "./row-shell.tsx";
+import { UserBubbleText } from "./UserBubbleText.tsx";
 
 /** 一行要用到的状态与回调。 */
 export interface RowViewProps {
@@ -37,6 +41,8 @@ export interface RowViewProps {
 	retryText: string;
 	/** 最后一条用户消息附带的图片 */
 	retryImages: readonly MessageImage[];
+	/** 最后一条用户消息附带的结构化上下文引用 */
+	retryRefs: readonly ContextRef[];
 	/** 计时的当前时刻，只有分叉行需要 */
 	now: number | undefined;
 	/** 是否允许分叉 */
@@ -46,10 +52,21 @@ export interface RowViewProps {
 	/** 切换这一行的收起状态 */
 	onToggle: (row: DisplayRow) => void;
 	onFork: (beforeEntryId: string | undefined) => void;
-	onRevert: (entryId: string, text: string, images: readonly MessageImage[]) => void;
-	onRetryTurn?: ((entryId: string, text: string, images: readonly MessageImage[]) => void) | undefined;
+	onRevert: (
+		entryId: string,
+		text: string,
+		images: readonly MessageImage[],
+		refs?: readonly ContextRef[],
+	) => void;
+	onRetryTurn?:
+		| ((entryId: string, text: string, images: readonly MessageImage[], refs?: readonly ContextRef[]) => void)
+		| undefined;
 	onCopyDetails?: ((text: string) => void) | undefined;
 	onCopyText?: ((text: string) => void) | undefined;
+	/** 工作区可 `@` 引用的文件展示元数据，用于用户气泡句中胶囊 */
+	workspaceMentionMeta?: ReadonlyMap<string, MentionDisplayMeta>;
+	/** 点用户气泡内工作区文件胶囊时打开文件 */
+	onOpenMentionFile?: ((filePath: string) => void) | undefined;
 }
 
 /**
@@ -66,6 +83,7 @@ export const RowView = memo(function RowView({
 	retryEntryId,
 	retryText,
 	retryImages,
+	retryRefs,
 	now,
 	canFork,
 	canRevert,
@@ -75,6 +93,8 @@ export const RowView = memo(function RowView({
 	onRetryTurn,
 	onCopyDetails,
 	onCopyText,
+	workspaceMentionMeta,
+	onOpenMentionFile,
 }: RowViewProps): ReactNode {
 	const { t } = useI18n();
 	/*
@@ -159,7 +179,7 @@ export const RowView = memo(function RowView({
 									<button
 										type="button"
 										className="error-btn"
-										onClick={() => onRetryTurn(retryEntryId as string, retryText, retryImages)}
+										onClick={() => onRetryTurn(retryEntryId as string, retryText, retryImages, retryRefs)}
 									>
 										{t("transcript.retry")}
 									</button>
@@ -179,8 +199,9 @@ export const RowView = memo(function RowView({
 
 	if (row.kind === "user") {
 		const text = textOf(row.items.flatMap((item) => item.parts));
-		// 回退要把图片一起带回输入区：只还文本的话，用户截图就悄悄丢了
+		// 回退要把图片与结构化引用一起带回输入区
 		const images = imagesOf(row.items);
+		const refs = row.items.flatMap((item) => item.refs ?? []);
 		// 回退要有落地过的条目:流式消息写入持久化前还没有条目 id
 		const entryId = row.items[0]?.entryId;
 		// 第一条用户消息之前没有可回退的轮次
@@ -188,10 +209,18 @@ export const RowView = memo(function RowView({
 		return (
 			<Shell className="is-user" outlineKey={entryId ?? row.id}>
 				<MessageImages id={row.id} items={row.items} />
-				{/* 只有图片没有文字时不出空气泡 */}
+				<ContextRefChips refs={refs} align="end" />
+				{/* 只有图片/引用没有文字时不出空气泡 */}
 				{text.length === 0 ? null : (
 					<div className="user-line">
-						<div className="bub">{text}</div>
+						<div className="bub">
+							<UserBubbleText
+								text={text}
+								refs={refs}
+								workspaceMentionMeta={workspaceMentionMeta}
+								onOpenMentionFile={onOpenMentionFile}
+							/>
+						</div>
 					</div>
 				)}
 				{!canRevertThis && onCopyText === undefined ? null : (
@@ -202,7 +231,7 @@ export const RowView = memo(function RowView({
 								action="revert"
 								label={t("transcript.revert")}
 								isReveal
-								onClick={() => onRevert(entryId, text, images)}
+								onClick={() => onRevert(entryId, text, images, refs.length === 0 ? undefined : refs)}
 							>
 								<Undo2 size={ICON_SIZE.md} />
 							</MessageAction>

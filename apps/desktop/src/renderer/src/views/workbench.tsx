@@ -46,6 +46,7 @@ import {
 	RightPanel,
 	readDraftContextStore,
 	readExternalOpenTarget,
+	resolveComposerFilePath,
 	SessionSearch,
 	SessionSidebar,
 	SettingsPage,
@@ -92,6 +93,8 @@ import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
+
+const EMPTY_MENTION_FILES: readonly string[] = [];
 
 const ACP_DRAFT_CAPABILITIES: AgentCapabilities = {
 	configStyle: "acp",
@@ -682,6 +685,28 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		externalOpenCwd !== undefined &&
 		externalOpenCwd.length > 0;
 	const canRevealWorkspace = externalOpenCwd !== undefined && externalOpenCwd.length > 0;
+	// 仅桌面端本地主机允许选本地文件与把拖入的 OS 文件转为路径引用；远程会话与 Web 端统一关闭
+	const activeLocalCwd = sessionView === undefined ? draftCwd : sessionCwd;
+	const isLocalComposerTarget = sessionView === undefined ? draftEndpoint === LOCAL_TARGET : runtime.isLocal;
+	const canAddFiles = isLocalComposerTarget && bridge.pickFiles !== undefined;
+	const handlePickFiles = useCallback(async (): Promise<readonly string[]> => {
+		if (!canAddFiles || bridge.pickFiles === undefined) {
+			return [];
+		}
+		const paths = await bridge.pickFiles(activeLocalCwd).catch(() => []);
+		return paths.map((item) => resolveComposerFilePath(item, activeLocalCwd));
+	}, [activeLocalCwd, canAddFiles]);
+	const resolveDroppedFilePaths = useMemo(
+		() =>
+			isLocalComposerTarget && bridge.getPathForFile !== undefined
+				? (files: readonly File[]): readonly string[] =>
+						files
+							.map((file) => bridge.getPathForFile?.(file) ?? "")
+							.filter((item) => item.length > 0)
+							.map((item) => resolveComposerFilePath(item, activeLocalCwd))
+				: undefined,
+		[activeLocalCwd, isLocalComposerTarget],
+	);
 	const handleOpenWorkspaceExternal = useCallback(
 		(target: ExternalOpenTarget) => {
 			setExternalOpenTarget(target);
@@ -730,6 +755,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					onSelectCwd={handleSelectDraftCwd}
 					onSelectAgent={handleSelectDraftAgent}
 					canCreate={host.phase === "ready"}
+					value={composer.draft}
+					onChange={composer.updateDraft}
 					onSend={(text) => {
 						updateDraftContexts(
 							updateEndpointDraftMemory(draftContexts, draftEndpoint, {
@@ -741,6 +768,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
 							}),
 						);
+						const refs = composer.takePendingRefs();
 						void composer.takePendingImages().then((images) => {
 							const acpConfig =
 								session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
@@ -758,9 +786,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 									: {}),
 								...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
 								...(images.length === 0 ? {} : { images }),
+								...(refs.length === 0 ? {} : { refs }),
 							});
 						});
 					}}
+					refs={composer.pendingRefs}
+					onRemoveRef={composer.removeRef}
 					onPickFolder={pickDraftFolder}
 					shiftEnterToSend={localInput.sendKey === "shiftEnter"}
 					capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
@@ -800,11 +831,16 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						previewUrl: item.previewUrl,
 					}))}
 					onPickImages={composer.pickImages}
+					onPickFiles={handlePickFiles}
+					resolveDroppedFilePaths={resolveDroppedFilePaths}
+					onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
 					onAddImages={composer.addImages}
 					canAddImages={draftModel?.input.includes("image") ?? true}
+					canAddFiles={canAddFiles}
 					onRemoveAttachment={composer.removeImage}
 					attachmentNotice={composer.imageNotice}
-					mentionFiles={draftCwd === undefined ? [] : mentionFiles}
+					onDismissAttachmentNotice={composer.dismissImageNotice}
+					mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
 				/>
 			</div>
 		) : (
@@ -827,6 +863,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				mentionFiles={mentionFiles}
 				onOpenMentionFile={openMentionFile}
 				localInput={localInput}
+				canAddFiles={canAddFiles}
+				onPickFiles={handlePickFiles}
+				resolveDroppedFilePaths={resolveDroppedFilePaths}
 			/>
 		);
 
@@ -1022,6 +1061,22 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								sessionCwd={sessionCwd}
 								terminalId={terminalId}
 								storage={workspaceStorage}
+								canPickBrowserElement={host.host?.role !== "viewer"}
+								canIncludeBrowserScreenshot={
+									sessionView === undefined
+										? session.selectedAgentId === PI_AGENT_ID
+											? (draftModel?.input.includes("image") ?? true)
+											: ACP_DRAFT_CAPABILITIES.supportsImages
+										: capabilities.configStyle === "acp"
+											? capabilities.supportsImages
+											: (sessionView.state.model?.input.includes("image") ?? false)
+								}
+								onAddPickedRef={(ref, capturedImage) => {
+									if (capturedImage !== undefined) {
+										composer.addCapturedImage(capturedImage);
+									}
+									composer.addRef(ref);
+								}}
 							/>
 						</RightPanel>
 					) : null}

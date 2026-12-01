@@ -1342,6 +1342,22 @@ describe("扩展交互状态", () => {
 		expect(client.chatView()?.items).toEqual([]);
 	});
 
+	it("send 透传结构化 refs 与带身份图片", async () => {
+		const { client, transport } = createClient(0);
+		await client.openSession("/tmp/s1.jsonl");
+		const refs = [{ kind: "file" as const, path: "src/app.ts", start: 3, end: 9 }];
+		const images = [
+			{ type: "image" as const, data: "AAAA", mimeType: "image/png", id: "img_1", name: "a.png" },
+		];
+		client.send("", { refs, images });
+		expect(transport.dispatched.at(-1)?.action).toEqual({
+			type: "chat/turnStarted",
+			text: "",
+			refs,
+			images,
+		});
+	});
+
 	it("demoteSteering 派发 session/steeringDemoted，onQueueReclaimed 仅响应本端实时回收帧", async () => {
 		const { client, transport } = createClient(0);
 		await client.openSession("/tmp/s1.jsonl");
@@ -1360,12 +1376,15 @@ describe("扩展交互状态", () => {
 		expect(reclaimed).toEqual([]);
 
 		// 发往本端 ("c") 的实时新帧触发回调
+		const ref = { kind: "file" as const, path: "src/a.ts", start: 1, end: 8 };
 		transport.emit(CHAT, {
 			type: "chat/queueReclaimed",
 			targetClientId: "c",
-			items: [{ text: "第一条" }, { text: "第二条" }],
+			items: [{ text: "第一条", refs: [ref] }, { text: "第二条" }],
 		});
-		expect(reclaimed).toEqual([{ items: [{ text: "第一条" }, { text: "第二条" }], sessionId: "s1" }]);
+		expect(reclaimed).toEqual([
+			{ items: [{ text: "第一条", refs: [ref] }, { text: "第二条" }], sessionId: "s1" },
+		]);
 
 		// 重复或旧序号帧不再重复回填
 		transport.emit(

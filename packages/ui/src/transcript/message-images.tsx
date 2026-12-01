@@ -21,7 +21,12 @@ export function imagesOf(items: readonly TranscriptItem[]): MessageImage[] {
 	for (const item of items) {
 		for (const part of item.parts as readonly Part[]) {
 			if (part.kind === "image") {
-				images.push({ data: part.data, mimeType: part.mimeType });
+				images.push({
+					data: part.data,
+					mimeType: part.mimeType,
+					...(part.id === undefined ? {} : { id: part.id }),
+					...(part.name === undefined ? {} : { name: part.name }),
+				});
 			}
 		}
 	}

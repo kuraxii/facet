@@ -1109,11 +1109,14 @@ describe("会话回退", () => {
 			send: (frame) => frames.push(frame.action),
 		});
 
-		hub.reclaimQueue(snapshot.id, "client-1", [{ text: "一" }, { text: "二" }]);
+		hub.reclaimQueue(snapshot.id, "client-1", [
+			{ text: "一" },
+			{ text: "二", refs: [{ kind: "file", path: "src/a.ts", start: 1, end: 4 }] },
+		]);
 		expect(frames.at(-1)).toEqual({
 			type: "chat/queueReclaimed",
 			targetClientId: "client-1",
-			items: [{ text: "一" }, { text: "二" }],
+			items: [{ text: "一" }, { text: "二", refs: [{ kind: "file", path: "src/a.ts", start: 1, end: 4 }] }],
 		});
 	});
 });

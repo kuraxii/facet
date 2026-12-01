@@ -7,6 +7,7 @@
 import type { SessionClient } from "@facet/client-core";
 import {
 	type AgentAvailability,
+	type ContextRef,
 	type ImageBlock,
 	PI_AGENT_ID,
 	type SessionStatus,
@@ -177,6 +178,8 @@ export interface CreateSessionOptions {
 	acpConfig?: Readonly<Record<string, string>>;
 	/** 随首条消息一起发送的图片附件 */
 	images?: readonly ImageBlock[];
+	/** 随首条消息一起发送的结构化上下文引用 */
+	refs?: readonly ContextRef[];
 }
 
 export interface SessionLifecycle {
@@ -607,8 +610,16 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 					}
 					const trimmed = initialPrompt?.trim() ?? "";
 					const images = options?.images;
-					if (trimmed.length > 0 || (images !== undefined && images.length > 0)) {
-						client.send(trimmed, images !== undefined && images.length > 0 ? { images: [...images] } : {});
+					const refs = options?.refs;
+					if (
+						trimmed.length > 0 ||
+						(images !== undefined && images.length > 0) ||
+						(refs !== undefined && refs.length > 0)
+					) {
+						client.send(trimmed, {
+							...(images !== undefined && images.length > 0 ? { images: [...images] } : {}),
+							...(refs !== undefined && refs.length > 0 ? { refs: [...refs] } : {}),
+						});
 					}
 				},
 			);

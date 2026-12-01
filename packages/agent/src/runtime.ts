@@ -45,6 +45,7 @@ import {
 } from "./model-config-store.ts";
 import { applyAgentDir } from "./paths.ts";
 import { PiAgent } from "./pi-agent.ts";
+import { createTurnContextObserver } from "./pi-turn-context.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
@@ -718,12 +719,14 @@ export class PiAgentFactory {
 	): Promise<PiAgent> {
 		const cwd = sessionManager.getCwd();
 		const contextObserver = createContextObserver();
+		const turnContextObserver = createTurnContextObserver();
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,
 			agentDir: this.agentDir,
 			extensionFactories: [
 				...BUILTIN_EXTENSIONS,
 				contextObserver.extension,
+				turnContextObserver.extension,
 				...(options.extensionFactories ?? []),
 			],
 			extensionsOverride: prioritizeBuiltinExtensions,
@@ -764,6 +767,7 @@ export class PiAgentFactory {
 			onError,
 			ui,
 			contextObserver: contextObserver.state,
+			turnContext: turnContextObserver,
 			initialize: () =>
 				session.bindExtensions({
 					uiContext: ui?.context ?? options.uiContext,

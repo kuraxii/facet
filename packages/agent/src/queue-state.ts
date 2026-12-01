@@ -6,12 +6,13 @@
  * 1. 已进入模型生成（`message_start`）的插话按真实消耗从队列头移除；
  * 2. 点击撤回或中止回收时尽量保留对应的图片附件，并兜底兼容扩展直接入队的纯文本。
  */
-import type { ImageBlock } from "@facet/protocol";
+import type { ContextRef, ImageBlock } from "@facet/protocol";
 
-/** 排队中的单条用户输入快照（含可选图片附件）。 */
+/** 排队中的单条用户输入快照（含可选图片附件与结构化上下文引用）。 */
 export interface QueuedMessageItem {
 	readonly text: string;
 	readonly images?: ImageBlock[];
+	readonly refs?: readonly ContextRef[];
 }
 
 /**
@@ -41,6 +42,36 @@ export function syncSteeringMirror(
 		next.push({ text });
 	}
 	return next;
+}
+
+/**
+ * 同步镜像并提取已被 SDK 消费掉的条目，供 `message_start` 逐条认领附件与结构化引用。
+ *
+ * `pi-coding-agent` 在一轮切换时可能一次取出全部待插话消息（`steeringMode = "all"`），使
+ * `getSteeringMessages()` 在首条 `message_start` 前就已清空；因此需要返回本次从镜像里移除的
+ * `consumed` 列表，交给发送流按顺序认领。
+ */
+export function partitionSteeringMirror(
+	mirror: readonly QueuedMessageItem[],
+	activeTexts: readonly string[],
+): { readonly kept: QueuedMessageItem[]; readonly consumed: QueuedMessageItem[] } {
+	if (activeTexts.length === 0) {
+		return { kept: [], consumed: [...mirror] };
+	}
+	const remaining = [...mirror];
+	const kept: QueuedMessageItem[] = [];
+	for (const text of activeTexts) {
+		const index = remaining.findIndex((item) => item.text === text);
+		if (index >= 0) {
+			const [matched] = remaining.splice(index, 1);
+			if (matched !== undefined) {
+				kept.push(matched);
+				continue;
+			}
+		}
+		kept.push({ text });
+	}
+	return { kept, consumed: remaining };
 }
 
 /** 把从 SDK `clearQueue()` 取出的纯文本条目与本地镜像里的图片附件合并。 */

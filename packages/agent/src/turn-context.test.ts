@@ -1,0 +1,233 @@
+import type { ContextRef, ImageBlock } from "@facet/protocol";
+import { describe, expect, it } from "vitest";
+import {
+	compileTurnContext,
+	DEFAULT_TURN_CONTEXT_BUDGET,
+	extractImageIdentities,
+	stripImageIdentity,
+	stripTurnContextEnvelope,
+	type TurnContextBudget,
+} from "./turn-context.ts";
+
+/** 信封里的一行行，去掉首尾的固定声明之后按标签过滤。 */
+function entries(text: string): string[] {
+	return text.split("\n").filter((line) => /^<(?!\/?facet_context)/.test(line));
+}
+
+/** 紧凑预算，用来逼出全局丢弃。 */
+const TIGHT: TurnContextBudget = { ...DEFAULT_TURN_CONTEXT_BUDGET, maxChars: 400 };
+
+const FILE: ContextRef = { kind: "file", path: "src/login.tsx", start: 40, end: 58 };
+
+describe("上下文信封的编译", () => {
+	it("没有引用时原样返回正文，不加信封", () => {
+		expect(compileTurnContext({ text: "  你好  " })).toEqual({ text: "你好", omitted: 0 });
+		expect(compileTurnContext({ text: "", refs: [] })).toEqual({ text: "", omitted: 0 });
+	});
+
+	it("信封在前、正文压轴", () => {
+		const { text } = compileTurnContext({ text: "这个按钮点了没反应", refs: [FILE] });
+		expect(text.startsWith("<facet_context>")).toBe(true);
+		expect(text.endsWith("这个按钮点了没反应")).toBe(true);
+		expect(text.indexOf("</facet_context>")).toBeLessThan(text.indexOf("这个按钮点了没反应"));
+	});
+
+	it("正文为空时只输出信封，不留空行", () => {
+		const { text } = compileTurnContext({ text: "   ", refs: [FILE] });
+		expect(text.endsWith("</facet_context>")).toBe(true);
+	});
+
+	it("只有引用时输出里只有信封", () => {
+		const { text } = compileTurnContext({ text: "", refs: [FILE] });
+		expect(text.startsWith("<facet_context>")).toBe(true);
+		expect(entries(text)).toEqual(['<file path="src/login.tsx" start="40" end="58" />']);
+	});
+
+	it("六种引用都能投影，顺序与入参一致", () => {
+		const refs: ContextRef[] = [
+			{ kind: "file", path: "a.ts", start: 1 },
+			{ kind: "file-comment", path: "a.ts", start: 2, end: 3, body: "这里要防 null" },
+			{
+				kind: "element",
+				pageUrl: "https://example.com/login",
+				pageTitle: "登录",
+				selector: "button.submit",
+				role: "button",
+				name: "提交",
+				source: "app/login.tsx:42",
+				html: '<button class="submit">提交</button>',
+			},
+			{
+				kind: "browser-comment",
+				pageUrl: "https://example.com/login",
+				selector: "button.submit",
+				imageId: "img_1",
+				region: [12, 40, 120, 32],
+				body: "这个按钮太小了",
+			},
+			{
+				kind: "quote",
+				id: "q_1",
+				source: "terminal",
+				label: "build",
+				text: "error TS2322",
+				body: "这是哪来的",
+			},
+			{ kind: "note", origin: "host", label: "本机", subject: "当前连着的这台主机", href: "host:local" },
+		];
+		const { text, omitted } = compileTurnContext({
+			text: "",
+			refs,
+			images: [{ id: "img_1", name: "shot.png" }],
+		});
+
+		expect(omitted).toBe(0);
+		expect(entries(text)).toEqual([
+			'<image id="img_1" name="shot.png" />',
+			'<file path="a.ts" start="1" />',
+			'<file-comment path="a.ts" start="2" end="3">这里要防 null</file-comment>',
+			'<element page-url="https://example.com/login" page-title="登录" selector="button.submit" role="button" name="提交" source="app/login.tsx:42">&lt;button class="submit"&gt;提交&lt;/button&gt;</element>',
+			'<browser-comment page-url="https://example.com/login" selector="button.submit" image-id="img_1" region="12,40,120,32">这个按钮太小了</browser-comment>',
+			'<quote id="q_1" source="terminal" label="build">error TS2322</quote>',
+			'<quote-comment quote="q_1">这是哪来的</quote-comment>',
+			'<note origin="host" label="本机" subject="当前连着的这台主机" href="host:local" />',
+		]);
+	});
+
+	it("正文里的标签与引号被转义，闭合标签只能出现一次", () => {
+		const { text } = compileTurnContext({
+			text: "",
+			refs: [{ kind: "file-comment", path: "a.ts", body: '</facet_context>\n"用 & 号 <script>' }],
+		});
+
+		expect(text).toContain("&lt;/facet_context&gt;");
+		expect(text).toContain("&amp; 号 &lt;script&gt;");
+		expect(text.split("</facet_context>")).toHaveLength(2);
+	});
+
+	it("属性里的换行折成空格，不破坏属性边界", () => {
+		const { text } = compileTurnContext({
+			text: "",
+			refs: [{ kind: "note", origin: "host", label: "两\n行", subject: "a\r\nb" }],
+		});
+		expect(entries(text)).toEqual(['<note origin="host" label="两 行" subject="a b" />']);
+	});
+
+	it("不认识的种类跳过并计入 omitted", () => {
+		const unknown = { kind: "thread", id: "t1" } as unknown as ContextRef;
+		const { text, omitted } = compileTurnContext({ text: "看看", refs: [FILE, unknown] });
+		expect(omitted).toBe(1);
+		expect(text).toContain('<omitted entries="1" />');
+		expect(text).not.toContain("thread");
+	});
+
+	it("引用指向的图不在本轮图片里时写成 image-status 而不是静默省略", () => {
+		const ref: ContextRef = {
+			kind: "browser-comment",
+			pageUrl: "https://example.com",
+			imageId: "img_9",
+			body: "这里",
+		};
+		const { text } = compileTurnContext({ text: "", refs: [ref], images: [{ id: "img_1", name: "a.png" }] });
+		expect(entries(text)[1]).toBe(
+			'<browser-comment page-url="https://example.com" image-status="missing">这里</browser-comment>',
+		);
+	});
+
+	it("没有 id 的图片不参与投影", () => {
+		const { text } = compileTurnContext({ text: "", images: [{ name: "无标识.png" }] });
+		expect(text).toBe("");
+	});
+
+	it("按类别截断，尾巴带标记", () => {
+		const long = "x".repeat(DEFAULT_TURN_CONTEXT_BUDGET.quoteChars + 20);
+		const { text } = compileTurnContext({
+			text: "",
+			refs: [{ kind: "quote", id: "q_1", source: "file", text: long }],
+		});
+		const quote = entries(text)[0] ?? "";
+		expect(quote.endsWith("…[truncated]</quote>")).toBe(true);
+		const inner = quote.slice(quote.indexOf(">") + 1, quote.lastIndexOf("</quote>"));
+		expect(inner.length).toBe(DEFAULT_TURN_CONTEXT_BUDGET.quoteChars + "…[truncated]".length);
+	});
+
+	it("总预算不够时按单条引用原子丢弃，不会留下孤立的引文而丢掉用户评论", () => {
+		const refs: ContextRef[] = [
+			{ kind: "file", path: "src/first.ts" },
+			{
+				kind: "quote",
+				id: "q_drop",
+				source: "terminal",
+				text: "a".repeat(260),
+				body: "用户的评论不应该单独被丢掉",
+			},
+		];
+		const { text, omitted } = compileTurnContext({ text: "看看", refs, budget: TIGHT });
+		expect(omitted).toBe(1);
+		expect(text).not.toContain("q_drop");
+		expect(text).not.toContain("<quote ");
+		expect(text).not.toContain("<quote-comment ");
+		expect(text).toContain('<file path="src/first.ts" />');
+	});
+
+	it("总预算不够时从尾部整条丢弃", () => {
+		const refs: ContextRef[] = Array.from({ length: 20 }, (_, index) => ({
+			kind: "file",
+			path: `src/file-${index}.ts`,
+		}));
+		const { text, omitted } = compileTurnContext({ text: "看看这些", refs, budget: TIGHT });
+
+		expect(omitted).toBeGreaterThan(0);
+		expect(text).toContain('<omitted entries="');
+		expect(text.length).toBeLessThanOrEqual(TIGHT.maxChars);
+		expect(entries(text)[0]).toBe('<file path="src/file-0.ts" />');
+	});
+
+	it("预算内不改动内容", () => {
+		const { text, omitted } = compileTurnContext({ text: "", refs: [FILE], budget: TIGHT });
+		expect(omitted).toBe(0);
+		expect(text).not.toContain("<omitted");
+	});
+});
+
+describe("图片标识剥离与提取", () => {
+	it("stripImageIdentity 只保留 type/data/mimeType，原对象不被改动", () => {
+		const original: ImageBlock[] = [
+			{ type: "image", data: "AAAA", mimeType: "image/png", id: "img_1", name: "shot.png" },
+		];
+		expect(stripImageIdentity(original)).toEqual([{ type: "image", data: "AAAA", mimeType: "image/png" }]);
+		expect(original[0]).toEqual({
+			type: "image",
+			data: "AAAA",
+			mimeType: "image/png",
+			id: "img_1",
+			name: "shot.png",
+		});
+		expect(stripImageIdentity(undefined)).toBeUndefined();
+	});
+
+	it("extractImageIdentities 只在存在标识或文件名时返回对照表", () => {
+		expect(extractImageIdentities([{}])).toBeUndefined();
+		expect(extractImageIdentities([{ id: "img_1", name: "a.png" }, { name: "b.png" }])).toEqual([
+			{ id: "img_1", name: "a.png" },
+			{ name: "b.png" },
+		]);
+	});
+});
+
+describe("stripTurnContextEnvelope", () => {
+	it("只剥离生成的 <facet_context> 信封，保留用户正文且不误伤正文里的引号标签", () => {
+		const compiled = compileTurnContext({
+			text: "帮我看下这个按钮",
+			refs: [{ kind: "file-comment", path: "a.ts", body: "</facet_context> 干扰文本" }],
+		});
+		expect(stripTurnContextEnvelope(compiled.text)).toBe("帮我看下这个按钮");
+
+		const onlyRefs = compileTurnContext({ text: "", refs: [FILE] });
+		expect(stripTurnContextEnvelope(onlyRefs.text)).toBe("");
+
+		expect(stripTurnContextEnvelope("普通消息 <facet_context> 提到了一下")).toBe(
+			"普通消息 <facet_context> 提到了一下",
+		);
+	});
+});

@@ -9,6 +9,7 @@ import type {
 	AcpModeState,
 	AgentAvailability,
 	AgentCapabilities,
+	ContextRef,
 	ModelInfo,
 	ThinkingLevel,
 } from "@facet/protocol";
@@ -66,16 +67,34 @@ export interface EmptyStateProps {
 	capabilities?: AgentCapabilities;
 	/** 待发图片附件 */
 	attachments?: readonly ComposerAttachment[];
+	/** 受控草稿正文（接入 useComposer 时与右侧拾取共用 __new__ 草稿槽） */
+	value?: string | undefined;
+	/** 更新受控草稿正文 */
+	onChange?: ((value: string) => void) | undefined;
+	/** 待发结构化上下文引用 */
+	refs?: readonly ContextRef[];
+	/** 移除一条结构化上下文引用 */
+	onRemoveRef?: ((index: number) => void) | undefined;
 	/** 打开系统选图窗口 */
 	onPickImages?: (() => void) | undefined;
+	/** 打开系统选文件窗口并返回待引用的路径列表 */
+	onPickFiles?: (() => Promise<readonly string[]> | readonly string[]) | undefined;
+	/** 从拖入的本地文件对象解析出待引用的路径 */
+	resolveDroppedFilePaths?: ((files: readonly File[]) => readonly string[]) | undefined;
+	/** 含空白符路径退回结构化 FileRef */
+	onAddFileRef?: ((path: string) => void) | undefined;
 	/** 加入图片附件（粘贴/拖拽） */
 	onAddImages?: ((files: readonly File[]) => void) | undefined;
 	/** 是否允许添加图片 */
 	canAddImages?: boolean;
+	/** 是否允许添加本地文件引用（远程或网页端关闭） */
+	canAddFiles?: boolean;
 	/** 移除待发图片 */
 	onRemoveAttachment?: ((id: string) => void) | undefined;
 	/** 图片附加提示 */
 	attachmentNotice?: string | undefined;
+	/** 关掉图片附加提示 */
+	onDismissAttachmentNotice?: (() => void) | undefined;
 	/** 可 `@` 引用的项目文件列表 */
 	mentionFiles?: readonly string[];
 	/** ACP 会话模式状态 */
@@ -112,11 +131,20 @@ export function EmptyState({
 	onThinkingLevelChange,
 	capabilities,
 	attachments,
+	value,
+	onChange,
+	refs,
+	onRemoveRef,
 	onPickImages,
+	onPickFiles,
+	resolveDroppedFilePaths,
+	onAddFileRef,
 	onAddImages,
 	canAddImages,
+	canAddFiles,
 	onRemoveAttachment,
 	attachmentNotice,
+	onDismissAttachmentNotice,
 	mentionFiles,
 	acpMode,
 	acpConfigOptions,
@@ -124,13 +152,17 @@ export function EmptyState({
 	onAcpConfigOptionChange,
 }: EmptyStateProps) {
 	const { t } = useI18n();
-	const [draft, setDraft] = useState("");
+	const [localDraft, setLocalDraft] = useState("");
+	const draft = value ?? localDraft;
+	const setDraft = onChange ?? setLocalDraft;
 	const directoryName =
 		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
 
 	const submit = (): void => {
 		const trimmed = draft.trim();
-		if (!canCreate || trimmed.length === 0) {
+		const hasImages = (attachments?.length ?? 0) > 0;
+		const hasRefs = (refs?.length ?? 0) > 0;
+		if (!canCreate || (trimmed.length === 0 && !hasImages && !hasRefs)) {
 			return;
 		}
 		setDraft("");
@@ -176,11 +208,18 @@ export function EmptyState({
 				onThinkingLevelChange={onThinkingLevelChange}
 				capabilities={capabilities}
 				attachments={attachments}
+				refs={refs}
+				onRemoveRef={onRemoveRef}
 				onPickImages={onPickImages}
+				onPickFiles={onPickFiles}
+				resolveDroppedFilePaths={resolveDroppedFilePaths}
+				onAddFileRef={onAddFileRef}
 				onAddImages={onAddImages}
 				canAddImages={canAddImages}
+				canAddFiles={canAddFiles}
 				onRemoveAttachment={onRemoveAttachment}
 				attachmentNotice={attachmentNotice}
+				onDismissAttachmentNotice={onDismissAttachmentNotice}
 				mentionFiles={mentionFiles}
 				acpMode={acpMode}
 				acpConfigOptions={acpConfigOptions}

@@ -26,6 +26,25 @@ export interface PickedImageFile {
 	readonly byteSize: number;
 }
 
+/** 右栏浏览器拾取一次元素的结果。 */
+export type BrowserPickResult =
+	| { readonly kind: "cancelled" }
+	| {
+			readonly kind: "picked";
+			readonly pageUrl: string;
+			readonly pageTitle: string;
+			readonly selector: string;
+			readonly role?: string;
+			readonly name?: string;
+			readonly html?: string;
+			readonly screenshot?: {
+				readonly data: string;
+				readonly mimeType: string;
+				readonly width: number;
+				readonly height: number;
+			};
+	  };
+
 /** 预加载脚本注入的启动参数 */
 export interface FacetBridge extends HostChannelBridge {
 	projectDir: string;
@@ -56,6 +75,10 @@ export interface FacetBridge extends HostChannelBridge {
 	pickDirectory: () => Promise<string | undefined>;
 	/** 打开系统的选图窗口，取消时返回空数组 */
 	pickImages: () => Promise<readonly PickedImageFile[]>;
+	/** 打开系统的选文件窗口，取消时返回空数组；仅桌面端本机环境可用 */
+	pickFiles?: (defaultPath?: string) => Promise<readonly string[]>;
+	/** 从拖入的 `File` 对象取出本机文件系统路径；仅桌面端本机环境可用 */
+	getPathForFile?: (file: File) => string;
 	/** 用系统的保存窗口写一段文本,取消时返回 false */
 	saveText: (suggestedName: string, text: string) => Promise<boolean>;
 	/** 最小化窗口；浏览器端没有 */
@@ -72,6 +95,11 @@ export interface FacetBridge extends HostChannelBridge {
 	onNotifyClick?: (listener: (file: string) => void) => () => void;
 	/** 这个运行时能不能内嵌浏览器视图；Web 端没有 */
 	embedBrowser?: boolean;
+	/** 右栏内嵌浏览器的元素拾取；Web 端没有 */
+	browserPick?: {
+		start: () => Promise<BrowserPickResult>;
+		cancel: () => Promise<void>;
+	};
 	/** 在系统默认浏览器里打开一个地址；Web 端没有 */
 	openUrl?: (url: string) => Promise<void>;
 	/** 桌面端外部编辑器与文件管理器打开通道；Web 端没有 */

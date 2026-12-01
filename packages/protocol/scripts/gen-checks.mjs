@@ -74,7 +74,7 @@ function assertRuns(label, body, entry, samples) {
 }
 
 /** 把判断体、入口与非空守卫拼成一个具名工厂加一个常量。 */
-function emitBlock({ comment, fnName, body, entry, nonEmpty }) {
+function emitBlock({ comment, fnName, body, entry, nonEmpty, extraGuard }) {
 	const indented = body
 		.split("\n")
 		.map((line) => (line.length === 0 ? line : `\t${line}`))
@@ -82,10 +82,12 @@ function emitBlock({ comment, fnName, body, entry, nonEmpty }) {
 	const guards = (nonEmpty ?? []).map(
 		(field) => `\t\t\ttypeof source.${field} === "string" && source.${field}.length > 0`,
 	);
-	const tail =
-		guards.length === 0
-			? `\treturn ${entry};`
-			: `\treturn (value: unknown): boolean => {\n\t\tif (!${entry}(value)) return false;\n\t\tconst source = value as Record<string, unknown>;\n\t\treturn (\n${guards.join(" &&\n")}\n\t\t);\n\t};`;
+	let tail = `\treturn ${entry};`;
+	if (guards.length > 0) {
+		tail = `\treturn (value: unknown): boolean => {\n\t\tif (!${entry}(value)) return false;\n\t\tconst source = value as Record<string, unknown>;\n\t\treturn (\n${guards.join(" &&\n")}\n\t\t);\n\t};`;
+	} else if (extraGuard !== undefined) {
+		tail = `\treturn (value: unknown): boolean => ${entry}(value) && ${extraGuard}(value as never);`;
+	}
 	return [
 		"/**",
 		` * ${comment}`,
@@ -104,6 +106,7 @@ function emitBlock({ comment, fnName, body, entry, nonEmpty }) {
 const blocks = [];
 const requestLines = [];
 const dispatchLines = [];
+const extraGuards = new Set();
 
 for (const [method, entry] of Object.entries(REQUEST_SCHEMAS)) {
 	if (entry === undefined) continue;
@@ -128,12 +131,16 @@ for (const [type, entry] of Object.entries(DISPATCH_SCHEMAS)) {
 	const fnName = `Dispatch${base[0].toUpperCase()}${base.slice(1)}`;
 	const compiled = compileEntry(`dispatch:${type}`, entry.action);
 	assertRuns(`dispatch:${type}`, compiled.body, compiled.entry, []);
+	if (entry.extraGuard !== undefined) {
+		extraGuards.add(entry.extraGuard);
+	}
 	blocks.push(
 		emitBlock({
 			comment: `${type} 的动作判断。`,
 			fnName,
 			body: compiled.body,
 			entry: compiled.entry,
+			extraGuard: entry.extraGuard,
 		}),
 	);
 	dispatchLines.push(`\t"${type}": { auth: "${entry.auth}", check: check${fnName} },`);
@@ -150,12 +157,15 @@ for (const [name, schema] of Object.entries(SERVER_FRAME_SCHEMAS)) {
 	frameLines.push(`	${name}: check${fnName} as (value: unknown) => value is ActionFrame,`);
 }
 
+const extraGuardImport =
+	extraGuards.size > 0 ? `\nimport { ${[...extraGuards].sort().join(", ")} } from "../context.ts";` : "";
+
 const header = `/**
  * 权限档与参数校验，由 \`packages/protocol/scripts/gen-checks.mjs\` 生成。
  *
  * 不要手改这个文件：改 \`src/schema/contracts.ts\` 里的 Schema，再跑
  * \`npm run gen:checks -w @facet/protocol\`。生成物不引用 typebox，也不做任何运行时编译。
- */
+ */${extraGuardImport}
 import type { DispatchContract, RequestContract } from "../contract.ts";
 import type { ActionFrame } from "../wire.ts";`;
 

@@ -25,6 +25,7 @@ import type {
 	Action,
 	Channel,
 	ContextBreakdown,
+	ContextRef,
 	ImageBlock,
 	SessionActivity,
 	SessionSnapshot,
@@ -583,7 +584,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	reclaimQueue(
 		sessionId: string,
 		targetClientId: string | undefined,
-		items: Array<{ text: string; images?: ImageBlock[] }>,
+		items: ReadonlyArray<{ text: string; images?: ImageBlock[]; refs?: readonly ContextRef[] }>,
 	): void {
 		if (items.length === 0) {
 			return;
@@ -595,7 +596,11 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.publish(row, row.projector.chatChannelFor(), {
 			type: "chat/queueReclaimed",
 			targetClientId,
-			items,
+			items: items.map((item) => ({
+				text: item.text,
+				...(item.images === undefined ? {} : { images: item.images }),
+				...(item.refs === undefined ? {} : { refs: [...item.refs] }),
+			})),
 		});
 	}
 

@@ -146,8 +146,9 @@ export const en = {
 		addImageOrFile: "Add image or file",
 		addContent: "Add content",
 		addImage: "Add image",
-		uploadFile: "Upload file",
+		addFile: "Add file",
 		removeImage: "Remove image",
+		removeRef: "Remove reference",
 		fileMentionList: "Files",
 		imageTooLarge: "{{name}} is over {{limit}} MB",
 		imageUnsupported: "{{name}} is not a supported image",
@@ -275,6 +276,10 @@ export const en = {
 		stop: "Stop",
 		urlPlaceholder: "Enter URL or localhost port…",
 		openExternal: "Open in system browser",
+		pickElement: "Select page element",
+		cancelPick: "Cancel selection",
+		commentPlaceholder: "Add note (optional)",
+		addToComposer: "Add",
 	},
 	web: {
 		onlyCurrentHost: "The web client can only connect to the current host",
@@ -585,6 +590,9 @@ export const en = {
 		pickImages: {
 			title: "Choose images",
 		},
+		pickFiles: {
+			title: "Choose files",
+		},
 		saveFile: {
 			title: "Save file",
 		},
@@ -771,8 +779,9 @@ export const zhCN = {
 		addImageOrFile: "添加图片或文件",
 		addContent: "添加内容",
 		addImage: "添加图片",
-		uploadFile: "上传文件",
+		addFile: "添加文件",
 		removeImage: "移除图片",
+		removeRef: "移除引用",
 		fileMentionList: "文件",
 		imageTooLarge: "{{name}} 超过 {{limit}} MB",
 		imageUnsupported: "{{name}} 不是支持的图片",
@@ -900,6 +909,10 @@ export const zhCN = {
 		stop: "停止",
 		urlPlaceholder: "输入网址或 localhost 端口…",
 		openExternal: "在系统浏览器中打开",
+		pickElement: "选择页面元素",
+		cancelPick: "取消选择",
+		commentPlaceholder: "写一条说明（可选）",
+		addToComposer: "添加",
 	},
 	web: {
 		onlyCurrentHost: "Web 端只能连接当前主机",
@@ -1200,6 +1213,9 @@ export const zhCN = {
 		},
 		pickImages: {
 			title: "选择图片",
+		},
+		pickFiles: {
+			title: "选择文件",
 		},
 		saveFile: {
 			title: "保存文件",

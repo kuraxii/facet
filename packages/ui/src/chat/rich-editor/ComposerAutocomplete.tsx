@@ -5,6 +5,7 @@
  * 从编辑器提取出的当前触发匹配与选区信息，在选中后回调把原文片段替换成胶囊文本。
  */
 import type { SlashCommand } from "@facet/protocol";
+import { Globe, MessageSquareQuote, StickyNote } from "lucide-react";
 import {
 	type ReactNode,
 	type RefObject,
@@ -17,10 +18,12 @@ import {
 import { createPortal } from "react-dom";
 import { FileSymbolIcon } from "../../common/FileSymbolIcon.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
+import { ICON_SIZE } from "../../styles/visual-contract.ts";
 import { useHoverTip } from "../../tip.tsx";
 import { filterCommands, isFacetCommand, SOURCE_LABEL_KEYS } from "../command-palette.ts";
+import { buildMentionCandidates, type MentionCandidate, rankMentionCandidates } from "../mention-refs.ts";
 import { OptionList } from "../OptionList.tsx";
-import { fileBasename, fileDirname, rankMentionFiles, type TriggerMatch } from "./composer-triggers.ts";
+import type { TriggerMatch } from "./composer-triggers.ts";
 
 /** 当前激活的补全类型与触发区间。 */
 export type ActiveAutocomplete =
@@ -47,6 +50,8 @@ export interface ComposerAutocompleteProps {
 	commands: readonly SlashCommand[];
 	/** 可用文件列表 */
 	mentionFiles: readonly string[];
+	/** 已合并 `refs` 与工作区文件的 `@` 候选项（缺省时由 `mentionFiles` 派生） */
+	candidates?: readonly MentionCandidate[];
 	/** 挂载浮层的容器（`.composer` 外框） */
 	menuContainerRef?: RefObject<HTMLElement | null> | undefined;
 	/** 执行内置命令 */
@@ -62,6 +67,7 @@ export function ComposerAutocomplete({
 	trigger,
 	commands,
 	mentionFiles,
+	candidates,
 	menuContainerRef,
 	onRunCommand,
 	onApplyText,
@@ -74,6 +80,11 @@ export function ComposerAutocomplete({
 
 	const triggerKey = trigger === null ? null : `${trigger.kind}:${trigger.match.from}:${trigger.match.query}`;
 
+	const resolvedCandidates = useMemo(
+		() => candidates ?? buildMentionCandidates([], mentionFiles),
+		[candidates, mentionFiles],
+	);
+
 	const commandOptions = useMemo(() => {
 		if (trigger?.kind !== "command") {
 			return [];
@@ -85,8 +96,8 @@ export function ComposerAutocomplete({
 		if (trigger?.kind !== "mention") {
 			return [];
 		}
-		return rankMentionFiles(mentionFiles, trigger.match.query);
-	}, [mentionFiles, trigger]);
+		return rankMentionCandidates(resolvedCandidates, trigger.match.query);
+	}, [resolvedCandidates, trigger]);
 
 	const count = trigger?.kind === "command" ? commandOptions.length : mentionOptions.length;
 	const isOpen = trigger !== null && count > 0 && dismissedKey !== triggerKey;
@@ -119,11 +130,11 @@ export function ComposerAutocomplete({
 	);
 
 	const pickMention = useCallback(
-		(filePath: string): void => {
+		(candidate: MentionCandidate): void => {
 			if (trigger?.kind !== "mention") {
 				return;
 			}
-			onApplyText(trigger.match.from, trigger.match.to, `@${filePath} `);
+			onApplyText(trigger.match.from, trigger.match.to, `@${candidate.token} `);
 		},
 		[onApplyText, trigger],
 	);
@@ -216,22 +227,43 @@ export function ComposerAutocomplete({
 			className="composer-mention-pop"
 			label={t("composer.fileMentionList")}
 			items={mentionOptions}
-			keyOf={(path) => path}
+			keyOf={(item) => item.token}
 			activeIndex={activeIndex}
 			onHighlight={setSelectedIndex}
-			onPick={(path) => pickMention(path)}
-			rowProps={(_path, { index }) => ({
+			onPick={(item) => pickMention(item)}
+			rowProps={(_item, { index }) => ({
 				id: `typeahead-item-${index}`,
 				onMouseDown: (event) => event.preventDefault(),
 			})}
-			renderRow={(path) => (
+			renderRow={(item) => (
 				<>
-					<FileSymbolIcon name={path} className="cmd-file-icon" />
-					<span className="cmd-name">{fileBasename(path)}</span>
-					<span className="cmd-desc">{fileDirname(path)}</span>
+					{mentionIcon(item)}
+					<span className="cmd-name">{item.label}</span>
+					{item.detail.length === 0 ? null : <span className="cmd-desc">{item.detail}</span>}
 				</>
 			)}
 		/>,
 		container,
 	);
+}
+
+function mentionIcon(item: MentionCandidate): ReactNode {
+	switch (item.source) {
+		case "workspace":
+		case "file":
+		case "file-comment":
+			return (
+				<FileSymbolIcon
+					name={item.ref?.kind === "file" || item.ref?.kind === "file-comment" ? item.ref.path : item.token}
+					className="cmd-file-icon"
+				/>
+			);
+		case "element":
+		case "browser-comment":
+			return <Globe size={ICON_SIZE.sm} className="cmd-file-icon" />;
+		case "quote":
+			return <MessageSquareQuote size={ICON_SIZE.sm} className="cmd-file-icon" />;
+		case "note":
+			return <StickyNote size={ICON_SIZE.sm} className="cmd-file-icon" />;
+	}
 }

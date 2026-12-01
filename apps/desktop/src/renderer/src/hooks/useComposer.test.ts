@@ -7,13 +7,14 @@
  * 事——同一段时间里点多少下都只发一条，并且主机的三种收场（回执、被拒、断线重连）之后还能
  * 接着发。图片编码用假的顶掉，好数它被调了几次。
  */
-import type { ReclaimedQueueItem, SessionClient, SessionView } from "@facet/client-core";
-import { PI_AGENT_CAPABILITIES, PI_AGENT_ID } from "@facet/protocol";
+import type { ReclaimedQueueItem, SendOptions, SessionClient, SessionView } from "@facet/client-core";
+import { type ContextRef, PI_AGENT_CAPABILITIES, PI_AGENT_ID } from "@facet/protocol";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encodeImage } from "../image-encode.ts";
 import { type Composer, useComposer } from "./useComposer.ts";
+import { IMAGE_NOTICE_DURATION_MS } from "./useComposerImages.ts";
 
 // 编码这一步要数次数：真的读 Blob 既慢又和用例无关
 vi.mock("../image-encode.ts", async (importOriginal) => {
@@ -63,21 +64,38 @@ function fakeClient() {
 	const state = {
 		pending: false,
 		sent: [] as string[],
+		sentCalls: [] as Array<{ text: string; options?: SendOptions }>,
 		demoted: 0,
+		reverted: [] as string[],
+		forked: [] as string[],
+		sentListeners: new Set<(text: string) => void>(),
 		reclaimListeners: new Set<(items: ReclaimedQueueItem[], sessionId: string) => void>(),
 	};
 	const client = {
 		hasPendingSend: () => state.pending,
-		send: (text: string) => {
+		send: (text: string, options?: SendOptions) => {
 			state.sent.push(text);
+			state.sentCalls.push({ text, ...(options === undefined ? {} : { options }) });
 			return state.sent.length;
 		},
 		demoteSteering: () => {
 			state.demoted += 1;
 			return state.demoted;
 		},
+		revert: (entryId: string) => {
+			state.reverted.push(entryId);
+		},
+		fork: async (entryId: string) => {
+			state.forked.push(entryId);
+			return { file: "/w/forked.jsonl" };
+		},
 		listCommands: async () => [],
-		onSent: () => () => {},
+		onSent: (listener: (text: string) => void) => {
+			state.sentListeners.add(listener);
+			return () => {
+				state.sentListeners.delete(listener);
+			};
+		},
 		onQueueReclaimed: (listener: (items: ReclaimedQueueItem[], sessionId: string) => void) => {
 			state.reclaimListeners.add(listener);
 			return () => {
@@ -88,6 +106,11 @@ function fakeClient() {
 	return {
 		client,
 		state,
+		emitSent: (text: string) => {
+			for (const listener of [...state.sentListeners]) {
+				listener(text);
+			}
+		},
 		emitReclaimed: (items: ReclaimedQueueItem[], sessionId = "a") => {
 			for (const listener of [...state.reclaimListeners]) {
 				listener(items, sessionId);
@@ -117,7 +140,7 @@ function Probe({ client, view, sink }: ProbeProps): null {
 			activity: "idle",
 			host: undefined,
 			setSessionError: () => {},
-			runSessionAction: (action) => void action(),
+			runSessionAction: (action, onDone) => void action().then(onDone),
 			refreshSessions: async () => {},
 		}),
 	);
@@ -229,7 +252,10 @@ function installLocalStorage(): void {
 beforeEach(() => {
 	vi.mocked(encodeImage).mockClear();
 	// jsdom 没有 objectURL：待发图片的预览地址只需要一个字符串
-	(globalThis.URL as unknown as { createObjectURL: () => string }).createObjectURL = () => "blob:preview";
+	(
+		globalThis.URL as unknown as { createObjectURL: () => string; revokeObjectURL: () => void }
+	).createObjectURL = () => "blob:preview";
+	(globalThis.URL as unknown as { revokeObjectURL: () => void }).revokeObjectURL = () => {};
 	installLocalStorage();
 });
 
@@ -362,5 +388,204 @@ describe("输入区的发送闸门", () => {
 		await act(async () => {
 			root.unmount();
 		});
+	});
+
+	it("仅有结构化引用也能发送，且慢回执清草稿只清发出的那批快照", async () => {
+		const fake = fakeClient();
+		let current!: Composer;
+		const host = document.createElement("div");
+		const root = createRoot(host);
+		await act(async () => {
+			root.render(
+				createElement(Probe, {
+					client: fake.client,
+					view: { file: "/w/a.jsonl", hasPendingSend: false, pending: false },
+					sink: (value) => {
+						current = value;
+					},
+				}),
+			);
+		});
+
+		const firstRef: ContextRef = {
+			kind: "element",
+			pageUrl: "https://example.com",
+			selector: "#submit",
+		};
+		const lateRef: ContextRef = {
+			kind: "file",
+			path: "src/app.ts",
+			start: 10,
+			end: 20,
+		};
+
+		await act(async () => {
+			current.addRef(firstRef);
+		});
+		await act(async () => {
+			current.send();
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(fake.state.sentCalls).toEqual([{ text: "", options: { refs: [firstRef] } }]);
+
+		// 回执还没回来前用户新加了一条引用
+		await act(async () => {
+			current.addRef(lateRef);
+		});
+		await act(async () => {
+			fake.emitSent("");
+		});
+		expect(current.pendingRefs).toEqual([lateRef]);
+
+		await act(async () => {
+			root.unmount();
+		});
+	});
+
+	it("队列回收与回退/重试保持图片标识与结构化引用不丢", async () => {
+		const fake = fakeClient();
+		let current!: Composer;
+		const host = document.createElement("div");
+		const root = createRoot(host);
+		await act(async () => {
+			root.render(
+				createElement(Probe, {
+					client: fake.client,
+					view: { file: "/w/a.jsonl", hasPendingSend: false, pending: false },
+					sink: (value) => {
+						current = value;
+					},
+				}),
+			);
+		});
+
+		const commentRef: ContextRef = {
+			kind: "browser-comment",
+			pageUrl: "https://example.com",
+			selector: "button.save",
+			body: "对齐左边距",
+			imageId: "shot-1",
+		};
+		await act(async () => {
+			fake.emitReclaimed([
+				{
+					text: "修一下按钮",
+					images: [{ type: "image", data: "AA==", mimeType: "image/png", id: "shot-1", name: "save.png" }],
+					refs: [commentRef],
+				},
+			]);
+		});
+		expect(current.draft).toBe("修一下按钮");
+		expect(current.pendingImages[0]).toMatchObject({ id: "shot-1", name: "save.png", mimeType: "image/png" });
+		expect(current.pendingRefs).toEqual([commentRef]);
+
+		await act(async () => {
+			current.removeRef(0);
+			current.removeImage("shot-1");
+		});
+		await act(async () => {
+			current.revertTo(
+				"entry-1",
+				"回到这一步",
+				[{ data: "BB==", mimeType: "image/png", id: "shot-2", name: "card.png" }],
+				[{ kind: "file", path: "README.md" }],
+			);
+		});
+		expect(fake.state.reverted).toEqual(["entry-1"]);
+		expect(current.draft).toBe("回到这一步");
+		expect(current.pendingImages[0]).toMatchObject({ id: "shot-2", name: "card.png" });
+		expect(current.pendingRefs).toEqual([{ kind: "file", path: "README.md" }]);
+
+		await act(async () => {
+			current.retryTurn(
+				"entry-2",
+				"重试这轮",
+				[{ data: "CC==", mimeType: "image/png", id: "shot-3", name: "retry.png" }],
+				[commentRef],
+			);
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(fake.state.forked).toEqual(["entry-2"]);
+		expect(fake.state.sentCalls).toEqual([
+			{
+				text: "重试这轮",
+				options: {
+					images: [{ type: "image", data: "CC==", mimeType: "image/png", id: "shot-3", name: "retry.png" }],
+					refs: [commentRef],
+				},
+			},
+		]);
+
+		await act(async () => {
+			root.unmount();
+		});
+	});
+
+	it("不支持的图片提示可手动关掉、切会话隐藏、发送清掉并会定时消退", async () => {
+		vi.useFakeTimers();
+		try {
+			const fake = fakeClient();
+			let current!: Composer;
+			const host = document.createElement("div");
+			const root = createRoot(host);
+			const renderView = async (file: string) => {
+				await act(async () => {
+					root.render(
+						createElement(Probe, {
+							client: fake.client,
+							view: { file, hasPendingSend: false, pending: false },
+							sink: (value) => {
+								current = value;
+							},
+						}),
+					);
+				});
+			};
+			await renderView("/w/a.jsonl");
+
+			const badFile = new File(["yaml"], "app-update.yml", { type: "text/yaml" });
+			await act(async () => {
+				current.addImages([badFile]);
+			});
+			expect(current.imageNotice).toContain("app-update.yml");
+
+			// 切到另一个会话不再带着旧会话的提示，切回来再点关闭会消失
+			await renderView("/w/b.jsonl");
+			expect(current.imageNotice).toBeUndefined();
+			await renderView("/w/a.jsonl");
+			expect(current.imageNotice).toContain("app-update.yml");
+			await act(async () => {
+				current.dismissImageNotice();
+			});
+			expect(current.imageNotice).toBeUndefined();
+
+			// 再次触发后发送回执会清掉提示
+			await act(async () => {
+				current.addImages([badFile]);
+			});
+			expect(current.imageNotice).toContain("app-update.yml");
+			await act(async () => {
+				fake.emitSent("");
+			});
+			expect(current.imageNotice).toBeUndefined();
+
+			// 不做任何操作时也会在超时后自动消退
+			await act(async () => {
+				current.addImages([badFile]);
+			});
+			expect(current.imageNotice).toContain("app-update.yml");
+			await act(async () => {
+				vi.advanceTimersByTime(IMAGE_NOTICE_DURATION_MS);
+			});
+			expect(current.imageNotice).toBeUndefined();
+
+			await act(async () => {
+				root.unmount();
+			});
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

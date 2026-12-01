@@ -1,0 +1,169 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import type { ContextRef, Message } from "@facet/protocol";
+import { describe, expect, it } from "vitest";
+import {
+	attachTurnContextToEntry,
+	attachTurnContextToMessage,
+	FACET_CONTEXT_ENTRY_TYPE,
+	injectTurnContextMessages,
+	readTurnContextByEntryId,
+} from "./pi-turn-context.ts";
+
+const REF: ContextRef = {
+	kind: "browser-comment",
+	pageUrl: "https://example.com",
+	selector: "button.save",
+	imageId: "img_1",
+	body: "这个保存按钮点不了",
+};
+
+function userMsg(text: string, timestamp: number, hasImage = true): AgentMessage {
+	return {
+		role: "user",
+		content: [
+			{ type: "text", text },
+			...(hasImage ? [{ type: "image" as const, data: "AAAA", mimeType: "image/png" }] : []),
+		],
+		timestamp,
+	};
+}
+
+describe("pi-turn-context", () => {
+	it("从分支 custom 条目解析出 targetEntryId 映射并合并到 UserMessage", () => {
+		const msg = userMsg("帮我看下", 1000, true);
+		const branch = [
+			{
+				type: "message",
+				id: "u1",
+				parentId: null,
+				timestamp: "2026-12-01T00:00:01.000Z",
+				message: msg,
+			},
+			{
+				type: "custom",
+				id: "c1",
+				parentId: "u1",
+				timestamp: "2026-12-01T00:00:01.001Z",
+				customType: FACET_CONTEXT_ENTRY_TYPE,
+				data: {
+					targetEntryId: "u1",
+					refs: [REF],
+					images: [{ id: "img_1", name: "shot.png" }],
+				},
+			},
+		] as unknown as SessionEntry[];
+
+		const byId = readTurnContextByEntryId(branch);
+		expect(byId.get("u1")).toEqual({
+			targetEntryId: "u1",
+			refs: [REF],
+			images: [{ id: "img_1", name: "shot.png" }],
+		});
+
+		const protocolUser: Message = {
+			role: "user",
+			content: [
+				{ type: "text", text: "帮我看下" },
+				{ type: "image", data: "AAAA", mimeType: "image/png" },
+			],
+			timestamp: 1000,
+		};
+		const enriched = attachTurnContextToMessage(protocolUser, byId.get("u1"));
+		expect(enriched).toEqual({
+			role: "user",
+			content: [
+				{ type: "text", text: "帮我看下" },
+				{ type: "image", data: "AAAA", mimeType: "image/png", id: "img_1", name: "shot.png" },
+			],
+			refs: [REF],
+			timestamp: 1000,
+		});
+		const enrichedEntry = attachTurnContextToEntry(
+			{
+				id: "u1",
+				parentId: null,
+				kind: "message",
+				timestamp: "2026-12-01T00:00:01.000Z",
+				message: protocolUser,
+			},
+			byId,
+		);
+		expect((enrichedEntry.message as Extract<Message, { role: "user" }>).refs).toEqual([REF]);
+	});
+
+	it("injectTurnContextMessages 仅修改返回副本中的模型文本，不改原始消息，且支持无视觉降级", () => {
+		const m1 = userMsg("修这个", 1000, true);
+		const branch = [
+			{
+				type: "message",
+				id: "u1",
+				parentId: null,
+				timestamp: "2026-12-01T00:00:01.000Z",
+				message: m1,
+			},
+			{
+				type: "custom",
+				id: "c1",
+				parentId: "u1",
+				timestamp: "2026-12-01T00:00:01.001Z",
+				customType: FACET_CONTEXT_ENTRY_TYPE,
+				data: {
+					targetEntryId: "u1",
+					refs: [REF],
+					images: [{ id: "img_1", name: "shot.png" }],
+				},
+			},
+		] as unknown as SessionEntry[];
+
+		const withVision = injectTurnContextMessages({
+			messages: [m1],
+			branch,
+			supportsImages: true,
+		});
+		expect(withVision).toBeDefined();
+		const textWithVision =
+			(withVision?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
+				?.text ?? "";
+		expect(textWithVision).toContain('<image id="img_1" name="shot.png" />');
+		expect(textWithVision).toContain('image-id="img_1"');
+		expect(textWithVision.endsWith("修这个")).toBe(true);
+		// 原消息与图片块都不被篡改
+		expect((m1 as { content: Array<{ type: string; text?: string; id?: string }> }).content[0]?.text).toBe(
+			"修这个",
+		);
+		expect(
+			(m1 as { content: Array<{ type: string; text?: string; id?: string }> }).content[1]?.id,
+		).toBeUndefined();
+
+		// 切到不支持视觉的模型时，imageId 自动变成 image-status="missing"
+		const withoutVision = injectTurnContextMessages({
+			messages: [m1],
+			branch,
+			supportsImages: false,
+		});
+		const textWithoutVision =
+			(withoutVision?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
+				?.text ?? "";
+		expect(textWithoutVision).toContain('image-status="missing"');
+		expect(textWithoutVision).not.toContain('image-id="img_1"');
+	});
+
+	it("空正文 + refs 在注入模型上下文时变为非空信封，支持运行期 inFlight 映射", () => {
+		const m1 = userMsg("", 2000, false);
+		const inFlight = new WeakMap<object, { refs: readonly ContextRef[] }>();
+		inFlight.set(m1, { refs: [{ kind: "file", path: "src/app.ts", start: 10, end: 20 }] });
+		const injected = injectTurnContextMessages({
+			messages: [m1],
+			branch: [],
+			supportsImages: true,
+			inFlightByMessage: inFlight,
+		});
+		expect(injected).toBeDefined();
+		const text =
+			(injected?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]?.text ??
+			"";
+		expect(text.startsWith("<facet_context>")).toBe(true);
+		expect(text).toContain('<file path="src/app.ts" start="10" end="20" />');
+	});
+});

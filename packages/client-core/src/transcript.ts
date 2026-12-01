@@ -5,7 +5,7 @@
  * 实时是流式累积加上按调用 id 记录的工具状态。这里把两者归一成同一套渲染单元,
  * 判定规则只写一份,避免界面在两条链路上各写一遍。
  */
-import type { ContentBlock, InputBlock, Message, StopReason, ToolOutput } from "@facet/protocol";
+import type { ContentBlock, ContextRef, InputBlock, Message, StopReason, ToolOutput } from "@facet/protocol";
 import type { ChatView, EntryView, StreamedPart, ToolCallView } from "./state.ts";
 
 /** 工具调用在投影里的状态。skipped 表示这一轮被中止,调用没有被执行。 */
@@ -52,6 +52,10 @@ export interface MessageImage {
 	data: string;
 	/** 媒体类型,例如 image/png */
 	mimeType: string;
+	/** 用户输入侧赋予的图片标识（回退或重试时供浏览器标注关联） */
+	readonly id?: string;
+	/** 原始文件名 */
+	readonly name?: string;
 }
 
 /** 工具结果里的一张图片。 */
@@ -87,6 +91,8 @@ export interface TranscriptItem {
 	parts: readonly Part[];
 	/** 是否仍在流式写入 */
 	isStreaming: boolean;
+	/** 附着在这条用户消息上的结构化上下文引用 */
+	refs?: readonly ContextRef[];
 	/** 这一条开始的时间,消息取自身时间戳;没有时间信息时为空 */
 	startedAt: number | undefined;
 	/**
@@ -128,7 +134,14 @@ function blockPart(block: ContentBlock | InputBlock, index: number): Part | unde
 		return { kind: "thinking", partId: `thinking:${index}`, text: block.thinking };
 	}
 	if (block.type === "image") {
-		return { kind: "image", partId: `image:${index}`, data: block.data, mimeType: block.mimeType };
+		return {
+			kind: "image",
+			partId: `image:${index}`,
+			data: block.data,
+			mimeType: block.mimeType,
+			...(block.id === undefined ? {} : { id: block.id }),
+			...(block.name === undefined ? {} : { name: block.name }),
+		};
 	}
 	return undefined;
 }
@@ -543,6 +556,9 @@ function buildEntryItem(
 	// 流刚开始就被打断的中止消息没有内容,不占一行
 	if (message.role === "assistant" && parts.length === 0) {
 		return undefined;
+	}
+	if (message.role === "user" && message.refs !== undefined && message.refs.length > 0) {
+		return { ...base, parts, refs: message.refs };
 	}
 	return { ...base, parts };
 }

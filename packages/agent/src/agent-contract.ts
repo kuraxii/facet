@@ -7,6 +7,7 @@
 import type {
 	AgentCapabilities,
 	ContextBreakdown,
+	ContextRef,
 	ContextUsage,
 	Entry,
 	ImageBlock,
@@ -45,8 +46,8 @@ export interface ManagedAgent {
 	subscribe(listener: SessionEventListener): () => void;
 
 	prompt(text: string, options?: PromptOptions): Promise<PromptDisposition>;
-	steer(text: string, images?: ImageBlock[]): Promise<QueueDisposition>;
-	followUp(text: string, images?: ImageBlock[]): Promise<QueueDisposition>;
+	steer(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition>;
+	followUp(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition>;
 	abort(): Promise<QueuedMessageItem[]>;
 	demoteSteering(): void;
 	clearQueue(): QueuedInput;

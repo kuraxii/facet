@@ -1,6 +1,6 @@
 import type { LanguageSetting, SupportedLanguage } from "@facet/i18n";
 import type { AppearanceSettings, ClientEntry, InputSettings } from "@facet/protocol";
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webUtils } from "electron";
 
 /** 渲染层在预加载阶段拿到的本机持久化快照。 */
 export interface InitialLocalState {
@@ -166,6 +166,11 @@ const api = {
 	pickDirectory: (): Promise<string | undefined> => ipcRenderer.invoke("facet:pick-directory"),
 	/** 打开系统的选图窗口，取消时返回空数组；给了内容的图片以 base64 交回 */
 	pickImages: (): Promise<readonly PickedImageFile[]> => ipcRenderer.invoke("facet:pick-images"),
+	/** 打开系统的选文件窗口，取消时返回空数组；返回选中的本机文件路径 */
+	pickFiles: (defaultPath?: string): Promise<readonly string[]> =>
+		ipcRenderer.invoke("facet:pick-files", defaultPath),
+	/** 解析拖入渲染层的本机 `File` 对象对应的文件系统路径 */
+	getPathForFile: (file: File): string => webUtils.getPathForFile(file),
 	/** 用系统的保存窗口把一段文本写到文件,取消时返回 false */
 	saveText: (suggestedName: string, text: string): Promise<boolean> =>
 		ipcRenderer.invoke("facet:save-text", suggestedName, text),
@@ -182,6 +187,11 @@ const api = {
 	},
 	/** 这个运行时能不能内嵌浏览器视图：右栏用它决定要不要给出浏览器标签 */
 	embedBrowser: true,
+	/** 右栏浏览器的元素拾取与截图 */
+	browserPick: {
+		start: () => ipcRenderer.invoke("facet:browser-pick-start"),
+		cancel: (): Promise<void> => ipcRenderer.invoke("facet:browser-pick-cancel") as Promise<void>,
+	},
 	/** 在系统默认浏览器里打开一个地址；右栏内嵌浏览器的外链按钮用它 */
 	openUrl: (url: string): Promise<void> => ipcRenderer.invoke("facet:open-url", url) as Promise<void>,
 	/** 外部打开本地文件或目录（VS Code / 系统文件管理器） */

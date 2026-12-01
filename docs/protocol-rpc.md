@@ -21,7 +21,7 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 
 - `REQUEST_SCHEMAS`：59 个请求方法的参数 Schema 与权限档。`RequestParams` 由它推导，
   `src/schema/parity.test.ts` 冻结了重构前手写的声明确认两者逐方法完全相同。
-- `DISPATCH_SCHEMAS`：8 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
+- `DISPATCH_SCHEMAS`：13 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
   客户端不能伪造 `sessions/*`、`chat/delta` 这类只由主机产生的动作。
 - `SERVER_FRAME_SCHEMAS`：主机推送的帧信封，传输层用它替掉 `as unknown as ActionFrame`。
 
@@ -63,3 +63,17 @@ TypeBox 的 `Code()` 会带三条 `typebox/*` 的 import，还会把 `pattern`�
 
 `endpoint.ts` 只负责承载：切帧、认证、监听，以及 Web 入口的 HTTP 升级。Web 静态资源在
 `http/static.ts`。
+
+## 结构化上下文引用
+
+用户在界面里指向的东西（文件片段、浏览器元素、标注、引文）以 `refs` 随消息发送，形状见
+`src/context.ts`，判定见 `DISPATCH_SCHEMAS["chat/turnStarted"]`。
+
+- 引用只用 `kind` 单字段判别，不做二级 `target`：每种来源的字段差别大，扁平联合让守卫、
+  投影与单测各自一段。范围、信封格式与分步计划见 `docs/composer-context.md`。
+- `refs` 是入站数据，每种 `kind` 的字段都由生成守卫逐项校验；跨引用（`imageId` 指向哪张图、
+  `quote` 指向哪条引文）守卫查不了，留在处理器。
+- 图片仍走 `images`，`ImageBlock` 多出可选的 `id` 与 `name`，供引用按 id 指过去；发给模型之前
+  必须剥掉这两个字段，pi 与 ACP 的图片块只认 `data` 与 `mimeType`。
+- 协议只留引用本身，渲染成模型读的文本由主机侧编译：同一批引用在不同能力（有没有视觉、
+  预算多少）下要投成不同结果，投影结果因此不进协议，也不落盘。

@@ -9,12 +9,13 @@
  * 不丢页面与登录态，其余两块是为了保住展开状态与滚动位置。关掉一个标签才是真的卸载——
  * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端）。
  */
+import type { ContextRef } from "@facet/protocol";
 import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
 import type { ReactNode } from "react";
 import type { TerminalPanel } from "../hooks/useTerminalPanel.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import type { ScopedStorage } from "../local-storage.ts";
-import { BrowserTab } from "./workspace/browser-tab.tsx";
+import { BrowserTab, type BrowserTabCapturedImage } from "./workspace/browser-tab.tsx";
 import { ChangesTab } from "./workspace/changes-tab.tsx";
 import { FilesTab } from "./workspace/files-tab.tsx";
 import { GitGraphTab } from "./workspace/git-graph-tab.tsx";
@@ -40,6 +41,12 @@ export interface WorkspaceBodyProps {
 	terminalId: string | undefined;
 	/** 按主机隔离的持久化存储 */
 	storage?: ScopedStorage;
+	/** 是否允许从内嵌浏览器拾取元素 */
+	canPickBrowserElement?: boolean;
+	/** 拾取元素时是否允许附带截图 */
+	canIncludeBrowserScreenshot?: boolean;
+	/** 把拾取到的浏览器引用（与可选截图）写入当前输入区 */
+	onAddPickedRef?: (ref: ContextRef, capturedImage?: BrowserTabCapturedImage) => void;
 }
 
 /** 一个标签的外壳：显隐只靠类名，内容一直留在 DOM 里。 */
@@ -49,7 +56,20 @@ function TabView({ isActive, children }: { isActive: boolean; children: ReactNod
 
 /** 工作区正文。 */
 export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
-	const { openTabs, activeTab, items, onOpenTab, docs, terminal, sessionCwd, terminalId, storage } = props;
+	const {
+		openTabs,
+		activeTab,
+		items,
+		onOpenTab,
+		docs,
+		terminal,
+		sessionCwd,
+		terminalId,
+		storage,
+		canPickBrowserElement,
+		canIncludeBrowserScreenshot,
+		onAddPickedRef,
+	} = props;
 	if (activeTab === null) {
 		return <WorkspaceLauncher items={items} onPick={onOpenTab} />;
 	}
@@ -79,7 +99,11 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 			{/* 浏览器同样保活：切到别处只是藏起来，页面与登录态都留在 DOM 里 */}
 			{openTabs.includes("browser") ? (
 				<TabView isActive={activeTab === "browser"}>
-					<BrowserTab />
+					<BrowserTab
+						canPickElement={canPickBrowserElement}
+						canIncludeScreenshot={canIncludeBrowserScreenshot}
+						onAddPickedRef={onAddPickedRef}
+					/>
 				</TabView>
 			) : null}
 		</div>

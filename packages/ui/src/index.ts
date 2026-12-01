@@ -22,6 +22,8 @@ export type { ComposerAttachment, ComposerProps } from "./chat/Composer.tsx";
 export { Composer } from "./chat/Composer.tsx";
 export type { ContextPopoverProps } from "./chat/ContextPopover.tsx";
 export { ContextPopover } from "./chat/ContextPopover.tsx";
+export type { ContextRefChipsProps } from "./chat/ContextRefChips.tsx";
+export { ContextRefChips } from "./chat/ContextRefChips.tsx";
 export type { ContextRingProps, UsageLevel } from "./chat/ContextRing.tsx";
 export { ContextRing, formatTokens, usageLabel, usageLevel } from "./chat/ContextRing.tsx";
 export type { OutlinePrompt } from "./chat/chat-outline.ts";
@@ -32,6 +34,8 @@ export {
 	parseCommand,
 	SOURCE_LABEL_KEYS,
 } from "./chat/command-palette.ts";
+export type { ContextRefLabel } from "./chat/context-ref-label.ts";
+export { formatContextRef } from "./chat/context-ref-label.ts";
 export type { DraftHostOption, DraftSelectorsProps } from "./chat/DraftSelectors.tsx";
 export { DraftSelectors } from "./chat/DraftSelectors.tsx";
 export type {
@@ -152,7 +156,12 @@ export type { BadgeProps, BadgeShape, BadgeVariant } from "./common/Badge.tsx";
 export { Badge } from "./common/Badge.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./common/Button.tsx";
 export { Button } from "./common/Button.tsx";
-export { FACET_FILE_DRAG_MIME } from "./common/file-drag.ts";
+export {
+	FACET_FILE_DRAG_MIME,
+	isSupportedImageFile,
+	partitionDroppedFiles,
+	resolveComposerFilePath,
+} from "./common/file-drag.ts";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./common/IconButton.tsx";
 export { IconButton } from "./common/IconButton.tsx";
 export type { InputProps, InputSize, InputVariant } from "./common/Input.tsx";

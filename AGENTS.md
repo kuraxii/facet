@@ -14,6 +14,7 @@
 | `docs/performance.md` | 帧预算的两种测量口径、当前基线（每帧 ms 与各刷新率换算）、测量脚本用法 |
 | `docs/protocol-rpc.md` | 线格式、帧类型、RPC 方法与单测口径 |
 | `docs/session-lifecycle.md` | 会话三级生命周期（活跃 / 已收起 / 已归档）、`session.db` 会话记录与迁移扫描的分工、判定护栏与归档拦截 |
+| `docs/composer-context.md` | 输入框结构化引用：数据模型、模型侧信封格式、浏览器拾取、POC 分步计划 |
 | `docs/ui_design_specification.md` | 界面设计、配色与尺寸规范 |
 | `docs/i18n.md` | 界面语言与文案规则 |
 

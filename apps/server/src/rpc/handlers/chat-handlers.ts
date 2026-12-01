@@ -4,12 +4,18 @@
  * 这一域只有客户端派发的动作，没有一问一答的请求：发送、中止、回退、改配置都由通道上的
  * 动作反映结果，端点只回「受理」或一条带原因的拒绝帧。
  */
-import type { Channel } from "@facet/protocol";
+import type { Channel, ContextRef } from "@facet/protocol";
 import { type Connection, RequestError, type RpcContext } from "../context.ts";
 
 /** 客户端可以派发的动作。主机侧产生的动作不在这里。 */
 export type DispatchableAction =
-	| { type: "chat/turnStarted"; text: string; images?: unknown; streamingBehavior?: "steer" | "followUp" }
+	| {
+			type: "chat/turnStarted";
+			text: string;
+			images?: unknown;
+			refs?: ContextRef[];
+			streamingBehavior?: "steer" | "followUp";
+	  }
 	| { type: "chat/turnCancelled" }
 	| { type: "chat/revertTo"; entryId: string }
 	| { type: "session/titleChanged"; title: string }
@@ -89,6 +95,7 @@ export const chatHandlers: DispatchHandlerMap = {
 			// prompt 在运行开始后返回，这里不会挂到整轮结束；启动、排队、被扩展消费都算受理
 			await agent.prompt(action.text, {
 				images: action.images as never,
+				...(action.refs === undefined ? {} : { refs: action.refs }),
 				streamingBehavior: action.streamingBehavior,
 			});
 			handled = true;

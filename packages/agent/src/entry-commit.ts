@@ -4,6 +4,7 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import type { Entry, EntryKind } from "@facet/protocol";
 import { toMessage } from "./convert.ts";
+import { attachTurnContextToEntry, readTurnContextByEntryId } from "./pi-turn-context.ts";
 
 /** 一条新落盘条目及其对应的流式消息序号（若来源于流式消息）。 */
 export interface CommittedEntryItem {
@@ -184,10 +185,11 @@ export function collectCommittedEntries(
 		}
 		start = index + 1;
 	}
+	const contextByEntryId = readTurnContextByEntryId(branch);
 	const items: CommittedEntryItem[] = [];
 	const unmatched: UnmatchedCommittedEntry[] = [];
 	for (const rawEntry of branch.slice(start)) {
-		const entry = toEntry(rawEntry);
+		const entry = attachTurnContextToEntry(toEntry(rawEntry), contextByEntryId);
 		let messageSeq: number | undefined;
 		if (rawEntry.type === "message") {
 			const role = readMessageRole(rawEntry.message);

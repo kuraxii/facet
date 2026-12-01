@@ -1,0 +1,136 @@
+/**
+ * 输入区契约类型与本地内置 Slash 命令分派。
+ *
+ * 将命令分发规则与接口定义放在独立模块，便于 `useComposer` 聚焦草稿编排、发送闸门
+ * 与状态回收。
+ */
+import type { HostHandshake, MessageImage, SessionClient, SessionView } from "@facet/client-core";
+import type { ContextRef, ImageBlock, SlashCommand, ThinkingLevel } from "@facet/protocol";
+import type { useI18n } from "@facet/ui";
+import type { ScopedStorage } from "../local-storage.ts";
+import type { DraftImage } from "./useComposerImages.ts";
+import type { SessionErrorNotice } from "./useSessionLifecycle.ts";
+
+export interface ComposerOptions {
+	/** 会话客户端 */
+	client: SessionClient;
+	/** 当前会话视图 */
+	session: SessionView | undefined;
+	/** 当前会话标识，取命令清单用 */
+	openedSessionId: string | undefined;
+	/** 当前会话文件，草稿按它分开存 */
+	activeFile: string | undefined;
+	/** 对话此刻的状态，决定发送是插话还是普通发送 */
+	activity: "idle" | "running" | "compacting" | "stopping";
+	/** 握手结果，扩展编辑器的草稿按主机分开存 */
+	host: HostHandshake | undefined;
+	/** 按主机隔离的持久化存储，避免各主机草稿混在一起 */
+	storage?: ScopedStorage;
+	/** 会话操作的结果摆在这里 */
+	setSessionError: (notice: SessionErrorNotice | undefined) => void;
+	/** 跑一次会话切换类操作，来自会话域 */
+	runSessionAction: (
+		action: () => Promise<string | undefined>,
+		onDone?: (file: string | undefined) => void,
+	) => void;
+	/** 会话改名后重取清单 */
+	refreshSessions: () => Promise<unknown>;
+}
+
+export interface Composer {
+	draftKey: string;
+	draft: string;
+	pendingImages: readonly DraftImage[];
+	pendingRefs: readonly ContextRef[];
+	isSending: boolean;
+	imageNotice: string | undefined;
+	dismissImageNotice: () => void;
+	commands: readonly SlashCommand[];
+	updateDraft: (change: string | ((current: string) => string)) => void;
+	send: () => void;
+	demoteSteering: () => void;
+	promoteFollowUp: (index: number) => void;
+	editFollowUp: (index: number) => void;
+	removeFollowUp: (index: number) => void;
+	setAcpMode: (modeId: string) => void;
+	setAcpConfigOption: (configId: string, value: string) => void;
+	addImages: (files: readonly File[]) => void;
+	addCapturedImage: (input: { id: string; name: string; mimeType: string; data: string }) => void;
+	pickImages: () => void;
+	removeImage: (id: string) => void;
+	addRef: (ref: ContextRef) => void;
+	removeRef: (index: number) => void;
+	runFacetCommand: (name: string, args: string) => boolean;
+	revertTo: (
+		entryId: string,
+		text: string,
+		images: readonly MessageImage[],
+		refs?: readonly ContextRef[],
+	) => void;
+	retryTurn: (
+		entryId: string,
+		text: string,
+		images: readonly MessageImage[],
+		refs?: readonly ContextRef[],
+	) => void;
+	forgetDraft: (file: string) => void;
+	takePendingImages: () => Promise<ImageBlock[]>;
+	takePendingRefs: () => ContextRef[];
+}
+
+export interface ExecuteFacetCommandInput {
+	readonly name: string;
+	readonly args: string;
+	readonly client: SessionClient;
+	readonly activeFile: string | undefined;
+	readonly availableThinkingLevels: readonly ThinkingLevel[];
+	readonly setSessionError: (notice: SessionErrorNotice | undefined) => void;
+	readonly refreshSessions: () => Promise<unknown>;
+	readonly t: ReturnType<typeof useI18n>["t"];
+}
+
+/** 分派仅在桌面客户端处理的内置 Slash 命令（`/compact`、`/model`、`/thinking`、`/name`）。 */
+export function executeFacetCommand(input: ExecuteFacetCommandInput): boolean {
+	const { name, args, client, activeFile, availableThinkingLevels, setSessionError, refreshSessions, t } =
+		input;
+	if (name === "compact") {
+		client.compact();
+		return true;
+	}
+	if (name === "model") {
+		const [provider, id] = args.split("/");
+		if (provider === undefined || id === undefined || provider.length === 0 || id.length === 0) {
+			setSessionError({ message: t("app.usageModel"), retry: () => {} });
+			return true;
+		}
+		client.setModel({ provider, id });
+		return true;
+	}
+	if (name === "thinking") {
+		const level = args as ThinkingLevel;
+		if (!availableThinkingLevels.includes(level)) {
+			setSessionError({
+				message:
+					availableThinkingLevels.length === 0
+						? t("app.noThinkingLevels")
+						: t("app.availableLevels", { levels: availableThinkingLevels.join(" / ") }),
+				retry: () => {},
+			});
+			return true;
+		}
+		client.setThinkingLevel(level);
+		return true;
+	}
+	if (name === "name") {
+		if (args.length === 0) {
+			setSessionError({ message: t("app.usageName"), retry: () => {} });
+			return true;
+		}
+		void client.renameSession(activeFile ?? "", args).then(
+			() => void refreshSessions(),
+			(error: unknown) => setSessionError({ message: String(error), retry: () => {} }),
+		);
+		return true;
+	}
+	return false;
+}

@@ -5,8 +5,10 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { type Compartment, EditorState, Prec, Transaction } from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
 import type { RefObject } from "react";
+import { FACET_FILE_DRAG_MIME } from "../../common/file-drag.ts";
 import { isComposingKey } from "../../keys.ts";
 import { type HistoryNavState, stepHistoryDown, stepHistoryUp } from "../history-nav.ts";
+import type { MentionDisplayMeta } from "../mention-refs.ts";
 import type { ActiveAutocomplete, AutocompleteHandle } from "./ComposerAutocomplete.tsx";
 import { composerDecorationsExtension } from "./composer-decorations.ts";
 import { mentionTrigger, slashTrigger } from "./composer-triggers.ts";
@@ -26,6 +28,7 @@ export interface ComposerKeyRoutes {
 export interface ComposerEditorRuntime {
 	routes: ComposerKeyRoutes;
 	files: ReadonlySet<string>;
+	mentionMeta?: ReadonlyMap<string, MentionDisplayMeta>;
 	knownCommands: ReadonlySet<string>;
 	hasFiles: boolean;
 	hasCommands: boolean;
@@ -189,7 +192,11 @@ export function createComposerEditorState(input: CreateComposerStateInput): Edit
 			input.contentAttrsSlot.of(
 				EditorView.contentAttributes.of(contentAttributesFor(input.placeholder, input.clickable)),
 			),
-			composerDecorationsExtension({ files: runtime.files, knownCommands: runtime.knownCommands }),
+			composerDecorationsExtension({
+				files: runtime.files,
+				knownCommands: runtime.knownCommands,
+				...(runtime.mentionMeta === undefined ? {} : { meta: runtime.mentionMeta }),
+			}),
 			Prec.highest(
 				EditorView.domEventHandlers({
 					keydown: (event, view) => {
@@ -223,6 +230,33 @@ export function createComposerEditorState(input: CreateComposerStateInput): Edit
 						});
 						return true;
 					},
+					dragover: (event) => {
+						const data = event.dataTransfer;
+						if (data === null) {
+							return false;
+						}
+						if (data.types.includes(FACET_FILE_DRAG_MIME) || data.types.includes("Files")) {
+							event.preventDefault();
+							return true;
+						}
+						return false;
+					},
+					drop: (event) => {
+						const data = event.dataTransfer;
+						if (data === null) {
+							return false;
+						}
+						// 内部项目文件引用或外部系统文件都交由外层 Composer 处理，阻止 CM6 默认把文件内容当作文本插进输入框
+						if (
+							data.types.includes(FACET_FILE_DRAG_MIME) ||
+							data.files.length > 0 ||
+							data.types.includes("Files")
+						) {
+							event.preventDefault();
+							return true;
+						}
+						return false;
+					},
 					click: (event, view) => {
 						const open = input.runtimeRef.current.onOpenMentionFile;
 						if (open === undefined || !(event.target instanceof HTMLElement)) {
@@ -230,7 +264,11 @@ export function createComposerEditorState(input: CreateComposerStateInput): Edit
 						}
 						const filePath = event.target.closest<HTMLElement>(".composer-mention")?.dataset.filePath;
 						if (filePath !== undefined && view.state.selection.main.empty) {
-							open(filePath);
+							const meta = input.runtimeRef.current.mentionMeta?.get(filePath);
+							const targetPath = meta === undefined ? filePath : meta.openablePath;
+							if (targetPath !== undefined) {
+								open(targetPath);
+							}
 						}
 						return false;
 					},

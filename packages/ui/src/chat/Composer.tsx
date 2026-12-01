@@ -1,10 +1,8 @@
 /**
  * 输入区。
  *
- * 输入框、发送与停止，以及当前模型与思考档位两个芯片。模型芯片按提供方分组列出可选模型，
- * 思考芯片只列出当前模型支持的档位；两个芯片都能把当前选择存成新建会话的默认值。
- * 动作行右侧是上下文用量环与发送按钮，用量环点开有具体数值和手动压缩入口。
- * 待发的图片贴在输入框上沿，可以点添加按钮选、粘贴或直接拖进来。
+ * 输入框、发送与停止，以及底部工具栏；模型与思考档位芯片、待发图片缩略图、结构化上下文
+ * 引用胶囊分别收在相邻子组件里。
  */
 import type { ChatActivity } from "@facet/client-core";
 import {
@@ -12,6 +10,7 @@ import {
 	type AcpModeState,
 	type AgentCapabilities,
 	type ContextBreakdown,
+	type ContextRef,
 	type ContextUsage,
 	type Message,
 	type ModelInfo,
@@ -20,21 +19,21 @@ import {
 	type SlashCommand,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { Brain, FileUp, ImagePlus, Plus, X } from "lucide-react";
-import { type ReactNode, type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FACET_FILE_DRAG_MIME } from "../common/file-drag.ts";
+import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
+import { FACET_FILE_DRAG_MIME, partitionDroppedFiles } from "../common/file-drag.ts";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { useImagePreview } from "../image/image-preview.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
-import { ChevronIcon } from "../transcript/chevron.tsx";
 import { SendIcon, StopIcon } from "../transcript/icons.tsx";
 import { AcpConfigChips } from "./AcpConfigChips.tsx";
-import { ContextPopover } from "./ContextPopover.tsx";
-import { ContextRing, usageLabel, usagePercentShort } from "./ContextRing.tsx";
+import { ComposerAttachMenu } from "./ComposerAttachMenu.tsx";
+import { ComposerAttachments } from "./ComposerAttachments.tsx";
+import { ComposerModelBar } from "./ComposerModelBar.tsx";
+import { ComposerStatusBar } from "./ComposerStatusBar.tsx";
+import { ContextRefChips } from "./ContextRefChips.tsx";
 import { ComposerEditor, type ComposerHandle } from "./rich-editor/ComposerEditor.tsx";
-import { SessionStatsChip } from "./SessionStatsPopover.tsx";
+import { useDismiss } from "./useDismiss.ts";
 
 /** 输入区里一张待发的图片。 */
 export interface ComposerAttachment {
@@ -46,7 +45,6 @@ export interface ComposerAttachment {
 	previewUrl: string;
 }
 
-/** 一份文件列表里的文件。拖拽与粘贴给的列表里可能混着别的类型，收下之后交给宿主判断。 */
 function pickedFiles(list: FileList | null | undefined): File[] {
 	return [...(list ?? [])];
 }
@@ -61,16 +59,30 @@ export interface ComposerProps {
 	onSend: () => void;
 	/** 待发的图片，按添加顺序显示在输入框上方 */
 	attachments?: readonly ComposerAttachment[];
+	/** 待发的结构化上下文引用，显示在输入框上方 */
+	refs?: readonly ContextRef[];
+	/** 移除一条结构化上下文引用 */
+	onRemoveRef?: ((index: number) => void) | undefined;
 	/** 打开系统的选图窗口 */
 	onPickImages?: (() => void) | undefined;
+	/** 打开系统选文件窗口并返回待引用的路径列表 */
+	onPickFiles?: (() => Promise<readonly string[]> | readonly string[]) | undefined;
+	/** 从拖入的本地文件对象解析出待引用的路径（本地会话由桌面宿主提供） */
+	resolveDroppedFilePaths?: ((files: readonly File[]) => readonly string[]) | undefined;
+	/** 含空白符路径无法走内联 `@path` 时退回结构化 FileRef */
+	onAddFileRef?: ((path: string) => void) | undefined;
 	/** 加入一批图片：粘贴与拖拽都走这里 */
 	onAddImages?: ((files: readonly File[]) => void) | undefined;
 	/** 当前模型能否接收图片；不能时选图项置灰，拖拽与粘贴也不接 */
 	canAddImages?: boolean;
+	/** 当前会话能否添加本地文件引用；远程会话或无本地文件系统时禁用添加文件并忽略拖入非图片文件 */
+	canAddFiles?: boolean;
 	/** 移除一张待发图片 */
 	onRemoveAttachment?: ((id: string) => void) | undefined;
 	/** 有图片没被收下时给出的事实，例如文件名与大小上限 */
 	attachmentNotice?: string | undefined;
+	/** 关掉图片附加提示 */
+	onDismissAttachmentNotice?: (() => void) | undefined;
 	/** 停止运行 */
 	onStop: () => void;
 	/** 对话此刻的状态 */
@@ -95,9 +107,6 @@ export interface ComposerProps {
 	isBlocked?: boolean | undefined;
 	/**
 	 * 有一条发送已经发出、还没被主机确认（或在编码图片）。
-	 *
-	 * 与 `isBlocked` 分开：它不代表“不能发”，只是“这一条还在路上”。两条入口（按钮与回车）
-	 * 都读 `canSend`，锁在这里就能一起生效，且按钮仍是发送（只是不可点），不会变成停止。
 	 */
 	isSending?: boolean | undefined;
 	/** 是否允许停止；连接断开或只读时为 false。 */
@@ -122,16 +131,11 @@ export interface ComposerProps {
 	commands?: readonly SlashCommand[];
 	/** 选中一条界面自己处理的命令 */
 	onRunCommand?: (command: SlashCommand, args: string) => void;
-	/**
-	 * 输入区的命令式句柄。引用正文这类动作从外面把结构直接插进编辑器，光标随之落好，
-	 * 不必把草稿拼成字符串再整份重载。
-	 */
+	/** 输入区的命令式句柄 */
 	ref?: Ref<ComposerHandle>;
 	/** 可 `@` 引用的文件：项目根下的相对路径。空列表时 `@` 不弹菜单 */
 	mentionFiles?: readonly string[];
-	/**
-	 * 当前草稿的键（会话文件）：撤销栈按它分开。不传时所有内容共用一份默认栈。
-	 */
+	/** 当前草稿的键（会话文件）：撤销栈按它分开 */
 	draftKey?: string;
 	/** 点 `@文件` 胶囊要打开的文件；给了它胶囊才带可点的样子 */
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
@@ -149,53 +153,8 @@ export interface ComposerProps {
 	onAcpConfigOptionChange?: (configId: string, value: string) => void;
 	/** 输入框顶部的额外选择栏（例如新建引导页的 Host / Project / Agent 芯片） */
 	header?: ReactNode;
-	/** 是否显示右下角的会话速度与上下文窗口芯片，默认显示；新建草稿页可传 false 隐藏 */
+	/** 是否显示右下角的会话速度与上下文窗口芯片，默认显示 */
 	showStatusChips?: boolean;
-}
-
-/** 模型芯片的显示文本。 */
-function modelLabel(model: ModelInfo | undefined, noModel: string): string {
-	if (!model) {
-		return noModel;
-	}
-	return model.name.trim().length > 0 ? model.name : model.id;
-}
-
-/** 思考档位的中文说明。 */
-/** 思考档位的显示名：直接用档位本身的取值，只把首字母大写 */
-const LEVEL_LABELS: Record<ThinkingLevel, string> = {
-	off: "Off",
-	minimal: "Minimal",
-	low: "Low",
-	medium: "Medium",
-	high: "High",
-	xhigh: "XHigh",
-	max: "Max",
-};
-
-/** 模型键。 */
-function modelKey(model: { provider: string; id: string }): string {
-	return `${model.provider}/${model.id}`;
-}
-
-/** 点浮层外面时关掉。 */
-function useDismiss(isOpen: boolean, close: () => void): React.RefObject<HTMLDivElement | null> {
-	const ref = useRef<HTMLDivElement>(null);
-	useEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-		const onPointerDown = (event: PointerEvent) => {
-			const node = ref.current;
-			if (node !== null && event.target instanceof Node && node.contains(event.target)) {
-				return;
-			}
-			close();
-		};
-		document.addEventListener("pointerdown", onPointerDown);
-		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [isOpen, close]);
-	return ref;
 }
 
 export function Composer({
@@ -204,11 +163,18 @@ export function Composer({
 	onSend,
 	onStop,
 	attachments = [],
+	refs = [],
+	onRemoveRef,
 	onPickImages,
+	onPickFiles,
+	resolveDroppedFilePaths,
+	onAddFileRef,
 	onAddImages,
 	canAddImages = true,
+	canAddFiles = onPickFiles !== undefined || resolveDroppedFilePaths !== undefined,
 	onRemoveAttachment,
 	attachmentNotice,
+	onDismissAttachmentNotice,
 	activity,
 	model,
 	thinkingLevel,
@@ -245,35 +211,22 @@ export function Composer({
 	showStatusChips = true,
 }: ComposerProps) {
 	const { t } = useI18n();
-	const openImagePreview = useImagePreview();
-	// 一排按钮共用一份悬浮提示：谁被悬停就贴谁
 	const tip = useHoverTip();
 	const caps = capabilities ?? PI_AGENT_CAPABILITIES;
 	const canQueueWhileRunning = caps.supportsSteering || caps.supportsFollowUp;
 	const isQueuing = activity === "running" && canQueueWhileRunning;
 
-	// 运行中发送走排队，插入当前轮次；压缩、停止中与连接断开时不接受新输入。
-	// 只有图片没有文字也算一条要发的内容。
-	// 上一条还没被主机确认时也发不了：草稿要等回执才收，不锁的话慢回执期间每次点击都是一次新发送。
+	// 正文、图片或结构化引用有其一即可发送；正在确认上一次发送时锁住
 	const canSend =
 		isBlocked !== true &&
 		!isSending &&
-		(value.trim().length > 0 || attachments.length > 0) &&
+		(value.trim().length > 0 || attachments.length > 0 || refs.length > 0) &&
 		(activity === "idle" || isQueuing);
-	/** 这一轮还在跑且没内容要发时，按钮换成停止；发送在途时仍留在发送上，免得一下没收住轮次。 */
 	const showsStop = activity !== "idle" && !canSend && !isSending;
+
 	const [openMenu, setOpenMenu] = useState<string | undefined>(undefined);
-	const [contextBreakdownState, setContextBreakdownState] = useState<{
-		key: string | undefined;
-		data: ContextBreakdown | undefined;
-	}>({ key: draftKey, data: undefined });
-	const [loadingContextDetails, setLoadingContextDetails] = useState(false);
-	const contextBreakdown = contextBreakdownState.key === draftKey ? contextBreakdownState.data : undefined;
-	/** 有文件悬在输入区上方，界面据此给出可投放的样子 */
 	const [isDropping, setIsDropping] = useState(false);
-	/** 输入区外框：`@` 与 `/` 两处补全菜单都挂在它下面 */
 	const boxRef = useRef<HTMLDivElement>(null);
-	/** 编辑器句柄的内部引用：拖进来的文件要落到光标处，不经过外面那一份 */
 	const editorHandle = useRef<ComposerHandle | null>(null);
 	const handleRef = useCallback(
 		(handle: ComposerHandle | null) => {
@@ -287,63 +240,30 @@ export function Composer({
 		[ref],
 	);
 	const modelRef = useDismiss(openMenu === "model", () => setOpenMenu(undefined));
-	const attachRef = useDismiss(openMenu === "attach", () => setOpenMenu(undefined));
 	const levelRef = useDismiss(openMenu === "level", () => setOpenMenu(undefined));
-	const contextRef = useDismiss(openMenu === "context", () => setOpenMenu(undefined));
-	const statsRef = useDismiss(openMenu === "stats", () => setOpenMenu(undefined));
-	const contextRefreshKey = `${draftKey ?? ""}:${contextUsage?.tokens ?? ""}:${contextUsage?.contextWindow ?? 0}:${isCompacting ? "1" : "0"}`;
 
-	useEffect(() => {
-		if (openMenu !== "context" || onLoadContextDetails === undefined || isCompacting) {
-			return;
-		}
-		// `contextRefreshKey` 变化时重新拉取当前分支明细，保证压缩或切会话后展示最新数据
-		void contextRefreshKey;
-		let cancelled = false;
-		setLoadingContextDetails(true);
-		void onLoadContextDetails()
-			.then((details) => {
-				if (!cancelled) {
-					setContextBreakdownState({ key: draftKey, data: details });
-				}
-			})
-			.catch(() => {
-				// 按需拉取失败时保留基础 contextUsage 展示
-			})
-			.finally(() => {
-				if (!cancelled) {
-					setLoadingContextDetails(false);
-				}
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [openMenu, onLoadContextDetails, draftKey, isCompacting, contextRefreshKey]);
-	// 没有给出可选模型时退化成只展示的芯片
-	const canPickModel = models !== undefined && onModelChange !== undefined;
-	const levels =
-		thinkingLevels === undefined || thinkingLevels.length === 0 ? (["off"] as const) : thinkingLevels;
-	const canPickLevel = onThinkingLevelChange !== undefined;
-
-	/** 按提供方把模型分组，供菜单展示。 */
-	const grouped = useMemo(() => {
-		const groups = new Map<string, ModelInfo[]>();
-		for (const item of models ?? []) {
-			const list = groups.get(item.provider);
-			if (list === undefined) {
-				groups.set(item.provider, [item]);
-			} else {
-				list.push(item);
-			}
-		}
-		return [...groups.entries()];
-	}, [models]);
-
-	/** 回车发送还是换行随设置走。 */
 	const sendsOnEnter = !shiftEnterToSend;
-	/** 这一路能不能接图片：宿主给了入口、当前模型与代理后端都支持收图片 */
 	const effectiveCanAddImages = canAddImages && caps.supportsImages;
 	const acceptsImages = onAddImages !== undefined && effectiveCanAddImages;
+	const acceptsDroppedFiles = canAddFiles && resolveDroppedFilePaths !== undefined;
+
+	const insertFilePaths = useCallback(
+		(paths: readonly string[]) => {
+			for (const rawPath of paths) {
+				const path = rawPath.trim();
+				if (path.length === 0) {
+					continue;
+				}
+				// 本地选文件与系统拖入文件接入结构化 FileRef 芯片，保证输入区、草稿恢复与发送气泡都有胶囊 UI
+				if (onAddFileRef !== undefined) {
+					onAddFileRef(path);
+				} else {
+					editorHandle.current?.insertMention(path);
+				}
+			}
+		},
+		[onAddFileRef],
+	);
 
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: 拖拽与粘贴是浏览器原生行为，这块只做事件委托，不承担键盘操作
@@ -351,91 +271,68 @@ export function Composer({
 			ref={boxRef}
 			className={isDropping ? "composer is-drop" : "composer"}
 			onDragOver={(event) => {
-				// 文件树拖来的一枚引用与系统拖来的图片是两条路：前者不受「能不能收图」限制
 				const isReference = event.dataTransfer.types.includes(FACET_FILE_DRAG_MIME);
-				const isImage = acceptsImages && event.dataTransfer.types.includes("Files");
-				if (!isReference && !isImage) {
+				const acceptsOsFiles =
+					(acceptsImages || acceptsDroppedFiles) && event.dataTransfer.types.includes("Files");
+				if (!isReference && !acceptsOsFiles) {
 					return;
 				}
-				// 不拦下 dragover 的话浏览器会当成「打开这个文件」，drop 也不会触发
 				event.preventDefault();
 				setIsDropping(true);
 			}}
 			onDragLeave={() => setIsDropping(false)}
 			onDrop={(event) => {
+				setIsDropping(false);
 				const filePath = event.dataTransfer.getData(FACET_FILE_DRAG_MIME);
 				if (filePath.length > 0) {
 					event.preventDefault();
-					setIsDropping(false);
 					editorHandle.current?.insertMention(filePath);
 					return;
 				}
-				if (!acceptsImages) {
-					return;
-				}
 				const files = pickedFiles(event.dataTransfer.files);
-				setIsDropping(false);
 				if (files.length === 0) {
 					return;
 				}
 				event.preventDefault();
-				onAddImages?.(files);
+				const { images, otherFiles } = partitionDroppedFiles(files);
+				if (acceptsImages && images.length > 0) {
+					onAddImages?.(images);
+				}
+				// 非图片文件只在本地会话中按路径引用接入（与“添加文件”一致）；远程会话静默忽略，不走图片错误提示
+				if (acceptsDroppedFiles && otherFiles.length > 0) {
+					insertFilePaths(resolveDroppedFilePaths(otherFiles));
+				}
 			}}
 			onPaste={(event) => {
-				if (!acceptsImages) {
-					return;
-				}
 				const files = pickedFiles(event.clipboardData.files);
 				if (files.length === 0) {
-					// 剪贴板里没有图片，交回给输入框自己处理文字
 					return;
 				}
-				event.preventDefault();
-				onAddImages(files);
+				const { images, otherFiles } = partitionDroppedFiles(files);
+				if (acceptsImages && images.length > 0) {
+					event.preventDefault();
+					onAddImages?.(images);
+					return;
+				}
+				if (acceptsDroppedFiles && otherFiles.length > 0) {
+					event.preventDefault();
+					insertFilePaths(resolveDroppedFilePaths(otherFiles));
+				}
 			}}
 		>
 			{header}
-			{attachments.length === 0 ? null : (
-				<div className="composer-files">
-					{attachments.map((item, index) => (
-						<figure className="att" key={item.id}>
-							<button
-								type="button"
-								className="att-preview"
-								aria-label={t("imagePreview.open")}
-								onClick={(event) =>
-									openImagePreview({
-										items: attachments.map((attachment) => ({
-											src: attachment.previewUrl,
-											alt: attachment.name,
-										})),
-										index,
-										source: event.currentTarget,
-									})
-								}
-							>
-								<img src={item.previewUrl} alt={item.name} />
-							</button>
-							{onRemoveAttachment === undefined ? null : (
-								<button
-									type="button"
-									className="att-x"
-									aria-label={t("composer.removeImage", { name: item.name })}
-									onClick={() => onRemoveAttachment(item.id)}
-								>
-									<X size={ICON_SIZE.sm} />
-								</button>
-							)}
-						</figure>
-					))}
-				</div>
-			)}
-			{attachmentNotice === undefined ? null : <p className="composer-note">{attachmentNotice}</p>}
-			{/* 输入域外面这一圈只管定位：占位提示按它的上缘对齐，图片多了也不会盖到缩略图上 */}
+			<ComposerAttachments
+				attachments={attachments}
+				onRemove={onRemoveAttachment}
+				notice={attachmentNotice}
+				onDismissNotice={onDismissAttachmentNotice}
+			/>
+			<ContextRefChips refs={refs} onRemove={onRemoveRef} />
 			<div className="composer-input">
 				<ComposerEditor
 					handleRef={handleRef}
 					mentionFiles={mentionFiles}
+					refs={refs}
 					commands={commands}
 					onRunCommand={onRunCommand}
 					draftKey={draftKey}
@@ -455,43 +352,17 @@ export function Composer({
 				/>
 			</div>
 			<div className="composer-row">
-				<div className="chip-wrap" ref={attachRef}>
-					<IconButton
-						variant="ghost"
-						size="sm"
-						className="ib"
-						aria-label={t("composer.add")}
-						{...tip.handlers(t("composer.addImageOrFile"))}
-						aria-expanded={openMenu === "attach"}
-						onClick={() => setOpenMenu(openMenu === "attach" ? undefined : "attach")}
-					>
-						<Plus size={ICON_SIZE.lg} />
-					</IconButton>
-					{openMenu === "attach" ? (
-						// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
-						<div className="chip-pop is-attach" role="group" aria-label={t("composer.addContent")}>
-							<button
-								type="button"
-								className="chip-pop-item is-row"
-								disabled={onPickImages === undefined || !effectiveCanAddImages}
-								onClick={() => {
-									if (onPickImages === undefined || !effectiveCanAddImages) {
-										return;
-									}
-									setOpenMenu(undefined);
-									onPickImages();
-								}}
-							>
-								<ImagePlus size={ICON_SIZE.md} />
-								<span className="ell">{t("composer.addImage")}</span>
-							</button>
-							<button type="button" className="chip-pop-item is-row" role="menuitem" disabled>
-								<FileUp size={ICON_SIZE.md} />
-								<span className="ell">{t("composer.uploadFile")}</span>
-							</button>
-						</div>
-					) : null}
-				</div>
+				<ComposerAttachMenu
+					isOpen={openMenu === "attach"}
+					onToggle={() => setOpenMenu(openMenu === "attach" ? undefined : "attach")}
+					onClose={() => setOpenMenu(undefined)}
+					canAddImages={effectiveCanAddImages}
+					onPickImages={onPickImages}
+					canAddFiles={canAddFiles}
+					onPickFiles={onPickFiles}
+					onInsertFilePaths={insertFilePaths}
+					tip={tip}
+				/>
 
 				{caps.configStyle === "acp" ? (
 					<AcpConfigChips
@@ -503,153 +374,41 @@ export function Composer({
 						onAcpConfigOptionChange={onAcpConfigOptionChange}
 					/>
 				) : (
-					<>
-						<div className="chip-wrap" ref={modelRef}>
-							<button
-								type="button"
-								className="chip"
-								onClick={() => setOpenMenu(openMenu === "model" ? undefined : "model")}
-								disabled={!canPickModel}
-								aria-expanded={openMenu === "model"}
-								{...tip.handlers(canPickModel ? t("composer.switchModel") : t("composer.currentModel"))}
-							>
-								{modelLabel(model, t("composer.noModel"))}
-								{canPickModel ? <ChevronIcon isOpen={openMenu === "model"} /> : null}
-							</button>
-							{openMenu === "model" ? (
-								// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
-								<div className="chip-pop" role="group" aria-label={t("composer.chooseModel")}>
-									{grouped.map(([provider, items]) => (
-										<div key={provider} className="chip-pop-group">
-											<p className="chip-pop-head">
-												<span>{provider}</span>
-												{providerAuth?.[provider] === false ? (
-													<span className="chip-pop-note">{t("composer.noCredentials")}</span>
-												) : null}
-											</p>
-											{items.map((item) => {
-												// 没有凭证的提供方下的模型选不了，选中也无法真正切换
-												const usable = providerAuth?.[item.provider] !== false;
-												const isCurrent = model !== undefined && modelKey(model) === modelKey(item);
-												return (
-													<button
-														type="button"
-														key={modelKey(item)}
-														className={isCurrent ? "chip-pop-item is-on" : "chip-pop-item"}
-														disabled={!usable}
-														onClick={() => {
-															onModelChange?.(item);
-															setOpenMenu(undefined);
-														}}
-													>
-														<span className="ell">{item.name}</span>
-														<span className="chip-pop-meta mono">{item.id}</span>
-													</button>
-												);
-											})}
-										</div>
-									))}
-									{(models ?? []).length === 0 ? (
-										<p className="chip-pop-empty">{t("composer.noModels")}</p>
-									) : null}
-								</div>
-							) : null}
-						</div>
-
-						<div className="chip-wrap" ref={levelRef}>
-							<button
-								type="button"
-								className="chip"
-								onClick={() => setOpenMenu(openMenu === "level" ? undefined : "level")}
-								disabled={!canPickLevel}
-								aria-expanded={openMenu === "level"}
-								{...tip.handlers(canPickLevel ? t("composer.switchThinking") : t("composer.currentThinking"))}
-								aria-label={t("composer.thinkingLevel", {
-									level:
-										thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel],
-								})}
-							>
-								<Brain size={ICON_SIZE.md} />
-								{thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel]}
-								{canPickLevel ? <ChevronIcon isOpen={openMenu === "level"} /> : null}
-							</button>
-							{openMenu === "level" ? (
-								// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
-								<div className="chip-pop" role="group" aria-label={t("composer.chooseThinking")}>
-									{levels.map((level) => (
-										<button
-											type="button"
-											key={level}
-											className={level === thinkingLevel ? "chip-pop-item is-on" : "chip-pop-item"}
-											onClick={() => {
-												onThinkingLevelChange?.(level);
-												setOpenMenu(undefined);
-											}}
-										>
-											<span>{LEVEL_LABELS[level]}</span>
-										</button>
-									))}
-								</div>
-							) : null}
-						</div>
-					</>
+					<ComposerModelBar
+						model={model}
+						thinkingLevel={thinkingLevel}
+						thinkingLevels={thinkingLevels}
+						models={models}
+						providerAuth={providerAuth}
+						onModelChange={onModelChange}
+						onThinkingLevelChange={onThinkingLevelChange}
+						openMenu={openMenu}
+						onToggleMenu={setOpenMenu}
+						modelRef={modelRef}
+						levelRef={levelRef}
+						tip={tip}
+					/>
 				)}
 
 				<span className="composer-send">
 					{showStatusChips ? (
-						<>
-							<span className="chip-wrap" ref={statsRef}>
-								<SessionStatsChip
-									messages={sessionMessages}
-									streamingChars={streamingChars}
-									isStreaming={activity === "running"}
-									sessionStats={sessionStats}
-									isOpen={openMenu === "stats"}
-									onToggle={() => setOpenMenu(openMenu === "stats" ? undefined : "stats")}
-								/>
-							</span>
-							{caps.hasContextBreakdown || caps.canCompact ? (
-								<span className="chip-wrap" ref={contextRef}>
-									<button
-										type="button"
-										className="composer-status-chip"
-										data-chip="context"
-										onClick={() => setOpenMenu(openMenu === "context" ? undefined : "context")}
-										aria-expanded={openMenu === "context"}
-										aria-label={usageLabel(contextUsage, t)}
-										{...tip.handlers(usageLabel(contextUsage, t))}
-									>
-										<ContextRing usage={contextUsage} />
-										{(() => {
-											const shortPercent = usagePercentShort(contextUsage);
-											return shortPercent === null ? null : <span>{shortPercent}</span>;
-										})()}
-									</button>
-									{openMenu === "context" ? (
-										<ContextPopover
-											contextUsage={contextUsage}
-											breakdown={contextBreakdown}
-											loading={loadingContextDetails}
-											isCompacting={isCompacting}
-											canCompact={canCompact}
-											onCompact={
-												onCompact === undefined
-													? undefined
-													: () => {
-															onCompact();
-															setOpenMenu(undefined);
-														}
-											}
-										/>
-									) : null}
-								</span>
-							) : null}
-						</>
+						<ComposerStatusBar
+							openMenu={openMenu}
+							onToggleMenu={setOpenMenu}
+							draftKey={draftKey}
+							activity={activity}
+							sessionMessages={sessionMessages}
+							streamingChars={streamingChars}
+							sessionStats={sessionStats}
+							showContextBreakdown={caps.hasContextBreakdown || caps.canCompact}
+							contextUsage={contextUsage}
+							onLoadContextDetails={onLoadContextDetails}
+							isCompacting={isCompacting}
+							canCompact={canCompact}
+							onCompact={onCompact}
+							tip={tip}
+						/>
 					) : null}
-					{/*
-					 * 发送与停止共用一个按钮：有内容要发时是发送（运行中就是排队），
-					 * 没有内容而这一轮还在跑时是停止。位置与尺寸不变，两者互相替换。
-					 */}
 					{showsStop ? (
 						<IconButton
 							variant="primary"

@@ -215,12 +215,24 @@
  * 胶囊可点的时候才换指针与悬停底色：宿主接上了「点开这个文件」，就顺手把这件事画出来；
  * 没接上时它只是一段文字，指针留在文本那一档。
  */
-.is-mention-clickable .composer-mention {
+.is-mention-clickable .composer-mention:not([data-openable="0"]) {
 	cursor: pointer;
 }
 
-.is-mention-clickable .composer-mention:hover {
+.is-mention-clickable .composer-mention:not([data-openable="0"]):hover,
+button.composer-mention.is-clickable:hover {
 	background: var(--bg-active);
+}
+
+button.composer-mention {
+	display: inline;
+	border: 0;
+	line-height: inherit;
+	font-family: inherit;
+}
+
+button.composer-mention.is-clickable {
+	cursor: pointer;
 }
 
 /* `/命令` 胶囊：压一层强调色。指令是「要主机做的事」，和引用文件不是一回事 */
@@ -311,9 +323,89 @@
 
 /* 有图片没被收下时的一行事实：文件名与大小上限，放在图片下方 */
 .composer-note {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
 	margin: 0 0 var(--attach-thumb-gap);
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);
+}
+
+.composer-note-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* 结构化上下文引用胶囊条：输入区靠左，用户消息上方靠右，共用同一套几何 */
+.ref-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	margin-bottom: var(--space-3);
+	max-width: 100%;
+}
+
+.ref-chips.is-end {
+	justify-content: flex-end;
+	margin-bottom: 0;
+}
+
+.ref-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	max-width: 100%;
+	height: var(--control-xs);
+	padding: 0 var(--space-3);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-elevated);
+	color: var(--fg-default);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.ref-chip-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	color: var(--fg-muted);
+}
+
+.ref-chip-label {
+	flex: none;
+	max-width: 160px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-weight: 500;
+}
+
+.ref-chip-detail {
+	min-width: 0;
+	max-width: 220px;
+	overflow: hidden;
+	color: var(--fg-muted);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ref-chip-x {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-pill);
+	background: transparent;
+	color: var(--fg-subtle);
+	cursor: pointer;
+	transition: color var(--dur-fast) var(--ease-standard);
+}
+
+.ref-chip-x:hover {
+	color: var(--fg-default);
 }
 
 /* 命令列表：贴在输入框上沿，最多八条，超出在列表内滚动 */

@@ -1,6 +1,7 @@
 import type { AgentSession, AgentSessionEvent, ModelRuntime } from "@earendil-works/pi-coding-agent";
 import {
 	type ContextBreakdown,
+	type ContextRef,
 	type ContextUsage,
 	type Entry,
 	type ImageBlock,
@@ -43,7 +44,22 @@ import {
 } from "./events.ts";
 import type { ExtensionUi } from "./extension-ui.ts";
 import { type BranchSnapshot, branchSnapshot, pageOf } from "./paging.ts";
-import { mergeClearedSteering, type QueuedMessageItem, syncSteeringMirror } from "./queue-state.ts";
+import {
+	attachTurnContextToEntry,
+	attachTurnContextToMessage,
+	buildTurnContextPayload,
+	FACET_CONTEXT_ENTRY_TYPE,
+	readTurnContextByEntryId,
+	type TurnContextObserver,
+	type TurnContextPayload,
+} from "./pi-turn-context.ts";
+import {
+	mergeClearedSteering,
+	partitionSteeringMirror,
+	type QueuedMessageItem,
+	syncSteeringMirror,
+} from "./queue-state.ts";
+import { stripImageIdentity } from "./turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "./types.ts";
 
 /** entriesAfter 一次允许回溯的最大条目数。 */
@@ -67,6 +83,8 @@ export interface PiAgentContext {
 	initialize?: () => Promise<void>;
 	/** 运行期上下文观察态，用于补充 hiddenTools 与 forcedPrompt 信息。 */
 	contextObserver?: Readonly<ContextObserverState>;
+	/** 结构化上下文注入桥接，用于把本轮未落盘上下文交给 `context` 扩展钩子。 */
+	turnContext?: TurnContextObserver;
 }
 
 /**
@@ -132,14 +150,23 @@ export class PiAgent {
 	private initializationPromise: Promise<void> | undefined;
 	private readonly stopUi: (() => void) | undefined;
 	private readonly contextObserver: Readonly<ContextObserverState> | undefined;
+	private readonly turnContext: TurnContextObserver | undefined;
 	/** 活动分支快照，叶子变化时重建 */
 	private branch: BranchSnapshot | undefined;
-	/** 由 Facet 持有的待发后续消息（本轮结束后统一合并发出，支持单条转插话、编辑与删除） */
+	/** 由 Facet 持有的待发后续消息（本轮结束后统一合并发出，支持图片与结构化引用一起携带） */
 	private followUpQueue: QueuedMessageItem[] = [];
-	/** 已交给 pi SDK 的待插话消息镜像（保留图片附件，供退回与 abort 回收） */
+	/** 已交给 pi SDK 的待插话消息镜像（保留图片身份与引用，供退回与 abort 回收） */
 	private steeringQueue: QueuedMessageItem[] = [];
-	/** `prompt(..., { streamingBehavior: "steer" })` 在同步入队瞬间附带的图片 */
-	private pendingPromptSteerImages: ImageBlock[] | undefined;
+	/** 刚被 SDK 取出准备依次触发 `message_start` 的插话项 */
+	private deliveringSteering: QueuedMessageItem[] = [];
+	/** `prompt(..., { streamingBehavior: "steer" })` 在同步入队瞬间附带的图片与引用 */
+	private pendingPromptSteer:
+		| { readonly images?: ImageBlock[]; readonly refs?: readonly ContextRef[] }
+		| undefined;
+	/** 正常启动的一轮尚未绑定到 `message_start` 用户消息的上下文载荷 */
+	private pendingTurnContext: TurnContextPayload | undefined;
+	/** 已启动但尚未落盘完成的用户消息上下文，供 `message_start` / `message_end` 配对使用 */
+	private readonly inFlightUserContexts = new WeakMap<object, TurnContextPayload>();
 	/** 已对外同步过的最新持久化叶子 id，用来增量取出刚写盘的条目 */
 	private lastCommittedLeafId: string | null;
 	/** 本会话内 `message_start` 的递增序号，与投影层的 `m*` 标识一一对应 */
@@ -158,6 +185,7 @@ export class PiAgent {
 		this.onError = context.onError;
 		this.ui = context.ui;
 		this.contextObserver = context.contextObserver;
+		this.turnContext = context.turnContext;
 		this.initializeExtensions = context.initialize;
 		this.initialization = context.initialize === undefined ? { kind: "ready" } : { kind: "starting" };
 		this.stopUi = this.ui?.subscribe((ui) => this.emit({ type: "ui", ui }));
@@ -294,6 +322,7 @@ export class PiAgent {
 			this.followUpQueue.push({
 				text,
 				...(options.images === undefined || options.images.length === 0 ? {} : { images: options.images }),
+				...(options.refs === undefined || options.refs.length === 0 ? {} : { refs: options.refs }),
 			});
 			this.emitQueue();
 			return "queued";
@@ -305,14 +334,34 @@ export class PiAgent {
 		const started = new Promise<PromptDisposition>((resolve) => {
 			acceptRun = resolve;
 		});
-		const hadPendingSteerImages = this.session.isStreaming && options.streamingBehavior === "steer";
-		if (hadPendingSteerImages && options.images !== undefined && options.images.length > 0) {
-			this.pendingPromptSteerImages = options.images;
+		const hadPendingSteer = this.session.isStreaming && options.streamingBehavior === "steer";
+		if (
+			hadPendingSteer &&
+			((options.images !== undefined && options.images.length > 0) ||
+				(options.refs !== undefined && options.refs.length > 0))
+		) {
+			this.pendingPromptSteer = {
+				...(options.images !== undefined && options.images.length > 0 ? { images: options.images } : {}),
+				...(options.refs !== undefined && options.refs.length > 0 ? { refs: options.refs } : {}),
+			};
+		}
+		const normalTurnContext = hadPendingSteer
+			? undefined
+			: buildTurnContextPayload(options.refs, options.images);
+		if (normalTurnContext !== undefined) {
+			this.pendingTurnContext = normalTurnContext;
 		}
 		const run = this.session.prompt(text, {
-			images: options.images,
+			images: stripImageIdentity(options.images),
 			streamingBehavior: options.streamingBehavior,
 			preflightResult: (value) => {
+				if (
+					value !== "started" &&
+					normalTurnContext !== undefined &&
+					this.pendingTurnContext === normalTurnContext
+				) {
+					this.pendingTurnContext = undefined;
+				}
 				if (value === "started" && this.ui?.isCancelled) {
 					// input hook 等待期间尚无模型运行；启动回执处再次传递停止信号。
 					void this.session.abort();
@@ -330,10 +379,13 @@ export class PiAgent {
 			started.then((value) => ({ kind: "accepted" as const, value })),
 			failure.then((error) => ({ kind: "failed" as const, error })),
 		]);
-		if (hadPendingSteerImages) {
-			this.pendingPromptSteerImages = undefined;
+		if (hadPendingSteer) {
+			this.pendingPromptSteer = undefined;
 		}
 		if (first.kind === "failed") {
+			if (normalTurnContext !== undefined && this.pendingTurnContext === normalTurnContext) {
+				this.pendingTurnContext = undefined;
+			}
 			// 没能进入运行,阶段退回空闲
 			this.dispatchTurn({ kind: "command_finally", streaming: this.session.isStreaming });
 			if (first.error === undefined) {
@@ -354,13 +406,16 @@ export class PiAgent {
 	}
 
 	/** 排队一条消息，在当前助手回合的工具调用执行完后插入。 */
-	async steer(text: string, images?: ImageBlock[]): Promise<QueueDisposition> {
+	async steer(text: string, images?: ImageBlock[], refs?: readonly ContextRef[]): Promise<QueueDisposition> {
 		this.ui?.resume();
-		const entry: QueuedMessageItem =
-			images === undefined || images.length === 0 ? { text } : { text, images };
+		const entry: QueuedMessageItem = {
+			text,
+			...(images === undefined || images.length === 0 ? {} : { images }),
+			...(refs === undefined || refs.length === 0 ? {} : { refs }),
+		};
 		this.steeringQueue.push(entry);
 		try {
-			return await this.session.steer(text, images);
+			return await this.session.steer(text, stripImageIdentity(images));
 		} catch (error) {
 			const idx = this.steeringQueue.lastIndexOf(entry);
 			if (idx >= 0) {
@@ -371,17 +426,22 @@ export class PiAgent {
 	}
 
 	/** 排队一条消息，在本轮全部工作完成后插入。 */
-	async followUp(text: string, images?: ImageBlock[]): Promise<QueueDisposition> {
+	async followUp(
+		text: string,
+		images?: ImageBlock[],
+		refs?: readonly ContextRef[],
+	): Promise<QueueDisposition> {
 		this.ui?.resume();
 		if (this.session.isStreaming) {
 			this.followUpQueue.push({
 				text,
 				...(images === undefined || images.length === 0 ? {} : { images }),
+				...(refs === undefined || refs.length === 0 ? {} : { refs }),
 			});
 			this.emitQueue();
 			return "queued";
 		}
-		return await this.session.followUp(text, images);
+		return await this.session.followUp(text, stripImageIdentity(images));
 	}
 
 	/**
@@ -415,6 +475,7 @@ export class PiAgent {
 		const sdkFollowUp = cleared.followUp.map((text): QueuedMessageItem => ({ text }));
 		const followUp = [...sdkFollowUp, ...this.followUpQueue];
 		this.steeringQueue = [];
+		this.deliveringSteering = [];
 		this.followUpQueue = [];
 		if (steering.length > 0 || followUp.length > 0) {
 			this.emitQueue();
@@ -440,6 +501,7 @@ export class PiAgent {
 		const cleared = this.session.clearQueue();
 		const followUp = this.followUpQueue.map((item) => item.text);
 		this.steeringQueue = [];
+		this.deliveringSteering = [];
 		this.followUpQueue = [];
 		this.emitQueue();
 		return {
@@ -459,10 +521,13 @@ export class PiAgent {
 		}
 		this.emitQueue();
 		if (this.session.isStreaming) {
-			await this.steer(item.text, item.images);
+			await this.steer(item.text, item.images, item.refs);
 			return;
 		}
-		await this.prompt(item.text, item.images === undefined ? {} : { images: item.images });
+		await this.prompt(item.text, {
+			...(item.images === undefined ? {} : { images: item.images }),
+			...(item.refs === undefined ? {} : { refs: item.refs }),
+		});
 	}
 
 	/** 从后续排队消息中移除指定索引的条目。 */
@@ -614,7 +679,11 @@ export class PiAgent {
 		if (page.missing) {
 			throw new Error(`unknown session entry: ${cursor}`);
 		}
-		return { entries: page.window.map(toEntry), nextCursor: page.nextCursor };
+		const contextByEntryId = readTurnContextByEntryId(branch.entries);
+		return {
+			entries: page.window.map((entry) => attachTurnContextToEntry(toEntry(entry), contextByEntryId)),
+			nextCursor: page.nextCursor,
+		};
 	}
 
 	/** 取当前活动分支的快照；叶子没变时复用上一份。 */
@@ -686,7 +755,13 @@ export class PiAgent {
 		if (count > MAX_ENTRIES_AFTER) {
 			throw new Error(`session entries after the boundary exceed ${MAX_ENTRIES_AFTER}: ${count}`);
 		}
-		return { entries: branch.entries.slice(from).map(toEntry), leafId: branch.leafId };
+		const contextByEntryId = readTurnContextByEntryId(branch.entries);
+		return {
+			entries: branch.entries
+				.slice(from)
+				.map((entry) => attachTurnContextToEntry(toEntry(entry), contextByEntryId)),
+			leafId: branch.leafId,
+		};
 	}
 
 	/** 活动分支的末条目 id，空会话为空。 */
@@ -810,25 +885,68 @@ export class PiAgent {
 		if (event.type === "message_start") {
 			this.messageSeq += 1;
 			trackStartedMessage(this.pendingEntrySeqs, event.message, this.messageSeq);
-			if (event.message.role === "user" && this.steeringQueue.length > 0) {
-				this.steeringQueue = syncSteeringMirror(this.steeringQueue, this.session.getSteeringMessages());
+			if (event.message.role === "user") {
+				let payload = this.pendingTurnContext;
+				this.pendingTurnContext = undefined;
+				if (payload === undefined && (this.steeringQueue.length > 0 || this.deliveringSteering.length > 0)) {
+					if (this.steeringQueue.length > 0) {
+						const { kept, consumed } = partitionSteeringMirror(
+							this.steeringQueue,
+							this.session.getSteeringMessages(),
+						);
+						this.steeringQueue = kept;
+						if (consumed.length > 0) {
+							this.deliveringSteering.push(...consumed);
+						}
+					}
+					const claimed = this.deliveringSteering.shift();
+					if (claimed !== undefined) {
+						payload = buildTurnContextPayload(claimed.refs, claimed.images);
+					}
+				}
+				if (payload !== undefined) {
+					this.inFlightUserContexts.set(event.message, payload);
+					this.turnContext?.bindInFlight(event.message, payload);
+				}
+			}
+		}
+		if (event.type === "message_end" && event.message.role === "user") {
+			const payload = this.inFlightUserContexts.get(event.message);
+			if (payload !== undefined) {
+				const userEntryId = this.session.sessionManager.getLeafId();
+				if (userEntryId !== null) {
+					this.session.sessionManager.appendCustomEntry?.(FACET_CONTEXT_ENTRY_TYPE, {
+						targetEntryId: userEntryId,
+						...payload,
+					});
+					// 清空分支缓存，使后续 `entriesAfter` / `entryPage` 能看见新增的 custom 条目
+					this.branch = undefined;
+				}
 			}
 		}
 		if (event.type === "queue_update") {
-			const pendingImages = this.pendingPromptSteerImages;
-			this.pendingPromptSteerImages = undefined;
+			const pendingSteer = this.pendingPromptSteer;
+			this.pendingPromptSteer = undefined;
 			const nextMirror = syncSteeringMirror(this.steeringQueue, event.steering);
-			if (pendingImages !== undefined && nextMirror.length > 0) {
+			if (pendingSteer !== undefined && nextMirror.length > 0) {
 				const lastIndex = nextMirror.length - 1;
 				const last = nextMirror[lastIndex];
-				if (last !== undefined && last.images === undefined) {
-					nextMirror[lastIndex] = { text: last.text, images: pendingImages };
+				if (last !== undefined && last.images === undefined && last.refs === undefined) {
+					nextMirror[lastIndex] = {
+						text: last.text,
+						...(pendingSteer.images === undefined ? {} : { images: pendingSteer.images }),
+						...(pendingSteer.refs === undefined ? {} : { refs: pendingSteer.refs }),
+					};
 				}
 			}
 			this.steeringQueue = nextMirror;
 		}
 		const failure = this.trackFailure(event);
 		this.dispatchTurn({ kind: "event", event });
+		const userContext =
+			(event.type === "message_start" || event.type === "message_end") && event.message.role === "user"
+				? this.inFlightUserContexts.get(event.message)
+				: undefined;
 		for (const mapped of toSessionEvents(event)) {
 			if (mapped.type === "queue") {
 				this.emit({
@@ -838,12 +956,22 @@ export class PiAgent {
 				});
 				continue;
 			}
+			if ((mapped.type === "message_start" || mapped.type === "message_end") && userContext !== undefined) {
+				this.emit({
+					...mapped,
+					message: attachTurnContextToMessage(mapped.message, userContext),
+				});
+				continue;
+			}
 			this.emit(mapped.type === "turnFinished" ? { ...mapped, failure } : mapped);
 		}
 		if (event.type === "message_end") {
 			this.scheduleCommitFlush();
 		}
-		// 正常收尾后，把 Facet 缓存的后续消息一次性合并发出（支持图片附件一并携带）
+		if (event.type === "agent_settled") {
+			this.deliveringSteering = [];
+		}
+		// 正常收尾后，把 Facet 缓存的后续消息一次性合并发出（支持图片与结构化引用一并携带）
 		if (
 			event.type === "agent_settled" &&
 			event.aborted !== true &&
@@ -858,15 +986,17 @@ export class PiAgent {
 				.filter((text) => text.length > 0)
 				.join("\n\n");
 			const mergedImages = pending.flatMap((item) => item.images ?? []);
-			void this.prompt(mergedText, mergedImages.length > 0 ? { images: mergedImages } : {}).catch(
-				(error: unknown) => {
-					this.emit({
-						type: "notice",
-						level: "error",
-						message: error instanceof Error ? error.message : String(error),
-					});
-				},
-			);
+			const mergedRefs = pending.flatMap((item) => item.refs ?? []);
+			void this.prompt(mergedText, {
+				...(mergedImages.length > 0 ? { images: mergedImages } : {}),
+				...(mergedRefs.length > 0 ? { refs: mergedRefs } : {}),
+			}).catch((error: unknown) => {
+				this.emit({
+					type: "notice",
+					level: "error",
+					message: error instanceof Error ? error.message : String(error),
+				});
+			});
 		}
 	}
 

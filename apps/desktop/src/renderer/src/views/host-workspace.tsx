@@ -290,8 +290,11 @@ export function HostWorkspace({
 		[composer],
 	);
 
-	/** `@` 补全的文件清单：跟着当前会话或引导页所选项目目录走 */
-	const mentionFiles = useMentionFiles(client, effectiveCwd);
+	/** `@` 补全的文件清单：等主机握手就绪再拉取，重连后也会刷新 */
+	const mentionFiles = useMentionFiles(client, effectiveCwd, {
+		enabled: host.phase === "ready",
+		epoch: host.connectEpoch,
+	});
 
 	/*
 	 * 工作区三件工具的快捷键：文件与变更直接打开对应标签，终端还没有实例时先在当前目录

@@ -17,6 +17,15 @@ export interface ImageBlock {
 	data: string;
 	/** 媒体类型，例如 image/png */
 	mimeType: string;
+	/**
+	 * 本次输入内的稳定标识，供结构化上下文按 id 引用这张图。
+	 *
+	 * 只有用户输入侧会填。发给模型之前必须剥掉：pi 的 ImageContent 与 ACP 的内容块都只认
+	 * data 与 mimeType，多带的字段会被静默丢弃或被严格的提供方拒绝。
+	 */
+	id?: string;
+	/** 文件名，来自选图窗口、粘贴或拖拽；同样只用于用户输入侧，发模型前剥掉。 */
+	name?: string;
 }
 
 /** 思考内容块。redacted 为真时 thinking 可能为空，内容放在提供方不透明字段里。 */

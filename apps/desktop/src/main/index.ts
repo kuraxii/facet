@@ -3,7 +3,14 @@ import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
+import { isAllowedBrowserUrl } from "@facet/ui/browser-url";
 import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, screen, shell } from "electron";
+import {
+	buildBrowserPickerScript,
+	computeCaptureCropRect,
+	type RawBrowserPick,
+	STOP_BROWSER_PICKER_SCRIPT,
+} from "./browser-picker-script.ts";
 import { registerExternalOpenIpc } from "./external-open.ts";
 import { HostChannels, LOCAL_TARGET } from "./host-channel.ts";
 import {
@@ -28,7 +35,7 @@ import {
 import { createNotifier } from "./notify.ts";
 import { SshHostError } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
-import { guardWebviews } from "./webview-guard.ts";
+import { guardWebviews, webviewGuestForWindow } from "./webview-guard.ts";
 
 // 用户配置目录按应用名落到 facet 下；桌面包名带作用域，不改名会建出 @facet 这样的目录
 app.setName("facet");
@@ -412,6 +419,18 @@ ipcMain.handle("facet:pick-images", async (event): Promise<PickedImage[]> => {
 	return picked;
 });
 
+ipcMain.handle("facet:pick-files", async (event, defaultPath?: string): Promise<string[]> => {
+	const window = BrowserWindow.fromWebContents(event.sender);
+	const options = {
+		title: mainT("dialog.pickFiles.title"),
+		...(defaultPath !== undefined && defaultPath.length > 0 ? { defaultPath } : {}),
+		properties: ["openFile", "multiSelections"] as const,
+	};
+	const mutable = { ...options, properties: [...options.properties] };
+	const result = window ? await dialog.showOpenDialog(window, mutable) : await dialog.showOpenDialog(mutable);
+	return result.canceled ? [] : result.filePaths;
+});
+
 ipcMain.handle("facet:save-text", async (event, suggestedName: string, text: string) => {
 	const window = BrowserWindow.fromWebContents(event.sender);
 	const options = {
@@ -424,6 +443,67 @@ ipcMain.handle("facet:save-text", async (event, suggestedName: string, text: str
 	}
 	await writeFile(result.filePath, text, "utf8");
 	return true;
+});
+
+ipcMain.handle("facet:browser-pick-start", async (event) => {
+	const window = BrowserWindow.fromWebContents(event.sender);
+	if (window === null) {
+		return { kind: "cancelled" as const };
+	}
+	const guest = webviewGuestForWindow(window.id);
+	if (guest === undefined) {
+		return { kind: "cancelled" as const };
+	}
+	const currentUrl = guest.getURL();
+	if (!isAllowedBrowserUrl(currentUrl) || currentUrl === "about:blank") {
+		return { kind: "cancelled" as const };
+	}
+	const raw = (await guest
+		.executeJavaScript(buildBrowserPickerScript(), true)
+		.catch(() => null)) as RawBrowserPick | null;
+	if (raw === null || typeof raw !== "object" || typeof raw.selector !== "string") {
+		return { kind: "cancelled" as const };
+	}
+	const cropRect = computeCaptureCropRect(raw.rect, raw.devicePixelRatio, raw.viewport);
+	let screenshot: { data: string; mimeType: string; width: number; height: number } | undefined;
+	if (cropRect !== undefined && !guest.isDestroyed()) {
+		try {
+			const captured = await guest.capturePage(cropRect);
+			const size = captured.getSize();
+			if (size.width > 0 && size.height > 0) {
+				screenshot = {
+					data: captured.toPNG().toString("base64"),
+					mimeType: "image/png",
+					width: size.width,
+					height: size.height,
+				};
+			}
+		} catch {
+			// 截图失败不阻断元素与评论回传，交由调用方按无图引用降级
+		}
+	}
+	return {
+		kind: "picked" as const,
+		pageUrl: raw.pageUrl,
+		pageTitle: raw.pageTitle,
+		selector: raw.selector,
+		...(raw.role === undefined ? {} : { role: raw.role }),
+		...(raw.name === undefined ? {} : { name: raw.name }),
+		...(raw.html === undefined ? {} : { html: raw.html }),
+		...(screenshot === undefined ? {} : { screenshot }),
+	};
+});
+
+ipcMain.handle("facet:browser-pick-cancel", async (event) => {
+	const window = BrowserWindow.fromWebContents(event.sender);
+	if (window === null) {
+		return;
+	}
+	const guest = webviewGuestForWindow(window.id);
+	if (guest === undefined || guest.isDestroyed()) {
+		return;
+	}
+	await guest.executeJavaScript(STOP_BROWSER_PICKER_SCRIPT, true).catch(() => undefined);
 });
 
 /** 通知标题用的产品名，与 `electron-builder.yml` 的 `productName` 一致 */

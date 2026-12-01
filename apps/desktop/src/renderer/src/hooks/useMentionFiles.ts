@@ -86,12 +86,25 @@ export async function collectMentionFiles(
 	return files;
 }
 
+export interface UseMentionFilesOptions {
+	/** 主机连接是否已就绪；未就绪时跳过请求并在就绪后自动拉取 */
+	readonly enabled?: boolean;
+	/** 重连代次，重连后主动刷新文件清单 */
+	readonly epoch?: number;
+}
+
 /**
  * 当前会话目录下的文件清单。
  *
- * 只跟着目录变：会话切换才重取一次，`@` 打开菜单时读的是现成的那份。
+ * 跟着目录与主机连接就绪状态走：启动时目录先于握手到达、或断线重连后都会在就绪那一刻
+ * 自动补拉，`@` 打开菜单时读的是现成的那份。
  */
-export function useMentionFiles(client: SessionClient, cwd: string | undefined): readonly string[] {
+export function useMentionFiles(
+	client: Pick<SessionClient, "listDirectory">,
+	cwd: string | undefined,
+	options: UseMentionFilesOptions = {},
+): readonly string[] {
+	const { enabled = true, epoch = 0 } = options;
 	const [files, setFiles] = useState<readonly string[]>([]);
 
 	useEffect(() => {
@@ -99,7 +112,11 @@ export function useMentionFiles(client: SessionClient, cwd: string | undefined):
 			setFiles([]);
 			return;
 		}
+		if (!enabled) {
+			return;
+		}
 		let cancelled = false;
+		void epoch;
 		void collectMentionFiles(client, cwd).then((next) => {
 			if (!cancelled) {
 				setFiles(next);
@@ -108,7 +125,7 @@ export function useMentionFiles(client: SessionClient, cwd: string | undefined):
 		return () => {
 			cancelled = true;
 		};
-	}, [client, cwd]);
+	}, [client, cwd, enabled, epoch]);
 
 	return files;
 }

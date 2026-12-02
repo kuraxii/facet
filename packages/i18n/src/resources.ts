@@ -490,6 +490,7 @@ export const en = {
 		"group.session": "Sessions",
 		hostsPage: {
 			configure: "Configure",
+			configureSsh: "Configure SSH",
 			sshHost: "SSH host or alias",
 			sshHostPlaceholder: "devbox or 192.168.1.20",
 			username: "Username",
@@ -1117,6 +1118,7 @@ export const zhCN = {
 		"group.session": "会话",
 		hostsPage: {
 			configure: "配置",
+			configureSsh: "配置 SSH",
 			sshHost: "SSH 主机或别名",
 			sshHostPlaceholder: "例如 devbox 或 192.168.1.20",
 			username: "用户名",

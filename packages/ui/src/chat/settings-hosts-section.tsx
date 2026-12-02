@@ -1,11 +1,11 @@
 /**
  * 设置页「应用 → 主机管理」分节。
  *
- * 采用「顶部清单标题 + 右侧 + 添加主机 + 独立主机卡片行」的布局：每张卡片只保留主机图标、
- * 名称与状态点、格式化的接入地址元数据，以及右侧「连接开关 + ... 更多菜单」两枚控件，
- * 新增主机表单放在点击 `+ 添加主机` 后弹出的独立模态窗里。
+ * 采用「顶部清单标题 + 右侧 + 添加主机 + 独立主机卡片行」的布局：
+ * - 右侧开关开启即同时写入「启动自动连接」并连接（失败态时再次打开即重试）；关闭即取消自动连接并断开；
+ * - `...` 菜单只留「配置（SSH 参数）/ 改名 / 删除」三项。
  */
-import { Check, Laptop, Monitor, Plus, RotateCw, Server, Terminal, X } from "lucide-react";
+import { Check, Laptop, Monitor, Plus, Server, Terminal, X } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
@@ -20,7 +20,6 @@ import { HostMoreMenu } from "./HostMoreMenu.tsx";
 import { formatHostSubtitle, isHostSwitchOn } from "./host-entry-meta.ts";
 import { type SavedHost, SSH_PREFIX } from "./host-list.ts";
 import { type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
-import { StatusNote } from "./settings-layout.tsx";
 
 /** 传给「应用 → 主机管理」页的主机状态与操作回调。 */
 export interface SettingsHostManager {
@@ -44,6 +43,8 @@ export interface SettingsHostManager {
 	onCancelAuth: (endpoint: string) => void;
 	/** 新增主机；失败时返回原因 */
 	onAddHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 更新既有主机的 SSH 参数；失败时返回原因 */
+	onUpdateHost?: (id: string, name: string, address: string) => string | undefined;
 	/** 删除远程主机 */
 	onRemoveHost: (id: string) => void;
 	/** 修改远程主机名称 */
@@ -52,14 +53,13 @@ export interface SettingsHostManager {
 	onToggleAutoConnect: (id: string, autoConnect: boolean) => void;
 }
 
+type HostDialogMode = { kind: "add" } | { kind: "edit"; host: SavedHost } | undefined;
+
 export function SettingsHostsSection({
 	hostManager,
-	onConfigureHost,
 }: {
 	/** 主机清单状态与操作集合 */
 	hostManager: SettingsHostManager;
-	/** 选定某台主机并跳到「主机」分组的配置页 */
-	onConfigureHost?: (endpoint: string) => void;
 }): ReactNode {
 	const { t } = useI18n();
 	const tip = useHoverTip();
@@ -74,13 +74,22 @@ export function SettingsHostsSection({
 		onSubmitPassword,
 		onCancelAuth,
 		onAddHost,
+		onUpdateHost,
 		onRemoveHost,
 		onRenameHost,
 		onToggleAutoConnect,
 	} = hostManager;
 
-	const [isAddOpen, setAddOpen] = useState(false);
-	const isAddMounted = useModalPresence(isAddOpen);
+	const [dialogMode, setDialogMode] = useState<HostDialogMode>(undefined);
+	const isDialogOpen = dialogMode !== undefined;
+	const isDialogMounted = useModalPresence(isDialogOpen);
+	const editingHostRef = useRef<SavedHost | undefined>(undefined);
+	if (dialogMode?.kind === "edit") {
+		editingHostRef.current = dialogMode.host;
+	} else if (dialogMode?.kind === "add") {
+		editingHostRef.current = undefined;
+	}
+
 	const [renaming, setRenaming] = useState<{ id: string; draft: string } | undefined>(undefined);
 	const renameRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
@@ -102,7 +111,7 @@ export function SettingsHostsSection({
 		<section className="set-section">
 			<div className="set-hosts-head">
 				<h3 className="set-group-title">{t("host.list")}</h3>
-				<Button variant="ghost" size="sm" onClick={() => setAddOpen(true)}>
+				<Button variant="ghost" size="sm" onClick={() => setDialogMode({ kind: "add" })}>
 					<Plus size={ICON_SIZE.sm} />
 					{t("host.addHost")}
 				</Button>
@@ -121,24 +130,12 @@ export function SettingsHostsSection({
 							</div>
 							<span className="set-host-card-meta mono ell">{localEndpoint}</span>
 						</div>
-						<div className="set-host-card-actions">
-							{localState?.phase === "failed" ? (
-								<IconButton
-									size="sm"
-									aria-label={t("common.retry")}
-									{...tip.handlers(t("common.retry"))}
-									onClick={() => onReconnect(localEndpoint)}
-								>
-									<RotateCw size={ICON_SIZE.sm} />
-								</IconButton>
-							) : null}
-							{onConfigureHost === undefined ? null : (
-								<Button variant="ghost" size="sm" onClick={() => onConfigureHost(localEndpoint)}>
-									{t("settings.hostsPage.configure")}
-								</Button>
-							)}
-						</div>
 					</div>
+					{localState?.phase === "failed" && localState.failure !== undefined ? (
+						<div className="set-note is-error">
+							<span>{localState.failure}</span>
+						</div>
+					) : null}
 				</div>
 
 				{hosts.map((host) => {
@@ -215,12 +212,14 @@ export function SettingsHostsSection({
 											aria-label={host.name}
 											onChange={(event) => {
 												if (event.target.checked) {
+													onToggleAutoConnect(host.id, true);
 													if (phase === "failed") {
 														onReconnect(host.endpoint);
 													} else {
 														onConnect(host.endpoint);
 													}
 												} else {
+													onToggleAutoConnect(host.id, false);
 													onDisconnect(host.endpoint);
 												}
 											}}
@@ -228,13 +227,7 @@ export function SettingsHostsSection({
 										<HostMoreMenu
 											hostId={host.id}
 											hostName={host.name}
-											phase={phase}
-											autoConnect={Boolean(host.autoConnect)}
-											onConfigure={
-												onConfigureHost === undefined ? undefined : () => onConfigureHost(host.endpoint)
-											}
-											onToggleAutoConnect={() => onToggleAutoConnect(host.id, !host.autoConnect)}
-											onReconnect={() => onReconnect(host.endpoint)}
+											onConfigure={() => setDialogMode({ kind: "edit", host })}
 											onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
 											onRemove={() => onRemoveHost(host.id)}
 										/>
@@ -291,15 +284,23 @@ export function SettingsHostsSection({
 							)}
 
 							{phase === "failed" && state?.failure !== undefined ? (
-								<StatusNote message={state.failure} onRetry={() => onReconnect(host.endpoint)} />
+								<div className="set-note is-error">
+									<span>{state.failure}</span>
+								</div>
 							) : null}
 						</div>
 					);
 				})}
 			</div>
 
-			{isAddMounted ? (
-				<AddHostDialog open={isAddOpen} onClose={() => setAddOpen(false)} onAddHost={onAddHost} />
+			{isDialogMounted ? (
+				<AddHostDialog
+					open={isDialogOpen}
+					initialHost={editingHostRef.current}
+					onClose={() => setDialogMode(undefined)}
+					onAddHost={onAddHost}
+					onUpdateHost={onUpdateHost}
+				/>
 			) : null}
 			{tip.render()}
 		</section>

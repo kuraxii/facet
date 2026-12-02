@@ -1,10 +1,10 @@
 /**
  * 主机卡片右上角的 `...` 动作菜单。
  *
- * 把「配置 / 自动连接 / 重连 / 重命名 / 删除」收进浮层菜单，卡片右侧只留连接开关与 `...`，
+ * 自动连接与重试已经统一收敛到卡片开关本身，菜单里只保留「配置 SSH 参数 / 改名 / 删除」三项；
  * 菜单通过 Portal 挂到 `document.body` 并接入 `pageLayerStack`，不遮裁列表卡片。
  */
-import { Check, MoreHorizontal, Pencil, RotateCw, SlidersHorizontal, Trash2, Zap } from "lucide-react";
+import { MoreHorizontal, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../common/IconButton.tsx";
@@ -13,23 +13,14 @@ import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import type { HostNodePhase } from "./host-node-dot.ts";
 
 export interface HostMoreMenuProps {
 	/** 主机稳定标识，用来派生唯一 CSS 锚点名 */
 	hostId: string;
 	/** 主机显示名 */
 	hostName: string;
-	/** 当前连接阶段 */
-	phase: HostNodePhase;
-	/** 是否开启了启动自动连接 */
-	autoConnect: boolean;
-	/** 跳往该主机的设置页 */
-	onConfigure?: () => void;
-	/** 切换启动自动连接 */
-	onToggleAutoConnect: () => void;
-	/** 发起重连 */
-	onReconnect: () => void;
+	/** 打开 SSH 参数配置弹窗 */
+	onConfigure: () => void;
 	/** 进入改名状态 */
 	onStartRename: () => void;
 	/** 从清单删除 */
@@ -39,11 +30,7 @@ export interface HostMoreMenuProps {
 export function HostMoreMenu({
 	hostId,
 	hostName,
-	phase,
-	autoConnect,
 	onConfigure,
-	onToggleAutoConnect,
-	onReconnect,
 	onStartRename,
 	onRemove,
 }: HostMoreMenuProps): ReactNode {
@@ -116,48 +103,18 @@ export function HostMoreMenu({
 				}
 			}}
 		>
-			{onConfigure === undefined ? null : (
-				<button
-					type="button"
-					role="menuitem"
-					className="set-host-more-item"
-					onClick={() => {
-						close(false);
-						onConfigure();
-					}}
-				>
-					<SlidersHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
-					<span className="set-host-more-label">{t("settings.hostsPage.configure")}</span>
-				</button>
-			)}
 			<button
 				type="button"
-				role="menuitemcheckbox"
-				aria-checked={autoConnect}
+				role="menuitem"
 				className="set-host-more-item"
 				onClick={() => {
-					onToggleAutoConnect();
-					close(true);
+					close(false);
+					onConfigure();
 				}}
 			>
-				<Zap size={ICON_SIZE.sm} aria-hidden="true" />
-				<span className="set-host-more-label">{t("host.autoConnect")}</span>
-				{autoConnect ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}
+				<SlidersHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
+				<span className="set-host-more-label">{t("settings.hostsPage.configure")}</span>
 			</button>
-			{phase === "idle" ? null : (
-				<button
-					type="button"
-					role="menuitem"
-					className="set-host-more-item"
-					onClick={() => {
-						close(true);
-						onReconnect();
-					}}
-				>
-					<RotateCw size={ICON_SIZE.sm} aria-hidden="true" />
-					<span className="set-host-more-label">{t("common.retry")}</span>
-				</button>
-			)}
 			<button
 				type="button"
 				role="menuitem"

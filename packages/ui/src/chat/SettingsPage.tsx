@@ -372,13 +372,7 @@ export function SettingsPage({
 					) : null}
 
 					{section === "hosts" && hostManager !== undefined ? (
-						<SettingsHostsSection
-							hostManager={hostManager}
-							onConfigureHost={(endpoint) => {
-								handleSelectTargetHost(endpoint);
-								onSectionChange("models");
-							}}
-						/>
+						<SettingsHostsSection hostManager={hostManager} />
 					) : null}
 
 					{isHostScopedSection &&

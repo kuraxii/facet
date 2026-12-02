@@ -1,8 +1,8 @@
 /**
- * 设置页「添加 SSH 主机」弹窗。
+ * 设置页「添加 / 配置 SSH 主机」弹窗。
  *
- * 只保留 SSH 一种接入方式：按「SSH 主机或别名」、并排「用户名 + 端口」、可选显示名与
- * 「启动时自动连接」布局，提交后调用 `onAddHost`。
+ * 新增与编辑共用同一套表单布局：只保留 SSH 接入参数（「SSH 主机或别名」、并排「用户名 + 端口」
+ * 与可选显示名）；新增时额外提供「启动时自动连接」开关，配置既有主机时回填原值并保存更新。
  */
 import { Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -12,19 +12,31 @@ import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { buildSshHostAddInput } from "./host-entry-meta.ts";
+import { buildSshHostAddInput, parseSshHostDraft } from "./host-entry-meta.ts";
+import type { SavedHost } from "./host-list.ts";
 
 export interface AddHostDialogProps {
 	/** 是否展开弹窗 */
 	open: boolean;
 	/** 关闭弹窗 */
 	onClose: () => void;
+	/** 传入时进入「配置 SSH 参数」编辑模式 */
+	initialHost?: SavedHost;
 	/** 提交新增主机；失败返回原因 */
 	onAddHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 保存已有主机的 SSH 参数；失败返回原因 */
+	onUpdateHost?: (id: string, name: string, address: string) => string | undefined;
 }
 
-export function AddHostDialog({ open, onClose, onAddHost }: AddHostDialogProps): ReactNode {
+export function AddHostDialog({
+	open,
+	onClose,
+	initialHost,
+	onAddHost,
+	onUpdateHost,
+}: AddHostDialogProps): ReactNode {
 	const { t } = useI18n();
+	const isEditing = initialHost !== undefined;
 	const [sshHost, setSshHost] = useState("");
 	const [sshUser, setSshUser] = useState("");
 	const [sshPort, setSshPort] = useState("");
@@ -38,18 +50,22 @@ export function AddHostDialog({ open, onClose, onAddHost }: AddHostDialogProps):
 			setError(undefined);
 			return;
 		}
-		firstInputRef.current?.focus();
-	}, [open]);
-
-	const resetAndClose = (): void => {
-		setSshHost("");
-		setSshUser("");
-		setSshPort("");
-		setDisplayName("");
-		setAutoConnect(false);
+		if (initialHost !== undefined) {
+			const draft = parseSshHostDraft(initialHost);
+			setSshHost(draft.sshHost);
+			setSshUser(draft.sshUser);
+			setSshPort(draft.sshPort);
+			setDisplayName(draft.displayName);
+		} else {
+			setSshHost("");
+			setSshUser("");
+			setSshPort("");
+			setDisplayName("");
+			setAutoConnect(false);
+		}
 		setError(undefined);
-		onClose();
-	};
+		firstInputRef.current?.focus();
+	}, [initialHost, open]);
 
 	const submit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
@@ -59,18 +75,23 @@ export function AddHostDialog({ open, onClose, onAddHost }: AddHostDialogProps):
 			sshPort,
 			displayName,
 		});
-		const failure = onAddHost(name, address, autoConnect);
+		const failure =
+			isEditing && onUpdateHost !== undefined
+				? onUpdateHost(initialHost.id, name, address)
+				: onAddHost(name, address, autoConnect);
 		if (failure !== undefined) {
 			setError(failure);
 			return;
 		}
-		resetAndClose();
+		onClose();
 	};
 
+	const title = isEditing ? t("settings.hostsPage.configureSsh") : t("host.addHost");
+
 	return (
-		<Modal open={open} onClose={onClose} label={t("host.addHost")} className="dialog is-host-add">
+		<Modal open={open} onClose={onClose} label={title} className="dialog is-host-add">
 			<div className="prov-head">
-				<h3 className="dialog-title">{t("host.addHost")}</h3>
+				<h3 className="dialog-title">{title}</h3>
 				<IconButton size="sm" aria-label={t("common.close")} onClick={onClose}>
 					<X size={ICON_SIZE.lg} />
 				</IconButton>
@@ -120,28 +141,36 @@ export function AddHostDialog({ open, onClose, onAddHost }: AddHostDialogProps):
 					/>
 				</label>
 
-				<div className="set-item">
-					<div className="set-item-text">
-						<span className="set-item-title">{t("host.autoConnect")}</span>
+				{isEditing ? null : (
+					<div className="set-item">
+						<div className="set-item-text">
+							<span className="set-item-title">{t("host.autoConnect")}</span>
+						</div>
+						<div className="set-item-control">
+							<input
+								type="checkbox"
+								role="switch"
+								aria-checked={autoConnect}
+								className="set-switch"
+								checked={autoConnect}
+								onChange={(event) => setAutoConnect(event.target.checked)}
+								aria-label={t("host.autoConnect")}
+							/>
+						</div>
 					</div>
-					<div className="set-item-control">
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={autoConnect}
-							className="set-switch"
-							checked={autoConnect}
-							onChange={(event) => setAutoConnect(event.target.checked)}
-							aria-label={t("host.autoConnect")}
-						/>
-					</div>
-				</div>
+				)}
 
 				{error === undefined ? null : <p className="set-row-error">{error}</p>}
 
 				<Button type="submit" variant="primary" size="md" className="host-add-submit">
-					<Plus size={ICON_SIZE.sm} />
-					{t("host.addHost")}
+					{isEditing ? (
+						t("common.save")
+					) : (
+						<>
+							<Plus size={ICON_SIZE.sm} />
+							{t("host.addHost")}
+						</>
+					)}
 				</Button>
 			</form>
 		</Modal>

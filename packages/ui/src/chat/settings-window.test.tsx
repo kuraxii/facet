@@ -161,7 +161,7 @@ describe("设置窗", () => {
 		expect(hostsMarkup).toContain("远端开发机");
 		expect(hostsMarkup).toContain("SSH dev");
 		expect(hostsMarkup).toContain("添加主机");
-		expect(hostsMarkup).toContain("配置");
+		expect(hostsMarkup).toContain('aria-label="主机 远端开发机 的操作"');
 	});
 
 	it("归档页选中离线主机时显示连接入口，不再留成空白", () => {

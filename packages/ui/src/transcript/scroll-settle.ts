@@ -16,6 +16,40 @@
 const settlingUntil = new WeakMap<HTMLElement, number>();
 
 /**
+ * 监听容器离开底部跳转的回调表（如点击大纲跳转或回到最早消息）。
+ *
+ * 平滑跳转起跳时 `scrollTop` 尚未变化，提前通知粘底逻辑脱离跟随，避免被同帧流式提交拽回底部。
+ */
+const jumpAwayListeners = new WeakMap<HTMLElement, Set<() => void>>();
+
+/** 标一次非回底的程序化跳转，立即通知所有监听者停止自动粘底。 */
+export function markScrollJumpAway(element: HTMLElement): void {
+	const listeners = jumpAwayListeners.get(element);
+	if (listeners === undefined) {
+		return;
+	}
+	for (const listener of Array.from(listeners)) {
+		listener();
+	}
+}
+
+/** 订阅某滚动容器的“离开底部跳转”通知，返回取消订阅函数。 */
+export function onScrollJumpAway(element: HTMLElement, listener: () => void): () => void {
+	let listeners = jumpAwayListeners.get(element);
+	if (listeners === undefined) {
+		listeners = new Set();
+		jumpAwayListeners.set(element, listeners);
+	}
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+		if (listeners.size === 0) {
+			jumpAwayListeners.delete(element);
+		}
+	};
+}
+
+/**
  * 标一次程序化滚动：从现在起这段时间里认为视口还在飞。
  *
  * 静默回收靠它避开跳转途中：飞行中读到的最顶行下一刻就会变，裁下去锚点一定偏。

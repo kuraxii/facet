@@ -40,6 +40,7 @@ import {
 	IconButton,
 	isScratchCwd,
 	matchDraftContext,
+	normalizeEndpoint,
 	PanelToggle,
 	parseCommand,
 	RightPanel,
@@ -370,6 +371,28 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[activeTarget?.endpoint, host, inbox, onActiveTargetChange, settingsEndpoint],
 	);
 
+	const handleUpdateHost = useCallback(
+		(id: string, name: string, address: string): string | undefined => {
+			const previousEndpoint = host.hostList.hosts.find((item) => item.id === id)?.endpoint;
+			const failure = host.updateHost(id, name, address);
+			if (failure !== undefined) {
+				return failure;
+			}
+			const nextEndpoint = normalizeEndpoint(address);
+			if (previousEndpoint !== undefined && nextEndpoint !== undefined && previousEndpoint !== nextEndpoint) {
+				inbox.clearEndpointOffline(previousEndpoint);
+				if (activeTarget?.endpoint === previousEndpoint) {
+					onActiveTargetChange(undefined);
+				}
+				if (settingsEndpoint === previousEndpoint) {
+					setSettingsEndpoint(nextEndpoint);
+				}
+			}
+			return undefined;
+		},
+		[activeTarget?.endpoint, host, inbox, onActiveTargetChange, settingsEndpoint],
+	);
+
 	const hostManagerProps = useMemo(
 		() => ({
 			localEndpoint: LOCAL_TARGET,
@@ -382,11 +405,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			onSubmitPassword: host.submitSshPasswordFor,
 			onCancelAuth: host.cancelSshAuthFor,
 			onAddHost: host.addHost,
+			onUpdateHost: handleUpdateHost,
 			onRemoveHost: handleRemoveHost,
 			onRenameHost: host.renameHost,
 			onToggleAutoConnect: host.setHostAutoConnect,
 		}),
-		[handleDisconnectHost, handleRemoveHost, host, hostNodeStatuses, t],
+		[handleDisconnectHost, handleRemoveHost, handleUpdateHost, host, hostNodeStatuses, t],
 	);
 
 	const [draftContexts, setDraftContexts] = useState<DraftContextStore>(() =>

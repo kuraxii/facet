@@ -7,6 +7,7 @@
  *    其余节点由用户按需触发连接；切走会话不断开，只有显式断开或删除才拆掉运行时。
  */
 import {
+	endpointLabel,
 	type HostListState,
 	hasEndpoint,
 	normalizeEndpoint,
@@ -53,6 +54,8 @@ export interface Hosts {
 	selectHost: (endpoint: string) => void;
 	/** 添加一台远程主机，地址不合法或重复时返回原因 */
 	addHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 更新既有远程主机的显示名与接入地址，地址不合法或冲突时返回原因 */
+	updateHost: (id: string, name: string, address: string) => string | undefined;
 	/** 改一台远程主机的名字 */
 	renameHost: (id: string, name: string) => void;
 	/** 删除一台远程主机并拆掉其运行时 */
@@ -200,6 +203,41 @@ export function useHosts(): Hosts {
 		[hostList, updateHostList],
 	);
 
+	const updateHost = useCallback(
+		(id: string, name: string, address: string): string | undefined => {
+			const target = hostList.hosts.find((entry) => entry.id === id);
+			if (target === undefined) {
+				return undefined;
+			}
+			const normalized = normalizeEndpoint(address);
+			if (normalized === undefined) {
+				return t("app.invalidAddress");
+			}
+			if (
+				normalized === LOCAL_TARGET ||
+				hostList.hosts.some((entry) => entry.id !== id && entry.endpoint === normalized)
+			) {
+				return t("app.duplicateHost");
+			}
+			const nextName = name.trim().length > 0 ? name.trim() : endpointLabel(normalized);
+			updateHostList({
+				...hostList,
+				hosts: hostList.hosts.map((entry) =>
+					entry.id === id ? { ...entry, name: nextName, endpoint: normalized } : entry,
+				),
+			});
+			if (target.endpoint !== normalized) {
+				const wasActive = registry.get(target.endpoint) !== undefined;
+				void registry.dispose(target.endpoint);
+				if (wasActive || target.autoConnect) {
+					connectHost(normalized);
+				}
+			}
+			return undefined;
+		},
+		[connectHost, hostList, registry, t, updateHostList],
+	);
+
 	const setHostAutoConnect = useCallback(
 		(id: string, autoConnect: boolean): void => {
 			let matchedEndpoint: string | undefined;
@@ -263,6 +301,7 @@ export function useHosts(): Hosts {
 				connectHost(endpoint);
 			},
 			addHost,
+			updateHost,
 			renameHost,
 			removeHost,
 		}),
@@ -281,6 +320,7 @@ export function useHosts(): Hosts {
 			cancelSshAuth,
 			setHostAutoConnect,
 			addHost,
+			updateHost,
 			renameHost,
 			removeHost,
 		],

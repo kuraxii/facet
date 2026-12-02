@@ -65,6 +65,8 @@ export interface HostConnection {
 	reconnectNow: () => void;
 	/** 添加一台远程主机，地址不合法或重复时返回原因 */
 	addHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 更新一台远程主机的显示名与接入地址 */
+	updateHost: (id: string, name: string, address: string) => string | undefined;
 	/** 改一台远程主机的名字 */
 	renameHost: (id: string, name: string) => void;
 	/** 删掉一台远程主机 */
@@ -123,6 +125,7 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 			setHostAutoConnect: hosts.setHostAutoConnect,
 			reconnectNow: () => runtime.reconnectNow(),
 			addHost: hosts.addHost,
+			updateHost: hosts.updateHost,
 			renameHost: hosts.renameHost,
 			removeHost: hosts.removeHost,
 			applySettings: (next: FacetSettings) => runtime.applySettings(next),

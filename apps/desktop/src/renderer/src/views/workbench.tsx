@@ -73,13 +73,13 @@ import {
 import { AppFrame } from "../app-frame.tsx";
 import { bridge } from "../bridge.ts";
 import type { Composer } from "../hooks/useComposer.ts";
+import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import { useSettingsData } from "../hooks/useSettingsData.ts";
-import type { TerminalPanel } from "../hooks/useTerminalPanel.ts";
 import type { Transcript } from "../hooks/useTranscript.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import type { WorkspaceShell } from "../hooks/useWorkspaceShell.ts";
@@ -118,8 +118,10 @@ export interface WorkbenchProps {
 	shell: WorkspaceShell;
 	/** 右栏的文档与改动 */
 	docs: WorkspaceDocs;
-	/** 终端域 */
-	terminal: TerminalPanel;
+	/** 全局多主机终端域 */
+	terminals: GlobalTerminals;
+	/** 在指定主机新建终端（带入当前主机目录上下文） */
+	onCreateTerminal: (endpoint: string) => void;
 	/** 输入区 */
 	composer: Composer;
 	/** 对话状态 */
@@ -143,16 +145,12 @@ export interface WorkbenchProps {
 	workspaceStorage?: ScopedStorage;
 	/** 当前会话标识 */
 	openedSessionId: string | undefined;
-	/** 终端标签要显示的那个终端 */
-	terminalId: string | undefined;
 	/** 复制一段文本 */
 	copyText: (text: string) => void;
 	/** 输入区的命令式句柄：引用之后把结构插进去、光标放回末尾 */
 	composerInput: RefObject<ComposerHandle | null>;
 	/** 可 `@` 引用的文件：项目根下的相对路径 */
 	mentionFiles: readonly string[];
-	/** 开一个终端 */
-	openTerminal: () => Promise<void>;
 	/** 新建会话引导页选中的项目目录 */
 	draftCwd: string | undefined;
 	/** 更新引导页选中的项目目录 */
@@ -178,7 +176,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		session,
 		shell,
 		docs,
-		terminal,
+		terminals,
+		onCreateTerminal,
 		composer,
 		transcript,
 		languageSetting,
@@ -193,9 +192,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onLocalTerminalChange,
 		workspaceStorage,
 		openedSessionId,
-		terminalId,
 		copyText,
-		openTerminal,
 		composerInput,
 		mentionFiles,
 		draftCwd,
@@ -268,7 +265,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const chat: ChatView | undefined = client.chatView();
 	const activity = chatActivity(sessionView);
 	const sessionCwd: string | undefined = sessionView?.state.cwd;
-	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
+	const canUseTerminal = terminals.canOpenAny || terminals.entries.length > 0;
 	const canUseBrowser = bridge.embedBrowser === true;
 	/** mac 的主修饰键写成 ⌘，其它平台是 Ctrl；启动清单与 `+` 菜单的提示共用这一份 */
 	const isMac = bridge.platform === "darwin";
@@ -277,6 +274,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			workspaceTabItems(
 				{
 					changes: docs.changes.status?.files.length ?? 0,
+					terminals: terminals.entries.length,
 					canUseTerminal,
 					canUseBrowser,
 				},
@@ -289,7 +287,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				},
 				isMac,
 			),
-		[canUseBrowser, canUseTerminal, docs.changes.status, isMac, t],
+		[canUseBrowser, canUseTerminal, docs.changes.status, isMac, t, terminals.entries.length],
 	);
 	/** 打开着的那一条在收起区时的样子：归档的会话装不进来，所以标题只查这两处 */
 	const activeSettled = useMemo(
@@ -522,18 +520,13 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	/**
 	 * 打开工作区的一件工具（启动清单、`+` 菜单与标签栏三处共用）。
 	 *
-	 * 终端还没有就地新建一个：标签本身就是入口，用户点了它要的就是一个能用的终端，而不是
-	 * 一片空白；建成之后由上层把标签切过去。
+	 * 终端页进入后若全局终端池为空，由 `HostWorkspace` 的 `syncAutoOpen` 按当前主机自动拉起。
 	 */
 	const selectWorkspaceTab = useCallback(
 		(id: WorkspaceTabId): void => {
-			if (id === "terminal" && terminalId === undefined) {
-				void openTerminal();
-				return;
-			}
 			shell.setPanelTab(id);
 		},
-		[openTerminal, shell, terminalId],
+		[shell],
 	);
 
 	/**
@@ -556,17 +549,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	/**
 	 * 关掉右栏的一个标签。
 	 *
-	 * 关终端标签时顺手把它的 PTY 关掉：标签没了还留一个进程在主机上，下次打开在同一列里
-	 * 会看到一个没人看的会话。文件与变更只卸界面，不碰磁盘。
+	 * 终端已升级为全局多主机终端池：关掉外层工作区标签只切走或收起面板，不杀后台进程；
+	 * 终止单个终端由内层终端标签栏自己的 `×` 触发。
 	 */
 	const closeWorkspaceTab = useCallback(
 		(id: WorkspaceTabId): void => {
-			if (id === "terminal" && terminalId !== undefined) {
-				void terminal.closeTerminal(terminalId);
-			}
 			shell.closePanelTab(id);
 		},
-		[shell, terminal, terminalId],
+		[shell],
 	);
 
 	const handleSelectDraftHost = useCallback(
@@ -873,10 +863,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			/>
 		);
 
-	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器标签无项目时也可用 */
+	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器与全局终端在无项目时也可用 */
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
-	const hasPanelColumn = shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab);
+	const hasTerminalTab = canUseTerminal && shell.panel.openTabs.includes("terminal");
+	const hasPanelColumn = shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab || hasTerminalTab);
 	const settingsOpen = shell.view === "settings";
 	const settingsMounted = useModalPresence(settingsOpen);
 	const shellRef = useRef<HTMLDivElement | null>(null);
@@ -953,7 +944,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								onToggle={shell.toggleSidebar}
 							/>
 						</div>
-						{hasWorkspaceCwd || hasBrowserTab ? (
+						{hasWorkspaceCwd || hasBrowserTab || hasTerminalTab ? (
 							<PanelToggle
 								isOpen={shell.panelVisible}
 								onToggle={shell.togglePanel}
@@ -1061,9 +1052,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								items={tabItems}
 								onOpenTab={selectWorkspaceTab}
 								docs={docs}
-								terminal={terminal}
+								terminals={terminals}
+								onCreateTerminal={onCreateTerminal}
 								sessionCwd={sessionCwd}
-								terminalId={terminalId}
 								storage={workspaceStorage}
 								canPickBrowserElement={host.host?.role !== "viewer"}
 								canIncludeBrowserScreenshot={

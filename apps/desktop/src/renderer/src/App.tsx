@@ -14,6 +14,7 @@ import type {
 import { I18nProvider, ImagePreviewProvider } from "@facet/ui";
 import { useCallback, useEffect, useState } from "react";
 import { bridge } from "./bridge.ts";
+import { useGlobalTerminals } from "./hooks/useGlobalTerminals.ts";
 import { useHostConnection } from "./hooks/useHostConnection.ts";
 import { useHosts } from "./hooks/useHosts.ts";
 import { useWindowResizeFreeze } from "./hooks/useWindowResizeFreeze.ts";
@@ -31,7 +32,7 @@ import {
 	writeLocalTerminal,
 } from "./local-storage.ts";
 import type { ActiveTarget } from "./session-target.ts";
-import { ToastProvider } from "./toast-provider.tsx";
+import { ToastProvider, useToast } from "./toast-provider.tsx";
 import { BootScreen } from "./views/boot-screen.tsx";
 import { HostWorkspace } from "./views/host-workspace.tsx";
 
@@ -140,6 +141,7 @@ function AppView({
 	localTerminal,
 	onLocalTerminalChange,
 }: AppViewProps) {
+	const toast = useToast();
 	const hosts = useHosts();
 	const [activeTarget, setActiveTarget] = useState<ActiveTarget | undefined>(undefined);
 	const [draftEndpoint, setDraftEndpoint] = useState<string>(LOCAL_TARGET);
@@ -148,6 +150,11 @@ function AppView({
 
 	const localHost = useHostConnection({ runtime: hosts.localRuntime, hosts });
 	const targetHost = useHostConnection({ runtime: targetRuntime, hosts });
+	const terminals = useGlobalTerminals({
+		hosts,
+		localTerminal,
+		showToast: toast.show,
+	});
 	// 拖窗口边缘期间把全仓过渡冻住：否则每一帧的尺寸变化会叠成一条追赶动画
 	useWindowResizeFreeze();
 
@@ -161,6 +168,7 @@ function AppView({
 			<HostRuntimeProvider runtime={targetRuntime}>
 				<HostWorkspace
 					host={targetHost}
+					terminals={terminals}
 					activeTarget={activeTarget}
 					onActiveTargetChange={setActiveTarget}
 					draftEndpoint={draftEndpoint}

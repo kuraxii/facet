@@ -29,12 +29,18 @@ describe("工作区工具", () => {
 		expect(some[1]?.badge).toBe(7);
 	});
 
-	it("提交图谱与单终端标签都不挂计数", () => {
+	it("提交图谱不挂计数；终端仅多于一个时才挂计数", () => {
 		const items = workspaceTabItems({ changes: 9, canUseTerminal: true }, TEXT, false);
 		expect(items[2]?.id).toBe("git-graph");
 		expect(items[2]?.badge).toBeUndefined();
 		expect(items[3]?.id).toBe("terminal");
 		expect(items[3]?.badge).toBeUndefined();
+
+		const one = workspaceTabItems({ changes: 0, terminals: 1, canUseTerminal: true }, TEXT, false);
+		expect(one[3]?.badge).toBeUndefined();
+
+		const many = workspaceTabItems({ changes: 0, terminals: 3, canUseTerminal: true }, TEXT, false);
+		expect(many[3]?.badge).toBe(3);
 	});
 
 	it("主机没有终端能力时终端那一条不可用", () => {

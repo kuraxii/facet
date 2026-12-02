@@ -12,7 +12,7 @@
 import type { ContextRef } from "@facet/protocol";
 import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
 import type { ReactNode } from "react";
-import type { TerminalPanel } from "../hooks/useTerminalPanel.ts";
+import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import type { ScopedStorage } from "../local-storage.ts";
 import { BrowserTab, type BrowserTabCapturedImage } from "./workspace/browser-tab.tsx";
@@ -33,12 +33,12 @@ export interface WorkspaceBodyProps {
 	onOpenTab: (id: WorkspaceTabId) => void;
 	/** 文档与改动 */
 	docs: WorkspaceDocs;
-	/** 终端域 */
-	terminal: TerminalPanel;
+	/** 全局多主机终端域 */
+	terminals: GlobalTerminals;
+	/** 在指定主机新建终端（带入当前会话目录上下文） */
+	onCreateTerminal: (endpoint: string) => void;
 	/** 当前会话所在的目录；没有会话时为空 */
 	sessionCwd: string | undefined;
-	/** 终端标签要显示的那个终端；主机上没有终端时为空 */
-	terminalId: string | undefined;
 	/** 按主机隔离的持久化存储 */
 	storage?: ScopedStorage;
 	/** 是否允许从内嵌浏览器拾取元素 */
@@ -62,9 +62,9 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		items,
 		onOpenTab,
 		docs,
-		terminal,
+		terminals,
+		onCreateTerminal,
 		sessionCwd,
-		terminalId,
 		storage,
 		canPickBrowserElement,
 		canIncludeBrowserScreenshot,
@@ -93,7 +93,11 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 			{/* 终端只切显隐：卸载会丢掉 PTY 会话与回滚，切回来还要重取一遍历史 */}
 			{openTabs.includes("terminal") ? (
 				<TabView isActive={activeTab === "terminal"}>
-					<TerminalTab terminal={terminal} terminalId={terminalId} isActive={activeTab === "terminal"} />
+					<TerminalTab
+						terminals={terminals}
+						onCreateTerminal={onCreateTerminal}
+						isActive={activeTab === "terminal"}
+					/>
 				</TabView>
 			) : null}
 			{/* 浏览器同样保活：切到别处只是藏起来，页面与登录态都留在 DOM 里 */}

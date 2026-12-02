@@ -1,53 +1,99 @@
 /**
- * 终端标签。
+ * 全局终端标签页。
  *
- * **唯一**靠显隐保活的标签：切走时它只是不占位置，域名里的 `TerminalView` 一直挂着，
- * PTY 会话与回滚都留着；只有关掉标签才真的卸载（外壳在那一刻同时结束终端）。
+ * 顶部是一条跨主机的终端标签栏（右侧 `+` 在多主机时可选本地或远程主机新建），下方为每个
+ * 存活终端保留各自的 `TerminalView` 并仅切换显隐，切走标签、切换工作区工具或切换会话都不
+ * 卸载实例、不丢 PTY 与回滚。只有点内层终端标签的 `×` 才真正终止对应终端进程。
  */
+import { TerminalTabBar, type TerminalTabItem, useI18n } from "@facet/ui";
 import { TerminalView, type TerminalViewHandle } from "@facet/ui-terminal";
-import { type ReactNode, useEffect, useRef } from "react";
-import type { TerminalPanel } from "../../hooks/useTerminalPanel.ts";
-import { useHostTerminalClient } from "../../host-context.tsx";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import type { GlobalTerminals } from "../../hooks/useGlobalTerminals.ts";
+import { LOCAL_TARGET } from "../../host-connection.ts";
+import { useHostRegistry } from "../../host-context.tsx";
+import { terminalShortName } from "../../terminal-tabs.ts";
 
-/** 终端标签的参数。 */
+/** 终端标签页的参数。 */
 export interface TerminalTabProps {
-	/** 终端域 */
-	terminal: TerminalPanel;
-	/** 要显示的那个终端；主机上没有终端时为空 */
-	terminalId: string | undefined;
-	/** 是不是当前激活的标签 */
-	isActive: boolean;
+	/** 全局终端域 */
+	readonly terminals: GlobalTerminals;
+	/** 点 `+` 在指定主机新建终端（由外层补足当前主机的上下文目录） */
+	readonly onCreateTerminal: (endpoint: string) => void;
+	/** 工作区当前是否停留在终端标签页 */
+	readonly isActive: boolean;
 }
 
-/** 终端标签。 */
-export function TerminalTab({ terminal, terminalId, isActive }: TerminalTabProps): ReactNode {
-	const terminalClient = useHostTerminalClient();
-	const view = useRef<TerminalViewHandle | null>(null);
+/** 全局多主机终端视图。 */
+export function TerminalTab({ terminals, onCreateTerminal, isActive }: TerminalTabProps): ReactNode {
+	const { t } = useI18n();
+	const hosts = useHostRegistry();
+	const viewRefs = useRef(new Map<string, TerminalViewHandle>());
 
-	/*
-	 * 切回终端就把焦点交给它。
-	 *
-	 * 终端是保活的，切走再切回来不会重新挂载，`TerminalView` 挂载时那次聚焦也就不会发生；
-	 * 面板宽度变化同理，尺寸由它自己的 `ResizeObserver` 重算，这里只管焦点。
-	 */
+	const tabs: TerminalTabItem[] = useMemo(
+		() =>
+			terminals.entries.map((entry) => ({
+				key: entry.key,
+				label: terminalShortName(entry.info),
+				hostLabel: entry.hostLabel,
+				title:
+					entry.info.cwd.length > 0
+						? `${entry.hostLabel} / ${entry.info.shell} / ${entry.info.cwd}`
+						: `${entry.hostLabel} / ${entry.info.shell}`,
+				...(entry.info.exit === null ? {} : { exitCode: entry.info.exit.exitCode }),
+			})),
+		[terminals.entries],
+	);
+
+	// 切回终端视图或切换选中的终端标签时，把键盘焦点交回当前可见的 xterm 实例
 	useEffect(() => {
-		if (isActive) {
-			view.current?.focus();
+		if (!isActive || terminals.activeKey === undefined) {
+			return;
 		}
-	}, [isActive]);
+		viewRefs.current.get(terminals.activeKey)?.focus();
+	}, [isActive, terminals.activeKey]);
 
-	if (terminalId === undefined) {
-		return null;
-	}
 	return (
-		<div className="workspace-term">
-			<TerminalView
-				key={terminalId}
-				ref={view}
-				terminalId={terminalId}
-				client={terminalClient}
-				appearance={terminal.appearance}
+		<div className="workspace-term-panel">
+			<TerminalTabBar
+				tabs={tabs}
+				activeKey={terminals.activeKey}
+				hosts={terminals.hostChoices}
+				onSelect={terminals.selectTerminal}
+				onClose={(key) => void terminals.closeTerminal(key)}
+				onCreate={onCreateTerminal}
 			/>
+			<div className="workspace-term-stage">
+				{terminals.entries.length === 0 ? (
+					<p className="panel-empty">{t("terminal.empty")}</p>
+				) : (
+					terminals.entries.map((entry) => {
+						const runtime =
+							entry.endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(entry.endpoint);
+						if (runtime === undefined) {
+							return null;
+						}
+						const isCurrent = entry.key === terminals.activeKey;
+						return (
+							<div key={entry.key} className={isCurrent ? "workspace-term" : "workspace-term is-inactive"}>
+								<TerminalView
+									ref={(handle) => {
+										if (handle === null) {
+											viewRefs.current.delete(entry.key);
+										} else {
+											viewRefs.current.set(entry.key, handle);
+										}
+									}}
+									terminalId={entry.info.id}
+									client={runtime.terminalClient}
+									appearance={terminals.appearance}
+									onExit={(code) => terminals.markExited(entry.key, code)}
+									onClosed={() => terminals.handleClosed(entry.key)}
+								/>
+							</div>
+						);
+					})
+				)}
+			</div>
 		</div>
 	);
 }

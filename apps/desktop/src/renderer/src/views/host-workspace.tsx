@@ -19,13 +19,13 @@ import { appendQuote, type ComposerHandle, TextMenu } from "@facet/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { bridge } from "../bridge.ts";
 import { useComposer } from "../hooks/useComposer.ts";
+import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
 import { useMentionFiles } from "../hooks/useMentionFiles.ts";
 import { useMultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useNoticeBridge } from "../hooks/useNoticeBridge.ts";
 import { useSessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import { useSystemNotifications } from "../hooks/useSystemNotifications.ts";
-import { useTerminalPanel } from "../hooks/useTerminalPanel.ts";
 import { useReadMarker, useTranscript } from "../hooks/useTranscript.ts";
 import { useWorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import { useWorkspaceShell } from "../hooks/useWorkspaceShell.ts";
@@ -41,6 +41,8 @@ import { Workbench } from "./workbench.tsx";
 export interface HostWorkspaceProps {
 	/** 当前目标主机的连接域 */
 	host: HostConnection;
+	/** 全局多主机终端域 */
+	terminals: GlobalTerminals;
 	/** 当前主工作区选中的跨主机目标 `(endpoint, file)` */
 	activeTarget: ActiveTarget | undefined;
 	/** 切换当前主工作区的目标会话 */
@@ -68,6 +70,7 @@ export interface HostWorkspaceProps {
 
 export function HostWorkspace({
 	host,
+	terminals,
 	activeTarget,
 	onActiveTargetChange,
 	draftEndpoint,
@@ -87,7 +90,6 @@ export function HostWorkspace({
 	const hosts = useHostRegistry();
 	const runtime = useHostRuntime();
 	const client = runtime.client;
-	const terminalClient = runtime.terminalClient;
 	const wsStorage = useMemo(() => workspaceStorage(host.endpoint), [host.endpoint]);
 	const version = useSyncExternalStore(
 		(onChange) => client.store.subscribe(onChange),
@@ -168,9 +170,12 @@ export function HostWorkspace({
 	const effectiveCwd = sessionCwd ?? draftCwd;
 	/** 终端能力：主机没装 pty 后端时不给入口 */
 	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
-	/** 新建终端的启动目录：依次取当前会话目录、最近打开过的目录、已保存的新建目录 */
+	/** 新建终端的启动目录：依次取当前会话目录、引导页目录、最近打开过的目录、已保存的新建目录 */
 	const terminalCwd =
-		sessionCwd ?? session.directories[0] ?? (session.createCwd.length > 0 ? session.createCwd : undefined);
+		sessionCwd ??
+		draftCwd ??
+		session.directories[0] ??
+		(session.createCwd.length > 0 ? session.createCwd : undefined);
 
 	const sessionKey = workspaceSessionKey(session.activeFile);
 	const inbox = useMultiHostInbox(hosts);
@@ -184,21 +189,23 @@ export function HostWorkspace({
 		workspaceRevision,
 	});
 
-	const terminal = useTerminalPanel({
-		client: terminalClient,
-		canUseTerminal,
-		cwd: terminalCwd,
-		connectEpoch: host.connectEpoch,
-		showToast: toast.show,
-		localTerminal,
-		autoOpen: shell.isPanelOpen && shell.panel.activeTab === "terminal",
-	});
+	const isTerminalTabActive = shell.isPanelOpen && shell.panel.activeTab === "terminal";
+	useEffect(() => {
+		terminals.syncAutoOpen({
+			isTerminalTabActive,
+			targetEndpoint: host.endpoint,
+			targetCwd: terminalCwd,
+			targetCanUseTerminal: canUseTerminal,
+		});
+	}, [canUseTerminal, host.endpoint, isTerminalTabActive, terminalCwd, terminals]);
 
-	/** 终端分页此刻显示哪一个终端；为空时从清单里挑一个 */
-	const [activeTerminalId, setActiveTerminalId] = useState<string | undefined>(undefined);
-	const terminalId =
-		terminal.terminals.find((item) => item.id === activeTerminalId)?.id ??
-		terminal.terminals[terminal.terminals.length - 1]?.id;
+	const createTerminalOn = useCallback(
+		(endpoint: string): void => {
+			const cwdHint = endpoint === host.endpoint ? terminalCwd : undefined;
+			void terminals.createTerminal(endpoint, cwdHint);
+		},
+		[host.endpoint, terminalCwd, terminals],
+	);
 
 	/** 变更预览是否正在显示：右栏开着且停在变更标签上 */
 	const isChangesVisible = shell.isPanelOpen && shell.panel.activeTab === "changes";
@@ -252,18 +259,6 @@ export function HostWorkspace({
 		isChangesVisible,
 	});
 
-	/** 开一个终端，把它摆到终端分页上。 */
-	const openTerminal = useCallback(async () => {
-		const targetKey = sessionKeyRef.current;
-		const info = await terminal.openTerminal();
-		if (info !== undefined) {
-			setActiveTerminalId(info.id);
-			if (sessionKeyRef.current === targetKey) {
-				shell.setPanelTab("terminal");
-			}
-		}
-	}, [shell, terminal]);
-
 	/** 各处复制都走这一份：只写剪贴板，成功与失败都不弹提示，反馈交给按钮自己的样子。 */
 	const copyText = useCallback((text: string): void => {
 		// 写失败也没有要说明的地方，接住 rejection 免得冒成未处理异常
@@ -297,8 +292,8 @@ export function HostWorkspace({
 	});
 
 	/*
-	 * 工作区三件工具的快捷键：文件与变更直接打开对应标签，终端还没有实例时先在当前目录
-	 * 新建一个。键位定义在 `workspace-shortcuts.ts`，启动清单与 `+` 菜单上的提示同源。
+	 * 工作区工具快捷键：直接切到对应标签；终端页若全局列表为空，会由 `syncAutoOpen`
+	 * 自动按当前主机新建一个。
 	 */
 	const setPanelTab = shell.setPanelTab;
 	useEffect(() => {
@@ -311,15 +306,11 @@ export function HostWorkspace({
 				return;
 			}
 			event.preventDefault();
-			if (tab === "terminal" && terminalId === undefined) {
-				void openTerminal();
-				return;
-			}
 			setPanelTab(tab);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [openTerminal, setPanelTab, terminalId]);
+	}, [setPanelTab]);
 
 	return (
 		<>
@@ -328,7 +319,8 @@ export function HostWorkspace({
 				session={session}
 				shell={shell}
 				docs={docs}
-				terminal={terminal}
+				terminals={terminals}
+				onCreateTerminal={createTerminalOn}
 				composer={composer}
 				transcript={transcript}
 				languageSetting={languageSetting}
@@ -343,9 +335,7 @@ export function HostWorkspace({
 				onLocalTerminalChange={onLocalTerminalChange}
 				workspaceStorage={wsStorage}
 				openedSessionId={openedSessionId}
-				terminalId={terminalId}
 				copyText={copyText}
-				openTerminal={openTerminal}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}
 				draftCwd={draftCwd}

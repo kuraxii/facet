@@ -35,10 +35,6 @@ export function TerminalTab({ terminals, onCreateTerminal, isActive }: TerminalT
 				key: entry.key,
 				label: terminalShortName(entry.info),
 				hostLabel: entry.hostLabel,
-				title:
-					entry.info.cwd.length > 0
-						? `${entry.hostLabel} / ${entry.info.shell} / ${entry.info.cwd}`
-						: `${entry.hostLabel} / ${entry.info.shell}`,
 				...(entry.info.exit === null ? {} : { exitCode: entry.info.exit.exitCode }),
 			})),
 		[terminals.entries],

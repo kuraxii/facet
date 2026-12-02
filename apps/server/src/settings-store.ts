@@ -104,10 +104,6 @@ export function parseSettings(value: unknown): FacetSettings {
 				MAX_FONT_SIZE,
 				0.5,
 			),
-			reducedMotion:
-				typeof appearance.reducedMotion === "boolean"
-					? appearance.reducedMotion
-					: DEFAULT_SETTINGS.appearance.reducedMotion,
 			liveMotion: readChoice<LiveMotion>(
 				appearance.liveMotion,
 				LIVE_MOTIONS,

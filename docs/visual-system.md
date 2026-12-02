@@ -105,7 +105,7 @@
 
 时长只认这四个变量、曲线只认这五条，别处不写裸值——`transition` 的写死值由门禁盯着。
 
-**减少动效**：`data-motion="reduced"` 与 `prefers-reduced-motion: reduce` 都把四档时长清零，
+**减少动效**：系统 `prefers-reduced-motion: reduce` 把四档时长清零，
 曲线不动（曲线只决定形状，不产生时长）。
 
 **拖拽冻结**：拖窗口边缘或拖分栏期间，根节点上挂 `data-window-resizing`，四档时长同样清零。

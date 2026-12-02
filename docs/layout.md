@@ -142,7 +142,7 @@
 - 抽屉从窗口顶边到底边（`position: fixed`，`inset: 0 auto 0 0`），表面、右边线、阴影从 `y=0` 起连续，顶部 36px 就是它自己的顶头（见 §4）。
 - 抽屉开合不写回宽档的意图位：拉宽后仍按侧栏收起位平铺。
 - 遮罩（`.drawer-scrim`）只服务左抽屉：盖住正文与顶带，点它、点 `Esc`、点抽屉自己的关闭按钮都关抽屉；关闭后焦点还给打开它的那个顶带开关（开关在抽屉开着时仍留在 DOM 里）。
-- 抽屉用传统 `position: fixed` + 可控遮罩 + `Esc` + 点外部关闭。**不使用 `popover="auto"`**：Top Layer 压过一切，`z-index` 无法让窗口按钮浮在抽屉之上；且 `popover` 的 Esc 没有可拦截的 `cancel` 事件，与仓库现有 `Modal` 依赖 `onCancel` + `preventDefault` 的做法冲突。同一份理由只否掉「抽屉用 popover」，不否掉 popover 本身：弹窗**内部**的小菜单（目前只有设置里模型行的思考档位）用它，因为那一层要的是 Top Layer 带来的「不被滚动区裁掉」与浏览器的点外部关闭，且它没有需要压在它上面的东西。`Esc` 的冲突由菜单自己在 `document` 捕获阶段 `preventDefault()` 补上——不拦的话一次 `Esc` 会把设置窗一起关掉。
+- 抽屉用传统 `position: fixed` + 可控遮罩 + `Esc` + 点外部关闭。**不使用 `popover="auto"`**：Top Layer 压过一切，`z-index` 无法让窗口按钮浮在抽屉之上；且 `popover` 的 Esc 没有可拦截的 `cancel` 事件。弹窗（`Modal`）与弹窗内小菜单（如设置里模型行的思考档位）同样不再走 Top Layer，而是统一通过 Portal + `pageLayerStack` 接入下文 §4 的页面层级刻度，由 `.modal-scrim` 与栈顶判定负责点外部与 `Esc` 的逐层关闭。
 
 **宽展开（`⤢`，右栏最大化）**：
 
@@ -258,12 +258,12 @@ const pending = collapseThreshold !== undefined && raw <= collapseThreshold; // 
 
 ### 约束 3：跨 Portal 的 Esc 协调
 
-提示、右键菜单、toast 等浮层 Portal 到 `document.body`，在抽屉的 DOM 子树之外。因此**不靠 `stopPropagation()`** 区分内外层，统一用默认动作：
+提示、右键菜单、模态弹层（`Modal`）、弹层内菜单与 toast 等浮层 Portal 到 `document.body`，在抽屉的 DOM 子树之外。因此**不靠 `stopPropagation()`** 区分内外层，统一用栈顶判定与默认动作：
 
-- 所有内层浮层（会话行内重命名、右键菜单、`text-menu`、`Modal`）处理 `Escape` 时必须调用 `event.preventDefault()`。
+- 模态弹层与弹层内浮窗接入 `pageLayerStack`，只有栈顶层响应 `Escape` 并调用 `event.preventDefault()`；行内重命名、右键菜单、`text-menu` 等其余内层浮层处理 `Escape` 时同样调用 `event.preventDefault()`。
 - 抽屉的全局 `Escape` 监听**首行**必须是 `if (event.defaultPrevented) return;`。
 
-一次 `Esc` 只关最内层，抽屉留在原地。
+一次 `Esc` 只关最内层，下层弹窗与抽屉留在原地。
 
 ## 4. 层级刻度
 
@@ -278,11 +278,13 @@ const pending = collapseThreshold !== undefined && raw <= collapseThreshold; // 
 | `--z-drawer` | `30` | 左栏全高抽屉：从 `y = 0` 连续到底边，顶部不被顶带截断 |
 | `--z-window-controls` | `40` | 右上角 `132px` 窗口按钮簇：唯一浮在抽屉之上的顶带控件，恒定可点 |
 | `--z-popup` | `60` | 行内弹层与右键菜单：侧栏弹层、右栏的 `+` 菜单、命令列表、chip 弹层、主机切换、选中文字菜单 |
-| `--z-tip` | `90` | 悬浮提示 |
 | `--z-drag-overlay` | `95` | 分隔条拖动遮罩 |
+| `--z-modal` | `110` | 页面级模态弹层（`.modal-layer` 与独立遮罩 `.modal-scrim`）：设置页、提供方弹窗、挑选弹窗、会话搜索、图片预览 |
+| `--z-modal-popup` | `130` | 模态弹层内部弹出的浮窗（如模型思考档位菜单） |
+| `--z-tip` | `160` | 悬浮提示（正文的提交概览、按钮提示与模态内的悬浮提示共用） |
 | `--z-toast` | `200` | 轻提示、缩放徽标 |
 
-顺序的含义固定：抽屉遮罩盖住正文与顶带，全高抽屉压在遮罩上（表面与左边线从顶边连续到底），只有窗口按钮簇始终浮在抽屉之上；抽屉之外的弹层与提示再往上。弹窗不用这组值：`<dialog>` 走浏览器 Top Layer。
+顺序的含义固定：抽屉遮罩盖住正文与顶带，全高抽屉压在遮罩上（表面与左边线从顶边连续到底），只有窗口按钮簇始终浮在抽屉之上；页面内弹层再往上，随后是模态弹层与弹层内浮窗（不再脱离刻度走浏览器 Top Layer），嵌套模态按 Portal 挂载顺序自然叠放，悬浮提示与轻提示排在最上。
 
 **层叠上下文**：窗口按钮簇必须是 `.app` 的直接子元素，不能放在 `.app-chrome` 里——后者带 `--z-chrome`，会自己成一层层叠上下文，把簇里的 `40` 锁在 `10` 里，遮罩和抽屉照样能盖住它。
 

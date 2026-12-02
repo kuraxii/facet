@@ -234,7 +234,7 @@
 *   **进动效**：从下方 `6px` 处淡入，`var(--dur-slow)`（`180ms`）；`prefers-reduced-motion` 时只留淡入。
 *   **可访问性**：整块是 `role="status" aria-live="polite"`，读屏在空闲时念一遍，不抢焦点。
 *   **谁用它**：后台事件（主机侧的 `chat/notice`、pi 插件 `ctx.ui.notify`）与终端创建失败的说明。复制、引用这类瞬时动作自己给反馈（复制按钮的图标变对勾），不弹提示。需要用户决策的走弹层，需要一直看得见的走页脚，可重试的关键失败走错误条。
-*   **层级**：`--z-toast`（`200`），是 `:root` 里最高的一档，压在行内弹层（`--z-popup` `60`）、悬浮提示（`--z-tip` `90`）与拖拽遮罩（`--z-drag-overlay` `95`）之上；刻度与成员见 `docs/layout.md` §4。弹窗不走这组值——原生 `<dialog>` 在浏览器 Top Layer，轻提示被它压住时不弹。
+*   **层级**：`--z-toast`（`200`），是 `:root` 里最高的一档，压在行内弹层（`--z-popup` `60`）、拖拽遮罩（`--z-drag-overlay` `95`）、模态弹层（`--z-modal` `110`）、模态内浮窗（`--z-modal-popup` `130`）与悬浮提示（`--z-tip` `160`）之上；刻度与成员见 `docs/layout.md` §4。
 
 ### 3.6 Diff 面板的结构 (Diff Panel)
 

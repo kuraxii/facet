@@ -1,16 +1,48 @@
 /**
- * 模态弹层。
+ * 页面级模态弹层。
  *
- * 用原生 `<dialog>` 打开：`showModal()` 自带顶部层、页面 inert、焦点包含与关闭后归还焦点，
- * Esc 与（支持的浏览器上）点遮罩关闭由浏览器给，样式只留 `::backdrop` 与内容本身。因此这里
- * 不写 `role="dialog"`、`aria-modal`、焦点陷阱，也不在关闭时手工还焦点。
+ * 通过 Portal 挂到 `document.body` 的有序深度槽位 `.modal-slot` 上，纳入全局 `--z-modal` 层级刻度，
+ * 不再使用浏览器 Top Layer（`showModal()`）：
+ * - 遮罩（`.modal-scrim`）是独立兄弟节点，点遮罩关闭只看命中它自己与层级栈顶判定；
+ * - 栈顶协调、背景 `inert` 隔离、`Escape` 与焦点环绕/归还均由页面层级栈统一接管。
  */
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	createContext,
+	type ReactNode,
+	useContext,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
+import { createPortal } from "react-dom";
+import { ensureModalSlot, focusModalEntry, mountPageLayer, trapModalTab } from "./layer-dom.ts";
+import { canCloseOnScrim, pageLayerStack, shouldHandleLayerEscape } from "./layer-stack.ts";
 import { MODAL_EXIT_SLACK_MS, modalExitDelayMs } from "./modal-presence.ts";
 
 /** 在浏览器/jsdom 中同步执行以配合 View Transitions 与首帧测距，Node 服务端渲染回退到 `useEffect`。 */
 const useIsomorphicLayoutEffect = typeof document !== "undefined" ? useLayoutEffect : useEffect;
+
+const noopSubscribe = (): (() => void) => () => {};
+
+/** 区分客户端挂载与 `renderToStaticMarkup`（后者即便在 jsdom 环境也走 server snapshot）。 */
+function useIsClient(): boolean {
+	return useSyncExternalStore(
+		noopSubscribe,
+		() => true,
+		() => false,
+	);
+}
+
+/** 当前所处的模态嵌套深度（顶层页面为 0，每嵌套一层 Modal +1）。 */
+const ModalDepthContext = createContext(0);
+
+/** 读取当前组件的模态嵌套深度，供弹层内浮窗接入同一层级栈序。 */
+export function useModalDepth(): number {
+	return useContext(ModalDepthContext);
+}
 
 /** 读取文档根样式上的模态退场时长（`--dur-slow`）。 */
 function readModalExitDelayMs(): number {
@@ -62,156 +94,120 @@ export interface ModalProps {
 	children: ReactNode;
 }
 
-/** 浏览器是否认 `closedby`：不认的时候自己补一层点遮罩关闭。 */
-function supportsClosedBy(): boolean {
-	return "closedBy" in HTMLDialogElement.prototype;
-}
-
-/** 指针落点是否在弹层矩形之外。判断坐标而不是 `target`：弹层自身的留白与子元素间隙也算「里面」。 */
-function isOutside(dialog: HTMLDialogElement, event: PointerEvent): boolean {
-	const rect = dialog.getBoundingClientRect();
-	return (
-		event.clientX < rect.left ||
-		event.clientX > rect.right ||
-		event.clientY < rect.top ||
-		event.clientY > rect.bottom
-	);
-}
-
 /**
- * 模态弹层。
+ * 页面级模态弹层。
  *
- * 组件只在 `open` 为真时挂载：每次打开都是一个新节点，`showModal()` 一定处于「未打开」状态。
+ * 客户端在 `useLayoutEffect` 同步切进 `document.body` 的深度槽位，脱离祖先 `transform` / `overflow`；
+ * 服务端静态渲染（`renderToStaticMarkup`）不执行 `useLayoutEffect`，直接返回节点树而不触发 Portal 报错。
  */
 export function Modal({ open, onClose, label, className, children }: ModalProps): ReactNode {
-	const ref = useRef<HTMLDialogElement>(null);
-	/** 关闭请求只处理一次：`cancel` 与 `close` 会连着来 */
+	const depth = useContext(ModalDepthContext);
+	const isClient = useIsClient();
+	const portalTarget = isClient ? ensureModalSlot(depth) : null;
+	const layerRef = useRef<HTMLDivElement>(null);
+	const dialogRef = useRef<HTMLDialogElement>(null);
+	const layerIdRef = useRef<symbol>(Symbol("modal"));
+	/** 关闭请求只处理一次，避免退场动画期间重复派发 */
 	const closing = useRef(false);
+	/** 记住打开前聚焦的节点，关掉或卸载时还给它 */
+	const previousFocus = useRef<HTMLElement | null>(null);
+	/** 指针必须按下并松开在同一个遮罩上才算点击遮罩（拖选文本松手到外面不误关） */
+	const pressedScrim = useRef(false);
+	const onCloseRef = useRef(onClose);
+	onCloseRef.current = onClose;
 
-	// 用 layout effect 让 `showModal()` 在 `flushSync` 内同步生效，保证 `startViewTransition`
-	// 拍新快照前 `<dialog>` 已经处于 `[open]` 可见态，缩略图飞入浮层的开场形变才能命中目标图
+	const requestClose = (): void => {
+		if (!open || closing.current) {
+			return;
+		}
+		closing.current = true;
+		onCloseRef.current();
+	};
+
+	// 入栈、同步背景 inert，并同步落地初始焦点（兼容 View Transitions）
 	useIsomorphicLayoutEffect(() => {
-		const dialog = ref.current;
-		if (dialog === null) {
+		if (!open || portalTarget === null) {
 			return;
 		}
-		if (open) {
-			closing.current = false;
-			if (!dialog.open) {
-				dialog.showModal();
-				// 标了 `data-autofocus` 的主控件拿初始焦点；没有就交给浏览器挑第一个可聚焦元素
-				const primary = dialog.querySelector<HTMLElement>("[data-autofocus]");
-				primary?.focus();
-			}
-			return;
+		closing.current = false;
+		const dialog = dialogRef.current;
+		previousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const unmountLayer = mountPageLayer(
+			{
+				id: layerIdRef.current,
+				kind: "modal",
+				depth,
+				onClose: requestClose,
+			},
+			layerRef.current,
+		);
+		if (dialog !== null) {
+			focusModalEntry(dialog);
 		}
-		if (!dialog.open) {
-			return;
-		}
-		const delay = readModalExitDelayMs();
-		if (delay <= 0) {
-			dialog.close();
-			return;
-		}
-		// 等待 `dialog-out` 退场动画播完再关闭原生顶层，避免遮罩当帧闪失
-		const finish = (): void => {
-			if (dialog.open) {
-				dialog.close();
-			}
-		};
-		const onAnimationEnd = (event: AnimationEvent): void => {
-			if (event.target === dialog && event.animationName === "dialog-out") {
-				finish();
-			}
-		};
-		dialog.addEventListener("animationend", onAnimationEnd);
-		const timer = window.setTimeout(finish, delay + MODAL_EXIT_SLACK_MS);
 		return () => {
-			dialog.removeEventListener("animationend", onAnimationEnd);
-			window.clearTimeout(timer);
-		};
-	}, [open]);
-
-	// 组件最终卸载时兜底关掉仍开着的顶层 dialog，确保焦点不会遗落在 body 上
-	useEffect(() => {
-		return () => {
-			const dialog = ref.current;
-			if (dialog?.open === true) {
-				dialog.close();
+			unmountLayer();
+			const target = previousFocus.current;
+			previousFocus.current = null;
+			if (target?.isConnected) {
+				target.focus();
 			}
 		};
-	}, []);
+	}, [depth, open, portalTarget]);
 
-	useEffect(() => {
-		const dialog = ref.current;
-		if (!open || dialog === null) {
-			return;
-		}
-
-		/** 按下与松开都在外面才算点了遮罩：拖选文本时松手落在外面不该关 */
-		let pressedOutside = false;
-		/** 嵌套 Modal（如设置页内打开挑选弹窗）时，内层 dialog 冒泡上来的事件不该触发外层关闭 */
-		const belongsToSelf = (event: Event): boolean =>
-			!(event.target instanceof Element) || event.target.closest("dialog") === dialog;
-		const onPointerDown = (event: PointerEvent): void => {
-			if (!belongsToSelf(event)) {
-				pressedOutside = false;
-				return;
-			}
-			pressedOutside = isOutside(dialog, event);
-		};
-		const onPointerUp = (event: PointerEvent): void => {
-			if (!belongsToSelf(event)) {
-				pressedOutside = false;
-				return;
-			}
-			if (pressedOutside && isOutside(dialog, event) && !closing.current) {
-				closing.current = true;
-				onClose();
-			}
-			pressedOutside = false;
-		};
-		dialog.addEventListener("pointerdown", onPointerDown);
-		dialog.addEventListener("pointerup", onPointerUp);
-		return () => {
-			dialog.removeEventListener("pointerdown", onPointerDown);
-			dialog.removeEventListener("pointerup", onPointerUp);
-		};
-	}, [open, onClose]);
-
-	return (
-		<dialog
-			ref={ref}
-			className={className === undefined ? "dialog" : `dialog ${className}`}
-			aria-label={label}
-			data-closing={open ? undefined : "true"}
-			// 只让浏览器接管 Esc 关窗请求，点击遮罩由外缘指针逻辑延迟放行以播放退场动画
-			closedby={supportsClosedBy() ? "closerequest" : undefined}
-			onCancel={(event) => {
-				if (event.target !== event.currentTarget) {
-					return;
-				}
-				// Esc：交给上层决定关不关，浏览器因此不会再自己关一次
-				event.preventDefault();
-				if (!open || closing.current) {
-					return;
-				}
-				closing.current = true;
-				onClose();
-			}}
-			onClose={(event) => {
-				if (event.target !== event.currentTarget) {
-					return;
-				}
-				// 兜底：若原生层面直接关闭，同样只通知上层一次
-				if (!open || closing.current) {
-					return;
-				}
-				closing.current = true;
-				onClose();
-			}}
-		>
-			{children}
-		</dialog>
+	const content = (
+		<ModalDepthContext.Provider value={depth + 1}>
+			<div ref={layerRef} className="modal-layer" data-closing={open ? undefined : "true"}>
+				<div
+					className="modal-scrim"
+					aria-hidden="true"
+					onPointerDown={(event) => {
+						pressedScrim.current =
+							event.target === event.currentTarget && canCloseOnScrim(pageLayerStack, layerIdRef.current);
+					}}
+					onPointerUp={(event) => {
+						const shouldClose =
+							pressedScrim.current &&
+							event.target === event.currentTarget &&
+							canCloseOnScrim(pageLayerStack, layerIdRef.current);
+						pressedScrim.current = false;
+						if (shouldClose) {
+							requestClose();
+						}
+					}}
+				/>
+				<dialog
+					ref={dialogRef}
+					open
+					aria-modal="true"
+					aria-label={label}
+					tabIndex={-1}
+					className={className === undefined ? "dialog" : `dialog ${className}`}
+					data-closing={open ? undefined : "true"}
+					onKeyDown={(event) => {
+						if (!open) {
+							return;
+						}
+						if (event.key === "Escape") {
+							if (shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)) {
+								event.preventDefault();
+								requestClose();
+							}
+							return;
+						}
+						if (
+							event.key === "Tab" &&
+							pageLayerStack.isTop(layerIdRef.current) &&
+							dialogRef.current !== null
+						) {
+							trapModalTab(event.nativeEvent, dialogRef.current);
+						}
+					}}
+				>
+					{children}
+				</dialog>
+			</div>
+		</ModalDepthContext.Provider>
 	);
+
+	return portalTarget === null ? content : createPortal(content, portalTarget);
 }

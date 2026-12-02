@@ -5,15 +5,18 @@
  * `thinkingLevelMap` 里可用的那几档，不勾的写 `null`（这一档不支持）。全部不勾表示这个模型
  * 不会思考。
  *
- * 菜单走原生 Popover（`popover="auto"` + `popovertarget`）：它在浏览器 Top Layer 里，
- * 不会被设置窗的滚动区裁掉，点外面由浏览器收掉。落点由 CSS 锚点定位给：触发器上挂动态的
- * `anchor-name`，菜单按它贴边，下方放不下时翻到触发器上方。`Esc` 得自己拦一道——原生 Popover
- * 收菜单的同时，设置窗那个 `<dialog>` 也会收到同一个按键，不拦就一次关掉两层。
+ * 菜单通过 Portal 挂到 `document.body` 上，走统一层级刻度 `--z-modal-popup`，不会被设置窗的
+ * 滚动区裁掉；外点收起与 `Esc` 逐层关闭统一接入 `pageLayerStack`。落点仍由 CSS 锚点定位给：
+ * 触发器上挂动态的 `anchor-name`，菜单按它贴边，下方放不下时翻到触发器上方。
  */
 import type { ThinkingLevel } from "@facet/protocol";
 import { ChevronDown } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "../common/Button.tsx";
+import { mountPageLayer } from "../layer-dom.ts";
+import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
+import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { THINKING_LEVELS, toggleThinkingLevel, topThinkingLevel } from "./provider-thinking-levels.ts";
 
@@ -36,70 +39,106 @@ export function ProviderThinkingLevels({
 	label,
 	anchor,
 }: ProviderThinkingLevelsProps): ReactNode {
+	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
-	const menu = useRef<HTMLFieldSetElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const menuRef = useRef<HTMLFieldSetElement>(null);
+	const layerIdRef = useRef<symbol>(Symbol("prov-levels"));
 	const top = topThinkingLevel(levels);
 
-	/**
-	 * 菜单开着时由这一层先吃下 `Esc`。
-	 *
-	 * 原生 Popover 的 `Esc` 只收掉菜单，但设置窗那个 `<dialog>` 也会对同一个按键发起关闭请求，
-	 * 于是菜单开着时按一下会把弹窗一起关掉。监听器挂在 `document` 的捕获阶段：焦点可能落在
-	 * 触发器上、也可能在菜单里某一格上，都不该影响这次拦截；在默认行为之前 `preventDefault()`
-	 * 与其它浮层同一套约定——外层看到按键已被吃掉，就不再跟着关。
-	 */
-	useEffect(() => {
+	const close = useCallback((restoreFocus: boolean): void => {
+		setIsOpen(false);
+		if (restoreFocus) {
+			triggerRef.current?.focus();
+		}
+	}, []);
+
+	// 菜单打开时入页面层级栈，负责 `Esc` 逐层收起与菜单外指针点击收起
+	useLayoutEffect(() => {
 		if (!isOpen) {
 			return;
 		}
-		const onDocumentKeyDown = (event: KeyboardEvent): void => {
-			if (event.key !== "Escape") {
+		const unmountLayer = mountPageLayer(
+			{
+				id: layerIdRef.current,
+				kind: "popup",
+				depth,
+				onClose: () => close(true),
+			},
+			menuRef.current,
+		);
+		const onDocumentPointerDown = (event: PointerEvent): void => {
+			if (!pageLayerStack.isTop(layerIdRef.current)) {
 				return;
 			}
-			event.preventDefault();
-			menu.current?.hidePopover();
-			setIsOpen(false);
+			const target = event.target;
+			if (!(target instanceof Node)) {
+				return;
+			}
+			if (menuRef.current?.contains(target) === true || triggerRef.current?.contains(target) === true) {
+				return;
+			}
+			close(false);
 		};
-		document.addEventListener("keydown", onDocumentKeyDown, true);
-		return () => document.removeEventListener("keydown", onDocumentKeyDown, true);
-	}, [isOpen]);
+		document.addEventListener("pointerdown", onDocumentPointerDown);
+		return () => {
+			document.removeEventListener("pointerdown", onDocumentPointerDown);
+			unmountLayer();
+		};
+	}, [close, depth, isOpen]);
+
+	const menuNode = isOpen ? (
+		<fieldset
+			ref={menuRef}
+			id={anchor}
+			aria-label={label}
+			className="prov-levels-menu"
+			style={{ positionAnchor: `--${anchor}` }}
+			onKeyDown={(event) => {
+				if (
+					event.key === "Escape" &&
+					shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)
+				) {
+					event.preventDefault();
+					close(true);
+				}
+			}}
+		>
+			{THINKING_LEVELS.map((level) => (
+				<label key={level} className="prov-levels-item" data-level={level}>
+					<input
+						type="checkbox"
+						checked={levels.includes(level)}
+						onChange={() => onChange(toggleThinkingLevel(levels, level))}
+					/>
+					<span className="prov-levels-name">{level}</span>
+				</label>
+			))}
+		</fieldset>
+	) : null;
 
 	return (
 		<span className="prov-levels">
 			<Button
+				ref={triggerRef}
 				variant="secondary"
 				size="sm"
 				className="prov-levels-trigger"
 				aria-label={label}
 				aria-expanded={isOpen}
-				popoverTarget={anchor}
+				aria-controls={isOpen ? anchor : undefined}
 				style={{ anchorName: `--${anchor}` }}
+				onClick={() => setIsOpen((current) => !current)}
 			>
 				{/* 一档都没勾时给一道横线：这一格是空的，不是「关」 */}
 				<span className="prov-levels-value">{top ?? "—"}</span>
 				<ChevronDown size={ICON_SIZE.sm} aria-hidden="true" />
 			</Button>
-			{/* 一组复选框：用 fieldset 自带的 group 语义，不再手写 role */}
-			<fieldset
-				ref={menu}
-				id={anchor}
-				popover="auto"
-				aria-label={label}
-				className="prov-levels-menu"
-				style={{ positionAnchor: `--${anchor}` }}
-				onToggle={(event) => setIsOpen(event.currentTarget.matches(":popover-open"))}
-			>
-				{THINKING_LEVELS.map((level) => (
-					<label key={level} className="prov-levels-item" data-level={level}>
-						<input
-							type="checkbox"
-							checked={levels.includes(level)}
-							onChange={() => onChange(toggleThinkingLevel(levels, level))}
-						/>
-						<span className="prov-levels-name">{level}</span>
-					</label>
-				))}
-			</fieldset>
+			{menuNode === null
+				? null
+				: typeof document === "undefined"
+					? menuNode
+					: createPortal(menuNode, document.body)}
 		</span>
 	);
 }

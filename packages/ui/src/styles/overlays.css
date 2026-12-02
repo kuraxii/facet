@@ -1,6 +1,48 @@
 /* 浮层：会话搜索、对话框、提供商挑选、信任与 SSH 密码。 */
 
-/* 会话搜索：居中偏上的一层。模态弹层由浏览器定位，这里只把它往下推一段 */
+/* 页面级模态层：按深度槽位挂到 body，纳入 `--z-modal` 层级刻度，不再用 Top Layer */
+.modal-slot {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-modal);
+	pointer-events: none;
+}
+
+.modal-layer {
+	position: fixed;
+	inset: 0;
+	z-index: var(--z-modal);
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	pointer-events: auto;
+}
+
+.modal-layer[data-closing="true"] {
+	pointer-events: none;
+}
+
+/* 独立遮罩层：与弹窗卡片同层兄弟，点遮罩关闭只判命中它自己 */
+.modal-scrim {
+	position: absolute;
+	inset: 0;
+	background: var(--scrim-bg);
+	overflow: hidden;
+	overscroll-behavior: contain;
+	animation: backdrop-in var(--dur-enter) var(--ease-out);
+}
+
+.modal-layer[data-closing="true"] .modal-scrim {
+	animation: backdrop-out var(--dur-slow) var(--ease-in) forwards;
+}
+
+/* 覆盖 UA `dialog { position: absolute }`，使弹层留在 `.modal-layer` 流里并压过 `.modal-scrim` */
+.modal-layer > dialog {
+	position: relative;
+}
+
+/* 会话搜索：居中偏上的一层。这里只把它往下推一段 */
 dialog.search-panel[open] {
 	display: flex;
 	flex-direction: column;
@@ -13,12 +55,6 @@ dialog.search-panel[open] {
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-modal);
 	overflow: hidden;
-}
-
-dialog.search-panel::backdrop {
-	background: var(--scrim-bg);
-	overflow: hidden;
-	overscroll-behavior: contain;
 }
 
 .search-field {
@@ -143,24 +179,12 @@ dialog.set-page[open] {
 	animation: dialog-in var(--dur-enter) var(--ease-enter);
 }
 
-dialog.dialog[open]::backdrop,
-dialog.search-panel[open]::backdrop,
-dialog.set-page[open]::backdrop {
-	animation: backdrop-in var(--dur-enter) var(--ease-out);
-}
-
 /* 退场时主体与遮罩一并淡出，避免直接卸载让整块背景瞬间亮回原色 */
 dialog.dialog[data-closing="true"],
 dialog.search-panel[data-closing="true"],
 dialog.set-page[data-closing="true"] {
 	animation: dialog-out var(--dur-slow) var(--ease-in) forwards;
 	pointer-events: none;
-}
-
-dialog.dialog[data-closing="true"]::backdrop,
-dialog.search-panel[data-closing="true"]::backdrop,
-dialog.set-page[data-closing="true"]::backdrop {
-	animation: backdrop-out var(--dur-slow) var(--ease-in) forwards;
 }
 
 @keyframes dialog-in {
@@ -207,10 +231,8 @@ dialog.set-page[data-closing="true"]::backdrop {
 
 /* 对话框 */
 /*
- * 原生模态弹层。
- *
- * 居中、顶部层、背后页面 inert 都由 `showModal()` 给，这里只定尺寸与观感；遮罩用
- * `::backdrop`，并把弹层里的滚动与背后的滚动隔开（`overscroll-behavior`）。
+ * 模态弹层卡片：居中、层级与遮罩由外层 `.modal-layer` 与 `.modal-scrim` 负责，
+ * 这里只定尺寸、观感与内部滚动隔离（`overscroll-behavior`）。
  */
 dialog.dialog {
 	width: 480px;
@@ -222,12 +244,6 @@ dialog.dialog {
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-modal);
 	overflow: auto;
-	overscroll-behavior: contain;
-}
-
-dialog.dialog::backdrop {
-	background: var(--scrim-bg);
-	overflow: hidden;
 	overscroll-behavior: contain;
 }
 
@@ -397,7 +413,7 @@ dialog.dialog.is-picker .dialog-actions {
  */
 .pop-tip {
 	position: fixed;
-	/* 悬浮提示在弹层之上（`--z-tip`），但低于分隔条拖动遮罩与轻提示 */
+	/* 悬浮提示在弹层与模态浮层之上（`--z-tip`），但低于轻提示 */
 	z-index: var(--z-tip);
 	max-width: var(--tool-tip-width);
 	max-height: var(--tool-tip-height);

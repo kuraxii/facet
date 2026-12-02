@@ -7,8 +7,9 @@
 import type { CustomProviderInfo, ProviderInfo, UpstreamModel } from "@facet/protocol";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
+import { pageLayerStack } from "../layer-stack.ts";
 import { ProviderDialog } from "./ProviderDialog.tsx";
 import type { ProviderRow } from "./provider-rows.ts";
 import type { SettingsDataSource } from "./settings-data-source.ts";
@@ -27,6 +28,10 @@ beforeEach(() => {
 afterEach(() => {
 	act(() => root.unmount());
 	container.remove();
+	for (const slot of document.querySelectorAll(".modal-slot")) {
+		slot.remove();
+	}
+	pageLayerStack.clear();
 });
 
 /** 自定义提供方的一行。 */
@@ -84,20 +89,20 @@ function fakeData(overrides: Partial<SettingsDataSource> = {}): SettingsDataSour
 }
 
 /** 挂一个弹窗。 */
-function mountDialog(data: SettingsDataSource): void {
+function mountDialog(data: SettingsDataSource, onClose: () => void = () => {}): void {
 	const row: ProviderRow = { provider, custom };
 	act(() => {
 		root.render(
 			<I18nProvider language="zh-CN">
-				<ProviderDialog row={row} models={[]} data={data} onChanged={() => {}} onClose={() => {}} />
+				<ProviderDialog row={row} models={[]} data={data} onChanged={() => {}} onClose={onClose} />
 			</I18nProvider>,
 		);
 	});
 }
 
-/** 按文字找按钮。 */
+/** 按文字找按钮（弹窗通过 Portal 挂在 `document.body` 上）。 */
 function button(text: string): HTMLButtonElement | undefined {
-	return [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+	return [...document.querySelectorAll<HTMLButtonElement>("button")].find(
 		(item) => item.textContent?.trim() === text,
 	);
 }
@@ -105,18 +110,23 @@ function button(text: string): HTMLButtonElement | undefined {
 describe("提供方弹窗里的模型清单", () => {
 	it("勾好的思考档位跟着保存一起交上去", async () => {
 		let saved: CustomProviderInfo | undefined;
+		const onClose = vi.fn();
 		const data = fakeData({
 			saveCustomProvider: async (input) => {
 				saved = input;
 				return [input];
 			},
 		});
-		mountDialog(data);
+		mountDialog(data, onClose);
 
-		expect(container.querySelector(".prov-levels-value")?.textContent).toBe("high");
-		const low = container.querySelector<HTMLInputElement>('[data-level="low"] input');
+		expect(document.querySelector(".prov-levels-value")?.textContent).toBe("high");
+		const trigger = document.querySelector<HTMLButtonElement>(".prov-levels-trigger");
+		act(() => trigger?.click());
+
+		const low = document.querySelector<HTMLInputElement>('[data-level="low"] input');
 		act(() => low?.click());
-		expect(container.querySelector(".prov-levels-value")?.textContent).toBe("high");
+		expect(document.querySelector(".prov-levels-value")?.textContent).toBe("high");
+		expect(onClose).not.toHaveBeenCalled();
 
 		await act(async () => button("保存")?.click());
 		expect(saved?.models[0]).toEqual({
@@ -125,6 +135,39 @@ describe("提供方弹窗里的模型清单", () => {
 			thinkingLevels: ["off", "low", "high"],
 			input: ["text", "image"],
 		});
+	});
+
+	it("菜单打开后点击 high 不会关闭提供方弹窗，取消与重新勾选可正常保存", async () => {
+		let saved: CustomProviderInfo | undefined;
+		const onClose = vi.fn();
+		const data = fakeData({
+			saveCustomProvider: async (input) => {
+				saved = input;
+				return [input];
+			},
+		});
+		mountDialog(data, onClose);
+
+		const trigger = document.querySelector<HTMLButtonElement>(".prov-levels-trigger");
+		act(() => trigger?.click());
+		const high = document.querySelector<HTMLInputElement>('[data-level="high"] input');
+		if (high === null) {
+			throw new Error("expected high checkbox");
+		}
+		act(() => {
+			high.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+			high.dispatchEvent(new Event("pointerup", { bubbles: true }));
+			high.click();
+		});
+		expect(onClose).not.toHaveBeenCalled();
+		expect(document.querySelector(".prov-levels-value")?.textContent).toBe("off");
+
+		const highAgain = document.querySelector<HTMLInputElement>('[data-level="high"] input');
+		act(() => highAgain?.click());
+		expect(document.querySelector(".prov-levels-value")?.textContent).toBe("high");
+
+		await act(async () => button("保存")?.click());
+		expect(saved?.models[0]?.thinkingLevels).toEqual(["off", "high"]);
 	});
 
 	it("图片勾选框默认按模型现在的能力显示，勾掉之后保存成只收文字", async () => {
@@ -137,7 +180,7 @@ describe("提供方弹窗里的模型清单", () => {
 		});
 		mountDialog(data);
 
-		const image = container.querySelector<HTMLInputElement>(".prov-flag input");
+		const image = document.querySelector<HTMLInputElement>(".prov-flag input");
 		expect(image?.checked).toBe(true);
 		act(() => image?.click());
 		await act(async () => button("保存")?.click());
@@ -189,6 +232,6 @@ describe("提供方弹窗里的模型清单", () => {
 		mountDialog(data);
 
 		await act(async () => button("从上游获取")?.click());
-		expect(container.querySelectorAll(".prov-model")).toHaveLength(1);
+		expect(document.querySelectorAll(".prov-model")).toHaveLength(1);
 	});
 });

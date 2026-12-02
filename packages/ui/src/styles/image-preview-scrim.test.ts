@@ -1,7 +1,7 @@
 /**
  * 图片预览的遮罩浓度只在一处给。
  *
- * 整层盖的是 `.image-preview` 自己那层七成遮罩，`::backdrop` 保持透明——两处都上色的话浓度会
+ * 整层盖的是 `.image-preview` 自己那层七成遮罩，外层 `.modal-scrim` 保持透明——两处都上色的话浓度会
  * 叠成 `1 − (1−a)(1−b)`，改一个数字另一个跟着变，最后没人算得清实际是多少。这三条断言把口径
  * 钉在样式表里。
  */
@@ -23,8 +23,9 @@ describe("图片预览的遮罩", () => {
 		expect(preview).not.toContain("background: var(--bg-canvas);");
 	});
 
-	it("`::backdrop` 透明，浓度不会叠两层", () => {
-		const backdrop = /image-preview-dialog::backdrop \{\n\tbackground: ([^;]+);/.exec(preview);
+	it("外层 `.modal-scrim` 透明，浓度不会叠两层", () => {
+		const backdrop =
+			/\.modal-layer:has\(\.image-preview-dialog\) \.modal-scrim \{\n\tbackground: ([^;]+);/.exec(preview);
 		expect(backdrop?.[1]).toBe("transparent");
 		expect(preview).not.toContain("var(--scrim-bg)");
 	});

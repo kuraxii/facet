@@ -9,8 +9,7 @@
  * 好让人把指针挪进浮层里接着看（WCAG 1.4.13 的 hoverable 与 persistent）。浮层贴到视口
  * 边缘时向右收、下边放不下就翻到触发元素上方。
  *
- * 浮层挂在 `body` 上，靠 `z-index` 压过普通浮层；原生 `<dialog>` 在顶部层里，`z-index`
- * 压不过它，所以弹层内部要用提示时，得把浮层挂进弹层自己的子树。
+ * 浮层挂在 `body` 上，靠 `--z-tip` 压过普通浮层与模态弹层，不需要为弹窗另写一份。
  */
 
 import { type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from "react";

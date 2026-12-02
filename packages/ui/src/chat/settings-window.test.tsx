@@ -51,12 +51,11 @@ const markup = renderToStaticMarkup(
 );
 
 describe("设置窗", () => {
-	it("渲染成原生 dialog，遮罩与焦点交给浏览器", () => {
+	it("渲染成页面层级栈里的模态对话框并带独立遮罩", () => {
 		expect(markup).toContain("<dialog");
 		expect(markup).toContain('aria-label="设置"');
-		// 原生模态弹层自带这些语义，自己再写一遍会互相打架
-		expect(markup).not.toContain('role="dialog"');
-		expect(markup).not.toContain("aria-modal");
+		expect(markup).toContain('aria-modal="true"');
+		expect(markup).toContain("modal-scrim");
 	});
 
 	it("标题栏带关闭按钮，两段式布局在右侧头部展示当前分类标题", () => {

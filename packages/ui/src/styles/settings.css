@@ -18,12 +18,6 @@ dialog.set-page[open] {
 	overscroll-behavior: contain;
 }
 
-dialog.set-page::backdrop {
-	background: var(--scrim-bg);
-	overflow: hidden;
-	overscroll-behavior: contain;
-}
-
 .set-sidebar {
 	display: flex;
 	flex: none;
@@ -937,16 +931,18 @@ dialog.dialog.is-provider[open] {
 }
 
 /*
- * 菜单：原生 Popover 在 Top Layer 里，不会被弹窗自己的滚动区裁到；点外面与 Esc 由浏览器收，
- * `Esc` 只关这一层，不会连带关掉设置窗。落点由组件的内联 `anchor-name` / `position-anchor`
- * 接上，这里只给观感：与右键菜单同款——`--bg-elevated` 底、一层 `--shadow-popover`，
- * 不再另写描边。
+ * 菜单：Portal 到 `document.body` 上，走统一层级刻度 `--z-modal-popup`，不会被弹窗自己的滚动区裁到；
+ * 点外面与 Esc 由页面层级栈收口，一次只关这一层。落点由组件的内联 `anchor-name` / `position-anchor`
+ * 接上，这里只给观感：与右键菜单同款——`--bg-elevated` 底、一层 `--shadow-popover`，不再另写描边。
  */
 .prov-levels-menu {
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);
 	left: anchor(left);
+	z-index: var(--z-modal-popup);
+	display: flex;
+	flex-direction: column;
 	margin: 0;
 	margin-block-start: var(--prov-levels-gap);
 	/* fieldset 自带外框、内边距与按内容撑开的最小宽度，这里都清掉 */
@@ -961,15 +957,6 @@ dialog.dialog.is-provider[open] {
 	border-radius: var(--radius-lg);
 	background: var(--bg-elevated);
 	box-shadow: var(--shadow-popover);
-}
-
-/*
- * 关着的 Popover 由浏览器的 `[popover]:not(:popover-open) { display: none }` 收起来；那条规则
- * 的优先级比这里低，所以布局只能写在 `:popover-open` 上，写在外面会让三行的菜单同时铺开。
- */
-.prov-levels-menu:popover-open {
-	display: flex;
-	flex-direction: column;
 }
 
 /* 一档一行：勾选框在前，档位名在后，整行可点 */

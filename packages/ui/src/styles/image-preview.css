@@ -9,6 +9,7 @@ dialog.dialog.image-preview-dialog {
 	height: 100vh;
 	max-width: none;
 	max-height: none;
+	margin: 0;
 	padding: 0;
 	overflow: hidden;
 	border-radius: 0;
@@ -26,10 +27,10 @@ dialog.dialog.image-preview-dialog[open] {
 }
 
 /*
- * 遮罩交给 `.image-preview` 自己画，`::backdrop` 保持透明：两处都上色的话浓度会叠成 1−(1−a)(1−b)，
+ * 遮罩交给 `.image-preview` 自己画，外层 `.modal-scrim` 保持透明：两处都上色的话浓度会叠成 1−(1−a)(1−b)，
  * 一处调数字另一处看不见地跟着变，最后没人算得清实际是多少。
  */
-dialog.dialog.image-preview-dialog::backdrop {
+.modal-layer:has(.image-preview-dialog) .modal-scrim {
 	background: transparent;
 }
 

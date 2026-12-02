@@ -36,7 +36,6 @@ import {
 	ExternalOpenButton,
 	type ExternalOpenTarget,
 	type HostNodeState,
-	HostSwitcher,
 	ICON_SIZE,
 	IconButton,
 	isScratchCwd,
@@ -1049,7 +1048,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						isSettingsOpen={shell.view === "settings"}
 						isOpen={shell.isDrawerOpen}
 						onNavigate={shell.closeDrawer}
-						hostSwitcher={<HostSwitcher {...hostManagerProps} />}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

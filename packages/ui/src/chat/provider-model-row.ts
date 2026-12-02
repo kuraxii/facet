@@ -1,5 +1,5 @@
 /**
- * 模型表里的一行草稿。
+ * 模型表里的一行草稿与合并逻辑。
  *
  * `key` 只用于渲染，跟着行走，不用下标当键：删掉中间一行时输入框不会串行。
  */
@@ -19,6 +19,27 @@ let rowCounter = 0;
 export function modelRow(model: CustomModelInfo = { id: "" }): ModelRow {
 	rowCounter += 1;
 	return { key: `row-${rowCounter}`, model };
+}
+
+/**
+ * 判断一行是否仍处于完全未填写的空白占位态。
+ *
+ * 新建提供方会先给一行 `{ id: "" }` 让用户直接手填；一旦从上游拉回模型，这类空白占位行
+ * 应被清理，避免阻塞保存校验；若用户填过任意字段（展示名、窗口、输出、图片或思考档位），
+ * 则视为半成品草稿予以保留。
+ */
+export function isBlankModelRow(row: ModelRow): boolean {
+	const { model } = row;
+	if (model.id.trim().length > 0 || (model.name ?? "").trim().length > 0) {
+		return false;
+	}
+	if (model.contextWindow !== undefined || model.maxTokens !== undefined) {
+		return false;
+	}
+	if ((model.thinkingLevels ?? []).length > 0) {
+		return false;
+	}
+	return model.input?.includes("image") !== true;
 }
 
 /**
@@ -42,4 +63,36 @@ export function rewriteModelRow(row: ModelRow, fetched: CustomModelInfo): ModelR
 			...(fetched.maxTokens === undefined ? {} : { maxTokens: fetched.maxTokens }),
 		},
 	};
+}
+
+/**
+ * 将上游拉回的模型清单合并到当前表单行中。
+ *
+ * - 上游清单为空时保持现状；
+ * - 同标识的既有行保留原位与 `key` 并整行重写；
+ * - 尚未填写任何内容的空白占位行在拉取有结果时移除；
+ * - 表里还没有的新模型按上游顺序追加到末尾。
+ */
+export function mergeFetchedModels(
+	current: readonly ModelRow[],
+	fetched: readonly CustomModelInfo[],
+): ModelRow[] {
+	if (fetched.length === 0) {
+		return [...current];
+	}
+	const byId = new Map(fetched.map((model) => [model.id.trim(), model]));
+	const next: ModelRow[] = [];
+	for (const item of current) {
+		const hit = byId.get(item.model.id.trim());
+		if (hit !== undefined) {
+			byId.delete(hit.id.trim());
+			next.push(rewriteModelRow(item, hit));
+			continue;
+		}
+		if (!isBlankModelRow(item)) {
+			next.push(item);
+		}
+	}
+	const added = [...byId.values()].map((model) => modelRow({ ...model }));
+	return [...next, ...added];
 }

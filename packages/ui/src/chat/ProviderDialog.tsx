@@ -23,7 +23,7 @@ import { ProviderCredentialSection } from "./ProviderCredentialSection.tsx";
 import { ProviderModelTable } from "./ProviderModelTable.tsx";
 import { API_OPTIONS, apiOptionLabel } from "./provider-api.ts";
 import { providerDraftIssue } from "./provider-draft.ts";
-import { type ModelRow, modelRow, rewriteModelRow } from "./provider-model-row.ts";
+import { type ModelRow, mergeFetchedModels, modelRow } from "./provider-model-row.ts";
 import type { ProviderRow } from "./provider-rows.ts";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 
@@ -123,8 +123,8 @@ export function ProviderDialog({
 	 * 从上游的 `/v1/models` 拉模型清单填进模型表。
 	 *
 	 * 有的网关要密钥才给列表：带上密钥框里刚填的那个，没填就由主机按这个提供方已有的认证去解析。
-	 * 拉回来的清单已经在主机侧按模型信息库补过展示名、上下文窗口、最大输出与思考档位，所以同一个
-	 * 标识的行整行按它重写；表里没有的补在后面，没填标识的空行原样留着。
+	 * 拉回来的清单已经在主机侧按模型信息库补过展示名、上下文窗口、最大输出与思考档位，合并交由
+	 * `mergeFetchedModels` 处理：同标识重写、空白占位行清理、新模型追加。
 	 */
 	const fetchModels = async (): Promise<void> => {
 		setIsFetching(true);
@@ -144,19 +144,7 @@ export function ProviderDialog({
 				setError(t("providerForm.fetchModelsEmpty"));
 				return;
 			}
-			setRows((current) => {
-				const byId = new Map(fetched.models.map((model) => [model.id.trim(), model]));
-				const next = current.map((item) => {
-					const hit = byId.get(item.model.id.trim());
-					if (hit === undefined) {
-						return item;
-					}
-					byId.delete(hit.id.trim());
-					return rewriteModelRow(item, hit);
-				});
-				const added = [...byId.values()].map((model) => modelRow({ ...model }));
-				return [...next, ...added];
-			});
+			setRows((current) => mergeFetchedModels(current, fetched.models));
 		} catch (fetchError) {
 			setError(messageOf(fetchError));
 		} finally {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { modelRow, rewriteModelRow } from "./provider-model-row.ts";
+import { isBlankModelRow, mergeFetchedModels, modelRow, rewriteModelRow } from "./provider-model-row.ts";
 
 describe("从上游拉回同一标识的模型", () => {
 	const row = modelRow({
@@ -39,5 +39,43 @@ describe("从上游拉回同一标识的模型", () => {
 		const named = modelRow({ id: "deepseek-flash", name: "原名" });
 		expect(rewriteModelRow(named, { id: "deepseek-flash" }).model.name).toBe("原名");
 		expect(rewriteModelRow(modelRow({ id: "x" }), { id: "x" }).model.name).toBeUndefined();
+	});
+});
+
+describe("从上游拉回清单并合并当前表", () => {
+	it("空白占位行会在拉到模型后自动移除", () => {
+		const blank = modelRow();
+		expect(isBlankModelRow(blank)).toBe(true);
+
+		const merged = mergeFetchedModels(
+			[blank],
+			[
+				{ id: "gpt-4o", name: "GPT-4o" },
+				{ id: "o3", name: "o3" },
+			],
+		);
+		expect(merged.map((item) => item.model)).toEqual([
+			{ id: "gpt-4o", name: "GPT-4o" },
+			{ id: "o3", name: "o3" },
+		]);
+	});
+
+	it("已填过展示名等其它字段的半成品行会被保留", () => {
+		const partial = modelRow({ id: "", name: "手填草稿" });
+		const imageOnly = modelRow({ id: "", input: ["text", "image"] });
+		expect(isBlankModelRow(partial)).toBe(false);
+		expect(isBlankModelRow(imageOnly)).toBe(false);
+
+		const merged = mergeFetchedModels([partial, modelRow(), imageOnly], [{ id: "gpt-4o", name: "GPT-4o" }]);
+		expect(merged.map((item) => item.model)).toEqual([
+			{ id: "", name: "手填草稿" },
+			{ id: "", input: ["text", "image"] },
+			{ id: "gpt-4o", name: "GPT-4o" },
+		]);
+	});
+
+	it("拉回为空时保留原来的空白占位行", () => {
+		const blank = modelRow();
+		expect(mergeFetchedModels([blank], [])).toEqual([blank]);
 	});
 });

@@ -234,4 +234,52 @@ describe("提供方弹窗里的模型清单", () => {
 		await act(async () => button("从上游获取")?.click());
 		expect(document.querySelectorAll(".prov-model")).toHaveLength(1);
 	});
+
+	it("新建提供方拉取上游模型时自动移除初始空行并可直接保存", async () => {
+		let saved: CustomProviderInfo | undefined;
+		const data = fakeData({
+			fetchProviderModels: async () => ({
+				models: [
+					{ id: "gpt-4o", name: "GPT-4o" },
+					{ id: "o3", name: "o3" },
+				],
+				baseUrl: "https://gateway.example.com/v1",
+			}),
+			saveCustomProvider: async (input) => {
+				saved = input;
+				return [input];
+			},
+		});
+		act(() => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<ProviderDialog models={[]} data={data} onChanged={() => {}} onClose={() => {}} />
+				</I18nProvider>,
+			);
+		});
+
+		const nameInput = document.querySelector<HTMLInputElement>('input[aria-label="名称"]');
+		const urlInput = document.querySelector<HTMLInputElement>('input[aria-label="接口地址"]');
+		if (nameInput === null || urlInput === null) {
+			throw new Error("expected name and baseUrl inputs");
+		}
+		const setNativeValue = (input: HTMLInputElement, value: string): void => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			setter?.call(input, value);
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		};
+		act(() => {
+			setNativeValue(nameInput, "Demo");
+			setNativeValue(urlInput, "https://gateway.example.com/v1");
+		});
+
+		await act(async () => button("从上游获取")?.click());
+		expect(document.querySelectorAll(".prov-model")).toHaveLength(2);
+
+		await act(async () => button("保存")?.click());
+		expect(saved?.models).toEqual([
+			{ id: "gpt-4o", name: "GPT-4o" },
+			{ id: "o3", name: "o3" },
+		]);
+	});
 });

@@ -5,24 +5,21 @@
  * `view-transition-name`，让浏览器把两张快照补间过去；时长与曲线在 `image-preview.css` 里
  * 读 `--dur-enter` / `--ease-enter`。
  *
- * 三处降级：
+ * 两处降级：
  * - 浏览器没有 `startViewTransition`（测试与旧内核）——直接切换；
- * - 用户要减动效（`data-motion="reduced"` 或系统偏好）——直接切换；
+ * - 系统偏好要求减动效（`prefers-reduced-motion: reduce`）——直接切换；
  * - 浏览器正在跑另一段过渡（会抛 `InvalidStateError`）——摘掉名字、直接切换。
  */
 
 /** 过渡名：同一时刻只允许一对元素共用。 */
 const MORPH_NAME = "image-preview";
 
-/** 这份环境能不能做过渡：要原生支持，且没被减动效关掉。 */
+/** 这份环境能不能做过渡：要原生支持，且没被系统减动效偏好关掉。 */
 export function canMorph(): boolean {
 	if (typeof document === "undefined") {
 		return false;
 	}
 	if (typeof document.startViewTransition !== "function") {
-		return false;
-	}
-	if (document.documentElement.dataset.motion === "reduced") {
 		return false;
 	}
 	const query =

@@ -99,13 +99,15 @@ function clickOpener(): void {
 	act(() => button.click());
 }
 
+const originalMatchMedia = window.matchMedia;
+
 beforeEach(() => {
 	mount(createElement(ImagePreviewProvider, null, createElement(Opener, { items: ITEMS })));
 });
 
 afterEach(() => {
 	unmount();
-	document.documentElement.dataset.motion = "";
+	window.matchMedia = originalMatchMedia;
 	// 假 API 是 `defineProperty` 装上去的，`restoreAllMocks` 收不走它
 	Reflect.deleteProperty(document, "startViewTransition");
 	document.body.innerHTML = "";
@@ -263,7 +265,9 @@ describe("View Transitions", () => {
 
 	it("减动效时直接切换，不碰 View Transitions", () => {
 		const counter = stubTransition();
-		document.documentElement.dataset.motion = "reduced";
+		window.matchMedia = ((query: string) => ({
+			matches: query === "(prefers-reduced-motion: reduce)",
+		})) as typeof window.matchMedia;
 		clickOpener();
 		expect(counter.calls).toBe(0);
 		expect(dialog()).not.toBeNull();

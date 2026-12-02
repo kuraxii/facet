@@ -91,7 +91,7 @@
 	 */
 	--bubble-padding-y: var(--space-3);
 	--bubble-padding-x: 14px;
-	/* 交互动效：极快反馈 120ms，展开折叠 180ms；`data-motion="reduced"` 把两者清零 */
+	/* 交互动效：极快反馈 120ms，展开折叠 180ms；`prefers-reduced-motion: reduce` 把四档时长清零 */
 	--ease-standard: cubic-bezier(0.2, 0.6, 0.3, 1);
 	/* 三档时长：反馈（颜色、透明度）、展开（位移、折叠）、结构变化（面板、抽屉） */
 	--dur-fast: 120ms;

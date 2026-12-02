@@ -117,17 +117,6 @@ export function AppearanceSection({
 						ariaLabel={t("settings.appearancePage.liveMotion")}
 					/>
 				</SettingsRow>
-				<SettingsRow title={t("settings.appearancePage.reducedMotion")}>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={appearance.reducedMotion}
-						className="set-switch"
-						checked={appearance.reducedMotion}
-						onChange={(event) => patchAppearance({ reducedMotion: event.target.checked })}
-						aria-label={t("settings.appearancePage.reducedMotion")}
-					/>
-				</SettingsRow>
 			</SettingsGroup>
 
 			<SettingsGroup label={t("settings.appearancePage.fonts")}>

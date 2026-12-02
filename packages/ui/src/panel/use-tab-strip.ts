@@ -16,13 +16,10 @@ const TAB_SCROLL_EASING = 0.28;
 /**
  * 要不要做滑动动画。
  *
- * 与样式里的 `--dur-*` 数是同一套判断：系统偏好与设置项任一成立就减动效，此时直接落位。
+ * 与样式里的 `--dur-*` 同源：系统 `prefers-reduced-motion: reduce` 生效时直接落位。
  */
 function wantsSmoothScroll(): boolean {
 	if (typeof document === "undefined") {
-		return false;
-	}
-	if (document.documentElement.dataset.motion === "reduced") {
 		return false;
 	}
 	return !(

@@ -28,18 +28,20 @@ beforeAll(() => {
 });
 
 let unmount: (() => void) | undefined;
+const originalMatchMedia = window.matchMedia;
 
 afterEach(() => {
 	act(() => unmount?.());
 	unmount = undefined;
 	document.body.innerHTML = "";
-	// 滑动动画的开关是根节点上的设置项，测完还原，别带到别的用例
-	delete document.documentElement.dataset.motion;
+	window.matchMedia = originalMatchMedia;
 });
 
 /** 关掉滑动动画：位置断言就不用一帧帧等。 */
 function withoutMotion(): void {
-	document.documentElement.dataset.motion = "reduced";
+	window.matchMedia = ((query: string) => ({
+		matches: query === "(prefers-reduced-motion: reduce)",
+	})) as typeof window.matchMedia;
 }
 
 /** 让出几帧，等滑动动画走完。 */

@@ -22,7 +22,6 @@ import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
-import { useHoverTip } from "../tip.tsx";
 import { useTabStripFade, useTabStripScroll } from "./use-tab-strip.ts";
 
 /** 终端标签栏里的一项。 */
@@ -33,8 +32,6 @@ export interface TerminalTabItem {
 	readonly label: string;
 	/** 所属主机名称 */
 	readonly hostLabel: string;
-	/** 悬停提示文案 */
-	readonly title: string;
 	/** 退出码；仍在运行为 `undefined` */
 	readonly exitCode?: number;
 }
@@ -79,7 +76,6 @@ export function TerminalTabBar({
 	onCreate,
 }: TerminalTabBarProps): ReactNode {
 	const { t } = useI18n();
-	const tip = useHoverTip();
 	const stripRef = useRef<HTMLDivElement | null>(null);
 	const buttonRefs = useRef(new Map<string, HTMLButtonElement>());
 	const anchorRef = useRef<HTMLButtonElement | null>(null);
@@ -281,7 +277,6 @@ export function TerminalTabBar({
 								tabIndex={tabIndex}
 								aria-selected={isSelected}
 								className="workspace-tab"
-								{...tip.handlers(tab.title)}
 								onClick={() => onSelect(tab.key)}
 								onAuxClick={(event) => {
 									if (event.button === 1) {
@@ -374,7 +369,6 @@ export function TerminalTabBar({
 						</div>,
 						document.body,
 					)}
-			{tip.render()}
 		</div>
 	);
 }

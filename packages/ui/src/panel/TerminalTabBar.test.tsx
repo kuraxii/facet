@@ -25,12 +25,11 @@ afterEach(() => {
 });
 
 const TABS: readonly TerminalTabItem[] = [
-	{ key: "local::t1", label: "facet", hostLabel: "本机", title: "本机 · /bin/zsh · /repo/facet" },
+	{ key: "local::t1", label: "facet", hostLabel: "本机" },
 	{
 		key: "ssh://dev::t2",
 		label: "api",
 		hostLabel: "开发机",
-		title: "开发机 · /bin/bash · /srv/api",
 		exitCode: 0,
 	},
 ];

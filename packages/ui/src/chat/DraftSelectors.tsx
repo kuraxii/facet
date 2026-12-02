@@ -11,7 +11,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { BackendIcon } from "./AgentsIcon.tsx";
-import type { HostNodePhase } from "./HostSwitcher.tsx";
+import type { HostNodePhase } from "./host-node-dot.ts";
 import { baseName, isScratchCwd, samePath } from "./sidebar-model.ts";
 
 /** 引导页 Host 下拉里的单个主机节点。 */

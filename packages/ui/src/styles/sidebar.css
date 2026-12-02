@@ -427,10 +427,6 @@
 	font-size: var(--text-xs);
 }
 
-.sb-foot > .sb-foot-btn.is-icon:last-child {
-	margin-left: auto;
-}
-
 .kbd {
 	margin-left: auto;
 	padding: 0 var(--space-3);
@@ -440,32 +436,9 @@
 	font-size: var(--text-xs);
 }
 
-/* 主机与 Agent 切换：页脚按钮与弹出的清单 */
+/* 代理切换浮层与清单几何 */
 .host-switch {
 	display: flex;
-}
-
-.host-trigger-wrap {
-	position: relative;
-	display: inline-flex;
-}
-
-.host-trigger-dot {
-	position: absolute;
-	top: var(--space-1);
-	right: var(--space-1);
-	width: var(--space-2);
-	height: var(--space-2);
-	border-radius: var(--radius-pill);
-	pointer-events: none;
-}
-
-.host-trigger-dot.is-warn {
-	background: var(--dot-warn);
-}
-
-.host-trigger-dot.is-err {
-	background: var(--status-err-fg);
 }
 
 .host-pop {
@@ -538,108 +511,6 @@
 	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-.host-remove {
-	display: grid;
-	flex: none;
-	place-items: center;
-	width: 20px;
-	height: 20px;
-	margin-right: 4px;
-	padding: 0;
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--fg-subtle);
-}
-
-.host-remove:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.host-remove.is-on {
-	color: var(--accent-fg);
-}
-
-.host-item {
-	display: flex;
-	flex-direction: column;
-}
-
-.host-inline {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	padding: 0 var(--space-3) var(--space-2);
-}
-
-.host-inline-err {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	color: var(--status-err-fg);
-	font-size: var(--text-xs);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.host-auto {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-}
-
-.host-rename {
-	flex: 1;
-	min-width: 0;
-	height: 24px;
-	font-size: var(--text-xs);
-}
-
-.host-add {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	width: 100%;
-	height: 28px;
-	margin-top: 4px;
-	padding: 0 var(--space-3);
-	border: 0;
-	border-top: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-	text-align: left;
-}
-
-.host-add:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.host-form {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-3);
-	margin-top: 6px;
-	padding-top: var(--space-3);
-	border-top: 1px solid var(--border-subtle);
-}
-
-.host-error {
-	margin: 0;
-	color: var(--status-err-fg);
-	font-size: var(--text-xs);
-}
-
-.host-form-actions {
-	display: flex;
-	gap: var(--space-3);
 }
 
 /* Task Inbox 3 行任务卡片与 Settled 折叠抽屉 */

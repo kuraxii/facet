@@ -196,32 +196,49 @@ dialog.set-page[open] {
 	min-width: 0;
 }
 
-/* 应用 → 主机管理页里的主机列表行 */
-.set-host-entry-block {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-3);
-	padding-top: var(--space-4);
-	border-top: 1px solid var(--border-subtle);
-}
-
-.set-host-entry {
+/* 应用 → 主机管理：顶部标题 + 添加按钮，下方一主机一卡片 */
+.set-hosts-head {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	gap: var(--space-4);
+}
+
+.set-hosts-cards {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+}
+
+.set-host-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding: var(--space-5) var(--space-6);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background: var(--bg-canvas);
+}
+
+.set-host-card-row {
+	display: flex;
+	align-items: center;
 	gap: var(--space-5);
 	min-height: var(--control-sm);
 }
 
-.set-host-entry-main {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: var(--space-4);
-	min-width: 0;
+.set-host-card-icon {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: var(--set-models-mark-size);
+	height: var(--set-models-mark-size);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+	color: var(--fg-muted);
 }
 
-.set-host-entry-text {
+.set-host-card-info {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -229,28 +246,124 @@ dialog.set-page[open] {
 	min-width: 0;
 }
 
-.set-host-entry-addr {
+.set-host-card-title-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.set-host-card-title {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 500;
+}
+
+.set-host-card-meta {
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);
 }
 
-.set-host-entry-actions {
+.set-host-card-actions {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-3);
 }
 
-.set-host-rename {
+.set-host-card-rename {
 	flex: 1;
 	min-width: 0;
 }
 
-.set-host-inline {
+.set-host-card-sub {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-	padding-left: var(--space-6);
+	padding-left: calc(var(--set-models-mark-size) + var(--space-5));
+}
+
+/* 主机卡片右侧 `...` 溢出菜单：右缘对齐触发器，下方不足自动上翻 */
+.set-host-more-menu {
+	position: fixed;
+	inset: auto;
+	top: anchor(bottom);
+	right: anchor(right);
+	z-index: var(--z-modal-popup);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	margin-block-start: var(--space-2);
+	min-width: var(--prov-levels-menu-width);
+	padding: var(--space-2);
+	border-radius: var(--radius-lg);
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-popover);
+	position-try-fallbacks: flip-block;
+}
+
+.set-host-more-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	height: var(--control-sm);
+	padding: 0 var(--space-4);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	text-align: left;
+	cursor: pointer;
+}
+
+.set-host-more-item:hover {
+	background: var(--bg-hover);
+}
+
+.set-host-more-label {
+	flex: 1;
+	min-width: 0;
+}
+
+.set-host-more-divider {
+	flex: none;
+	width: 100%;
+	height: 1px;
+	margin: var(--space-1) 0;
+	border: 0;
+	background: var(--border-subtle);
+}
+
+/* 添加主机弹窗：对齐 Provider 弹窗视觉框架 */
+dialog.dialog.is-host-add[open] {
+	display: flex;
+	flex-direction: column;
+	width: min(var(--host-add-dialog-width), calc(100vw - 48px));
+	padding: 0;
+	overflow: hidden;
+}
+
+.host-add-pair {
+	display: flex;
+	align-items: flex-end;
+	gap: var(--prov-field-columns-gap);
+}
+
+.host-add-user {
+	flex: 1;
+}
+
+.host-add-port {
+	flex: none;
+	width: var(--host-port-width);
+}
+
+.host-add-submit {
+	width: 100%;
+	justify-content: center;
 }
 
 .set-host-offline {

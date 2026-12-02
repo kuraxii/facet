@@ -54,8 +54,6 @@ export {
 export type { EmptyStateProps } from "./chat/EmptyState.tsx";
 export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";
-export type { HostNodePhase, HostNodeState, HostSwitcherProps } from "./chat/HostSwitcher.tsx";
-export { HostSwitcher } from "./chat/HostSwitcher.tsx";
 export type { HostListState, HostListStorage, SavedHost } from "./chat/host-list.ts";
 export {
 	endpointLabel,
@@ -64,6 +62,7 @@ export {
 	readHostList,
 	writeHostList,
 } from "./chat/host-list.ts";
+export type { HostNodePhase, HostNodeState } from "./chat/host-node-dot.ts";
 export type { InboxCardProps } from "./chat/InboxCard.tsx";
 export { InboxCard } from "./chat/InboxCard.tsx";
 export { PROJECT_BADGE_TONE_COUNT, projectBadgeTone, projectMonogram } from "./chat/inbox-badges.ts";

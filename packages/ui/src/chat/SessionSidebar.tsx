@@ -2,12 +2,13 @@
  * Task Inbox 会话侧栏。
  *
  * 顶部为 `+ 新建会话` 入口；主区平铺跨主机的 3 行活跃任务卡（不按时间或项目树拆分）；
- * 底部收起 `Settled` 归档抽屉与页脚（Host 连接管理器 + 设置按钮）。
+ * 底部收起 `Settled` 归档抽屉与页脚设置按钮。
  */
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Plus, Settings } from "lucide-react";
-import { type MouseEvent, memo, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SHELL_DATA_ATTRS } from "../layout/layout-contract.ts";
@@ -65,8 +66,6 @@ export interface SessionSidebarProps {
 	/** 打开设置页面 */
 	onOpenSettings?: () => void;
 	isSettingsOpen?: boolean;
-	/** 左下角 Host 节点连接管理器 */
-	hostSwitcher?: ReactNode;
 	/** 窄屏抽屉打开状态 */
 	isOpen?: boolean;
 	/** 跳转或打开操作完成后的收起回调（窄屏抽屉用） */
@@ -98,7 +97,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onPinSession,
 	onOpenSettings,
 	isSettingsOpen = false,
-	hostSwitcher,
 	isOpen = true,
 	onNavigate,
 }: SessionSidebarProps) {
@@ -292,16 +290,15 @@ export const SessionSidebar = memo(function SessionSidebar({
 			)}
 
 			<footer className="sb-foot">
-				{hostSwitcher}
-				<button
-					type="button"
-					className={isSettingsOpen ? "sb-foot-btn is-icon is-on" : "sb-foot-btn is-icon"}
+				<IconButton
+					active={isSettingsOpen}
 					aria-label={t("sidebar.settings")}
 					aria-pressed={isSettingsOpen}
+					{...tip.handlers(t("sidebar.settings"))}
 					onClick={() => onOpenSettings?.()}
 				>
 					<Settings size={ICON_SIZE.md} />
-				</button>
+				</IconButton>
 			</footer>
 			{tip.render()}
 		</aside>

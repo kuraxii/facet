@@ -1,11 +1,12 @@
 /**
  * 设置页「应用 → 主机管理」分节。
  *
- * 在设置弹窗内平铺本机与已保存远程主机，统一承接连接/断开/重连、启动自动连接、
- * 改名、删除、行内 SSH 密码认证与新增远程主机；也支持从某台主机直接跳往「主机」设置页。
+ * 采用「顶部清单标题 + 右侧 + 添加主机 + 独立主机卡片行」的布局：每张卡片只保留主机图标、
+ * 名称与状态点、格式化的接入地址元数据，以及右侧「连接开关 + ... 更多菜单」两枚控件，
+ * 新增主机表单放在点击 `+ 添加主机` 后弹出的独立模态窗里。
  */
-import { Check, Pencil, Plug, Power, RotateCw, Trash2, X, Zap } from "lucide-react";
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Check, Laptop, Monitor, Plus, RotateCw, Server, Terminal, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
@@ -13,9 +14,12 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
-import { endpointLabel, type SavedHost } from "./host-list.ts";
+import { AddHostDialog } from "./AddHostDialog.tsx";
+import { HostMoreMenu } from "./HostMoreMenu.tsx";
+import { formatHostSubtitle, isHostSwitchOn } from "./host-entry-meta.ts";
+import { type SavedHost, SSH_PREFIX } from "./host-list.ts";
 import { type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
-import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
+import { StatusNote } from "./settings-layout.tsx";
 
 /** 传给「应用 → 主机管理」页的主机状态与操作回调。 */
 export interface SettingsHostManager {
@@ -47,7 +51,6 @@ export interface SettingsHostManager {
 	onToggleAutoConnect: (id: string, autoConnect: boolean) => void;
 }
 
-/** 渲染一台主机行的状态、元数据与动作区。 */
 export function SettingsHostsSection({
 	hostManager,
 	onConfigureHost,
@@ -75,6 +78,7 @@ export function SettingsHostsSection({
 		onToggleAutoConnect,
 	} = hostManager;
 
+	const [isAddOpen, setAddOpen] = useState(false);
 	const [renaming, setRenaming] = useState<{ id: string; draft: string } | undefined>(undefined);
 	const renameRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
@@ -85,62 +89,53 @@ export function SettingsHostsSection({
 	}, [renaming]);
 
 	const [passwords, setPasswords] = useState<Readonly<Record<string, string>>>({});
-	const [name, setName] = useState("");
-	const [address, setAddress] = useState("");
-	const [autoConnect, setAutoConnect] = useState(false);
-	const [addError, setAddError] = useState<string | undefined>(undefined);
-
-	const submitAdd = (event: FormEvent<HTMLFormElement>): void => {
-		event.preventDefault();
-		const failure = onAddHost(
-			name.trim().length === 0 ? endpointLabel(address) : name.trim(),
-			address,
-			autoConnect,
-		);
-		if (failure !== undefined) {
-			setAddError(failure);
-			return;
-		}
-		setName("");
-		setAddress("");
-		setAutoConnect(false);
-		setAddError(undefined);
-	};
+	const localState = statuses.get(localEndpoint);
 
 	const commitRename = (hostId: string, draftName: string): void => {
 		onRenameHost(hostId, draftName);
 		setRenaming(undefined);
 	};
 
-	const localState = statuses.get(localEndpoint);
-
 	return (
 		<section className="set-section">
-			<SettingsGroup label={t("host.list")}>
-				<div className="set-host-entry">
-					<div className="set-host-entry-main">
-						<i className={hostDotClassOf(localState)} aria-hidden="true" />
-						<div className="set-host-entry-text">
-							<span className="set-item-title ell">{localName}</span>
-							<span className="set-host-entry-addr mono ell">{localEndpoint}</span>
+			<div className="set-hosts-head">
+				<h3 className="set-group-title">{t("host.list")}</h3>
+				<Button variant="ghost" size="sm" onClick={() => setAddOpen(true)}>
+					<Plus size={ICON_SIZE.sm} />
+					{t("host.addHost")}
+				</Button>
+			</div>
+
+			<div className="set-hosts-cards">
+				<div className="set-host-card">
+					<div className="set-host-card-row">
+						<span className="set-host-card-icon" aria-hidden="true">
+							<Monitor size={ICON_SIZE.md} />
+						</span>
+						<div className="set-host-card-info">
+							<div className="set-host-card-title-row">
+								<span className="set-host-card-title ell">{localName}</span>
+								<i className={hostDotClassOf(localState)} aria-hidden="true" />
+							</div>
+							<span className="set-host-card-meta mono ell">{localEndpoint}</span>
 						</div>
-					</div>
-					<div className="set-host-entry-actions">
-						{localState?.phase === "failed" ? (
-							<IconButton
-								size="sm"
-								aria-label={t("common.retry")}
-								{...tip.handlers(t("common.retry"))}
-								onClick={() => onReconnect(localEndpoint)}
-							>
-								<RotateCw size={ICON_SIZE.sm} />
-							</IconButton>
-						) : null}
-						{onConfigureHost === undefined ? null : (
-							<Button variant="ghost" size="sm" onClick={() => onConfigureHost(localEndpoint)}>
-								{t("settings.hostsPage.configure")}
-							</Button>
-						)}
+						<div className="set-host-card-actions">
+							{localState?.phase === "failed" ? (
+								<IconButton
+									size="sm"
+									aria-label={t("common.retry")}
+									{...tip.handlers(t("common.retry"))}
+									onClick={() => onReconnect(localEndpoint)}
+								>
+									<RotateCw size={ICON_SIZE.sm} />
+								</IconButton>
+							) : null}
+							{onConfigureHost === undefined ? null : (
+								<Button variant="ghost" size="sm" onClick={() => onConfigureHost(localEndpoint)}>
+									{t("settings.hostsPage.configure")}
+								</Button>
+							)}
+						</div>
 					</div>
 				</div>
 
@@ -148,17 +143,22 @@ export function SettingsHostsSection({
 					const state = statuses.get(host.endpoint);
 					const phase = state?.phase ?? "idle";
 					const authPrompt = state?.sshAuthPrompt;
-					const isActiveRuntime = phase !== "idle";
+					const switchChecked = isHostSwitchOn(state);
 					const isRenaming = renaming?.id === host.id;
+					const isSsh = host.endpoint.startsWith(SSH_PREFIX);
+					const Icon = isSsh ? Laptop : Server;
 
 					return (
-						<div key={host.id} className="set-host-entry-block">
+						<div key={host.id} className="set-host-card">
 							{isRenaming ? (
-								<div className="set-host-entry is-editing">
+								<div className="set-host-card-row">
+									<span className="set-host-card-icon" aria-hidden="true">
+										<Terminal size={ICON_SIZE.md} />
+									</span>
 									<Input
 										ref={renameRef}
 										size="md"
-										className="set-host-rename"
+										className="set-host-card-rename"
 										aria-label={t("host.newName")}
 										value={renaming.draft}
 										onChange={(event) => setRenaming({ id: host.id, draft: event.target.value })}
@@ -172,7 +172,7 @@ export function SettingsHostsSection({
 											}
 										}}
 									/>
-									<div className="set-host-entry-actions">
+									<div className="set-host-card-actions">
 										<IconButton
 											size="sm"
 											aria-label={t("host.saveName")}
@@ -192,82 +192,57 @@ export function SettingsHostsSection({
 									</div>
 								</div>
 							) : (
-								<div className="set-host-entry">
-									<div className="set-host-entry-main">
-										<i className={hostDotClassOf(state)} aria-hidden="true" />
-										<div className="set-host-entry-text">
-											<span className="set-item-title ell">{host.name}</span>
-											<span className="set-host-entry-addr mono ell">{endpointLabel(host.endpoint)}</span>
+								<div className="set-host-card-row">
+									<span className="set-host-card-icon" aria-hidden="true">
+										<Icon size={ICON_SIZE.md} />
+									</span>
+									<div className="set-host-card-info">
+										<div className="set-host-card-title-row">
+											<span className="set-host-card-title ell">{host.name}</span>
+											<i className={hostDotClassOf(state)} aria-hidden="true" />
 										</div>
+										<span className="set-host-card-meta mono ell">{formatHostSubtitle(host.endpoint)}</span>
 									</div>
-									<div className="set-host-entry-actions">
-										<IconButton
-											size="sm"
-											active={Boolean(host.autoConnect)}
-											aria-label={t("host.autoConnect")}
-											aria-pressed={Boolean(host.autoConnect)}
-											{...tip.handlers(t("host.autoConnect"))}
-											onClick={() => onToggleAutoConnect(host.id, !host.autoConnect)}
-										>
-											<Zap size={ICON_SIZE.sm} />
-										</IconButton>
-										{phase === "idle" ? (
-											<IconButton
-												size="sm"
-												aria-label={t("host.connect")}
-												{...tip.handlers(t("host.connect"))}
-												onClick={() => onConnect(host.endpoint)}
-											>
-												<Plug size={ICON_SIZE.sm} />
-											</IconButton>
-										) : phase === "failed" ? (
-											<IconButton
-												size="sm"
-												aria-label={t("common.retry")}
-												{...tip.handlers(t("common.retry"))}
-												onClick={() => onReconnect(host.endpoint)}
-											>
-												<RotateCw size={ICON_SIZE.sm} />
-											</IconButton>
-										) : null}
-										{isActiveRuntime ? (
-											<IconButton
-												size="sm"
-												aria-label={t("host.disconnectLabel", { name: host.name })}
-												{...tip.handlers(t("host.disconnect"))}
-												onClick={() => onDisconnect(host.endpoint)}
-											>
-												<Power size={ICON_SIZE.sm} />
-											</IconButton>
-										) : null}
-										<IconButton
-											size="sm"
-											aria-label={t("host.renameLabel", { name: host.name })}
-											{...tip.handlers(t("host.rename"))}
-											onClick={() => setRenaming({ id: host.id, draft: host.name })}
-										>
-											<Pencil size={ICON_SIZE.sm} />
-										</IconButton>
-										<IconButton
-											size="sm"
-											aria-label={t("host.removeLabel", { name: host.name })}
-											{...tip.handlers(t("host.remove"))}
-											onClick={() => onRemoveHost(host.id)}
-										>
-											<Trash2 size={ICON_SIZE.sm} />
-										</IconButton>
-										{onConfigureHost === undefined ? null : (
-											<Button variant="ghost" size="sm" onClick={() => onConfigureHost(host.endpoint)}>
-												{t("settings.hostsPage.configure")}
-											</Button>
-										)}
+									<div className="set-host-card-actions">
+										<input
+											type="checkbox"
+											role="switch"
+											aria-checked={switchChecked}
+											className="set-switch"
+											checked={switchChecked}
+											aria-label={host.name}
+											onChange={(event) => {
+												if (event.target.checked) {
+													if (phase === "failed") {
+														onReconnect(host.endpoint);
+													} else {
+														onConnect(host.endpoint);
+													}
+												} else {
+													onDisconnect(host.endpoint);
+												}
+											}}
+										/>
+										<HostMoreMenu
+											hostId={host.id}
+											hostName={host.name}
+											phase={phase}
+											autoConnect={Boolean(host.autoConnect)}
+											onConfigure={
+												onConfigureHost === undefined ? undefined : () => onConfigureHost(host.endpoint)
+											}
+											onToggleAutoConnect={() => onToggleAutoConnect(host.id, !host.autoConnect)}
+											onReconnect={() => onReconnect(host.endpoint)}
+											onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
+											onRemove={() => onRemoveHost(host.id)}
+										/>
 									</div>
 								</div>
 							)}
 
 							{authPrompt === undefined ? null : (
 								<form
-									className="set-host-inline"
+									className="set-host-card-sub"
 									onSubmit={(event) => {
 										event.preventDefault();
 										const secret = passwords[host.endpoint] ?? "";
@@ -285,7 +260,7 @@ export function SettingsHostsSection({
 									<Input
 										type="password"
 										size="md"
-										className="set-host-rename"
+										className="set-host-card-rename"
 										placeholder={t("host.passwordPlaceholder")}
 										aria-label={t("host.passwordPlaceholder")}
 										value={passwords[host.endpoint] ?? ""}
@@ -319,48 +294,9 @@ export function SettingsHostsSection({
 						</div>
 					);
 				})}
-			</SettingsGroup>
+			</div>
 
-			<form onSubmit={submitAdd}>
-				<SettingsGroup label={t("host.addHost")}>
-					<SettingsRow title={t("host.name")}>
-						<Input
-							size="md"
-							value={name}
-							onChange={(event) => setName(event.target.value)}
-							placeholder={t("host.namePlaceholder")}
-							aria-label={t("host.name")}
-						/>
-					</SettingsRow>
-					<SettingsRow title={t("host.address")}>
-						<Input
-							size="md"
-							className="mono"
-							value={address}
-							onChange={(event) => setAddress(event.target.value)}
-							placeholder={t("host.addressPlaceholder")}
-							aria-label={t("host.address")}
-						/>
-					</SettingsRow>
-					<SettingsRow title={t("host.autoConnect")}>
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={autoConnect}
-							className="set-switch"
-							checked={autoConnect}
-							onChange={(event) => setAutoConnect(event.target.checked)}
-							aria-label={t("host.autoConnect")}
-						/>
-					</SettingsRow>
-					{addError === undefined ? null : <p className="set-row-error">{addError}</p>}
-					<div className="set-actions">
-						<Button type="submit" variant="primary" size="md">
-							{t("host.add")}
-						</Button>
-					</div>
-				</SettingsGroup>
-			</form>
+			<AddHostDialog open={isAddOpen} onClose={() => setAddOpen(false)} onAddHost={onAddHost} />
 			{tip.render()}
 		</section>
 	);

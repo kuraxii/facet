@@ -471,6 +471,9 @@
 	/* 思考档位菜单：它上缘到触发器下缘的距离，以及菜单自身的宽度 */
 	--prov-levels-gap: 4px;
 	--prov-levels-menu-width: 132px;
+	/* 添加主机弹窗宽度与端口输入列宽 */
+	--host-add-dialog-width: 560px;
+	--host-port-width: 96px;
 }
 
 /*

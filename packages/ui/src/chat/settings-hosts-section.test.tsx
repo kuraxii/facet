@@ -1,5 +1,5 @@
 /**
- * 设置页主机选择器与「应用 → 主机管理」分节的交互测试。
+ * 设置页主机选择器、「应用 → 主机管理」卡片列表与添加主机弹窗的交互测试。
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -23,6 +23,9 @@ beforeEach(() => {
 afterEach(() => {
 	act(() => root.unmount());
 	container.remove();
+	for (const slot of document.querySelectorAll(".modal-slot")) {
+		slot.remove();
+	}
 	pageLayerStack.clear();
 });
 
@@ -93,8 +96,7 @@ describe("SettingsHostSelect 侧栏主机选择器", () => {
 
 		const menu = document.body.querySelector<HTMLElement>(".set-host-menu");
 		expect(menu).not.toBeNull();
-		const options = menu?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [];
-		expect(options).toHaveLength(2);
+		expect(menu?.querySelectorAll('[role="option"]')).toHaveLength(2);
 
 		act(() => {
 			menu?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -109,12 +111,13 @@ describe("SettingsHostSelect 侧栏主机选择器", () => {
 	});
 });
 
-describe("SettingsHostsSection 应用侧主机管理", () => {
-	it("支持提交新增主机表单、连接/重试、行内 SSH 认证与直接跳去配置主机", () => {
+describe("SettingsHostsSection 应用侧主机卡片与添加弹窗", () => {
+	it("连接开关按在线态切换连接/断开/重试，并承接行内 SSH 密码提交", () => {
 		const manager = createManager({
 			hosts: [
 				{ id: "h1", name: "dev", endpoint: "ssh://dev", autoConnect: false },
 				{ id: "h2", name: "gpu", endpoint: "ssh://gpu", autoConnect: true },
+				{ id: "h3", name: "box", endpoint: "192.168.1.20:6767", autoConnect: false },
 			],
 			statuses: new Map([
 				["local", { phase: "ready", isOnline: true, isReconnecting: false }],
@@ -128,8 +131,47 @@ describe("SettingsHostsSection 应用侧主机管理", () => {
 						sshAuthPrompt: { host: "ssh://gpu", isRetry: false },
 					},
 				],
+				["192.168.1.20:6767", { phase: "ready", isOnline: true, isReconnecting: false }],
 			]),
 		});
+
+		act(() => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsHostsSection hostManager={manager} />
+				</I18nProvider>,
+			);
+		});
+
+		// 失败卡片：开关默认关，打开触发重连；卡片内还渲染事实错误
+		expect(container.textContent).toContain("连接超时");
+		const devSwitch = container.querySelector<HTMLInputElement>('input[aria-label="dev"]');
+		expect(devSwitch?.checked).toBe(false);
+		act(() => devSwitch?.click());
+		expect(manager.onReconnect).toHaveBeenCalledWith("ssh://dev");
+
+		// 已连接卡片：开关默认开，关闭触发断开
+		const boxSwitch = container.querySelector<HTMLInputElement>('input[aria-label="box"]');
+		expect(boxSwitch?.checked).toBe(true);
+		act(() => boxSwitch?.click());
+		expect(manager.onDisconnect).toHaveBeenCalledWith("192.168.1.20:6767");
+
+		// 行内 SSH 密码输入与提交
+		const passwordInput = container.querySelector<HTMLInputElement>('input[type="password"]');
+		expect(passwordInput).not.toBeNull();
+		act(() => {
+			if (passwordInput !== null) {
+				setInputValue(passwordInput, "secret-pass");
+			}
+		});
+		act(() => {
+			passwordInput?.closest("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		});
+		expect(manager.onSubmitPassword).toHaveBeenCalledWith("ssh://gpu", "secret-pass");
+	});
+
+	it("卡片右侧 ... 菜单支持配置跳转、自动连接开关、重命名与删除", () => {
+		const manager = createManager();
 		const onConfigureHost = vi.fn();
 
 		act(() => {
@@ -140,45 +182,83 @@ describe("SettingsHostsSection 应用侧主机管理", () => {
 			);
 		});
 
-		// 失败主机渲染事实错误与重试
-		const retryButtons = [...container.querySelectorAll<HTMLButtonElement>('button[aria-label="重试"]')];
-		expect(container.textContent).toContain("连接超时");
-		act(() => retryButtons[0]?.click());
-		expect(manager.onReconnect).toHaveBeenCalledWith("ssh://dev");
+		const moreButton = container.querySelector<HTMLButtonElement>('button[aria-label="主机 dev 的操作"]');
+		act(() => moreButton?.click());
 
-		// 行内 SSH 密码提交
-		const passwordInput = container.querySelector<HTMLInputElement>('input[type="password"]');
-		expect(passwordInput).not.toBeNull();
-		act(() => {
-			if (passwordInput !== null) {
-				setInputValue(passwordInput, "secret-pass");
-			}
-		});
-		const inlineForm = passwordInput?.closest("form");
-		act(() => {
-			inlineForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-		});
-		expect(manager.onSubmitPassword).toHaveBeenCalledWith("ssh://gpu", "secret-pass");
+		const menu = document.body.querySelector<HTMLElement>(".set-host-more-menu");
+		expect(menu).not.toBeNull();
 
-		// 点击远程主机的「配置」按钮跳到该主机设置
-		const configButtons = [...container.querySelectorAll<HTMLButtonElement>("button")].filter(
-			(button) => button.textContent?.trim() === "配置",
-		);
-		expect(configButtons).toHaveLength(3);
-		act(() => configButtons[1]?.click());
+		const items = [...(menu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+		act(() => items.find((item) => item.textContent?.includes("配置"))?.click());
 		expect(onConfigureHost).toHaveBeenCalledWith("ssh://dev");
 
-		// 新增远程主机表单提交
-		const nameInput = container.querySelector<HTMLInputElement>('input[aria-label="主机名字"]');
-		const addrInput = container.querySelector<HTMLInputElement>('input[aria-label="主机地址"]');
+		act(() => moreButton?.click());
+		const itemsAfter = [
+			...(document.body.querySelectorAll<HTMLButtonElement>(".set-host-more-menu button") ?? []),
+		];
+		act(() => itemsAfter.find((item) => item.textContent?.includes("启动时自动连接"))?.click());
+		expect(manager.onToggleAutoConnect).toHaveBeenCalledWith("h1", false);
+
+		act(() => moreButton?.click());
+		const renameTrigger = [
+			...(document.body.querySelectorAll<HTMLButtonElement>(".set-host-more-menu button") ?? []),
+		].find((item) => item.textContent?.includes("改名"));
+		act(() => renameTrigger?.click());
+
+		const renameInput = container.querySelector<HTMLInputElement>('input[aria-label="新的主机名字"]');
+		expect(renameInput).not.toBeNull();
 		act(() => {
-			if (nameInput !== null) setInputValue(nameInput, "box");
-			if (addrInput !== null) setInputValue(addrInput, "box.local:6767");
+			if (renameInput !== null) {
+				setInputValue(renameInput, "prod");
+			}
 		});
-		const addForm = addrInput?.closest("form");
 		act(() => {
-			addForm?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+			renameInput?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 		});
-		expect(manager.onAddHost).toHaveBeenCalledWith("box", "box.local:6767", false);
+		expect(manager.onRenameHost).toHaveBeenCalledWith("h1", "prod");
+	});
+
+	it("点击 + 添加主机弹出 SSH 表单，提交主机、用户名、端口与显示名", () => {
+		const manager = createManager();
+
+		act(() => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsHostsSection hostManager={manager} />
+				</I18nProvider>,
+			);
+		});
+
+		const openAddBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
+			b.textContent?.includes("添加主机"),
+		);
+		act(() => openAddBtn?.click());
+
+		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.is-host-add");
+		expect(dialog).not.toBeNull();
+
+		// 填 SSH 主机、用户名、端口与显示名
+		const inputs = [...(dialog?.querySelectorAll<HTMLInputElement>("input") ?? [])];
+		const sshHostInput = inputs[0];
+		const userInput = inputs[1];
+		const portInput = inputs[2];
+		const nameInput = inputs[3];
+		expect(sshHostInput).toBeDefined();
+		expect(userInput).toBeDefined();
+		expect(portInput).toBeDefined();
+		expect(nameInput).toBeDefined();
+
+		act(() => {
+			if (sshHostInput && userInput && portInput && nameInput) {
+				setInputValue(sshHostInput, "laptop");
+				setInputValue(userInput, "zjzhu");
+				setInputValue(portInput, "2222");
+				setInputValue(nameInput, "workstation");
+			}
+		});
+		act(() => {
+			dialog?.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		});
+		expect(manager.onAddHost).toHaveBeenCalledWith("workstation", "ssh://zjzhu@laptop:2222", false);
 	});
 });

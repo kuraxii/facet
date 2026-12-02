@@ -153,7 +153,9 @@ describe("设置窗", () => {
 			</I18nProvider>,
 		);
 		expect(hostsMarkup).toContain('<h2 class="set-main-title">主机管理</h2>');
+		expect(hostsMarkup).toContain("set-host-card");
 		expect(hostsMarkup).toContain("远端开发机");
+		expect(hostsMarkup).toContain("SSH dev");
 		expect(hostsMarkup).toContain("添加主机");
 		expect(hostsMarkup).toContain("配置");
 	});

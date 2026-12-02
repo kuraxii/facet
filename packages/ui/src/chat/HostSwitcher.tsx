@@ -15,23 +15,9 @@ import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
 import { endpointLabel, type SavedHost } from "./host-list.ts";
+import { type HostNodePhase, type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
 
-/** 单个主机节点的连接阶段。 */
-export type HostNodePhase = "idle" | "connecting" | "ready" | "failed" | "auth";
-
-/** 单个主机节点的实时状态快照。 */
-export interface HostNodeState {
-	/** 当前连接阶段 */
-	phase: HostNodePhase;
-	/** 链路是否就绪 */
-	isOnline: boolean;
-	/** 是否正在退避重连 */
-	isReconnecting: boolean;
-	/** 最近一次失败的事实说明 */
-	failure?: string | undefined;
-	/** 需要行内输入的 SSH 认证请求 */
-	sshAuthPrompt?: { host: string; isRetry: boolean } | undefined;
-}
+export type { HostNodePhase, HostNodeState };
 
 /** 点浮层外面时关掉。 */
 function useDismiss(isOpen: boolean, close: () => void): React.RefObject<HTMLDivElement | null> {
@@ -51,19 +37,6 @@ function useDismiss(isOpen: boolean, close: () => void): React.RefObject<HTMLDiv
 		return () => document.removeEventListener("pointerdown", onPointerDown);
 	}, [isOpen, close]);
 	return ref;
-}
-
-function dotClassOf(state: HostNodeState | undefined): string {
-	if (state === undefined || state.phase === "idle") {
-		return "dot is-off";
-	}
-	if (state.phase === "failed") {
-		return "dot is-err";
-	}
-	if (state.phase === "auth" || state.phase === "connecting" || state.isReconnecting) {
-		return "dot is-warn is-pulse";
-	}
-	return state.isOnline ? "dot is-run" : "dot is-warn";
 }
 
 function triggerBadgeClass(
@@ -227,7 +200,7 @@ export function HostSwitcher({
 									}
 								}}
 							>
-								<i className={dotClassOf(localState)} />
+								<i className={hostDotClassOf(localState)} />
 								<span className="host-name">{localName}</span>
 							</button>
 						</li>
@@ -294,7 +267,7 @@ export function HostSwitcher({
 												}
 											}}
 										>
-											<i className={dotClassOf(state)} />
+											<i className={hostDotClassOf(state)} />
 											<span className="host-name">{host.name}</span>
 											<span className="host-addr mono">{endpointLabel(host.endpoint)}</span>
 										</button>

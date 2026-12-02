@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
+import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
 
 export function AboutSection({
 	about,
@@ -44,28 +45,25 @@ export function AboutSection({
 
 	return (
 		<section className="set-section">
-			<ul className="set-list">
-				<li className="set-row">
-					<span className="set-row-name">{t("settings.aboutPage.appVersion")}</span>
-					<span className="set-row-meta mono selectable">{about.appVersion}</span>
-				</li>
-				<li className="set-row">
-					<span className="set-row-name">{t("settings.aboutPage.runtime")}</span>
-					<span className="set-row-meta mono selectable">{about.runtime}</span>
-				</li>
-				<li className="set-row">
-					<span className="set-row-name">{t("settings.aboutPage.endpoint")}</span>
-					<span className="set-row-meta mono selectable">{about.endpoint}</span>
-				</li>
-			</ul>
-			<div className="set-actions">
-				<Button variant="primary" size="md" disabled={isExporting} onClick={() => void exportDiagnostics()}>
-					{isExporting ? t("settings.aboutPage.exporting") : t("settings.aboutPage.export")}
-				</Button>
-			</div>
-			{result === undefined ? null : (
-				<p className={result.tone === "error" ? "set-row-error" : "set-hint"}>{result.message}</p>
-			)}
+			<SettingsGroup>
+				<SettingsRow title={t("settings.aboutPage.appVersion")}>
+					<span className="set-item-key mono selectable">{about.appVersion}</span>
+				</SettingsRow>
+				<SettingsRow title={t("settings.aboutPage.runtime")}>
+					<span className="set-item-key mono selectable">{about.runtime}</span>
+				</SettingsRow>
+				<SettingsRow title={t("settings.aboutPage.endpoint")}>
+					<span className="set-item-key mono selectable">{about.endpoint}</span>
+				</SettingsRow>
+				<div className="set-actions">
+					<Button variant="primary" size="md" disabled={isExporting} onClick={() => void exportDiagnostics()}>
+						{isExporting ? t("settings.aboutPage.exporting") : t("settings.aboutPage.export")}
+					</Button>
+				</div>
+				{result === undefined ? null : (
+					<p className={result.tone === "error" ? "set-row-error" : "set-hint"}>{result.message}</p>
+				)}
+			</SettingsGroup>
 		</section>
 	);
 }

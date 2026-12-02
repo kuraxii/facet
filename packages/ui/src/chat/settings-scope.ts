@@ -1,56 +1,61 @@
 /**
- * 每个设置分节从哪儿取数。
+ * 设置页每个分节的作用域与主机取数规则。
  *
- * 两件事必须一起说清楚：分节里要不要露主机选择条（它的配置只由主机给），以及进分节要不要先
- * 向主机读一次设置。以前这两条分别写在两处条件链里，新增一个分节就得记得改两处——归档分区
- * 漏改过一次，界面因此永远拿不到主机设置。
- *
- * 现在按分节写成一张表：`SettingsSection` 是联合类型，表的键是它的 `Record`，少一档就编译不过。
+ * 左侧分「应用 / 主机」两组，这里是单一真值表：按 `SettingsSection` 声明式记录每节属于
+ * 哪一组、是否跟随侧栏选中的目标主机，以及哪些分节被客户端本地配置接管后不再请求主机。
  */
-import type { SettingsSection } from "./SettingsPage.tsx";
+import type { HostNodeState } from "./host-node-dot.ts";
+import type { SettingsSection } from "./settings-nav.tsx";
 
-/** 一个分节的取数要求。 */
-export interface SectionScopeRule {
-	/** 分节里露出主机选择条：它呈现的配置只由主机给 */
-	hostScoped: boolean;
-	/** 进分节前先向目标主机读一次设置 */
-	needsHostSettings: boolean;
-	/** 端侧自己存着这一份配置时降级：不露主机条，也不必读主机 */
-	localOverride?: "appearance" | "input" | "terminal";
+/** 设置页主机下拉里的单个主机选项。 */
+export interface SettingsHostOption {
+	/** 端点标识 */
+	endpoint: string;
+	/** 显示名 */
+	label: string;
+	/** 链路是否就绪 */
+	isOnline: boolean;
+	/** 完整连接态（存在时用于渲染四态圆点） */
+	state?: HostNodeState;
 }
 
-/** 端侧事实。 */
+/** 计算分节作用域所需的端侧事实。 */
 export interface SectionScopeFacts {
-	/** 外观改的是本机内存里的那一档 */
+	/** 外观由客户端本地保存 */
 	appearanceLocal: boolean;
-	/** 输入同上 */
+	/** 输入由客户端本地保存 */
 	inputLocal: boolean;
-	/** 当前目标主机是否在线 */
+	/** 终端显示由客户端本地保存 */
+	terminalLocal: boolean;
+	/** 当前选中的目标主机是否在线 */
 	targetHostOnline: boolean;
 }
 
-/** 算出来的取数要求。 */
+/** 一个分节在当前端侧下的行为约束。 */
 export interface SectionScope {
-	/** 露主机选择条 */
+	/** 属于「主机」分组，遵循侧栏主机选择与离线连接兜底 */
 	hostScoped: boolean;
-	/** 读主机设置 */
+	/** 需要且可以向选中主机拉取配置 */
 	needsHostSettings: boolean;
 }
 
-/**
- * 分节与取数要求。
- *
- * `agents` 露主机条但不读设置：它的可用性由 `listAgents` 单独取，与设置无关。
- */
+interface SectionScopeRule {
+	hostScoped: boolean;
+	needsHostSettings: boolean;
+	localOverride?: "appearance" | "input" | "terminal";
+}
+
 const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	general: { hostScoped: false, needsHostSettings: false },
-	models: { hostScoped: true, needsHostSettings: true },
-	agents: { hostScoped: true, needsHostSettings: false },
 	appearance: { hostScoped: false, needsHostSettings: true, localOverride: "appearance" },
 	input: { hostScoped: false, needsHostSettings: true, localOverride: "input" },
-	terminal: { hostScoped: true, needsHostSettings: true, localOverride: "terminal" },
-	archived: { hostScoped: true, needsHostSettings: true },
+	terminal: { hostScoped: false, needsHostSettings: true, localOverride: "terminal" },
+	hosts: { hostScoped: false, needsHostSettings: false },
 	about: { hostScoped: false, needsHostSettings: false },
+	models: { hostScoped: true, needsHostSettings: true },
+	agents: { hostScoped: true, needsHostSettings: false },
+	hostTerminal: { hostScoped: true, needsHostSettings: true },
+	archived: { hostScoped: true, needsHostSettings: true },
 };
 
 /** 由分节与端侧事实算出取数要求。 */
@@ -59,14 +64,12 @@ export function sectionScopeOf(section: SettingsSection, facts: SectionScopeFact
 	const local =
 		(rule.localOverride === "appearance" && facts.appearanceLocal) ||
 		(rule.localOverride === "input" && facts.inputLocal) ||
-		(rule.localOverride === "terminal" && facts.appearanceLocal);
+		(rule.localOverride === "terminal" && facts.terminalLocal);
 	if (local) {
-		// 端侧有这一份配置：不必读主机，主机条也就不该出现
 		return { hostScoped: false, needsHostSettings: false };
 	}
 	return {
 		hostScoped: rule.hostScoped,
-		// 主机离线时读不到，等它回来再读：留着重试入口比报一次失败更有意义
 		needsHostSettings: rule.needsHostSettings && facts.targetHostOnline,
 	};
 }

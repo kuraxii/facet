@@ -54,8 +54,22 @@ dialog.set-page[open] {
 .set-nav-divider {
 	flex: none;
 	height: 1px;
-	margin: var(--space-3) var(--space-3);
+	margin: var(--space-4) var(--space-3);
+	border: 0;
 	background: var(--border-subtle);
+}
+
+.set-nav-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.set-nav-group-title {
+	padding: var(--space-2) var(--space-5) var(--space-1);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	font-weight: 500;
 }
 
 .set-main {
@@ -84,51 +98,159 @@ dialog.set-page[open] {
 	line-height: var(--leading-ui);
 }
 
-.set-host-bar {
+/* 左侧栏「主机」分组顶部的目标主机选择器，宽度撑满侧栏内列，圆点表状态，不做多余边框堆叠 */
+.set-host-trigger {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
-	justify-content: space-between;
 	gap: var(--space-3);
-	margin-bottom: var(--space-6);
-	padding: var(--space-3) var(--space-4);
+	width: 100%;
+	height: var(--control-sm);
+	margin-bottom: var(--space-1);
+	padding: 0 var(--space-5);
 	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-lg);
+	border-radius: var(--radius-md);
 	background: var(--bg-subtle);
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
 }
 
-.set-host-label {
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
+.set-host-trigger:hover {
+	background: var(--bg-hover);
 }
 
-.set-host-pills {
+.set-host-trigger.is-static {
+	border-color: transparent;
+	background: transparent;
+	cursor: default;
+}
+
+.set-host-trigger.is-static:hover {
+	background: transparent;
+}
+
+.set-host-trigger-name {
+	flex: 1;
+	min-width: 0;
+}
+
+.set-host-trigger-chevron {
+	flex: none;
+	color: var(--fg-subtle);
+}
+
+/* 主机切换弹层：按触发器下缘贴边，宽度不少于触发器自身，上方空间不足自动翻折 */
+.set-host-menu {
+	position: fixed;
+	inset: auto;
+	top: anchor(bottom);
+	left: anchor(left);
+	z-index: var(--z-modal-popup);
 	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-2);
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	margin-block-start: var(--space-2);
+	min-width: anchor-size(width);
+	max-width: var(--set-select-max-width);
+	max-height: var(--tool-tip-height);
+	overflow-y: auto;
+	padding: var(--space-2);
+	border-radius: var(--radius-lg);
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-popover);
+	position-try-fallbacks: flip-block;
 }
 
-.set-host-pill {
-	display: inline-flex;
+.set-host-option {
+	display: flex;
 	align-items: center;
-	gap: var(--space-2);
-	height: var(--control-xs);
-	padding: 0 var(--space-3);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-pill);
+	gap: var(--space-3);
+	width: 100%;
+	height: var(--control-sm);
+	padding: 0 var(--space-4);
+	border: 0;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--fg-muted);
-	font-size: var(--text-xs);
+	font-size: var(--text-ui);
+	text-align: left;
+	cursor: pointer;
 }
 
-.set-host-pill:hover {
+.set-host-option:hover {
 	background: var(--bg-hover);
 	color: var(--fg-default);
 }
 
-.set-host-pill.is-on {
+.set-host-option.is-on {
 	background: var(--bg-active);
 	color: var(--fg-default);
+	font-weight: 500;
+}
+
+.set-host-option-name {
+	flex: 1;
+	min-width: 0;
+}
+
+/* 应用 → 主机管理页里的主机列表行 */
+.set-host-entry-block {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.set-host-entry {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-5);
+	min-height: var(--control-sm);
+}
+
+.set-host-entry-main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+.set-host-entry-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.set-host-entry-addr {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
+.set-host-entry-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.set-host-rename {
+	flex: 1;
+	min-width: 0;
+}
+
+.set-host-inline {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding-left: var(--space-6);
 }
 
 .set-host-offline {
@@ -532,42 +654,9 @@ select.ui-input option::checkmark {
 	white-space: nowrap;
 }
 
-.set-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.set-row {
-	display: flex;
-	align-items: center;
-	gap: var(--space-5);
-	min-height: 34px;
-	padding: 0 var(--space-5);
-	border-radius: var(--radius-md);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
-	font-size: var(--text-ui);
-}
-
-.set-row-name {
-	flex: 1;
-	min-width: 0;
-	color: var(--fg-default);
-}
-
 .set-row-error {
 	margin: 0;
 	color: var(--status-err-fg);
-	font-size: var(--text-xs);
-}
-
-.set-row-meta {
-	flex: none;
-	color: var(--fg-subtle);
 	font-size: var(--text-xs);
 }
 

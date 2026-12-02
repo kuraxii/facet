@@ -1,12 +1,41 @@
 /**
  * 设置窗的测试。
  *
- * 检查它按对话框语义渲染：遮罩、modal 标记、可聚焦的窗口本身。
+ * 检查它按对话框语义渲染：遮罩、modal 标记、两段式（应用/主机）导航、侧栏统一主机切换，
+ * 以及应用侧「主机管理」分页的展示。
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
-import { SettingsPage } from "./SettingsPage.tsx";
+import { type SettingsDataSource, SettingsPage } from "./SettingsPage.tsx";
+
+const dummyData: SettingsDataSource = {
+	loadSettings: async () => {
+		throw new Error("不该在渲染时读设置");
+	},
+	saveSettings: async () => {
+		throw new Error("不该在渲染时写设置");
+	},
+	loadModels: async () => [],
+	loadProviders: async () => [],
+	testModel: async () => ({ ok: true, latencyMs: 0 }),
+	loadTerminalProfiles: async () => [],
+	loadAgentDefaults: async () => ({}),
+	saveAgentDefaults: async () => ({}),
+	diagnostics: async () => "",
+	saveText: async () => false,
+	saveCredential: async () => [],
+	deleteCredential: async () => [],
+	providerLogin: () => undefined,
+	subscribeProviderLogin: () => () => {},
+	startProviderLogin: async () => "",
+	respondProviderLogin: async () => false,
+	cancelProviderLogin: async () => false,
+	fetchProviderModels: async () => ({ models: [], baseUrl: "" }),
+	listCustomProviders: async () => [],
+	saveCustomProvider: async () => [],
+	removeCustomProvider: async () => [],
+};
 
 const markup = renderToStaticMarkup(
 	<I18nProvider language="zh-CN">
@@ -18,33 +47,13 @@ const markup = renderToStaticMarkup(
 			onLanguageChange={() => {}}
 			localNotifications={{ enabled: true, onSettled: true, onNeedsInput: false }}
 			onLocalNotificationsChange={() => {}}
-			data={{
-				loadSettings: async () => {
-					throw new Error("不该在渲染时读设置");
-				},
-				saveSettings: async () => {
-					throw new Error("不该在渲染时写设置");
-				},
-				loadModels: async () => [],
-				loadProviders: async () => [],
-				testModel: async () => ({ ok: true, latencyMs: 0 }),
-				loadTerminalProfiles: async () => [],
-				loadAgentDefaults: async () => ({}),
-				saveAgentDefaults: async () => ({}),
-				diagnostics: async () => "",
-				saveText: async () => false,
-				saveCredential: async () => [],
-				deleteCredential: async () => [],
-				providerLogin: () => undefined,
-				subscribeProviderLogin: () => () => {},
-				startProviderLogin: async () => "",
-				respondProviderLogin: async () => false,
-				cancelProviderLogin: async () => false,
-				fetchProviderModels: async () => ({ models: [], baseUrl: "" }),
-				listCustomProviders: async () => [],
-				saveCustomProvider: async () => [],
-				removeCustomProvider: async () => [],
-			}}
+			targetHosts={[
+				{ endpoint: "local", label: "本机", isOnline: true },
+				{ endpoint: "ssh://dev", label: "远端开发机", isOnline: false },
+			]}
+			selectedHostEndpoint="local"
+			onSelectTargetHost={() => {}}
+			data={dummyData}
 			about={{ appVersion: "0.0.0", runtime: "test", endpoint: "ws://127.0.0.1:1/endpoint" }}
 		/>
 	</I18nProvider>,
@@ -58,7 +67,17 @@ describe("设置窗", () => {
 		expect(markup).toContain("modal-scrim");
 	});
 
-	it("标题栏带关闭按钮，两段式布局在右侧头部展示当前分类标题", () => {
+	it("左侧分应用与主机两组展示导航，并在主机组顶部放入统一主机选择器", () => {
+		expect(markup).toContain("set-nav-group-title");
+		expect(markup).toContain(">应用<");
+		expect(markup).toContain(">主机<");
+		expect(markup).toContain("主机管理");
+		expect(markup).toContain('aria-label="目标主机"');
+		expect(markup).toContain('aria-haspopup="listbox"');
+		expect(markup).not.toContain("set-host-bar");
+	});
+
+	it("标题栏带关闭按钮，右侧头部展示当前分类标题", () => {
 		expect(markup).toContain('aria-label="关闭设置"');
 		expect(markup).toContain('<h2 class="set-main-title">通用</h2>');
 	});
@@ -89,39 +108,55 @@ describe("设置窗", () => {
 						liveMotion: "pulse",
 					}}
 					onLocalAppearanceChange={() => {}}
-					data={{
-						loadSettings: async () => {
-							throw new Error("本地外观不应触发加载主机设置");
-						},
-						saveSettings: async () => {
-							throw new Error("本地外观不应触发保存主机设置");
-						},
-						loadModels: async () => [],
-						loadProviders: async () => [],
-						testModel: async () => ({ ok: true, latencyMs: 0 }),
-						loadTerminalProfiles: async () => [],
-						loadAgentDefaults: async () => ({}),
-						saveAgentDefaults: async () => ({}),
-						diagnostics: async () => "",
-						saveText: async () => false,
-						saveCredential: async () => [],
-						deleteCredential: async () => [],
-						providerLogin: () => undefined,
-						subscribeProviderLogin: () => () => {},
-						startProviderLogin: async () => "",
-						respondProviderLogin: async () => false,
-						cancelProviderLogin: async () => false,
-						fetchProviderModels: async () => ({ models: [], baseUrl: "" }),
-						listCustomProviders: async () => [],
-						saveCustomProvider: async () => [],
-						removeCustomProvider: async () => [],
-					}}
+					data={dummyData}
 					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "ws://127.0.0.1:1/endpoint" }}
 				/>
 			</I18nProvider>,
 		);
 		expect(localMarkup).toContain("Claude");
 		expect(localMarkup).not.toContain('<fieldset class="set-lock" disabled');
+	});
+
+	it("应用侧主机管理页渲染本机、远程主机清单与新增主机表单", () => {
+		const hostsMarkup = renderToStaticMarkup(
+			<I18nProvider language="zh-CN">
+				<SettingsPage
+					section="hosts"
+					onSectionChange={() => {}}
+					onClose={() => {}}
+					targetHosts={[
+						{ endpoint: "local", label: "本机", isOnline: true },
+						{ endpoint: "ssh://dev", label: "远端开发机", isOnline: false },
+					]}
+					selectedHostEndpoint="local"
+					onSelectTargetHost={() => {}}
+					hostManager={{
+						localEndpoint: "local",
+						localName: "本机",
+						hosts: [{ id: "h1", name: "远端开发机", endpoint: "ssh://dev", autoConnect: true }],
+						statuses: new Map([
+							["local", { phase: "ready", isOnline: true, isReconnecting: false }],
+							["ssh://dev", { phase: "idle", isOnline: false, isReconnecting: false }],
+						]),
+						onConnect: () => {},
+						onDisconnect: () => {},
+						onReconnect: () => {},
+						onSubmitPassword: () => {},
+						onCancelAuth: () => {},
+						onAddHost: () => undefined,
+						onRemoveHost: () => {},
+						onRenameHost: () => {},
+						onToggleAutoConnect: () => {},
+					}}
+					data={dummyData}
+					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "local" }}
+				/>
+			</I18nProvider>,
+		);
+		expect(hostsMarkup).toContain('<h2 class="set-main-title">主机管理</h2>');
+		expect(hostsMarkup).toContain("远端开发机");
+		expect(hostsMarkup).toContain("添加主机");
+		expect(hostsMarkup).toContain("配置");
 	});
 
 	it("归档页选中离线主机时显示连接入口，不再留成空白", () => {
@@ -138,33 +173,7 @@ describe("设置窗", () => {
 					selectedHostEndpoint="ssh://dev"
 					onSelectTargetHost={() => {}}
 					onConnectTargetHost={() => {}}
-					data={{
-						loadSettings: async () => {
-							throw new Error("离线主机不该在渲染时读设置");
-						},
-						saveSettings: async () => {
-							throw new Error("离线主机不该在渲染时写设置");
-						},
-						loadModels: async () => [],
-						loadProviders: async () => [],
-						testModel: async () => ({ ok: true, latencyMs: 0 }),
-						loadTerminalProfiles: async () => [],
-						loadAgentDefaults: async () => ({}),
-						saveAgentDefaults: async () => ({}),
-						diagnostics: async () => "",
-						saveText: async () => false,
-						saveCredential: async () => [],
-						deleteCredential: async () => [],
-						providerLogin: () => undefined,
-						subscribeProviderLogin: () => () => {},
-						startProviderLogin: async () => "",
-						respondProviderLogin: async () => false,
-						cancelProviderLogin: async () => false,
-						fetchProviderModels: async () => ({ models: [], baseUrl: "" }),
-						listCustomProviders: async () => [],
-						saveCustomProvider: async () => [],
-						removeCustomProvider: async () => [],
-					}}
+					data={dummyData}
 					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "ssh://dev" }}
 				/>
 			</I18nProvider>,

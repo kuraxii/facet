@@ -95,6 +95,8 @@ export type { SessionStatsChipProps } from "./chat/SessionStatsPopover.tsx";
 export { SessionStatsChip } from "./chat/SessionStatsPopover.tsx";
 export type {
 	SettingsDataSource,
+	SettingsHostManager,
+	SettingsHostOption,
 	SettingsPageProps,
 	SettingsSection,
 } from "./chat/SettingsPage.tsx";

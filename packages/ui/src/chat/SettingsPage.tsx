@@ -26,11 +26,11 @@ import { AppearanceSection } from "./settings-appearance-section.tsx";
 import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { GeneralSection } from "./settings-general-section.tsx";
-import { SettingsHostBar } from "./settings-host-bar.tsx";
+import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts-section.tsx";
 import { InputSection } from "./settings-input-section.tsx";
 import { StatusNote } from "./settings-layout.tsx";
 import { SettingsNav, type SettingsSection, sectionLabelKey } from "./settings-nav.tsx";
-import { sectionScopeOf } from "./settings-scope.ts";
+import { type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
 /** 自动保存的延迟：改动停下后等这么久再提交，连续调整只保存最后一次。 */
@@ -38,8 +38,9 @@ const AUTO_SAVE_DELAY_MS = 1000;
 
 /** 设置的读取与保存入口，由宿主接到主机上。 */
 export type { SettingsDataSource } from "./settings-data-source.ts";
-
+export type { SettingsHostManager } from "./settings-hosts-section.tsx";
 export type { SettingsSection } from "./settings-nav.tsx";
+export type { SettingsHostOption } from "./settings-scope.ts";
 
 /** 设置页参数。 */
 export interface SettingsPageProps {
@@ -91,13 +92,15 @@ export interface SettingsPageProps {
 	 */
 	canEdit?: boolean;
 	/** Host 级设置可选的目标主机清单 */
-	targetHosts?: readonly { endpoint: string; label: string; isOnline: boolean }[];
+	targetHosts?: readonly SettingsHostOption[];
 	/** 当前正在配置的目标主机端点 */
 	selectedHostEndpoint?: string;
 	/** 切换目标主机 */
 	onSelectTargetHost?: (endpoint: string) => void;
 	/** 触发连接指定远程主机 */
 	onConnectTargetHost?: (endpoint: string) => void;
+	/** 应用侧「主机管理」分页的主机列表状态与连接/增删改操作 */
+	hostManager?: SettingsHostManager;
 	/**
 	 * 已归档的会话与它们的操作。
 	 *
@@ -145,6 +148,7 @@ export function SettingsPage({
 	selectedHostEndpoint,
 	onSelectTargetHost,
 	onConnectTargetHost,
+	hostManager,
 	archived,
 }: SettingsPageProps) {
 	const { t } = useI18n();
@@ -183,12 +187,14 @@ export function SettingsPage({
 
 	const appearanceLocal = localAppearance !== undefined && onLocalAppearanceChange !== undefined;
 	const inputLocal = localInput !== undefined && onLocalInputChange !== undefined;
+	const terminalLocal = localTerminal !== undefined && onLocalTerminalChange !== undefined;
 	const activeTargetHost =
 		targetHosts?.find((item) => item.endpoint === selectedHostEndpoint) ?? targetHosts?.[0];
 	const targetHostOnline = activeTargetHost?.isOnline ?? true;
 	const { hostScoped: isHostScopedSection, needsHostSettings } = sectionScopeOf(section, {
 		appearanceLocal,
 		inputLocal,
+		terminalLocal,
 		targetHostOnline,
 	});
 
@@ -279,6 +285,18 @@ export function SettingsPage({
 	}, [open, flushPending]);
 	useEffect(() => flushPending, [flushPending]);
 
+	// 切换目标主机前先落盘当前主机尚未触发防抖的改动，避免丢失最后一秒修改
+	const handleSelectTargetHost = useCallback(
+		(endpoint: string): void => {
+			if (endpoint === selectedHostEndpoint) {
+				return;
+			}
+			flushPending();
+			onSelectTargetHost?.(endpoint);
+		},
+		[flushPending, onSelectTargetHost, selectedHostEndpoint],
+	);
+
 	const activeLabelKey = sectionLabelKey(section);
 
 	return (
@@ -287,7 +305,13 @@ export function SettingsPage({
 				<div className="set-sidebar-head">
 					<h1 className="set-title">{t("settings.title")}</h1>
 				</div>
-				<SettingsNav section={section} onSectionChange={onSectionChange} />
+				<SettingsNav
+					section={section}
+					onSectionChange={onSectionChange}
+					targetHosts={targetHosts}
+					selectedHostEndpoint={selectedHostEndpoint ?? activeTargetHost?.endpoint}
+					onSelectTargetHost={handleSelectTargetHost}
+				/>
 			</aside>
 
 			<div className="set-main">
@@ -305,17 +329,6 @@ export function SettingsPage({
 				</header>
 
 				<div className="set-content">
-					{isHostScopedSection &&
-					targetHosts !== undefined &&
-					targetHosts.length > 0 &&
-					onSelectTargetHost ? (
-						<SettingsHostBar
-							hosts={targetHosts}
-							selected={selectedHostEndpoint ?? activeTargetHost?.endpoint}
-							onSelect={onSelectTargetHost}
-						/>
-					) : null}
-
 					{section === "general" ? (
 						<GeneralSection
 							uiScale={uiScale}
@@ -352,10 +365,20 @@ export function SettingsPage({
 						</section>
 					) : null}
 
-					{section === "terminal" && localTerminal !== undefined && onLocalTerminalChange !== undefined ? (
+					{section === "terminal" && terminalLocal ? (
 						<section className="set-section">
 							<TerminalLocalSection terminal={localTerminal} onChange={onLocalTerminalChange} />
 						</section>
+					) : null}
+
+					{section === "hosts" && hostManager !== undefined ? (
+						<SettingsHostsSection
+							hostManager={hostManager}
+							onConfigureHost={(endpoint) => {
+								handleSelectTargetHost(endpoint);
+								onSectionChange("models");
+							}}
+						/>
 					) : null}
 
 					{isHostScopedSection &&
@@ -421,7 +444,10 @@ export function SettingsPage({
 											<AppearanceSection draft={draft} patch={patch} onPreview={onAppearancePreview} />
 										) : null}
 										{section === "input" && !inputLocal ? <InputSection draft={draft} patch={patch} /> : null}
-										{section === "terminal" ? (
+										{section === "terminal" && !terminalLocal ? (
+											<TerminalSection draft={draft} patch={patch} data={data} />
+										) : null}
+										{section === "hostTerminal" ? (
 											<TerminalSection draft={draft} patch={patch} data={data} />
 										) : null}
 										{saveError === undefined ? null : (

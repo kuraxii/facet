@@ -12,6 +12,7 @@ import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
+import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
 import { AddHostDialog } from "./AddHostDialog.tsx";
@@ -79,6 +80,7 @@ export function SettingsHostsSection({
 	} = hostManager;
 
 	const [isAddOpen, setAddOpen] = useState(false);
+	const isAddMounted = useModalPresence(isAddOpen);
 	const [renaming, setRenaming] = useState<{ id: string; draft: string } | undefined>(undefined);
 	const renameRef = useRef<HTMLInputElement>(null);
 	useEffect(() => {
@@ -296,7 +298,9 @@ export function SettingsHostsSection({
 				})}
 			</div>
 
-			<AddHostDialog open={isAddOpen} onClose={() => setAddOpen(false)} onAddHost={onAddHost} />
+			{isAddMounted ? (
+				<AddHostDialog open={isAddOpen} onClose={() => setAddOpen(false)} onAddHost={onAddHost} />
+			) : null}
 			{tip.render()}
 		</section>
 	);

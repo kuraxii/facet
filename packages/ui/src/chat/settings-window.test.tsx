@@ -4,9 +4,13 @@
  * 检查它按对话框语义渲染：遮罩、modal 标记、两段式（应用/主机）导航、侧栏统一主机切换，
  * 以及应用侧「主机管理」分页的展示。
  */
+import type { FacetSettings } from "@facet/protocol";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
+import { pageLayerStack } from "../layer-stack.ts";
 import { type SettingsDataSource, SettingsPage } from "./SettingsPage.tsx";
 
 const dummyData: SettingsDataSource = {
@@ -181,5 +185,57 @@ describe("设置窗", () => {
 		);
 		expect(offlineMarkup).toContain("set-host-offline");
 		expect(offlineMarkup).toContain("远端开发机");
+	});
+
+	it("在线远程主机返回缺少 session 字段的设置时，切到归档页不会崩溃", async () => {
+		(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+		const container = document.createElement("div");
+		document.body.append(container);
+		const root = createRoot(container);
+
+		const legacyRemoteData: SettingsDataSource = {
+			...dummyData,
+			loadSettings: async () => ({ version: 1 }) as unknown as FacetSettings,
+		};
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsPage
+						section="archived"
+						onSectionChange={() => {}}
+						onClose={() => {}}
+						targetHosts={[
+							{ endpoint: "local", label: "本机", isOnline: true },
+							{ endpoint: "ssh://dev", label: "远端开发机", isOnline: true },
+						]}
+						selectedHostEndpoint="ssh://dev"
+						onSelectTargetHost={() => {}}
+						data={legacyRemoteData}
+						archived={{
+							sessions: [{ path: "/remote/s1.jsonl", title: "远端归档", cwd: "/remote/app" }],
+							isLoading: false,
+							error: undefined,
+							onRefresh: () => {},
+							onRestore: async () => {},
+							onDelete: async () => {},
+						}}
+						about={{ appVersion: "0.0.0", runtime: "test", endpoint: "ssh://dev" }}
+					/>
+				</I18nProvider>,
+			);
+			await Promise.resolve();
+		});
+
+		const modal = document.body.querySelector("dialog.set-page");
+		expect(modal?.textContent).toContain("远端归档");
+		expect(modal?.textContent).toContain("app");
+
+		act(() => root.unmount());
+		container.remove();
+		for (const slot of document.querySelectorAll(".modal-slot")) {
+			slot.remove();
+		}
+		pageLayerStack.clear();
 	});
 });

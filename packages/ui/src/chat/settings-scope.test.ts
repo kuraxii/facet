@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SettingsSection } from "./SettingsPage.tsx";
-import { sectionScopeOf } from "./settings-scope.ts";
+import { normalizeLoadedSettings, sectionScopeOf } from "./settings-scope.ts";
 
 const ONLINE = { appearanceLocal: false, inputLocal: false, terminalLocal: false, targetHostOnline: true };
 
@@ -70,5 +70,11 @@ describe("设置分节的取数要求", () => {
 		for (const section of SECTIONS) {
 			expect(sectionScopeOf(section, { ...ONLINE, targetHostOnline: false }).needsHostSettings).toBe(false);
 		}
+	});
+
+	it("旧版本或远端主机缺少 session / terminal 字段时补齐默认值不抛错", () => {
+		const normalized = normalizeLoadedSettings({ version: 1 });
+		expect(normalized.session.retentionDays).toBe(7);
+		expect(normalized.terminal.profile).toBe("");
 	});
 });

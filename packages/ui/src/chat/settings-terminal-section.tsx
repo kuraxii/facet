@@ -97,8 +97,9 @@ export function TerminalSection({
 
 	// 设置里留着的标识可能已经不在本机（换了主机、卸载了 Git Bash）：那种情况界面仍然显示
 	// 「自动」，与主机的回落行为一致
-	const known = profiles?.some((profile) => profile.id === draft.terminal.profile) === true;
-	const value = known ? draft.terminal.profile : "";
+	const profileId = draft.terminal?.profile ?? "";
+	const known = profiles?.some((profile) => profile.id === profileId) === true;
+	const value = known ? profileId : "";
 
 	return (
 		<>

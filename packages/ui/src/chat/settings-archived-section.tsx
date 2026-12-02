@@ -143,52 +143,56 @@ export function ArchivedSection({
 		<>
 			{retentionRow}
 			<ul className="archived-list">
-				{sessions.map((session) => (
-					<ListRow as="li" key={session.path} className="archived-row" interactive={false}>
-						<span className="archived-icon">
-							<FolderOpen size={ICON_SIZE.md} />
-						</span>
-						<span className="archived-text">
-							<span className="archived-title ell">{session.title}</span>
-							<span className="archived-meta ell">{baseName(session.cwd) || session.cwd}</span>
-						</span>
-						{pendingDelete === session.path ? (
-							<span className="archived-actions">
-								<Button
-									variant="danger"
-									size="sm"
-									disabled={busyPath !== undefined}
-									onClick={() => void run(session.path, async () => await onDelete(session.path))}
-								>
-									{t("common.delete")}
-								</Button>
-								<Button variant="ghost" size="sm" onClick={() => setPendingDelete(undefined)}>
-									{t("common.cancel")}
-								</Button>
+				{sessions.map((session) => {
+					const cwd = session.cwd ?? "";
+					const cwdLabel = cwd.length > 0 ? baseName(cwd) || cwd : "";
+					return (
+						<ListRow as="li" key={session.path} className="archived-row" interactive={false}>
+							<span className="archived-icon">
+								<FolderOpen size={ICON_SIZE.md} />
 							</span>
-						) : (
-							<span className="archived-actions">
-								<Button
-									variant="secondary"
-									size="sm"
-									disabled={busyPath !== undefined}
-									onClick={() => void run(session.path, async () => await onRestore(session.path))}
-								>
-									<ArchiveRestore size={ICON_SIZE.sm} />
-									{t("settings.archivedPage.restore")}
-								</Button>
-								<IconButton
-									size="sm"
-									aria-label={t("common.delete")}
-									disabled={busyPath !== undefined}
-									onClick={() => setPendingDelete(session.path)}
-								>
-									<Trash2 size={ICON_SIZE.sm} />
-								</IconButton>
+							<span className="archived-text">
+								<span className="archived-title ell">{session.title ?? ""}</span>
+								<span className="archived-meta ell">{cwdLabel}</span>
 							</span>
-						)}
-					</ListRow>
-				))}
+							{pendingDelete === session.path ? (
+								<span className="archived-actions">
+									<Button
+										variant="danger"
+										size="sm"
+										disabled={busyPath !== undefined}
+										onClick={() => void run(session.path, async () => await onDelete(session.path))}
+									>
+										{t("common.delete")}
+									</Button>
+									<Button variant="ghost" size="sm" onClick={() => setPendingDelete(undefined)}>
+										{t("common.cancel")}
+									</Button>
+								</span>
+							) : (
+								<span className="archived-actions">
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busyPath !== undefined}
+										onClick={() => void run(session.path, async () => await onRestore(session.path))}
+									>
+										<ArchiveRestore size={ICON_SIZE.sm} />
+										{t("settings.archivedPage.restore")}
+									</Button>
+									<IconButton
+										size="sm"
+										aria-label={t("common.delete")}
+										disabled={busyPath !== undefined}
+										onClick={() => setPendingDelete(session.path)}
+									>
+										<Trash2 size={ICON_SIZE.sm} />
+									</IconButton>
+								</span>
+							)}
+						</ListRow>
+					);
+				})}
 			</ul>
 			{actionError === undefined ? null : (
 				<div className="set-note is-error">

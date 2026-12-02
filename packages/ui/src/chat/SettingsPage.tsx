@@ -30,7 +30,7 @@ import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts
 import { InputSection } from "./settings-input-section.tsx";
 import { StatusNote } from "./settings-layout.tsx";
 import { SettingsNav, type SettingsSection, sectionLabelKey } from "./settings-nav.tsx";
-import { type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
+import { normalizeLoadedSettings, type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
 /** 自动保存的延迟：改动停下后等这么久再提交，连续调整只保存最后一次。 */
@@ -166,7 +166,7 @@ export function SettingsPage({
 		setIsLoading(true);
 		setLoadError(undefined);
 		try {
-			const loaded = await data.loadSettings();
+			const loaded = normalizeLoadedSettings(await data.loadSettings());
 			setSettings(loaded);
 			setDraft(loaded);
 		} catch (error) {
@@ -234,7 +234,7 @@ export function SettingsPage({
 		async (next: FacetSettings): Promise<void> => {
 			setSaveError(undefined);
 			try {
-				const saved = await data.saveSettings(next);
+				const saved = normalizeLoadedSettings(await data.saveSettings(next));
 				setSettings(saved);
 				// 提交期间又改过就保留新的草稿，下一次自动保存会把两处改动一起提交
 				setDraft((current) =>
@@ -421,11 +421,11 @@ export function SettingsPage({
 										onRefresh={archived?.onRefresh ?? (() => {})}
 										onRestore={archived?.onRestore ?? (async () => {})}
 										onDelete={archived?.onDelete ?? (async () => {})}
-										retentionDays={draft?.session.retentionDays}
+										retentionDays={draft?.session?.retentionDays}
 										onRetentionDaysChange={(days) =>
 											patch((current) => ({
 												...current,
-												session: { ...current.session, retentionDays: days },
+												session: { ...DEFAULT_SETTINGS.session, ...current.session, retentionDays: days },
 											}))
 										}
 									/>

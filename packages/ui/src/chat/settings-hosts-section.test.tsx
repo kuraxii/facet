@@ -229,6 +229,9 @@ describe("SettingsHostsSection 应用侧主机卡片与添加弹窗", () => {
 			);
 		});
 
+		// 初始挂载不应把添加主机弹窗渲染进 DOM，避免进入主机管理页时闪现退场动画
+		expect(document.body.querySelector("dialog.is-host-add")).toBeNull();
+
 		const openAddBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) =>
 			b.textContent?.includes("添加主机"),
 		);

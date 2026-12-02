@@ -308,17 +308,87 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	}, [session.refreshAgents]);
 	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback);
 
+	const hostNodeStatuses = useMemo(() => {
+		const map = new Map<string, HostNodeState>();
+		for (const [endpoint, state] of host.hostStates) {
+			map.set(endpoint, {
+				phase: state.sshAuthPrompt !== undefined ? "auth" : state.phase,
+				isOnline: state.link.status === "ready",
+				isReconnecting: state.link.status === "reconnecting",
+				failure: state.failure?.message,
+				sshAuthPrompt:
+					state.sshAuthPrompt === undefined
+						? undefined
+						: { host: state.sshAuthPrompt.host, isRetry: state.sshAuthPrompt.isRetry },
+			});
+		}
+		return map as ReadonlyMap<string, HostNodeState>;
+	}, [host.hostStates]);
+
 	const targetHosts = useMemo(() => {
 		const localReady = hosts.hostStates.get(LOCAL_TARGET)?.link.status === "ready";
 		return [
-			{ endpoint: LOCAL_TARGET, label: t("app.localHost"), isOnline: localReady },
+			{
+				endpoint: LOCAL_TARGET,
+				label: t("app.localHost"),
+				isOnline: localReady,
+				state: hostNodeStatuses.get(LOCAL_TARGET),
+			},
 			...host.hostList.hosts.map((entry) => ({
 				endpoint: entry.endpoint,
 				label: entry.name,
 				isOnline: hosts.hostStates.get(entry.endpoint)?.link.status === "ready",
+				state: hostNodeStatuses.get(entry.endpoint),
 			})),
 		];
-	}, [host.hostList.hosts, hosts.hostStates, t]);
+	}, [host.hostList.hosts, hostNodeStatuses, hosts.hostStates, t]);
+
+	const handleDisconnectHost = useCallback(
+		(endpoint: string) => {
+			host.disconnectHost(endpoint);
+			inbox.clearEndpointOffline(endpoint);
+			if (activeTarget?.endpoint === endpoint) {
+				onActiveTargetChange(undefined);
+			}
+		},
+		[activeTarget?.endpoint, host, inbox, onActiveTargetChange],
+	);
+
+	const handleRemoveHost = useCallback(
+		(id: string) => {
+			const removedEndpoint = host.hostList.hosts.find((item) => item.id === id)?.endpoint;
+			host.removeHost(id);
+			if (removedEndpoint !== undefined) {
+				inbox.clearEndpointOffline(removedEndpoint);
+				if (activeTarget?.endpoint === removedEndpoint) {
+					onActiveTargetChange(undefined);
+				}
+				if (settingsEndpoint === removedEndpoint) {
+					setSettingsEndpoint(LOCAL_TARGET);
+				}
+			}
+		},
+		[activeTarget?.endpoint, host, inbox, onActiveTargetChange, settingsEndpoint],
+	);
+
+	const hostManagerProps = useMemo(
+		() => ({
+			localEndpoint: LOCAL_TARGET,
+			localName: t("app.localHost"),
+			hosts: host.hostList.hosts,
+			statuses: hostNodeStatuses,
+			onConnect: host.connectHost,
+			onDisconnect: handleDisconnectHost,
+			onReconnect: host.reconnectHost,
+			onSubmitPassword: host.submitSshPasswordFor,
+			onCancelAuth: host.cancelSshAuthFor,
+			onAddHost: host.addHost,
+			onRemoveHost: handleRemoveHost,
+			onRenameHost: host.renameHost,
+			onToggleAutoConnect: host.setHostAutoConnect,
+		}),
+		[handleDisconnectHost, handleRemoveHost, host, hostNodeStatuses, t],
+	);
 
 	const [draftContexts, setDraftContexts] = useState<DraftContextStore>(() =>
 		readDraftContextStore(appStorage),
@@ -352,22 +422,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	);
 
 	const capabilities = capabilitiesOf(sessionView?.state.capabilities);
-	const hostNodeStatuses = useMemo(() => {
-		const map = new Map<string, HostNodeState>();
-		for (const [endpoint, state] of host.hostStates) {
-			map.set(endpoint, {
-				phase: state.sshAuthPrompt !== undefined ? "auth" : state.phase,
-				isOnline: state.link.status === "ready",
-				isReconnecting: state.link.status === "reconnecting",
-				failure: state.failure?.message,
-				sshAuthPrompt:
-					state.sshAuthPrompt === undefined
-						? undefined
-						: { host: state.sshAuthPrompt.host, isRetry: state.sshAuthPrompt.isRetry },
-			});
-		}
-		return map as ReadonlyMap<string, HostNodeState>;
-	}, [host.hostStates]);
 	const providerAuth = host.catalog.auth;
 	const draftCommand = parseCommand(composer.draft.trim());
 	const isExtensionCommand =
@@ -995,38 +1049,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						isSettingsOpen={shell.view === "settings"}
 						isOpen={shell.isDrawerOpen}
 						onNavigate={shell.closeDrawer}
-						hostSwitcher={
-							<HostSwitcher
-								localEndpoint={LOCAL_TARGET}
-								localName={t("app.localHost")}
-								hosts={host.hostList.hosts}
-								statuses={hostNodeStatuses}
-								onConnect={host.connectHost}
-								onDisconnect={(endpoint) => {
-									host.disconnectHost(endpoint);
-									inbox.clearEndpointOffline(endpoint);
-									if (activeTarget?.endpoint === endpoint) {
-										onActiveTargetChange(undefined);
-									}
-								}}
-								onReconnect={host.reconnectHost}
-								onSubmitPassword={host.submitSshPasswordFor}
-								onCancelAuth={host.cancelSshAuthFor}
-								onAddHost={host.addHost}
-								onRemoveHost={(id) => {
-									const removedEndpoint = host.hostList.hosts.find((item) => item.id === id)?.endpoint;
-									host.removeHost(id);
-									if (removedEndpoint !== undefined) {
-										inbox.clearEndpointOffline(removedEndpoint);
-										if (activeTarget?.endpoint === removedEndpoint) {
-											onActiveTargetChange(undefined);
-										}
-									}
-								}}
-								onRenameHost={host.renameHost}
-								onToggleAutoConnect={host.setHostAutoConnect}
-							/>
-						}
+						hostSwitcher={<HostSwitcher {...hostManagerProps} />}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}
@@ -1105,6 +1128,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							selectedHostEndpoint={settingsEndpoint}
 							onSelectTargetHost={setSettingsEndpoint}
 							onConnectTargetHost={(endpoint) => hosts.connectHost(endpoint)}
+							hostManager={hostManagerProps}
 							uiScale={bridge.platform === "web" ? undefined : shell.uiScale}
 							onUiScaleChange={bridge.platform === "web" ? undefined : shell.changeUiScale}
 							languageSetting={languageSetting}

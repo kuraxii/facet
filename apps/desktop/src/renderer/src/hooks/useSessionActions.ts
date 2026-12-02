@@ -260,9 +260,9 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 			}
 			setArchivedSessions(
 				items.map((item) => ({
-					path: item.summary.path,
-					title: sessionTitle(item.summary.name, item.summary.firstMessage, t("sidebar.untitled")),
-					cwd: item.summary.cwd,
+					path: item.summary.path ?? "",
+					title: sessionTitle(item.summary.name, item.summary.firstMessage ?? "", t("sidebar.untitled")),
+					cwd: item.summary.cwd ?? "",
 				})),
 			);
 		} catch (failure) {

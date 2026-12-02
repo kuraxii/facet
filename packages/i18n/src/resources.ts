@@ -262,12 +262,14 @@ export const en = {
 	},
 	terminal: {
 		panel: "Terminal panel",
+		tabs: "Terminals",
+		hosts: "Choose host",
 		resize: "Resize terminal",
 		newTerminal: "New terminal",
 		newInHome: "New terminal in the host home directory",
 		newIn: "New terminal in {{cwd}}",
 		collapse: "Collapse terminal",
-		empty: "No terminals yet. Use the plus button to open one in the current directory.",
+		empty: "No terminals yet. Use the plus button to open one.",
 	},
 	browser: {
 		back: "Back",
@@ -895,12 +897,14 @@ export const zhCN = {
 	},
 	terminal: {
 		panel: "终端面板",
+		tabs: "终端标签",
+		hosts: "选择主机",
 		resize: "拖动调整终端高度",
 		newTerminal: "新建终端",
 		newInHome: "在主机的主目录新建终端",
 		newIn: "在 {{cwd}} 新建终端",
 		collapse: "收起终端",
-		empty: "还没有终端，点右上角的加号在当前目录开一个。",
+		empty: "还没有终端，点右上角的加号开一个。",
 	},
 	browser: {
 		back: "后退",

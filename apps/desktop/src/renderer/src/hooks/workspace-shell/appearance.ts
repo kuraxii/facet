@@ -1,8 +1,7 @@
 /**
  * 外观设置写到根节点。
  *
- * 主题、字体与字号通过 CSS 变量下发，正文、代码块与差异视图都读同一组变量；减少动效时
- * 根节点带 `data-motion="reduced"`，样式据此关掉过渡。
+ * 主题、字体与字号通过 CSS 变量下发，正文、代码块与差异视图都读同一组变量。
  */
 import type { FacetSettings } from "@facet/protocol";
 import { resolveUiTheme } from "@facet/ui";
@@ -15,7 +14,6 @@ export function prefersLight(): boolean {
 export function applyAppearance(appearance: FacetSettings["appearance"]): void {
 	const root = document.documentElement;
 	root.dataset.theme = resolveUiTheme(appearance.theme, prefersLight());
-	root.dataset.motion = appearance.reducedMotion ? "reduced" : "full";
 	root.dataset.liveMotion = appearance.liveMotion;
 	// 界面字体与正文字号固定；整体大小由窗口缩放控制。
 	// 空串表示用样式表里的缺省栈：这里把内联值去掉，`:root` 的默认值就生效；

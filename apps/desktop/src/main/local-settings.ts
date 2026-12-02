@@ -164,7 +164,6 @@ export function readAppearanceSettings(value: unknown): AppearanceSettings | und
 		editorFontSize: readSteppedNumber(value.editorFontSize, def.editorFontSize, 11, 20, 0.5),
 		terminalFont: typeof value.terminalFont === "string" ? value.terminalFont : def.terminalFont,
 		terminalFontSize: readSteppedNumber(value.terminalFontSize, def.terminalFontSize, 11, 20, 0.5),
-		reducedMotion: typeof value.reducedMotion === "boolean" ? value.reducedMotion : def.reducedMotion,
 		liveMotion: readChoice<LiveMotion>(value.liveMotion, LIVE_MOTIONS, def.liveMotion),
 	};
 }

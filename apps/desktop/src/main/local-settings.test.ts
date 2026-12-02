@@ -145,9 +145,9 @@ describe("读写本地设置", () => {
 			theme: "claude",
 			codeTheme: "nord",
 			editorFontSize: 20,
-			reducedMotion: true,
 		});
 		expect(parsed).not.toHaveProperty("outlineScale");
+		expect(parsed).not.toHaveProperty("reducedMotion");
 		expect(readInputSettings({ sendKey: "shiftEnter" })).toEqual({ sendKey: "shiftEnter" });
 		expect(readInputSettings({ sendKey: "other" })).toEqual({ sendKey: "enter" });
 		expect(

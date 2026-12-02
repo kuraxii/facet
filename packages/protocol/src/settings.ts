@@ -59,8 +59,6 @@ export interface AppearanceSettings {
 	terminalFont: string;
 	/** 终端字号，单位 px */
 	terminalFontSize: number;
-	/** 是否减少动效，开启后界面不做过渡与动画 */
-	reducedMotion: boolean;
 	/** 运行中状态用哪种动效；呼吸只改不透明度，扫光逐帧重绘文字，更费电 */
 	liveMotion: LiveMotion;
 }
@@ -161,7 +159,6 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 		editorFontSize: 13,
 		terminalFont: "",
 		terminalFontSize: 12.5,
-		reducedMotion: false,
 		liveMotion: "pulse",
 	},
 	input: { sendKey: "enter" },

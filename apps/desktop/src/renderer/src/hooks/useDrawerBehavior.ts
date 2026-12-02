@@ -7,9 +7,9 @@
 import { useEffect, useRef } from "react";
 import { shouldCloseDrawerOnEscape } from "../drawer-state.ts";
 
-/** 文档里有没有打开的原生弹窗（`Modal` 用 `showModal()` 打开）。 */
+/** 文档里有没有仍处于打开态的模态弹层（正在播退场动画的除外）。 */
 function hasOpenDialog(): boolean {
-	return document.querySelector("dialog[open]") !== null;
+	return document.querySelector("dialog[open]:not([data-closing])") !== null;
 }
 
 /** 抽屉行为参数。 */

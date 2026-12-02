@@ -100,7 +100,11 @@ export function GitGraphTab({ docs, sessionCwd, isActive }: GitGraphTabProps): R
 			return;
 		}
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if (event.key !== "Escape" || event.defaultPrevented) {
+			if (
+				event.key !== "Escape" ||
+				event.defaultPrevented ||
+				document.querySelector("dialog[open]:not([data-closing])") !== null
+			) {
 				return;
 			}
 			event.preventDefault();

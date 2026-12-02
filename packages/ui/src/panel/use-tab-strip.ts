@@ -46,10 +46,10 @@ function wantsSmoothScroll(): boolean {
  * 一样。这里只改标签栏自己的 `scrollLeft`，不调 `scrollIntoView`——那会把外壳的横向滚动
  * 一起带走。
  */
-export function useTabStripScroll(
+export function useTabStripScroll<K extends string = RightPanelTab>(
 	barRef: RefObject<HTMLDivElement | null>,
-	buttonsRef: RefObject<Map<RightPanelTab, HTMLButtonElement>>,
-	activeId: RightPanelTab | null,
+	buttonsRef: RefObject<Map<K, HTMLButtonElement>>,
+	activeId: K | null,
 ): void {
 	/** 动画要走到哪儿；`null` 表示没有在走 */
 	const targetRef = useRef<number | null>(null);
@@ -151,10 +151,10 @@ export interface TabStripFade {
 }
 
 /** 跟踪横向标签栏两端是否存在溢出裁切，避免在全部放得下时误加边缘渐隐。 */
-export function useTabStripFade(
+export function useTabStripFade<K extends string = RightPanelTab>(
 	barRef: RefObject<HTMLDivElement | null>,
 	itemCount: number,
-	activeId: RightPanelTab | null,
+	activeId: K | null,
 ): TabStripFade {
 	const [fade, setFade] = useState<TabStripFade>({ left: false, right: false });
 

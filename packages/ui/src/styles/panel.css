@@ -552,16 +552,70 @@
 }
 
 /*
- * 终端独占整个工作区。
- *
- * 右侧不留内边距，滚动条才贴着工作区右缘，正文的右边距由 xterm 自己的列宽给——与其它
- * 滚动容器的约定一致（横向留白交给内容，不留给容器）。
+ * 终端页：顶部一条跨主机全局终端标签栏（右侧 `+` 在多主机时选主机），下方各终端视口只切换
+ * 显隐、不卸载，切回来不用重取回滚。右侧不留内边距，滚动条才贴着工作区右缘。
  */
+.workspace-term-panel {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.term-bar {
+	display: flex;
+	flex: none;
+	gap: var(--space-2);
+	align-items: center;
+	min-width: 0;
+	height: var(--control-md);
+	padding: 0 var(--space-3);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.term-tabs {
+	flex: 1;
+}
+
+.term-tab-host {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
+.term-tab-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.term-bar-add {
+	flex: none;
+	margin-inline-start: auto;
+	color: var(--fg-muted);
+}
+
+.term-bar-add:hover {
+	color: var(--fg-default);
+}
+
+.workspace-term-stage {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
 .workspace-term {
 	display: flex;
 	flex: 1;
+	min-width: 0;
 	min-height: 0;
 	padding: var(--workspace-term-padding-y) 0 var(--workspace-term-padding-y) var(--workspace-term-padding-x);
+}
+
+.workspace-term.is-inactive {
+	display: none;
 }
 
 /*

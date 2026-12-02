@@ -270,6 +270,8 @@ export type { RightPanelProps } from "./panel/right-panel.tsx";
 export { RightPanel } from "./panel/right-panel.tsx";
 export type { ShortcutChord } from "./panel/shortcuts.ts";
 export { formatShortcut } from "./panel/shortcuts.ts";
+export type { TerminalHostChoice, TerminalTabBarProps, TerminalTabItem } from "./panel/TerminalTabBar.tsx";
+export { TerminalTabBar } from "./panel/TerminalTabBar.tsx";
 export { PanelToggle, SidebarToggle } from "./panel/top-bar.tsx";
 export type { WorkspaceLauncherProps } from "./panel/workspace-launcher.tsx";
 export { WorkspaceLauncher } from "./panel/workspace-launcher.tsx";

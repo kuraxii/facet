@@ -14,9 +14,9 @@ let root: Root | undefined;
 let latest: PanelPresence | undefined;
 let appNode: HTMLDivElement | undefined;
 
-function Probe({ visible }: { visible: boolean }) {
+function Probe({ visible, contextKey }: { visible: boolean; contextKey?: string }) {
 	const shellRef = useRef<HTMLDivElement | null>(null);
-	latest = usePanelPresence(visible, shellRef);
+	latest = usePanelPresence(visible, shellRef, contextKey);
 	return createElement(
 		"div",
 		{ className: "app" },
@@ -24,14 +24,14 @@ function Probe({ visible }: { visible: boolean }) {
 	);
 }
 
-function render(visible: boolean): void {
+function render(visible: boolean, contextKey?: string): void {
 	if (root === undefined) {
 		const host = document.createElement("div");
 		document.body.append(host);
 		root = createRoot(host);
 	}
 	act(() => {
-		root?.render(createElement(Probe, { visible }));
+		root?.render(createElement(Probe, { visible, contextKey }));
 	});
 	appNode = document.querySelector<HTMLDivElement>(".app") ?? undefined;
 }
@@ -96,5 +96,42 @@ describe("usePanelPresence", () => {
 
 		render(false);
 		expect(latest).toEqual({ phase: "closed", mounted: false, isAnimating: false });
+	});
+
+	it("切换会话上下文引起右栏开关时不经历进退场动画并短暂挂上瞬切标记", () => {
+		const rafCallbacks: FrameRequestCallback[] = [];
+		vi.stubGlobal(
+			"requestAnimationFrame",
+			vi.fn((cb: FrameRequestCallback) => {
+				rafCallbacks.push(cb);
+				return rafCallbacks.length;
+			}),
+		);
+		vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+		try {
+			render(true, "s1");
+			expect(latest).toEqual({ phase: "open", mounted: true, isAnimating: false });
+			expect(appNode?.hasAttribute("data-panel-instant")).toBe(false);
+
+			// 切换到右栏关闭的会话：直接落到 closed，不经过 closing
+			render(false, "s2");
+			expect(latest).toEqual({ phase: "closed", mounted: false, isAnimating: false });
+			expect(appNode?.getAttribute("data-panel-instant")).toBe("true");
+
+			// 两帧后自动移除瞬切标记，恢复普通开关动画能力
+			act(() => {
+				rafCallbacks.shift()?.(performance.now());
+				rafCallbacks.shift()?.(performance.now());
+			});
+			expect(appNode?.hasAttribute("data-panel-instant")).toBe(false);
+
+			// 切换到右栏打开的会话：直接落到 open，不经过 entering
+			render(true, "s3");
+			expect(latest).toEqual({ phase: "open", mounted: true, isAnimating: false });
+			expect(appNode?.getAttribute("data-panel-instant")).toBe("true");
+		} finally {
+			vi.unstubAllGlobals();
+		}
 	});
 });

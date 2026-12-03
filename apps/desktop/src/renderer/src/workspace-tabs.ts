@@ -10,12 +10,8 @@ import { FileDiff, FolderTree, GitGraph, Globe, SquareTerminal } from "lucide-re
 import { createElement } from "react";
 import { workspaceShortcutLabel } from "./workspace-shortcuts.ts";
 
-/** 决定计数与可用性的那些事实。 */
+/** 决定工具条目可用性的那些事实。 */
 export interface WorkspaceTabFacts {
-	/** 工作树里改动的文件数；0 时不挂计数 */
-	changes: number;
-	/** 全局打开的终端数量；多于一个才挂计数 */
-	terminals?: number;
 	/** 是否存在至少一台支持终端的主机 */
 	canUseTerminal: boolean;
 	/** 宿主是否提供内嵌浏览器视图能力（Web 端缺省不可用） */
@@ -64,7 +60,6 @@ export function workspaceTabItems(
 			id: "changes",
 			label: text.changes,
 			icon: createElement(FileDiff, { size: ICON_SIZE, strokeWidth: ICON_STROKE }),
-			badge: facts.changes > 0 ? facts.changes : undefined,
 			shortcut: workspaceShortcutLabel("changes", isMac),
 		},
 		{
@@ -77,7 +72,6 @@ export function workspaceTabItems(
 			id: "terminal",
 			label: text.terminal,
 			icon: createElement(SquareTerminal, { size: ICON_SIZE, strokeWidth: ICON_STROKE }),
-			badge: facts.terminals !== undefined && facts.terminals > 1 ? facts.terminals : undefined,
 			shortcut: workspaceShortcutLabel("terminal", isMac),
 			disabled: !facts.canUseTerminal,
 		},

@@ -79,6 +79,7 @@ import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
+import { useSessionLoadState } from "../hooks/useSessionLoadState.ts";
 import { useSettingsData } from "../hooks/useSettingsData.ts";
 import type { Transcript } from "../hooks/useTranscript.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
@@ -265,6 +266,15 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const chat: ChatView | undefined = client.chatView();
 	const activity = chatActivity(sessionView);
 	const sessionCwd: string | undefined = sessionView?.state.cwd;
+	const targetSessionFile = activeTarget?.file ?? session.activeFile;
+	const loadState = useSessionLoadState({
+		endpoint: host.endpoint,
+		targetFile: targetSessionFile,
+		loadedFile: client.current?.snapshot.file,
+		hasSessionView: sessionView !== undefined,
+		hostPhase: host.phase,
+		hasError: session.sessionError !== undefined,
+	});
 	const canUseTerminal = terminals.canOpenAny || terminals.entries.length > 0;
 	const canUseBrowser = bridge.embedBrowser === true;
 	/** mac 的主修饰键写成 ⌘，其它平台是 Ctrl；启动清单与 `+` 菜单的提示共用这一份 */
@@ -273,8 +283,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		() =>
 			workspaceTabItems(
 				{
-					changes: docs.changes.status?.files.length ?? 0,
-					terminals: terminals.entries.length,
 					canUseTerminal,
 					canUseBrowser,
 				},
@@ -287,7 +295,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				},
 				isMac,
 			),
-		[canUseBrowser, canUseTerminal, docs.changes.status, isMac, t, terminals.entries.length],
+		[canUseBrowser, canUseTerminal, isMac, t],
 	);
 	/** 打开着的那一条在收起区时的样子：归档的会话装不进来，所以标题只查这两处 */
 	const activeSettled = useMemo(
@@ -805,150 +813,150 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			</div>
 		) : null;
 
-	/** 主区的内容：有会话就是对话，没有会话就是空状态 */
-	const mainContent =
-		sessionView === undefined ? (
-			<div className="empty-wrap">
-				{errorBar}
-				<EmptyState
-					hostName={draftHostLabel}
-					hosts={draftHostOptions}
-					selectedHostEndpoint={draftEndpoint}
-					onSelectHost={handleSelectDraftHost}
-					cwd={draftCwd}
-					directories={session.directories}
-					agents={session.agents}
-					selectedAgentId={session.selectedAgentId}
-					onSelectCwd={handleSelectDraftCwd}
-					onSelectAgent={handleSelectDraftAgent}
-					canCreate={host.phase === "ready"}
-					value={composer.draft}
-					mentions={composer.draftMentions}
-					onChange={composer.updateDraft}
-					onDraftChange={composer.updateDraftContent}
-					onEnsureInlineFileRef={composer.ensureInlineFileRef}
-					onSend={(text, mentions) => {
-						updateDraftContexts(
-							updateEndpointDraftMemory(draftContexts, draftEndpoint, {
-								cwd: draftCwd,
-								agentId: session.selectedAgentId,
-								...(draftModel !== undefined
-									? { modelProvider: draftModel.provider, modelId: draftModel.id }
-									: {}),
-								...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
-							}),
-						);
-						const refs = composer.takePendingRefs(mentions);
-						void composer.takePendingImages().then((images) => {
-							const acpConfig =
-								session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
-									? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
-									: undefined;
-							session.createSession(draftCwd ?? "", text, {
-								...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
-									? { model: { provider: draftModel.provider, id: draftModel.id } }
-									: {}),
-								...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
-									? { thinkingLevel: draftThinkingLevel }
-									: {}),
-								...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
-									? { acpModeId: draftAcpState.mode.currentModeId }
-									: {}),
-								...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
-								...(images.length === 0 ? {} : { images }),
-								...(refs.length === 0 ? {} : { refs }),
-								...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
-							});
+	/** 主区的内容：目标会话装载中只铺纯背景，无目标会话时渲染新建引导页，就绪后渲染对话 */
+	const mainContent = loadState.isLoading ? (
+		<div className="empty-wrap">{errorBar ?? (host.phase === "failed" ? offlineTargetBanner : null)}</div>
+	) : sessionView === undefined ? (
+		<div className="empty-wrap">
+			{errorBar}
+			<EmptyState
+				hostName={draftHostLabel}
+				hosts={draftHostOptions}
+				selectedHostEndpoint={draftEndpoint}
+				onSelectHost={handleSelectDraftHost}
+				cwd={draftCwd}
+				directories={session.directories}
+				agents={session.agents}
+				selectedAgentId={session.selectedAgentId}
+				onSelectCwd={handleSelectDraftCwd}
+				onSelectAgent={handleSelectDraftAgent}
+				canCreate={host.phase === "ready"}
+				value={composer.draft}
+				mentions={composer.draftMentions}
+				onChange={composer.updateDraft}
+				onDraftChange={composer.updateDraftContent}
+				onEnsureInlineFileRef={composer.ensureInlineFileRef}
+				onSend={(text, mentions) => {
+					updateDraftContexts(
+						updateEndpointDraftMemory(draftContexts, draftEndpoint, {
+							cwd: draftCwd,
+							agentId: session.selectedAgentId,
+							...(draftModel !== undefined
+								? { modelProvider: draftModel.provider, modelId: draftModel.id }
+								: {}),
+							...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
+						}),
+					);
+					const refs = composer.takePendingRefs(mentions);
+					void composer.takePendingImages().then((images) => {
+						const acpConfig =
+							session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
+								? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
+								: undefined;
+						session.createSession(draftCwd ?? "", text, {
+							...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
+								? { model: { provider: draftModel.provider, id: draftModel.id } }
+								: {}),
+							...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
+								? { thinkingLevel: draftThinkingLevel }
+								: {}),
+							...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
+								? { acpModeId: draftAcpState.mode.currentModeId }
+								: {}),
+							...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
+							...(images.length === 0 ? {} : { images }),
+							...(refs.length === 0 ? {} : { refs }),
+							...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
 						});
-					}}
-					refs={composer.pendingRefs}
-					onRemoveRef={composer.removeRef}
-					onPickFolder={pickDraftFolder}
-					shiftEnterToSend={localInput.sendKey === "shiftEnter"}
-					capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
-					acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}
-					acpConfigOptions={
-						session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.configOptions
-					}
-					onAcpModeChange={updateDraftAcpMode}
-					onAcpConfigOptionChange={updateDraftAcpConfigOption}
-					model={session.selectedAgentId === PI_AGENT_ID ? draftModel : undefined}
-					models={session.selectedAgentId === PI_AGENT_ID ? host.catalog.models : undefined}
-					thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
-					thinkingLevels={
-						session.selectedAgentId === PI_AGENT_ID && draftModel?.reasoning
-							? ["off", "minimal", "low", "medium", "high", "xhigh"]
-							: undefined
-					}
-					providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
-					onModelChange={(next) => {
-						setDraftModel(next);
-						updateDraftContexts(
-							updateEndpointDraftMemory(draftContexts, draftEndpoint, {
-								modelProvider: next.provider,
-								modelId: next.id,
-							}),
-						);
-					}}
-					onThinkingLevelChange={(level) => {
-						setDraftThinkingLevel(level);
-						updateDraftContexts(
-							updateEndpointDraftMemory(draftContexts, draftEndpoint, { thinkingLevel: level }),
-						);
-					}}
-					attachments={composer.pendingImages.map((item) => ({
-						id: item.id,
-						name: item.name,
-						previewUrl: item.previewUrl,
-					}))}
-					onPickImages={composer.pickImages}
-					onPickFiles={handlePickFiles}
-					resolveDroppedFilePaths={resolveDroppedFilePaths}
-					onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
-					onAddImages={composer.addImages}
-					canAddImages={draftModel?.input.includes("image") ?? true}
-					canAddFiles={canAddFiles}
-					onRemoveAttachment={composer.removeImage}
-					attachmentNotice={composer.imageNotice}
-					onDismissAttachmentNotice={composer.dismissImageNotice}
-					mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
-				/>
-			</div>
-		) : (
-			<ChatArea
-				host={host}
-				session={session}
-				composer={composer}
-				transcript={transcript}
-				sessionView={sessionView}
-				chat={chat}
-				openedSessionId={openedSessionId}
-				activity={activity}
-				sessionCwd={sessionCwd}
-				canFork={canFork}
-				isBlocked={isBlocked}
-				queued={queued}
-				errorBar={errorBar ?? offlineTargetBanner}
-				copyText={copyText}
-				composerInput={composerInput}
-				mentionFiles={mentionFiles}
-				onOpenMentionFile={openMentionFile}
-				localInput={localInput}
-				canAddFiles={canAddFiles}
+					});
+				}}
+				refs={composer.pendingRefs}
+				onRemoveRef={composer.removeRef}
+				onPickFolder={pickDraftFolder}
+				shiftEnterToSend={localInput.sendKey === "shiftEnter"}
+				capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
+				acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}
+				acpConfigOptions={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.configOptions}
+				onAcpModeChange={updateDraftAcpMode}
+				onAcpConfigOptionChange={updateDraftAcpConfigOption}
+				model={session.selectedAgentId === PI_AGENT_ID ? draftModel : undefined}
+				models={session.selectedAgentId === PI_AGENT_ID ? host.catalog.models : undefined}
+				thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
+				thinkingLevels={
+					session.selectedAgentId === PI_AGENT_ID && draftModel?.reasoning
+						? ["off", "minimal", "low", "medium", "high", "xhigh"]
+						: undefined
+				}
+				providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
+				onModelChange={(next) => {
+					setDraftModel(next);
+					updateDraftContexts(
+						updateEndpointDraftMemory(draftContexts, draftEndpoint, {
+							modelProvider: next.provider,
+							modelId: next.id,
+						}),
+					);
+				}}
+				onThinkingLevelChange={(level) => {
+					setDraftThinkingLevel(level);
+					updateDraftContexts(
+						updateEndpointDraftMemory(draftContexts, draftEndpoint, { thinkingLevel: level }),
+					);
+				}}
+				attachments={composer.pendingImages.map((item) => ({
+					id: item.id,
+					name: item.name,
+					previewUrl: item.previewUrl,
+				}))}
+				onPickImages={composer.pickImages}
 				onPickFiles={handlePickFiles}
 				resolveDroppedFilePaths={resolveDroppedFilePaths}
+				onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
+				onAddImages={composer.addImages}
+				canAddImages={draftModel?.input.includes("image") ?? true}
+				canAddFiles={canAddFiles}
+				onRemoveAttachment={composer.removeImage}
+				attachmentNotice={composer.imageNotice}
+				onDismissAttachmentNotice={composer.dismissImageNotice}
+				mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
 			/>
-		);
+		</div>
+	) : (
+		<ChatArea
+			host={host}
+			session={session}
+			composer={composer}
+			transcript={transcript}
+			sessionView={sessionView}
+			chat={chat}
+			openedSessionId={openedSessionId}
+			activity={activity}
+			sessionCwd={sessionCwd}
+			canFork={canFork}
+			isBlocked={isBlocked}
+			queued={queued}
+			errorBar={errorBar ?? offlineTargetBanner}
+			copyText={copyText}
+			composerInput={composerInput}
+			mentionFiles={mentionFiles}
+			onOpenMentionFile={openMentionFile}
+			localInput={localInput}
+			canAddFiles={canAddFiles}
+			onPickFiles={handlePickFiles}
+			resolveDroppedFilePaths={resolveDroppedFilePaths}
+		/>
+	);
 
 	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器与全局终端在无项目时也可用 */
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
 	const hasTerminalTab = canUseTerminal && shell.panel.openTabs.includes("terminal");
-	const hasPanelColumn = shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab || hasTerminalTab);
+	const hasPanelColumn =
+		!loadState.isLoading && shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab || hasTerminalTab);
 	const settingsOpen = shell.view === "settings";
 	const settingsMounted = useModalPresence(settingsOpen);
 	const shellRef = useRef<HTMLDivElement | null>(null);
-	const panelPresence = usePanelPresence(hasPanelColumn, shellRef);
+	const panelPresence = usePanelPresence(hasPanelColumn, shellRef, loadState.panelContextKey);
 	const panelChromeClass = ["chrome-slot", "is-panel", hasPanelColumn ? "is-open" : undefined]
 		.filter((item) => item !== undefined)
 		.join(" ");
@@ -1022,11 +1030,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							/>
 						</div>
 						{hasWorkspaceCwd || hasBrowserTab || hasTerminalTab ? (
-							<PanelToggle
-								isOpen={shell.panelVisible}
-								onToggle={shell.togglePanel}
-								badge={tabItems.find((item) => item.id === "changes")?.badge}
-							/>
+							<PanelToggle isOpen={shell.panelVisible} onToggle={shell.togglePanel} />
 						) : null}
 					</>
 				}
@@ -1075,7 +1079,10 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}
-					<main className="main">{mainContent}</main>
+					<main className="main">
+						{loadState.showLoadingBar ? <div className="session-loading-bar" aria-hidden="true" /> : null}
+						{mainContent}
+					</main>
 
 					{panelPresence.mounted ? (
 						<RightPanel

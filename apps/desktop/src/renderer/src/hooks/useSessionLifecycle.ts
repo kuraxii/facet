@@ -346,12 +346,15 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	}, [client]);
 
 	const prevClientRef = useRef(client);
+	/** 正在冷打开的目标文件，避免立即写入 `activeFile` 后又被 `targetFile` effect 重复触发一次打开 */
+	const inFlightOpenRef = useRef<{ client: SessionClient; file: string } | undefined>(undefined);
 	// 同一工作区不重挂并切换目标主机 client 时，同步新主机的清单、偏好与活跃会话
 	useEffect(() => {
 		if (prevClientRef.current === client) {
 			return;
 		}
 		prevClientRef.current = client;
+		inFlightOpenRef.current = undefined;
 		started.current = false;
 		switchSeq.current += 1;
 		setSessionError(undefined);
@@ -408,6 +411,24 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			return;
 		}
 		let cancelled = false;
+		// 已知目标会话时立刻并发打开，不阻塞在 `refreshSessions()` 网络往返之后
+		if (targetFile !== undefined) {
+			const inFlight =
+				inFlightOpenRef.current?.client === client && inFlightOpenRef.current.file === targetFile;
+			if (!inFlight) {
+				if (client.current?.snapshot.file !== targetFile) {
+					openSessionRef.current(targetFile);
+				} else {
+					if (!started.current) {
+						commitActiveFile(targetFile);
+					}
+					if (document.hasFocus()) {
+						void client.markSessionsSeen([targetFile]).catch(() => undefined);
+					}
+				}
+			}
+			started.current = true;
+		}
 		void (async () => {
 			void refreshAgents();
 			const pool = (await refreshSessions()) ?? [];
@@ -423,25 +444,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				}
 			}
 			if (started.current) {
-				if (targetFile !== undefined) {
-					if (client.current?.snapshot.file !== targetFile) {
-						openSessionRef.current(targetFile);
-					} else if (document.hasFocus()) {
-						void client.markSessionsSeen([targetFile]).catch(() => undefined);
-					}
-				}
 				return;
 			}
 			started.current = true;
-			if (targetFile !== undefined) {
-				if (client.current?.snapshot.file === targetFile) {
-					commitActiveFile(targetFile);
-					void client.markSessionsSeen([targetFile]).catch(() => undefined);
-				} else {
-					openSessionRef.current(targetFile);
-				}
-				return;
-			}
 			// 已经有开着的会话（切回保活主机）：屏幕上的那个由它自己继续
 			if (client.current !== undefined) {
 				const currentFile = client.current.snapshot.file;
@@ -457,6 +462,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			const target = restored ?? pickStartupSession(pool, projectDir);
 			if (target !== undefined) {
 				openSessionRef.current(target.path);
+			} else {
+				// 没有任何历史会话可打开时清掉残留路径，落在空态新建引导页
+				commitActiveFile(undefined);
 			}
 		})();
 		return () => {
@@ -544,25 +552,8 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	const openSession = useCallback(
 		(path: string) => {
 			const cached = client.hasSession(path);
-			const run = (): void => {
-				// 非缓存冷打开（首次打开或此前已被回收）确保没有任何残留的内存工作区状态
-				onSessionReleasedRef.current?.(path);
-				runSessionAction(
-					async () => {
-						await client.switchSession(path);
-						return path;
-					},
-					(file) => {
-						if (file === undefined || client.current === undefined) {
-							return;
-						}
-						onSessionOpened?.(file);
-						// 未缓存会话首次打开完成后同步记已读，避免后台结束的绿点/红点不消退
-						void client.markSessionsSeen([file]).catch(() => undefined);
-					},
-				);
-			};
 			if (cached) {
+				inFlightOpenRef.current = undefined;
 				// 取消还在排队的打开结果，并让队列最后落回这个缓存会话
 				switchSeq.current += 1;
 				const opened = client.activateSession(path);
@@ -575,7 +566,35 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				void client.markSessionsSeen([path]).catch(() => undefined);
 				return;
 			}
-			run();
+			if (inFlightOpenRef.current?.client === client && inFlightOpenRef.current.file === path) {
+				return;
+			}
+			inFlightOpenRef.current = { client, file: path };
+			// 立刻同步目标会话标识，让侧栏选中态与主区装载态同步切换
+			commitActiveFile(path);
+			setSessionError(undefined);
+			// 非缓存冷打开（首次打开或此前已被回收）确保没有任何残留的内存工作区状态
+			onSessionReleasedRef.current?.(path);
+			runSessionAction(
+				async () => {
+					try {
+						await client.switchSession(path);
+						return path;
+					} finally {
+						if (inFlightOpenRef.current?.client === client && inFlightOpenRef.current.file === path) {
+							inFlightOpenRef.current = undefined;
+						}
+					}
+				},
+				(file) => {
+					if (file === undefined || client.current === undefined) {
+						return;
+					}
+					onSessionOpened?.(file);
+					// 未缓存会话首次打开完成后同步记已读，避免后台结束的绿点/红点不消退
+					void client.markSessionsSeen([file]).catch(() => undefined);
+				},
+			);
 		},
 		[client, commitActiveFile, onSessionOpened, runSessionAction],
 	);

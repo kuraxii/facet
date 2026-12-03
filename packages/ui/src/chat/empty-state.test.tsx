@@ -55,15 +55,15 @@ afterEach(() => {
 describe("空状态页", () => {
 	it("未选择目录时显示默认欢迎语与无项目", () => {
 		const html = render(undefined, true);
-		expect(html).toContain("嘿，我们接下来做什么?");
+		expect(html).toContain("我们接下来做什么？");
 		expect(html).toContain("无项目");
 	});
 
 	it("选中目录时在欢迎语里带出目录名", () => {
 		const html = render("/work/app", true);
-		expect(html).toContain("嘿，我们接下来在 app 里做什么？");
+		expect(html).toContain("我们接下来在 app 里做什么？");
 		const winHtml = render("D:\\User\\Desktop\\ZTools", true);
-		expect(winHtml).toContain("嘿，我们接下来在 ZTools 里做什么？");
+		expect(winHtml).toContain("我们接下来在 ZTools 里做什么？");
 		expect(winHtml).not.toContain("D:\\User\\Desktop");
 	});
 

@@ -128,7 +128,7 @@ describe("空状态页", () => {
 
 		expect(container.querySelector("h1")?.textContent).toContain("CLI Project");
 		const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择项目"]');
-		expect(trigger?.className).toContain("is-selected");
+		expect(trigger?.textContent).toContain("CLI Project");
 		act(() => trigger?.click());
 
 		const pop = container.querySelector<HTMLElement>(".chip-pop.is-project");

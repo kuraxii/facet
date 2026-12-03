@@ -539,12 +539,6 @@ button.composer-mention.is-clickable {
 	margin-left: 2px;
 }
 
-.empty-selectors .chip.is-selected {
-	border: 0;
-	background: transparent;
-	color: var(--fg-default);
-}
-
 .composer-row .chip:hover:not(:disabled),
 .composer-row .chip[aria-expanded="true"],
 .empty-selectors .chip:hover:not(:disabled),

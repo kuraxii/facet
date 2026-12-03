@@ -127,7 +127,7 @@ export function DraftProjectMenu({
 		<div className="chip-wrap">
 			<button
 				type="button"
-				className={cwdLabel !== undefined ? "chip is-selected" : "chip"}
+				className="chip"
 				aria-label={t("empty.selectFolder")}
 				aria-expanded={isOpen}
 				onClick={onToggle}

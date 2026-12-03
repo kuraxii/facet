@@ -99,7 +99,6 @@ export function DraftWorktreeMenu({
 	}, [isOpen]);
 
 	const disabled = isBusy || pendingAction;
-	const isWorktreeSelected = intent.kind !== "local";
 	const activeWorktreeIcon = intent.kind !== "local";
 	const chipLabel = chipLabelFor(branches, worktrees, intent, t);
 	const defaultBaseBranch =
@@ -187,7 +186,7 @@ export function DraftWorktreeMenu({
 		<div className="chip-wrap">
 			<button
 				type="button"
-				className={isWorktreeSelected ? "chip is-selected" : "chip"}
+				className="chip"
 				aria-label={t("empty.selectBranch")}
 				aria-expanded={isOpen}
 				onClick={onToggle}

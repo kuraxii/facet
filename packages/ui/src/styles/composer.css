@@ -553,12 +553,6 @@ button.composer-mention.is-clickable {
 	color: var(--fg-default);
 }
 
-/* 引导页选择栏位于输入区正上方，弹出菜单向下展开避免遮挡标题 */
-.empty-selectors .chip-pop {
-	top: calc(100% + var(--space-2));
-	bottom: auto;
-}
-
 .composer-send {
 	display: flex;
 	align-items: center;
@@ -1021,6 +1015,12 @@ button.composer-mention.is-clickable {
 	border-radius: var(--radius-lg);
 	background: var(--bg-elevated);
 	box-shadow: var(--shadow-popover);
+}
+
+/* 引导页选择栏位于输入区正上方，弹出菜单向下展开避免遮挡标题 */
+.empty-selectors .chip-pop {
+	top: calc(100% + var(--space-2));
+	bottom: auto;
 }
 
 /* 添加菜单只有两项，收窄一点，左图标右文字 */

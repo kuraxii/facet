@@ -20,7 +20,7 @@ import {
 	type TextMention,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { type ReactNode, type Ref, useCallback, useRef, useState } from "react";
+import { type Ref, useCallback, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";

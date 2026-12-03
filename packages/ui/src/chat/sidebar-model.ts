@@ -64,18 +64,19 @@ export function isScratchCwd(cwd: string): boolean {
  * 会话活动时间排序，同时刻按路径稳定排列。
  */
 export function recentSessionCwds(
-	sessions: readonly { cwd: string; modified: number }[],
+	sessions: readonly { cwd: string; projectPath?: string; modified: number }[],
 	isScratch: (cwd: string) => boolean = isScratchCwd,
 ): string[] {
 	const byDir = new Map<string, { cwd: string; modified: number }>();
 	for (const session of sessions) {
-		if (session.cwd.length === 0 || isScratch(session.cwd)) {
+		const targetCwd = session.projectPath ?? session.cwd;
+		if (targetCwd.length === 0 || isScratch(targetCwd)) {
 			continue;
 		}
-		const key = pathKey(session.cwd);
+		const key = pathKey(targetCwd);
 		const known = byDir.get(key);
 		if (known === undefined) {
-			byDir.set(key, { cwd: session.cwd, modified: session.modified });
+			byDir.set(key, { cwd: targetCwd, modified: session.modified });
 			continue;
 		}
 		known.modified = Math.max(known.modified, session.modified);

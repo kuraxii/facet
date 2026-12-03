@@ -84,4 +84,12 @@ describe("打开过的目录", () => {
 		]);
 		expect(cwds).toEqual(["/work/a"]);
 	});
+
+	it("worktree 会话优先归并回所属主项目目录", () => {
+		const cwds = recentSessionCwds([
+			{ cwd: "/wt/repo/main", projectPath: "/repo/a", modified: 50 },
+			{ cwd: "/repo/b", modified: 20 },
+		]);
+		expect(cwds).toEqual(["/repo/a", "/repo/b"]);
+	});
 });

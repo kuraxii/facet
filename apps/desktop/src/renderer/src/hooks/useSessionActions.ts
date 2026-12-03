@@ -86,8 +86,6 @@ export interface SessionActions {
 	settleCard: (card: SidebarTaskCard) => void;
 	/** 从收起区展开回活跃区 */
 	reopenItem: (item: SidebarSettledItem) => void;
-	/** 从收起区直接归档，失败由这里弹原话 */
-	archiveSettled: (item: SidebarSettledItem) => void;
 	/** 改名 */
 	renameSessionFor: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
 	/** 删除会话文件 */
@@ -219,13 +217,6 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 		[dropActiveIfCurrent, hosts, refreshListOf],
 	);
 
-	const archiveSettled = useCallback(
-		(item: SidebarSettledItem) => {
-			void archiveSessionFor(item.endpoint, item.file).catch(showErrorToast);
-		},
-		[archiveSessionFor, showErrorToast],
-	);
-
 	const pinSessionFor = useCallback(
 		async (endpoint: string, path: string, pinned: boolean) => {
 			await hosts.getRuntime(endpoint).client.pinSession(path, pinned);
@@ -312,7 +303,6 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 	return {
 		settleCard,
 		reopenItem,
-		archiveSettled,
 		renameSessionFor,
 		deleteSessionFor,
 		archiveSessionFor,

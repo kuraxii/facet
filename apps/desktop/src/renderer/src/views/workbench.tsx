@@ -236,7 +236,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const {
 		settleCard: handleSettleCard,
 		reopenItem: handleReopenItem,
-		archiveSettled: handleArchiveSettled,
 		renameSessionFor,
 		deleteSessionFor,
 		archiveSessionFor,
@@ -1070,7 +1069,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onRenameSession={renameSessionFor}
 						onDeleteSession={deleteSessionFor}
 						onArchiveSession={archiveSessionFor}
-						onArchiveSettled={handleArchiveSettled}
 						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.view === "settings"}

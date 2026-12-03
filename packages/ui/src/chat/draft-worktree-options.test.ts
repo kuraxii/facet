@@ -83,7 +83,7 @@ describe("draft-worktree-options", () => {
 				sessionCount: 2,
 			},
 		]);
-		expect(formatWorktreeShortLabel(worktrees[0] as WorktreeRecord)).toBe("a-main · main");
+		expect(formatWorktreeShortLabel(worktrees[0] as WorktreeRecord)).toBe("main");
 		expect(formatWorktreeShortLabel(worktrees[1] as WorktreeRecord)).toBe("feat/x");
 	});
 

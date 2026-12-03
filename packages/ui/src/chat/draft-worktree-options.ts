@@ -31,17 +31,17 @@ export interface DraftWorktreeOption {
 	sessionCount: number;
 }
 
-/** 格式化已有 worktree 在下拉行与胶囊中的展示名。 */
+/** 格式化已有 worktree 在下拉行与胶囊中的展示名：优先签出分支，游离 HEAD 时直接展示基准引用。 */
 export function formatWorktreeShortLabel(
 	worktree: Pick<WorktreeRecord, "path" | "branch" | "baseRef">,
 ): string {
 	if (worktree.branch.length > 0 && worktree.branch !== "(detached)") {
 		return worktree.branch;
 	}
-	const dirName = baseName(worktree.path);
-	return worktree.baseRef.length > 0 && worktree.baseRef !== "HEAD"
-		? `${dirName} · ${worktree.baseRef}`
-		: dirName;
+	if (worktree.baseRef.length > 0 && worktree.baseRef !== "HEAD") {
+		return worktree.baseRef;
+	}
+	return baseName(worktree.path);
 }
 
 /**

@@ -232,7 +232,8 @@ describe("空状态页", () => {
 		const pop = container.querySelector<HTMLElement>(".chip-pop.is-worktree");
 		expect(pop).not.toBeNull();
 		expect(pop?.textContent).toContain("2 个未提交改动");
-		expect(pop?.textContent).toContain("facet-1 · main");
+		expect(pop?.textContent).toContain("2 条会话");
+		expect(pop?.textContent).not.toContain("facet-1 · main");
 
 		// 切换到本地已有分支 feat/acp（处于 new-worktree 模式时更新基准分支）
 		const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>

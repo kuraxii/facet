@@ -33,6 +33,7 @@ import type {
 	ImageBlock,
 	ModelInfo,
 	ModelRef,
+	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginType,
 	RequestMethod,
@@ -452,6 +453,9 @@ export class SessionClient {
 		if (result.resync || this.state.sessionList().length === 0) {
 			await this.refreshSessionList();
 		}
+		if (result.resync || !this.state.hasLoadedProjects()) {
+			await this.refreshProjects().catch(() => undefined);
+		}
 	}
 
 	/**
@@ -537,6 +541,47 @@ export class SessionClient {
 		};
 		const result = await this.transport.request("listSessions", params);
 		return result.sessions;
+	}
+
+	/** 列出主机上已登记的项目，并同步更新本地 store。 */
+	async refreshProjects(): Promise<readonly ProjectRecord[]> {
+		const result = await this.transport.request("listProjects", {});
+		this.state.replaceProjects(result.projects);
+		return result.projects;
+	}
+
+	/** 仅查询主机持久化的项目列表。 */
+	async listProjects(): Promise<readonly ProjectRecord[]> {
+		const result = await this.transport.request("listProjects", {});
+		return result.projects;
+	}
+
+	/** 在主机持久化登记或刷新一个项目目录，并把最新清单写进 store。 */
+	async addProject(cwd: string, name?: string): Promise<ProjectRecord> {
+		return await this.exclusive(async () => {
+			const params: RequestParams["addProject"] = name === undefined ? { cwd } : { cwd, name };
+			const result = await this.transport.request("addProject", params);
+			this.state.replaceProjects(result.projects);
+			return result.project;
+		});
+	}
+
+	/** 修改已登记项目的自定义名称（传 undefined 清回默认末段目录名）。 */
+	async renameProject(path: string, name: string | undefined): Promise<ProjectRecord> {
+		return await this.exclusive(async () => {
+			const params: RequestParams["renameProject"] = name === undefined ? { path } : { path, name };
+			const result = await this.transport.request("renameProject", params);
+			this.state.replaceProjects(result.projects);
+			return result.project;
+		});
+	}
+
+	/** 从主机项目清单中移除条目（不影响磁盘目录与既有会话）。 */
+	async removeProject(path: string): Promise<void> {
+		await this.exclusive(async () => {
+			const result = await this.transport.request("removeProject", { path });
+			this.state.replaceProjects(result.projects);
+		});
 	}
 
 	/** 查询主机可用的代理后端与 ACP 注册配置。 */

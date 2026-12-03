@@ -579,6 +579,29 @@ describe("会话清单", () => {
 		store.replaceSessionList([]);
 		expect(store.sessionList()).toEqual([]);
 	});
+
+	it("sessions/projectsChanged 实时更新项目清单并在切主机时清零", () => {
+		const store = new SessionStore();
+		expect(store.hasLoadedProjects()).toBe(false);
+		expect(store.projectList()).toEqual([]);
+
+		store.apply({
+			type: "action",
+			channel: listChannel,
+			serverSeq: 1,
+			origin: undefined,
+			action: {
+				type: "sessions/projectsChanged",
+				projects: [{ path: "/work/a", name: "Alpha", createdAt: 1, lastUsedAt: 2 }],
+			},
+		});
+		expect(store.hasLoadedProjects()).toBe(true);
+		expect(store.projectList()).toEqual([{ path: "/work/a", name: "Alpha", createdAt: 1, lastUsedAt: 2 }]);
+
+		store.resetHost();
+		expect(store.hasLoadedProjects()).toBe(false);
+		expect(store.projectList()).toEqual([]);
+	});
 });
 
 describe("文本提取", () => {

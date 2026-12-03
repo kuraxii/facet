@@ -10,6 +10,7 @@ import type {
 	Channel,
 	Entry,
 	Message,
+	ProjectRecord,
 	ProviderLoginState,
 	SessionListItem,
 	SessionSnapshot,
@@ -131,6 +132,10 @@ export class SessionStore {
 	private readonly chats = new Map<Channel, ChatSlot>();
 	/** 会话清单，按会话文件路径索引；多个端拿到的是主机推的同一份 */
 	private readonly sessionIndex = new Map<string, SessionListItem>();
+	/** 主机持久化的项目清单，按最近使用倒序 */
+	private projects: readonly ProjectRecord[] = [];
+	/** 是否已经从主机取回或收到过至少一次项目清单 */
+	private projectsLoaded = false;
 	/** 进行中与刚结束的登录，按 loginId 索引 */
 	private readonly providerLogins = new Map<string, ProviderLoginState>();
 	/** 模型通道已应用到的序号，重连时据此续订 */
@@ -237,6 +242,23 @@ export class SessionStore {
 				pinned: entry.pinned === true,
 			});
 		}
+		this.markChanged();
+	}
+
+	/** 主机持久化的项目列表。 */
+	projectList(): readonly ProjectRecord[] {
+		return this.projects;
+	}
+
+	/** 是否已经收到过项目列表（区分「未拉取」与「项目为空」）。 */
+	hasLoadedProjects(): boolean {
+		return this.projectsLoaded;
+	}
+
+	/** 用主机返回的最新项目列表整份替换。 */
+	replaceProjects(projects: readonly ProjectRecord[]): void {
+		this.projects = [...projects];
+		this.projectsLoaded = true;
 		this.markChanged();
 	}
 
@@ -533,6 +555,10 @@ export class SessionStore {
 			if (this.sessionIndex.delete(action.path)) {
 				this.markChanged();
 			}
+			return;
+		}
+		if (action.type === "sessions/projectsChanged") {
+			this.replaceProjects(action.projects);
 		}
 	}
 
@@ -662,10 +688,14 @@ export class SessionStore {
 			this.sessions.size > 0 ||
 			this.chats.size > 0 ||
 			this.sessionIndex.size > 0 ||
+			this.projects.length > 0 ||
+			this.projectsLoaded ||
 			this.providerLogins.size > 0;
 		this.sessions.clear();
 		this.chats.clear();
 		this.sessionIndex.clear();
+		this.projects = [];
+		this.projectsLoaded = false;
 		this.providerLogins.clear();
 		this.workspaces.clear();
 		this.sessionIndexSeq = 0;

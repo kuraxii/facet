@@ -164,6 +164,7 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "sessions/changed":
 		case "sessions/status":
 		case "sessions/removed":
+		case "sessions/projectsChanged":
 		case "terminal/data":
 		case "terminal/exit":
 		case "terminal/closed":
@@ -364,6 +365,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "sessions/changed":
 		case "sessions/status":
 		case "sessions/removed":
+		case "sessions/projectsChanged":
 		case "terminal/data":
 		case "terminal/exit":
 		case "terminal/closed":

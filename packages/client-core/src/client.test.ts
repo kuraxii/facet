@@ -65,6 +65,7 @@ class FakeTransport implements SessionTransport {
 	respondUiGate: Promise<void> | undefined;
 	snapshotGate: Promise<void> | undefined;
 	uiAccepted = true;
+	projects: Array<{ path: string; name: string | undefined; createdAt: number; lastUsedAt: number }> = [];
 
 	constructor(entryCount: number) {
 		this.entries = Array.from({ length: entryCount }, (_, index) => ({
@@ -136,6 +137,30 @@ class FakeTransport implements SessionTransport {
 				}
 				case "unsubscribe":
 					return {};
+				case "listProjects":
+					return { projects: [...this.projects] };
+				case "addProject": {
+					const { cwd, name } = params as { cwd: string; name?: string };
+					const entry = { path: cwd, name, createdAt: 1, lastUsedAt: 2 };
+					this.projects = [entry, ...this.projects.filter((item) => item.path !== cwd)];
+					return { project: entry, projects: [...this.projects] };
+				}
+				case "renameProject": {
+					const { path, name } = params as { path: string; name?: string };
+					this.projects = this.projects.map((item) => (item.path === path ? { ...item, name } : item));
+					const project = this.projects.find((item) => item.path === path) ?? {
+						path,
+						name,
+						createdAt: 1,
+						lastUsedAt: 2,
+					};
+					return { project, projects: [...this.projects] };
+				}
+				case "removeProject": {
+					const { path } = params as { path: string };
+					this.projects = this.projects.filter((item) => item.path !== path);
+					return { projects: [...this.projects] };
+				}
 				case "entriesAfter": {
 					const { afterEntryId } = params as { afterEntryId?: string };
 					const index =
@@ -979,6 +1004,30 @@ describe("SessionClient", () => {
 		});
 		expect(client.store.sessionList().map((entry) => entry.summary.path)).toEqual(["/work/a/s1.jsonl"]);
 		expect(client.store.sessionStatus("/work/a/s1.jsonl").activity).toBe("running");
+	});
+
+	it("项目添加、改名、移除与推送同步到 store", async () => {
+		const { transport, client } = createClient(2);
+		const listChannel = "sessions:/h" as Channel;
+
+		const added = await client.addProject("/work/facet", "Facet");
+		expect(added).toEqual({ path: "/work/facet", name: "Facet", createdAt: 1, lastUsedAt: 2 });
+		expect(client.store.projectList()).toHaveLength(1);
+
+		const renamed = await client.renameProject("/work/facet", "Renamed");
+		expect(renamed.name).toBe("Renamed");
+		expect(client.store.projectList()[0]?.name).toBe("Renamed");
+
+		await client.removeProject("/work/facet");
+		expect(client.store.projectList()).toEqual([]);
+
+		transport.emit(listChannel, {
+			type: "sessions/projectsChanged",
+			projects: [{ path: "/work/other", name: undefined, createdAt: 3, lastUsedAt: 4 }],
+		});
+		expect(client.store.projectList()).toEqual([
+			{ path: "/work/other", name: undefined, createdAt: 3, lastUsedAt: 4 },
+		]);
 	});
 
 	it("disposeHost 之后清单、登录与两条通道的水位都不留", async () => {

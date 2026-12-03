@@ -33,6 +33,7 @@ import {
 	type WindowBounds,
 } from "./local-settings.ts";
 import { createNotifier } from "./notify.ts";
+import { acquireSingleInstance, focusWindow } from "./single-instance.ts";
 import { SshHostError } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
 import { guardWebviews, webviewGuestForWindow } from "./webview-guard.ts";
@@ -46,6 +47,24 @@ const isDev = !app.isPackaged;
 if (isDev) {
 	app.setPath("userData", `${app.getPath("userData")}-dev`);
 }
+
+/** `whenReady` 完成主进程状态与宿主准备并准备建窗后置为 true */
+let appReady = false;
+
+/** 抢占当前 `userData` 对应的单实例锁；必须在设置 `userData` 之后、`whenReady` 之前调用 */
+const hasSingleInstanceLock = acquireSingleInstance({
+	app,
+	onSecondInstance: () => {
+		const target = BrowserWindow.getAllWindows()[0];
+		if (focusWindow(target)) {
+			return;
+		}
+		// macOS 关闭所有窗口后进程仍在；再次拉起时若主进程已就绪则补开主窗口
+		if (appReady) {
+			createWindow();
+		}
+	},
+});
 
 /**
  * 默认打开的项目目录。
@@ -78,13 +97,15 @@ const facetHome = resolveFacetHome(process.env, isDev);
 const agentDir = resolveAgentDir(process.env, { isDev });
 
 /** server 怎么起：用独立产物里自带的 Node；没有产物时为空，界面会显示连不上并能重试 */
-const hostLaunch = resolveHostLaunch();
+const hostLaunch = hasSingleInstanceLock ? resolveHostLaunch() : undefined;
 
 /** 本机当前连着的主机，界面通过主进程的通道访问它 */
 let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
 let host: HostDaemon | undefined;
-registerExternalOpenIpc();
+if (hasSingleInstanceLock) {
+	registerExternalOpenIpc();
+}
 let localSettingsFile = "";
 let stateStore: LocalStateStore | undefined;
 /** 主进程侧的语言实例，原生弹窗与渲染进程共用同一份资源 */
@@ -519,14 +540,9 @@ const notifier = createNotifier({
 	onClick: (file) => {
 		// facet 只有一扇窗口，取第一扇即可；窗口已经关掉时什么都不做
 		const target = BrowserWindow.getAllWindows()[0];
-		if (target === undefined) {
+		if (!focusWindow(target)) {
 			return;
 		}
-		if (target.isMinimized()) {
-			target.restore();
-		}
-		target.show();
-		target.focus();
 		target.webContents.send("facet:notify-click", file);
 	},
 	title: PRODUCT_NAME,
@@ -697,7 +713,8 @@ function parseTcpTarget(text: string): { host: string; port: number } | undefine
 	return matched === null ? undefined : { host: matched[1] as string, port: Number(matched[2]) };
 }
 
-app.whenReady().then(async () => {
+/** 主进程就绪后的完整初始化：加载本地设置、连接或拉起本机宿主并打开主窗口。 */
+async function startDesktop(): Promise<void> {
 	// 桌面端本地偏好收拢在 `<FACET_HOME>/config/desktop.json`，与主机侧应用设置同目录
 	localSettingsFile = join(resolveConfigDir(process.env, { isDev }), "desktop.json");
 	stateStore = new LocalStateStore({ file: localSettingsFile });
@@ -790,33 +807,38 @@ app.whenReady().then(async () => {
 
 	console.log(`Project directory ${projectDir}`);
 	console.log(`Local settings ${localSettingsFile}`);
+	appReady = true;
 	createWindow();
 
 	app.on("activate", () => {
 		if (BrowserWindow.getAllWindows().length === 0) createWindow();
 	});
-});
+}
 
-app.on("window-all-closed", () => {
-	if (process.platform !== "darwin") app.quit();
-});
+if (hasSingleInstanceLock) {
+	void app.whenReady().then(startDesktop);
 
-app.on("before-quit", (event) => {
-	if (quitConfirmed) {
-		return;
-	}
-	const window = BrowserWindow.getAllWindows()[0];
-	event.preventDefault();
-	if (quitting) {
-		return;
-	}
-	quitting = true;
-	void (async () => {
-		const allowed = await confirmQuit(window);
-		quitting = false;
-		if (!allowed) {
+	app.on("window-all-closed", () => {
+		if (process.platform !== "darwin") app.quit();
+	});
+
+	app.on("before-quit", (event) => {
+		if (quitConfirmed) {
 			return;
 		}
-		await finishQuit(window);
-	})();
-});
+		const window = BrowserWindow.getAllWindows()[0];
+		event.preventDefault();
+		if (quitting) {
+			return;
+		}
+		quitting = true;
+		void (async () => {
+			const allowed = await confirmQuit(window);
+			quitting = false;
+			if (!allowed) {
+				return;
+			}
+			await finishQuit(window);
+		})();
+	});
+}

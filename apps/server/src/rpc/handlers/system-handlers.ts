@@ -7,6 +7,7 @@ import { type CustomProviderEntry, fetchUpstreamModels } from "@facet/agent";
 import { type CustomProviderInfo, PROTOCOL_VERSION, type RequestResults } from "@facet/protocol";
 import { buildDiagnostics } from "../../diagnostics.ts";
 import { listDirectory, readTextFile, writeTextFile } from "../../files.ts";
+import { gitAmendCommit, gitCreateCommit, gitPush } from "../../git.ts";
 import { revealInFileManager } from "../../reveal.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
@@ -22,6 +23,9 @@ type SystemMethod =
 	| "writeFile"
 	| "gitStatus"
 	| "gitDiff"
+	| "gitCreateCommit"
+	| "gitAmendCommit"
+	| "gitPush"
 	| "gitCommits"
 	| "gitCommit"
 	| "gitCommitDiff"
@@ -86,6 +90,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	gitStatus: async (params, context): Promise<RequestResults["gitStatus"]> =>
 		await context.gitRefresh.status(await resolveProjectDirectory(params.cwd), {
 			force: params.force === true,
+			...(params.scope === undefined ? {} : { scope: params.scope }),
 		}),
 
 	gitDiff: async (params, context): Promise<RequestResults["gitDiff"]> =>
@@ -93,7 +98,26 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 			await resolveProjectDirectory(params.cwd),
 			params.path,
 			params.untracked === true,
+			params.scope,
 		),
+
+	gitCreateCommit: async (params): Promise<RequestResults["gitCreateCommit"]> => {
+		const cwd = await resolveProjectDirectory(params.cwd);
+		await gitCreateCommit(cwd, params.message, params.includeUnstaged);
+		return {};
+	},
+
+	gitAmendCommit: async (params): Promise<RequestResults["gitAmendCommit"]> => {
+		const cwd = await resolveProjectDirectory(params.cwd);
+		await gitAmendCommit(cwd);
+		return {};
+	},
+
+	gitPush: async (params): Promise<RequestResults["gitPush"]> => {
+		const cwd = await resolveProjectDirectory(params.cwd);
+		await gitPush(cwd);
+		return {};
+	},
 
 	gitCommits: async (params, context): Promise<RequestResults["gitCommits"]> =>
 		await context.gitRefresh.commits(await resolveProjectDirectory(params.cwd), {

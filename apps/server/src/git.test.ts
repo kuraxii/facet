@@ -9,10 +9,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+	gitAmendCommit,
 	gitCommit,
 	gitCommitDiff,
 	gitCommits,
+	gitCreateCommit,
 	gitDiff,
+	gitPush,
 	gitStatus,
 	parseCommitLog,
 	parseCommitNameStatus,
@@ -82,9 +85,9 @@ describe("parseStatusRecords", () => {
 			"",
 		].join("\u0000");
 		expect(parseStatusRecords(output)).toEqual([
-			{ status: "modified", path: "src/a.ts" },
-			{ status: "renamed", path: "src/新.ts", oldPath: "src/旧.ts" },
-			{ status: "untracked", path: "src/新文件.ts" },
+			{ status: "modified", path: "src/a.ts", staged: false },
+			{ status: "renamed", path: "src/新.ts", oldPath: "src/旧.ts", staged: true },
+			{ status: "untracked", path: "src/新文件.ts", staged: false },
 		]);
 	});
 
@@ -95,8 +98,8 @@ describe("parseStatusRecords", () => {
 			"",
 		].join("\u0000");
 		expect(parseStatusRecords(output)).toEqual([
-			{ status: "conflicted", path: "src/冲突.ts" },
-			{ status: "deleted", path: "src/删掉.ts" },
+			{ status: "conflicted", path: "src/冲突.ts", staged: false },
+			{ status: "deleted", path: "src/删掉.ts", staged: true },
 		]);
 	});
 });
@@ -119,8 +122,8 @@ describe("StatusParser", () => {
 			parser.push(text.slice(index, index + 5));
 		}
 		expect(parser.records).toEqual([
-			{ status: "modified", path: "src/a.ts" },
-			{ status: "renamed", path: "src/新.ts", oldPath: "src/旧.ts" },
+			{ status: "modified", path: "src/a.ts", staged: false },
+			{ status: "renamed", path: "src/新.ts", oldPath: "src/旧.ts", staged: true },
 		]);
 		expect(parser.branch).toBe("main");
 		expect(parser.upstream).toEqual({ name: "origin/main", ahead: 2, behind: 3 });
@@ -567,5 +570,86 @@ describe("特殊路径与提交说明的解析", () => {
 
 		const patch = await gitCommitDiff(root, sha, "中文 文件.txt");
 		expect(patch.patch).toContain("中文 文件.txt");
+	});
+});
+
+describe("分支基准对比与 git 写操作", () => {
+	it("scope=branch 列出当前分支自 origin/main 分叉以来的已提交与未提交差异", async () => {
+		const bare = await mkdtemp(join(tmpdir(), "facet-origin-"));
+		const root = await mkdtemp(join(tmpdir(), "facet-work-"));
+		roots.push(bare, root);
+		git(bare, "init", "--bare", "-b", "main");
+		git(root, "init", "-b", "main");
+		git(root, "config", "user.name", "facet");
+		git(root, "config", "user.email", "facet@example.com");
+		await writeFile(join(root, "base.txt"), "one\n", "utf8");
+		git(root, "add", ".");
+		git(root, "commit", "-m", "init");
+		git(root, "remote", "add", "origin", bare);
+		git(root, "push", "-u", "origin", "main");
+
+		// 切出功能分支并先提交一笔，再留一笔工作区改动
+		git(root, "checkout", "-b", "feat/ui");
+		await writeFile(join(root, "committed.txt"), "line1\nline2\n", "utf8");
+		git(root, "add", "committed.txt");
+		git(root, "commit", "-m", "feat commit");
+		await writeFile(join(root, "wip.txt"), "wip\n", "utf8");
+
+		const uncommitted = await gitStatus(root, { scope: "uncommitted" });
+		expect(uncommitted.scope).toBe("uncommitted");
+		expect(uncommitted.originBase).toEqual({ branch: "main", ref: "origin/main" });
+		expect(uncommitted.hasHead).toBe(true);
+		expect(uncommitted.hasUncommitted).toBe(true);
+		expect(uncommitted.files.map((f) => f.path)).toEqual(["wip.txt"]);
+
+		const branchStatus = await gitStatus(root, { scope: "branch" });
+		expect(branchStatus.scope).toBe("branch");
+		expect(branchStatus.hasUncommitted).toBe(true);
+		expect(branchStatus.uncommittedSummary).toMatchObject({ files: 1, added: 1, removed: 0 });
+		expect(branchStatus.files.map((f) => f.path)).toEqual(["committed.txt", "wip.txt"]);
+
+		const committedDiff = await gitDiff(root, "committed.txt", false, undefined, "branch");
+		expect(committedDiff.patch).toContain("+line2");
+	});
+
+	it("gitCreateCommit / gitAmendCommit / gitPush 覆盖暂存提交、修补与无上游首次推送", async () => {
+		const bare = await mkdtemp(join(tmpdir(), "facet-origin-"));
+		const root = await mkdtemp(join(tmpdir(), "facet-work-"));
+		roots.push(bare, root);
+		git(bare, "init", "--bare", "-b", "main");
+		git(root, "init", "-b", "main");
+		git(root, "config", "user.name", "facet");
+		git(root, "config", "user.email", "facet@example.com");
+		await writeFile(join(root, "a.txt"), "1\n", "utf8");
+		git(root, "add", ".");
+		git(root, "commit", "-m", "init");
+		git(root, "remote", "add", "origin", bare);
+		git(root, "push", "-u", "origin", "main");
+
+		// 仅提交已暂存，保留未暂存改动
+		git(root, "checkout", "-b", "feat/actions");
+		await writeFile(join(root, "staged.txt"), "s\n", "utf8");
+		git(root, "add", "staged.txt");
+		await writeFile(join(root, "unstaged.txt"), "u\n", "utf8");
+
+		await gitCreateCommit(root, "first", false);
+		let afterCommit = await gitStatus(root);
+		expect(afterCommit.files.map((f) => f.path)).toEqual(["unstaged.txt"]);
+
+		// includeUnstaged=true 暂存并提交剩余未跟踪文件
+		await gitCreateCommit(root, "second", true);
+		afterCommit = await gitStatus(root);
+		expect(afterCommit.files).toEqual([]);
+
+		// 修改文件后 amend 保留上一条提交说明
+		await writeFile(join(root, "unstaged.txt"), "u\namended\n", "utf8");
+		await gitAmendCommit(root);
+		const commitsAfterAmend = await gitCommits(root, { limit: 2 });
+		expect(commitsAfterAmend.commits[0]?.subject).toBe("second");
+
+		// 无 upstream 的新分支推送时自动 -u origin <branch>
+		await gitPush(root);
+		const pushedStatus = await gitStatus(root);
+		expect(pushedStatus.upstream).toEqual({ name: "origin/feat/actions", ahead: 0, behind: 0 });
 	});
 });

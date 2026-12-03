@@ -461,9 +461,12 @@ describe("派发去重", () => {
 
 describe("契约表", () => {
 	it("每个方法的权限档只在生成物里声明一次", () => {
-		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(62);
+		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(65);
 		expect(REQUEST_CONTRACTS.contextDetails?.auth).toBe("public");
 		expect(REQUEST_CONTRACTS.respondUi?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.gitCreateCommit?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.gitAmendCommit?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.gitPush?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.saveCredential?.auth).toBe("admin");
 		expect(REQUEST_CONTRACTS.listSessions?.auth).toBe("public");
 		// 默认模型存在 pi 的设置里：读是公开的，写要管理档

@@ -15,13 +15,14 @@ import type {
 	GitCommitStats,
 	GitCommits,
 	GitDiff,
+	GitDiffScope,
 	GitFileChange,
 	GitFileStatus,
 	GitRef,
 	GitRefKind,
 	GitStatus,
 } from "@facet/protocol";
-import { gitExec } from "./git-exec.ts";
+import { GIT_COMMIT_TIMEOUT_MS, gitExec } from "./git-exec.ts";
 
 /** 单次查询的超时，毫秒：状态与单文件补丁都是界面同步等待的，超过就得让位。 */
 const GIT_TIMEOUT_MS = 3000;
@@ -80,6 +81,64 @@ async function runGit(args: readonly string[], options: GitOptions): Promise<Git
 	return { code: result.code, stdout: result.stdout };
 }
 
+/** 跑一条写入 git 命令；非零退出码时抛出最末错误原因。 */
+async function runGitWrite(cwd: string, args: readonly string[], timeoutMs?: number): Promise<void> {
+	const result = await gitExec.runWrite(cwd, args, timeoutMs === undefined ? undefined : { timeoutMs });
+	if (result.code !== 0) {
+		const message = result.stderr.trim() || result.stdout.trim();
+		throw new Error(message || `git ${args[0] ?? ""} failed with exit code ${result.code}`);
+	}
+}
+
+/** 当前仓库是否已有至少一条 HEAD 提交。 */
+async function hasHeadCommit(cwd: string, signal?: AbortSignal): Promise<boolean> {
+	try {
+		const result = await runGit(["rev-parse", "--verify", "--quiet", "HEAD"], { cwd, signal });
+		return result.code === 0;
+	} catch {
+		return false;
+	}
+}
+
+/** 探测 origin 的主分支（依次看 `origin/HEAD`、`origin/main`、`origin/master`）及其与 HEAD 的共同祖先。 */
+async function resolveOriginBase(
+	cwd: string,
+	signal?: AbortSignal,
+): Promise<{ ref: string; branch: string; mergeBase: string } | undefined> {
+	let ref: string | undefined;
+	const headSym = await runGit(["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"], {
+		cwd,
+		signal,
+	});
+	if (headSym.code === 0 && headSym.stdout.trim().length > 0) {
+		ref = headSym.stdout.trim();
+	} else {
+		for (const candidate of ["origin/main", "origin/master"] as const) {
+			const verify = await runGit(["show-ref", "--verify", "--quiet", `refs/remotes/${candidate}`], {
+				cwd,
+				signal,
+			});
+			if (verify.code === 0) {
+				ref = candidate;
+				break;
+			}
+		}
+	}
+	if (ref === undefined) {
+		return undefined;
+	}
+	const base = await runGit(["merge-base", ref, "HEAD"], { cwd, signal });
+	const mergeBase = base.stdout.trim();
+	if (base.code !== 0 || mergeBase.length === 0) {
+		return undefined;
+	}
+	return {
+		ref,
+		branch: ref.startsWith("origin/") ? ref.slice("origin/".length) : ref,
+		mergeBase,
+	};
+}
+
 /** 项目根是不是 git 仓库。 */
 export async function isGitRepository(cwd: string, signal?: AbortSignal): Promise<boolean> {
 	try {
@@ -120,6 +179,8 @@ interface StatusRecord {
 	path: string;
 	/** 重命名前的路径 */
 	oldPath?: string;
+	/** 是否已有暂存区改动 */
+	staged?: boolean;
 }
 
 /**
@@ -243,12 +304,16 @@ function parseRecordToken(token: string): { record: StatusRecord; expectsOldPath
 	}
 	if (kind === "?") {
 		const path = token.slice(2);
-		return path.length === 0 ? undefined : { record: { status: "untracked", path }, expectsOldPath: false };
+		return path.length === 0
+			? undefined
+			: { record: { status: "untracked", path, staged: false }, expectsOldPath: false };
 	}
 	if (kind === "u") {
 		// 冲突记录的路径是第 11 段
 		const path = token.split(" ").slice(10).join(" ");
-		return path.length === 0 ? undefined : { record: { status: "conflicted", path }, expectsOldPath: false };
+		return path.length === 0
+			? undefined
+			: { record: { status: "conflicted", path, staged: false }, expectsOldPath: false };
 	}
 	if (kind !== "1" && kind !== "2") {
 		return undefined;
@@ -261,7 +326,7 @@ function parseRecordToken(token: string): { record: StatusRecord; expectsOldPath
 		return undefined;
 	}
 	return {
-		record: { status: statusOf(xy[0] ?? ".", xy[1] ?? "."), path },
+		record: { status: statusOf(xy[0] ?? ".", xy[1] ?? "."), path, staged: (xy[0] ?? ".") !== "." },
 		expectsOldPath: kind === "2",
 	};
 }
@@ -423,9 +488,83 @@ async function probeStatus(cwd: string, limit: number, signal?: AbortSignal): Pr
  * 改动条数超过上限时就在那里停下：不再跑 numstat，也不逐个读未跟踪文件的行数，只把前一批
  * 交给界面并标 `truncated`——那种仓库每次刷新都是纯浪费，界面会据此停掉自动刷新。
  */
+/** 把工作区状态记录与 numstat 统计合成排好序的 `GitFileChange[]`。 */
+async function collectUncommittedFiles(
+	cwd: string,
+	records: readonly StatusRecord[],
+	hasHead: boolean,
+	truncated: boolean,
+	signal?: AbortSignal,
+): Promise<GitFileChange[]> {
+	if (truncated) {
+		return records.map((record) => ({
+			path: record.path,
+			status: record.status,
+			...(record.oldPath === undefined ? {} : { oldPath: record.oldPath }),
+			...(record.staged === undefined ? {} : { staged: record.staged }),
+			added: 0,
+			removed: 0,
+			binary: false,
+		}));
+	}
+	const numstatTarget = hasHead ? "HEAD" : "--cached";
+	const numstat = await runGit(["diff", "--numstat", "-z", numstatTarget, "--"], { cwd, signal });
+	const counts = parseNumstat(numstat.code === 0 ? numstat.stdout : "");
+	const files: GitFileChange[] = [];
+	for (const record of records) {
+		const fileCounts =
+			record.status === "untracked"
+				? await countUntracked(cwd, record.path)
+				: (counts.get(record.path) ?? { added: 0, removed: 0, binary: false });
+		files.push({
+			path: record.path,
+			status: record.status,
+			...(record.oldPath === undefined ? {} : { oldPath: record.oldPath }),
+			...(record.staged === undefined ? {} : { staged: record.staged }),
+			added: fileCounts.added,
+			removed: fileCounts.removed,
+			binary: fileCounts.binary,
+		});
+	}
+	files.sort((left, right) => left.path.localeCompare(right.path));
+	return files;
+}
+
+/** 读相对 origin 主分支合并基的全部改动（含当前分支已提交与工作区未提交/未跟踪文件）。 */
+async function collectBranchFiles(
+	cwd: string,
+	mergeBase: string,
+	uncommittedFiles: readonly GitFileChange[],
+	signal?: AbortSignal,
+): Promise<GitFileChange[]> {
+	const [statusResult, numstatResult] = await Promise.all([
+		runGit(["diff", "--name-status", "-M", "-z", mergeBase, "--"], { cwd, signal }),
+		runGit(["diff", "--numstat", "-z", mergeBase, "--"], { cwd, signal }),
+	]);
+	const statuses = parseCommitNameStatus(statusResult.code === 0 ? statusResult.stdout : "");
+	const counts = parseNumstat(numstatResult.code === 0 ? numstatResult.stdout : "");
+	const files: GitFileChange[] = [];
+	for (const [path, entry] of statuses) {
+		const count = counts.get(path) ?? { added: 0, removed: 0, binary: false };
+		files.push({
+			path,
+			status: entry.status,
+			...(entry.oldPath === undefined ? {} : { oldPath: entry.oldPath }),
+			...count,
+		});
+	}
+	for (const extra of uncommittedFiles) {
+		if (extra.status === "untracked" && !statuses.has(extra.path)) {
+			files.push(extra);
+		}
+	}
+	files.sort((left, right) => left.path.localeCompare(right.path));
+	return files;
+}
+
 export async function gitStatus(
 	cwd: string,
-	options: { limit?: number; signal?: AbortSignal } = {},
+	options: { limit?: number; scope?: GitDiffScope; signal?: AbortSignal } = {},
 ): Promise<GitStatus> {
 	const probe = await probeStatus(cwd, options.limit ?? STATUS_LIMIT, options.signal);
 	if (!probe.isRepo) {
@@ -435,40 +574,40 @@ export async function gitStatus(
 		...(probe.branch === undefined ? {} : { branch: probe.branch }),
 		...(probe.upstream === undefined ? {} : { upstream: probe.upstream }),
 	};
-	if (probe.truncated) {
-		return {
-			isRepo: true,
-			...branch,
-			files: probe.records.map((record) => ({
-				path: record.path,
-				status: record.status,
-				...(record.oldPath === undefined ? {} : { oldPath: record.oldPath }),
-				added: 0,
-				removed: 0,
-				binary: false,
-			})),
-			truncated: true,
-		};
-	}
-	const numstat = await runGit(["diff", "--numstat", "-z", "HEAD", "--"], { cwd, signal: options.signal });
-	const counts = parseNumstat(numstat.code === 0 ? numstat.stdout : "");
-	const files: GitFileChange[] = [];
-	for (const record of probe.records) {
-		const fileCounts =
-			record.status === "untracked"
-				? await countUntracked(cwd, record.path)
-				: (counts.get(record.path) ?? { added: 0, removed: 0, binary: false });
-		files.push({
-			path: record.path,
-			status: record.status,
-			...(record.oldPath === undefined ? {} : { oldPath: record.oldPath }),
-			added: fileCounts.added,
-			removed: fileCounts.removed,
-			binary: fileCounts.binary,
-		});
-	}
-	files.sort((left, right) => left.path.localeCompare(right.path));
-	return { isRepo: true, ...branch, files };
+	const [hasHead, originBase] = await Promise.all([
+		hasHeadCommit(cwd, options.signal),
+		resolveOriginBase(cwd, options.signal),
+	]);
+	const uncommittedFiles = await collectUncommittedFiles(
+		cwd,
+		probe.records,
+		hasHead,
+		probe.truncated,
+		options.signal,
+	);
+	const uncommittedSummary = {
+		files: uncommittedFiles.length,
+		stagedFiles: uncommittedFiles.filter((file) => file.staged === true).length,
+		added: uncommittedFiles.reduce((sum, file) => sum + file.added, 0),
+		removed: uncommittedFiles.reduce((sum, file) => sum + file.removed, 0),
+	};
+	const activeScope: GitDiffScope =
+		options.scope === "branch" && originBase !== undefined ? "branch" : "uncommitted";
+	const files =
+		activeScope === "branch" && originBase !== undefined && !probe.truncated
+			? await collectBranchFiles(cwd, originBase.mergeBase, uncommittedFiles, options.signal)
+			: uncommittedFiles;
+	return {
+		isRepo: true,
+		scope: activeScope,
+		...branch,
+		...(originBase === undefined ? {} : { originBase: { branch: originBase.branch, ref: originBase.ref } }),
+		hasHead,
+		hasUncommitted: uncommittedFiles.length > 0,
+		uncommittedSummary,
+		files,
+		...(probe.truncated ? { truncated: true } : {}),
+	};
 }
 
 /**
@@ -844,25 +983,8 @@ async function untrackedPatch(cwd: string, path: string): Promise<GitDiff> {
 	}
 }
 
-/**
- * 取一个文件相对 HEAD 的补丁。
- *
- * 已跟踪的文件用 `git diff HEAD`，一次覆盖暂存与未暂存；未跟踪的文件由主机按「从空文件新增」
- * 合成补丁，不走 `--no-index`（那个在 Windows 上没有 /dev/null）。截断只按字节数判断。
- */
-export async function gitDiff(
-	cwd: string,
-	path: string,
-	untracked = false,
-	signal?: AbortSignal,
-): Promise<GitDiff> {
-	if (!(await isGitRepository(cwd, signal))) {
-		return { patch: "", truncated: false, binary: false };
-	}
-	if (untracked) {
-		return await untrackedPatch(cwd, path);
-	}
-	const result = await runGit(["diff", "HEAD", "--", path], { cwd, signal });
+/** 把 `git diff` 子进程输出折算成补丁结构。 */
+function toDiffResult(result: GitResult): GitDiff {
 	if (result.code !== 0 && result.stdout.length === 0) {
 		return { patch: "", truncated: false, binary: false };
 	}
@@ -873,4 +995,73 @@ export async function gitDiff(
 		truncated,
 		binary,
 	};
+}
+
+/**
+ * 取一个文件相对指定基准的补丁。
+ *
+ * - `uncommitted`：已跟踪的文件用 `git diff HEAD`（无 HEAD 时退回 `--cached`），未跟踪文件合成新增补丁；
+ * - `branch`：用 `git diff <mergeBase>`，涵盖当前分支自 origin 主分支以来全部已提交与未提交变更。
+ */
+export async function gitDiff(
+	cwd: string,
+	path: string,
+	untracked = false,
+	signal?: AbortSignal,
+	scope: GitDiffScope = "uncommitted",
+): Promise<GitDiff> {
+	if (!(await isGitRepository(cwd, signal))) {
+		return { patch: "", truncated: false, binary: false };
+	}
+	if (untracked) {
+		return await untrackedPatch(cwd, path);
+	}
+	if (scope === "branch") {
+		const originBase = await resolveOriginBase(cwd, signal);
+		if (originBase === undefined) {
+			return { patch: "", truncated: false, binary: false };
+		}
+		return toDiffResult(await runGit(["diff", originBase.mergeBase, "--", path], { cwd, signal }));
+	}
+	const headExists = await hasHeadCommit(cwd, signal);
+	const baseArgs = headExists ? ["diff", "HEAD", "--", path] : ["diff", "--cached", "--", path];
+	return toDiffResult(await runGit(baseArgs, { cwd, signal }));
+}
+
+/** 创建一次提交；勾选 `includeUnstaged` 时先 `git add -A` 暂存全部变更。 */
+export async function gitCreateCommit(cwd: string, message: string, includeUnstaged: boolean): Promise<void> {
+	if (!(await isGitRepository(cwd))) {
+		throw new Error("not a git repository");
+	}
+	if (includeUnstaged) {
+		await runGitWrite(cwd, ["add", "-A"]);
+	}
+	await runGitWrite(cwd, ["commit", "-m", message], GIT_COMMIT_TIMEOUT_MS);
+}
+
+/** 暂存工作区全部变更并修补进最新一条提交（保留原提交说明）。 */
+export async function gitAmendCommit(cwd: string): Promise<void> {
+	if (!(await isGitRepository(cwd))) {
+		throw new Error("not a git repository");
+	}
+	await runGitWrite(cwd, ["add", "-A"]);
+	await runGitWrite(cwd, ["commit", "--amend", "--no-edit"], GIT_COMMIT_TIMEOUT_MS);
+}
+
+/** 推送当前分支；还没有上游跟踪分支时自动走 `push -u origin <branch>`。 */
+export async function gitPush(cwd: string): Promise<void> {
+	if (!(await isGitRepository(cwd))) {
+		throw new Error("not a git repository");
+	}
+	const upstream = await runGit(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], { cwd });
+	if (upstream.code === 0) {
+		await runGitWrite(cwd, ["push"], GIT_COMMIT_TIMEOUT_MS);
+		return;
+	}
+	const branchResult = await runGit(["symbolic-ref", "--quiet", "--short", "HEAD"], { cwd });
+	const branch = branchResult.stdout.trim();
+	if (branchResult.code !== 0 || branch.length === 0) {
+		throw new Error("detached HEAD cannot be pushed without upstream");
+	}
+	await runGitWrite(cwd, ["push", "-u", "origin", branch], GIT_COMMIT_TIMEOUT_MS);
 }

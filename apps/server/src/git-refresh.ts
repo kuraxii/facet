@@ -16,7 +16,7 @@
  * 不管哪种，用户拿到的都是「不比请求时刻更旧」的结果：被取代的那一轮即使跑完了也不作数，
  * 由下一轮结算这一批等待者。
  */
-import type { GitCommitDetail, GitCommits, GitDiff, GitStatus } from "@facet/protocol";
+import type { GitCommitDetail, GitCommits, GitDiff, GitDiffScope, GitStatus } from "@facet/protocol";
 import { gitCommit, gitCommitDiff, gitCommits, gitDiff, gitStatus } from "./git.ts";
 import { GitAbortedError, gitExec } from "./git-exec.ts";
 
@@ -244,7 +244,7 @@ export interface GitRefreshOptions {
 	/** 把调用方给的目录换成仓库根；缺省走 `git rev-parse --show-toplevel`（有缓存） */
 	resolveKey?: (cwd: string) => Promise<string>;
 	/** 真正去探状态的方法，缺省是 `gitStatus` */
-	probeStatus?: (repoRoot: string, signal: AbortSignal) => Promise<GitStatus>;
+	probeStatus?: (repoRoot: string, signal: AbortSignal, scope?: GitDiffScope) => Promise<GitStatus>;
 	/** 真正去取提交历史的方法，缺省是 `gitCommits` */
 	probeCommits?: (
 		repoRoot: string,
@@ -252,7 +252,13 @@ export interface GitRefreshOptions {
 		signal: AbortSignal,
 	) => Promise<GitCommits>;
 	/** 真正去取工作区补丁的方法，缺省是 `gitDiff` */
-	probeDiff?: (repoRoot: string, path: string, untracked: boolean, signal: AbortSignal) => Promise<GitDiff>;
+	probeDiff?: (
+		repoRoot: string,
+		path: string,
+		untracked: boolean,
+		signal: AbortSignal,
+		scope?: GitDiffScope,
+	) => Promise<GitDiff>;
 	/** 真正去取提交详情的方法，缺省是 `gitCommit` */
 	probeCommit?: (repoRoot: string, sha: string, signal: AbortSignal) => Promise<GitCommitDetail>;
 	/** 真正去取提交内补丁的方法，缺省是 `gitCommitDiff` */
@@ -269,12 +275,18 @@ export interface GitRefreshOptions {
 export interface GitQueryOptions {
 	/** 跳过冷却，立刻执行 */
 	force?: boolean;
+	/** 变更比较基准，缺省按 `uncommitted` 处理 */
+	scope?: GitDiffScope;
 }
 
 export class GitRefreshService {
 	/** 把调用方给的目录换成仓库根 */
 	private readonly resolveKey: (cwd: string) => Promise<string>;
-	private readonly statusProbe: (repoRoot: string, signal: AbortSignal) => Promise<GitStatus>;
+	private readonly statusProbe: (
+		repoRoot: string,
+		signal: AbortSignal,
+		scope?: GitDiffScope,
+	) => Promise<GitStatus>;
 	private readonly commitsProbe: (
 		repoRoot: string,
 		page: { limit?: number; skip?: number },
@@ -285,6 +297,7 @@ export class GitRefreshService {
 		path: string,
 		untracked: boolean,
 		signal: AbortSignal,
+		scope?: GitDiffScope,
 	) => Promise<GitDiff>;
 	private readonly commitProbe: (
 		repoRoot: string,
@@ -307,11 +320,12 @@ export class GitRefreshService {
 
 	constructor(options: GitRefreshOptions = {}) {
 		this.resolveKey = options.resolveKey ?? ((cwd) => gitExec.repoRootOf(cwd));
-		this.statusProbe = options.probeStatus ?? ((repo, signal) => gitStatus(repo, { signal }));
+		this.statusProbe = options.probeStatus ?? ((repo, signal, scope) => gitStatus(repo, { scope, signal }));
 		this.commitsProbe =
 			options.probeCommits ?? ((repo, page, signal) => gitCommits(repo, { ...page, signal }));
 		this.diffProbe =
-			options.probeDiff ?? ((repo, path, untracked, signal) => gitDiff(repo, path, untracked, signal));
+			options.probeDiff ??
+			((repo, path, untracked, signal, scope) => gitDiff(repo, path, untracked, signal, scope));
 		this.commitProbe = options.probeCommit ?? ((repo, sha, signal) => gitCommit(repo, sha, signal));
 		this.patchProbe =
 			options.probeCommitDiff ??
@@ -335,9 +349,11 @@ export class GitRefreshService {
 	 */
 	async status(cwd: string, options: GitQueryOptions = {}): Promise<GitStatus> {
 		const repo = await this.resolveKey(cwd);
+		const scope: GitDiffScope = options.scope === "branch" ? "branch" : "uncommitted";
+		const key = [repo, scope].join("\u0000");
 		return await this.statusLane.run(
-			repo,
-			(signal) => this.statusProbe(repo, signal),
+			key,
+			(signal) => this.statusProbe(repo, signal, scope),
 			options.force === true,
 		);
 	}
@@ -364,11 +380,16 @@ export class GitRefreshService {
 		return await this.commitsLane.run(repo, (signal) => this.commitsProbe(repo, {}, signal), force);
 	}
 
-	/** 取一个文件相对 HEAD 的补丁；同一个文件的新请求会取代在途的那一条。 */
-	async diff(cwd: string, path: string, untracked = false): Promise<GitDiff> {
+	/** 取一个文件相对指定基准的补丁；同一个文件的新请求会取代在途的那一条。 */
+	async diff(
+		cwd: string,
+		path: string,
+		untracked = false,
+		scope: GitDiffScope = "uncommitted",
+	): Promise<GitDiff> {
 		const repo = await this.resolveKey(cwd);
-		const key = [repo, path, String(untracked)].join("\u0000");
-		return await this.diffLane.run(key, (signal) => this.diffProbe(repo, path, untracked, signal));
+		const key = [repo, scope, path, String(untracked)].join("\u0000");
+		return await this.diffLane.run(key, (signal) => this.diffProbe(repo, path, untracked, signal, scope));
 	}
 
 	/** 取一次提交的详情；同一个提交在途时复用那一次。 */

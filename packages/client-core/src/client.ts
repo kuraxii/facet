@@ -25,6 +25,7 @@ import type {
 	FileContent,
 	FileEntry,
 	FileWriteResult,
+	GitBranchesResult,
 	GitCommitDetail,
 	GitCommits,
 	GitDiff,
@@ -48,6 +49,7 @@ import type {
 	ThinkingLevel,
 	UiResponse,
 	UpstreamModel,
+	WorktreeRecord,
 } from "@facet/protocol";
 import {
 	makeChannel,
@@ -456,6 +458,9 @@ export class SessionClient {
 		if (result.resync || !this.state.hasLoadedProjects()) {
 			await this.refreshProjects().catch(() => undefined);
 		}
+		if (result.resync || !this.state.hasLoadedWorktrees()) {
+			await this.refreshWorktrees().catch(() => undefined);
+		}
 	}
 
 	/**
@@ -581,6 +586,39 @@ export class SessionClient {
 		await this.exclusive(async () => {
 			const result = await this.transport.request("removeProject", { path });
 			this.state.replaceProjects(result.projects);
+		});
+	}
+
+	/** 列出主机上活跃的 worktree，并在全局刷新时同步更新本地 store。 */
+	async refreshWorktrees(projectPath?: string): Promise<readonly WorktreeRecord[]> {
+		const params: RequestParams["listWorktrees"] = projectPath === undefined ? {} : { projectPath };
+		const result = await this.transport.request("listWorktrees", params);
+		if (projectPath === undefined) {
+			this.state.replaceWorktrees(result.worktrees);
+		}
+		return result.worktrees;
+	}
+
+	/** 仅查询主机记录的活跃 worktree 列表。 */
+	async listWorktrees(projectPath?: string): Promise<readonly WorktreeRecord[]> {
+		const params: RequestParams["listWorktrees"] = projectPath === undefined ? {} : { projectPath };
+		const result = await this.transport.request("listWorktrees", params);
+		return result.worktrees;
+	}
+
+	/** 删除一个 Git worktree（并同步更新本地 worktree 列表）。 */
+	async removeWorktree(
+		path: string,
+		options?: { force?: boolean; deleteBranch?: boolean },
+	): Promise<{ removedBranch?: string }> {
+		return await this.exclusive(async () => {
+			const result = await this.transport.request("removeWorktree", {
+				path,
+				...(options?.force === true ? { force: true } : {}),
+				...(options?.deleteBranch !== undefined ? { deleteBranch: options.deleteBranch } : {}),
+			});
+			this.state.replaceWorktrees(result.worktrees);
+			return result.removedBranch === undefined ? {} : { removedBranch: result.removedBranch };
 		});
 	}
 
@@ -771,6 +809,16 @@ export class SessionClient {
 	/** 推送当前分支到远端。 */
 	async gitPush(cwd: string): Promise<void> {
 		await this.transport.request("gitPush", { cwd });
+	}
+
+	/** 查询项目目录的本地分支列表、当前检出分支与工作树脏态。 */
+	async gitBranches(cwd: string): Promise<GitBranchesResult> {
+		return await this.transport.request("gitBranches", { cwd });
+	}
+
+	/** 在指定工作目录切换到另一条本地分支。 */
+	async gitCheckout(cwd: string, branch: string): Promise<GitBranchesResult> {
+		return await this.transport.request("gitCheckout", { cwd, branch });
 	}
 
 	/** 列出用户自己添加的提供方。 */

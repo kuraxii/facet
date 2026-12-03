@@ -16,6 +16,7 @@ import type {
 	SessionSnapshot,
 	SessionStatus,
 	SessionTierInfo,
+	WorktreeRecord,
 } from "@facet/protocol";
 import { makeChannel, parseChannel } from "@facet/protocol";
 import { applyHistoryTrim, type HistoryTrimCut, planHistoryTrim } from "./history-trim.ts";
@@ -101,6 +102,8 @@ interface WorkspaceSlot {
 	revision: number;
 	/** 其中提交历史可能变了的次数 */
 	history: number;
+	/** 目录在磁盘上是否已丢失 */
+	missing: boolean;
 	/** 已应用到的通道序号 */
 	lastSeq: number;
 }
@@ -136,6 +139,10 @@ export class SessionStore {
 	private projects: readonly ProjectRecord[] = [];
 	/** 是否已经从主机取回或收到过至少一次项目清单 */
 	private projectsLoaded = false;
+	/** 主机持久化的 worktree 清单，按最近使用倒序 */
+	private worktrees: readonly WorktreeRecord[] = [];
+	/** 是否已经从主机取回或收到过至少一次 worktree 清单 */
+	private worktreesLoaded = false;
 	/** 进行中与刚结束的登录，按 loginId 索引 */
 	private readonly providerLogins = new Map<string, ProviderLoginState>();
 	/** 模型通道已应用到的序号，重连时据此续订 */
@@ -262,6 +269,23 @@ export class SessionStore {
 		this.markChanged();
 	}
 
+	/** 主机持久化的 worktree 列表。 */
+	worktreeList(): readonly WorktreeRecord[] {
+		return this.worktrees;
+	}
+
+	/** 是否已经收到过 worktree 列表。 */
+	hasLoadedWorktrees(): boolean {
+		return this.worktreesLoaded;
+	}
+
+	/** 用主机返回的最新 worktree 列表整份替换。 */
+	replaceWorktrees(worktrees: readonly WorktreeRecord[]): void {
+		this.worktrees = [...worktrees];
+		this.worktreesLoaded = true;
+		this.markChanged();
+	}
+
 	/**
 	 * 某个提供方此刻的登录状态。
 	 *
@@ -320,13 +344,18 @@ export class SessionStore {
 		return this.workspaces.get(channel)?.history ?? 0;
 	}
 
+	/** 被监听的工作区目录是否已在磁盘上丢失。 */
+	workspaceMissing(channel: Channel): boolean {
+		return this.workspaces.get(channel)?.missing === true;
+	}
+
 	/** 取这个目录的记账，没有就建一条。 */
 	private ensureWorkspace(channel: Channel): WorkspaceSlot {
 		const existing = this.workspaces.get(channel);
 		if (existing !== undefined) {
 			return existing;
 		}
-		const slot: WorkspaceSlot = { revision: 0, history: 0, lastSeq: 0 };
+		const slot: WorkspaceSlot = { revision: 0, history: 0, missing: false, lastSeq: 0 };
 		this.workspaces.set(channel, slot);
 		return slot;
 	}
@@ -406,10 +435,14 @@ export class SessionStore {
 			}
 			slot.lastSeq = Math.max(slot.lastSeq, frame.serverSeq);
 			if (frame.action.type === "workspace/changed") {
+				slot.missing = false;
 				slot.revision += 1;
 				if (frame.action.history) {
 					slot.history += 1;
 				}
+				this.markChanged();
+			} else if (frame.action.type === "workspace/missing") {
+				slot.missing = true;
 				this.markChanged();
 			}
 			return;
@@ -559,6 +592,10 @@ export class SessionStore {
 		}
 		if (action.type === "sessions/projectsChanged") {
 			this.replaceProjects(action.projects);
+			return;
+		}
+		if (action.type === "sessions/worktreesChanged") {
+			this.replaceWorktrees(action.worktrees);
 		}
 	}
 
@@ -690,12 +727,16 @@ export class SessionStore {
 			this.sessionIndex.size > 0 ||
 			this.projects.length > 0 ||
 			this.projectsLoaded ||
+			this.worktrees.length > 0 ||
+			this.worktreesLoaded ||
 			this.providerLogins.size > 0;
 		this.sessions.clear();
 		this.chats.clear();
 		this.sessionIndex.clear();
 		this.projects = [];
 		this.projectsLoaded = false;
+		this.worktrees = [];
+		this.worktreesLoaded = false;
 		this.providerLogins.clear();
 		this.workspaces.clear();
 		this.sessionIndexSeq = 0;

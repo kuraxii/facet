@@ -102,6 +102,8 @@ export interface SessionState {
 	readonly file: string | undefined;
 	/** 会话的工作目录 */
 	readonly cwd: string;
+	/** 会话工作目录在主机磁盘上是否存在（缺失时进入只读降级） */
+	readonly cwdExists: boolean;
 	readonly title: string | undefined;
 	readonly model: ModelInfo | undefined;
 	readonly thinkingLevel: ThinkingLevel;
@@ -188,6 +190,7 @@ export function createSessionView(channel: Channel, snapshot?: SessionSnapshot):
 			extensionUi: snapshot?.extensionUi ?? { prompts: [] },
 			file: snapshot?.file,
 			cwd: snapshot?.cwd ?? "",
+			cwdExists: snapshot?.cwdExists !== false,
 			title: snapshot?.name,
 			model: snapshot?.model,
 			thinkingLevel: snapshot?.thinkingLevel ?? "off",

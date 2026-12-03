@@ -764,4 +764,59 @@ describe("工作树通道", () => {
 		expect(store.workspaceRevision(workspaceChannel)).toBe(0);
 		expect(store.workspaceSeq(workspaceChannel)).toBe(0);
 	});
+
+	it("收到 workspace/missing 时标记目录丢失并可由 resetHost 清空", () => {
+		const store = new SessionStore();
+		expect(store.workspaceMissing(workspaceChannel)).toBe(false);
+		store.apply({
+			type: "action",
+			channel: workspaceChannel,
+			serverSeq: 1,
+			origin: undefined,
+			action: { type: "workspace/missing" },
+		});
+		expect(store.workspaceMissing(workspaceChannel)).toBe(true);
+		store.resetHost();
+		expect(store.workspaceMissing(workspaceChannel)).toBe(false);
+	});
+
+	it("sessions/worktreesChanged 更新 worktree 清单且 resetHost 清空加载态", () => {
+		const store = new SessionStore();
+		expect(store.hasLoadedWorktrees()).toBe(false);
+		store.apply({
+			type: "action",
+			channel: "sessions:/h",
+			serverSeq: 1,
+			origin: undefined,
+			action: {
+				type: "sessions/worktreesChanged",
+				worktrees: [
+					{
+						id: "wt-1",
+						projectPath: "/repo",
+						path: "/worktrees/wt-1",
+						branch: "(detached)",
+						baseRef: "main",
+						baseCommit: "abc123",
+						managed: true,
+						createdAt: 10,
+						lastUsedAt: 20,
+					},
+				],
+			},
+		});
+		expect(store.hasLoadedWorktrees()).toBe(true);
+		expect(store.worktreeList()).toHaveLength(1);
+		store.resetHost();
+		expect(store.hasLoadedWorktrees()).toBe(false);
+		expect(store.worktreeList()).toEqual([]);
+	});
+
+	it("会话快照缺失 cwdExists 时默认存在，传入 false 时保留", () => {
+		const store = new SessionStore();
+		const missing = store.ensureSession("session:/missing", _snapshot({ cwdExists: false }));
+		expect(missing.state.cwdExists).toBe(false);
+		const present = store.ensureSession("session:/present", _snapshot());
+		expect(present.state.cwdExists).toBe(true);
+	});
 });

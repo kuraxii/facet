@@ -165,11 +165,13 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "sessions/status":
 		case "sessions/removed":
 		case "sessions/projectsChanged":
+		case "sessions/worktreesChanged":
 		case "terminal/data":
 		case "terminal/exit":
 		case "terminal/closed":
 		case "terminal/resized":
 		case "workspace/changed":
+		case "workspace/missing":
 			return view;
 		default:
 			return unhandled(action);
@@ -366,11 +368,13 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "sessions/status":
 		case "sessions/removed":
 		case "sessions/projectsChanged":
+		case "sessions/worktreesChanged":
 		case "terminal/data":
 		case "terminal/exit":
 		case "terminal/closed":
 		case "terminal/resized":
 		case "workspace/changed":
+		case "workspace/missing":
 			return view;
 		default:
 			return unhandled(action);

@@ -54,13 +54,11 @@ export interface SessionSidebarProps {
 	onDraggingChange?: (isDragging: boolean) => void;
 	onDragCollapse?: () => void;
 	onCollapse?: () => void;
-	/** 会话右键动作（按 endpoint 路由到对应主机） */
+	/** 会话右键与收起区行动作（按 endpoint 路由到对应主机） */
 	onRenameSession?: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
 	onDeleteSession?: (endpoint: string, path: string) => Promise<void>;
 	onRevealSessionFolder?: (endpoint: string, cwd: string) => Promise<void>;
 	onArchiveSession?: (endpoint: string, path: string) => Promise<void>;
-	/** 从收起区归档（无菜单容器承接错误，由调用方负责弹窗提示） */
-	onArchiveSettled?: (item: SidebarSettledItem) => void;
 	/** 置顶或取消置顶某条会话 */
 	onPinSession?: (endpoint: string, path: string, pinned: boolean) => Promise<void>;
 	/** 打开设置页面 */
@@ -93,7 +91,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onDeleteSession,
 	onRevealSessionFolder,
 	onArchiveSession,
-	onArchiveSettled,
 	onPinSession,
 	onOpenSettings,
 	isSettingsOpen = false,
@@ -255,12 +252,14 @@ export const SessionSidebar = memo(function SessionSidebar({
 				onSelect={openSettled}
 				onReopen={onReopen}
 				onArchive={
-					onArchiveSettled ??
-					(onArchiveSession === undefined
+					onArchiveSession === undefined
 						? undefined
-						: (item) => {
-								void onArchiveSession(item.endpoint, item.file).catch(() => undefined);
-							})
+						: async (item) => await onArchiveSession(item.endpoint, item.file)
+				}
+				onDelete={
+					onDeleteSession === undefined
+						? undefined
+						: async (item) => await onDeleteSession(item.endpoint, item.file)
 				}
 			/>
 

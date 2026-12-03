@@ -1,8 +1,12 @@
-import { createElement } from "react";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pageLayerStack } from "../layer-stack.ts";
 import type { SidebarSettledItem } from "./inbox-model.ts";
 import { SettledDrawer, SettledRow } from "./SettledDrawer.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 /** 一条收起区条目，只给用例关心的字段。 */
 const ITEM: SidebarSettledItem = {
@@ -45,6 +49,21 @@ function renderDrawer(props: Partial<Parameters<typeof SettledDrawer>[0]> = {}):
 	);
 }
 
+let container: HTMLElement;
+let root: Root;
+
+beforeEach(() => {
+	container = document.createElement("div");
+	document.body.append(container);
+	root = createRoot(container);
+});
+
+afterEach(() => {
+	act(() => root.unmount());
+	container.remove();
+	pageLayerStack.clear();
+});
+
 describe("收起区", () => {
 	it("折叠时只露头部与条数", () => {
 		const html = renderDrawer();
@@ -57,20 +76,92 @@ describe("收起区", () => {
 		expect(renderDrawer({ items: [] })).toBe("");
 	});
 
-	it("一行有展开入口，给了归档回调才多一个归档入口", () => {
+	it("一行默认只有展开入口，不展示时间，给了归档或删除才出操作菜单入口", () => {
 		const plain = renderRow();
 		expect(plain).toContain("压测脚本");
+		expect(plain).not.toContain("刚刚");
 		expect(plain).toContain('aria-label="展开"');
+		expect(plain).not.toContain('aria-label="会话操作"');
 		expect(plain).not.toContain('aria-label="归档"');
 
-		const withArchive = renderRow({ onArchive: () => {} });
-		expect(withArchive).toContain('aria-label="归档"');
-		expect(withArchive).toContain('aria-label="展开"');
+		const withMenu = renderRow({ onArchive: () => {}, onDelete: () => {} });
+		expect(withMenu).toContain('aria-label="会话操作"');
+		expect(withMenu).toContain('aria-label="展开"');
+		expect(withMenu).not.toContain('aria-label="归档"');
 	});
 
 	it("当前打开着的那一条带选中底子", () => {
 		// 选中态由原语行给（`data-active`），不再手写 `is-on` 类名
 		expect(renderRow({ isActive: true })).toContain('data-active="true"');
 		expect(renderRow()).not.toContain('data-active="true"');
+	});
+
+	it("菜单内提供归档与带二次确认的删除动作，失败时保留错误提示", async () => {
+		const onArchive = vi
+			.fn()
+			.mockRejectedValueOnce(new Error("archive failed"))
+			.mockResolvedValueOnce(undefined);
+		const onDelete = vi.fn().mockResolvedValue(undefined);
+
+		act(() => {
+			root.render(
+				<ul>
+					<SettledRow
+						item={ITEM}
+						isActive={false}
+						onSelect={() => {}}
+						onReopen={() => {}}
+						onArchive={onArchive}
+						onDelete={onDelete}
+					/>
+				</ul>,
+			);
+		});
+
+		const menuTrigger = container.querySelector<HTMLButtonElement>('button[aria-label="会话操作"]');
+		expect(menuTrigger).not.toBeNull();
+		act(() => menuTrigger?.click());
+
+		const menu = document.body.querySelector<HTMLElement>('.settled-menu[role="menu"]');
+		expect(menu).not.toBeNull();
+		const menuButtons = [...(menu?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+		expect(menuButtons.map((button) => button.textContent?.trim())).toEqual(["归档", "删除"]);
+
+		// 归档失败时错误留在菜单内，不关闭菜单
+		await act(async () => {
+			menuButtons[0]?.click();
+			await Promise.resolve();
+		});
+		expect(onArchive).toHaveBeenCalledWith(ITEM);
+		expect(document.body.querySelector(".settled-menu .sb-menu-error")?.textContent).toBe("archive failed");
+
+		// 再次点击归档成功后关闭菜单
+		await act(async () => {
+			document.body.querySelector<HTMLButtonElement>('.settled-menu button[role="menuitem"]')?.click();
+			await Promise.resolve();
+		});
+		expect(onArchive).toHaveBeenCalledTimes(2);
+		expect(document.body.querySelector(".settled-menu")).toBeNull();
+
+		// 右键行同样可以打开菜单并触发删除二次确认
+		const rowButton = container.querySelector<HTMLButtonElement>("button.settled-main");
+		act(() => {
+			rowButton?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+		});
+		const deleteTrigger = [
+			...(document.body.querySelectorAll<HTMLButtonElement>(".settled-menu button") ?? []),
+		].find((button) => button.textContent?.trim() === "删除");
+		act(() => deleteTrigger?.click());
+
+		expect(document.body.querySelector(".settled-menu")?.textContent).toContain("删除后会话文件不可恢复");
+		const confirmDelete = document.body.querySelector<HTMLButtonElement>(
+			".settled-menu .sb-confirm-actions button.is-danger",
+		);
+		await act(async () => {
+			confirmDelete?.click();
+			await Promise.resolve();
+		});
+		expect(onDelete).toHaveBeenCalledWith(ITEM);
+		expect(document.body.querySelector(".settled-menu")).toBeNull();
 	});
 });

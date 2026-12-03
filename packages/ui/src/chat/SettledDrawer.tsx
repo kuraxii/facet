@@ -1,15 +1,28 @@
 /**
  * 侧栏底部的收起区。
  *
- * 默认折叠；展开后每条压为单行（单行标题 + 相对时间），点击查阅历史，右侧两个动作：归档
- * （冻结并移出日常视野）与展开（回到活跃区）。收起区会长期累积，所以分页：首屏 10 条，底部
- * 计数入口每次再露 25 条。已展开页数只存端本地——它是视口偏好，不是会话事实。
+ * 默认折叠；展开后每条压为单行标题，点击查阅历史，右侧是菜单（归档、删除）与展开（回到活跃
+ * 区）按钮。收起区会长期累积，所以分页：首屏 10 条，底部计数入口每次再露 25 条。已展开页数只
+ * 存端本地——它是视口偏好，不是会话事实。
  */
-import { Archive, RotateCcw } from "lucide-react";
-import { memo, type ReactNode, useState } from "react";
+import { Archive, MoreHorizontal, RotateCcw, Trash2 } from "lucide-react";
+import {
+	type CSSProperties,
+	memo,
+	type ReactNode,
+	useCallback,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
+import { createPortal } from "react-dom";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { mountPageLayer } from "../layer-dom.ts";
+import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
+import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import type { SidebarSettledItem } from "./inbox-model.ts";
@@ -19,12 +32,14 @@ export interface SettledDrawerProps {
 	items: readonly SidebarSettledItem[];
 	/** 当前选中的联合键 */
 	activeKey: string | undefined;
-	/** 点击查看某条已归档会话 */
+	/** 点击查看某条已收起会话 */
 	onSelect: (item: SidebarSettledItem) => void;
 	/** 点击恢复回活跃 Inbox */
 	onReopen: (item: SidebarSettledItem) => void;
 	/** 点击归档：冻结并移出侧栏，之后只在设置的归档页里恢复 */
-	onArchive?: (item: SidebarSettledItem) => void;
+	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
+	/** 点击删除：物理移除会话文件 */
+	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
 }
 
 /** 首屏露多少条。 */
@@ -33,7 +48,7 @@ const FIRST_PAGE = 10;
 /** 底部入口每按一次多露多少条。 */
 const NEXT_PAGE = 25;
 
-/** 收起区的一行：标题与时间可点，右侧是两个动作。 */
+/** 收起区的一行：标题可点，右侧是操作菜单与展开动作。 */
 export interface SettledRowProps {
 	/** 这一行对应的会话 */
 	item: SidebarSettledItem;
@@ -43,8 +58,202 @@ export interface SettledRowProps {
 	onSelect: (item: SidebarSettledItem) => void;
 	/** 展开回活跃区 */
 	onReopen: (item: SidebarSettledItem) => void;
-	/** 归档；不给时不显示这个入口 */
-	onArchive?: (item: SidebarSettledItem) => void;
+	/** 归档；不给时不显示这一项 */
+	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
+	/** 删除；不给时不显示这一项 */
+	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
+}
+
+interface SettledRowMenuProps {
+	item: SidebarSettledItem;
+	isOpen: boolean;
+	onOpenChange: (nextOpen: boolean) => void;
+	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
+	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
+}
+
+/** 收起区行尾的操作菜单：Portal 到 `document.body` 并接入 `pageLayerStack`，承接归档与删除确认。 */
+function SettledRowMenu({ item, isOpen, onOpenChange, onArchive, onDelete }: SettledRowMenuProps): ReactNode {
+	const { t } = useI18n();
+	const id = useId();
+	const depth = useModalDepth();
+	const triggerRef = useRef<HTMLButtonElement>(null);
+	const menuRef = useRef<HTMLDivElement>(null);
+	const layerIdRef = useRef<symbol>(Symbol(`settled-menu-${id}`));
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [isBusy, setIsBusy] = useState(false);
+	const [error, setError] = useState<string | undefined>(undefined);
+
+	const close = useCallback(
+		(restoreFocus: boolean): void => {
+			setIsDeleting(false);
+			setError(undefined);
+			onOpenChange(false);
+			if (restoreFocus) {
+				triggerRef.current?.focus();
+			}
+		},
+		[onOpenChange],
+	);
+
+	useLayoutEffect(() => {
+		if (!isOpen) {
+			return;
+		}
+		const unmountLayer = mountPageLayer(
+			{
+				id: layerIdRef.current,
+				kind: "popup",
+				depth,
+				onClose: () => close(true),
+			},
+			menuRef.current,
+		);
+		const onDocumentPointerDown = (event: PointerEvent): void => {
+			if (!pageLayerStack.isTop(layerIdRef.current)) {
+				return;
+			}
+			const target = event.target;
+			if (!(target instanceof Node)) {
+				return;
+			}
+			if (menuRef.current?.contains(target) === true || triggerRef.current?.contains(target) === true) {
+				return;
+			}
+			close(false);
+		};
+		const onScroll = (event: Event): void => {
+			const target = event.target;
+			if (target instanceof Node && menuRef.current?.contains(target) === true) {
+				return;
+			}
+			close(false);
+		};
+		const frame = requestAnimationFrame(() => {
+			menuRef.current?.querySelector<HTMLButtonElement>(".sb-menu-item")?.focus();
+		});
+		document.addEventListener("pointerdown", onDocumentPointerDown);
+		window.addEventListener("scroll", onScroll, { passive: true, capture: true });
+		return () => {
+			cancelAnimationFrame(frame);
+			document.removeEventListener("pointerdown", onDocumentPointerDown);
+			window.removeEventListener("scroll", onScroll, { capture: true });
+			unmountLayer();
+		};
+	}, [close, depth, isOpen]);
+
+	const run = async (work: () => Promise<void> | void): Promise<void> => {
+		setIsBusy(true);
+		setError(undefined);
+		try {
+			await work();
+			close(false);
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setIsBusy(false);
+		}
+	};
+
+	const safeAnchor = `--settled-menu-${id.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+	const triggerStyle = { anchorName: safeAnchor } as CSSProperties;
+	const menuStyle = { positionAnchor: safeAnchor } as CSSProperties;
+
+	const menuNode = isOpen ? (
+		<div
+			ref={menuRef}
+			role="menu"
+			aria-label={t("sidebar.sessionMenu")}
+			className="settled-menu"
+			style={menuStyle}
+			onContextMenu={(event) => event.preventDefault()}
+			onKeyDown={(event) => {
+				if (
+					event.key === "Escape" &&
+					shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)
+				) {
+					event.preventDefault();
+					event.stopPropagation();
+					close(true);
+				}
+			}}
+		>
+			{isDeleting && onDelete !== undefined ? (
+				<div className="sb-confirm">
+					<span className="sb-confirm-text">{t("sidebar.deleteSessionHint")}</span>
+					<div className="sb-confirm-actions">
+						<button
+							type="button"
+							className="sb-opt-action is-danger"
+							disabled={isBusy}
+							onClick={() => void run(async () => await onDelete(item))}
+						>
+							{t("common.delete")}
+						</button>
+						<button type="button" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
+							{t("common.cancel")}
+						</button>
+					</div>
+				</div>
+			) : (
+				<div className="sb-menu-actions">
+					{onArchive === undefined ? null : (
+						<button
+							type="button"
+							role="menuitem"
+							className="sb-menu-item settled-menu-item"
+							disabled={isBusy}
+							onClick={() => void run(async () => await onArchive(item))}
+						>
+							<Archive size={ICON_SIZE.sm} aria-hidden="true" />
+							<span>{t("inbox.archive")}</span>
+						</button>
+					)}
+					{onDelete === undefined ? null : (
+						<button
+							type="button"
+							role="menuitem"
+							className="sb-menu-item settled-menu-item is-danger"
+							disabled={isBusy}
+							onClick={() => setIsDeleting(true)}
+						>
+							<Trash2 size={ICON_SIZE.sm} aria-hidden="true" />
+							<span>{t("common.delete")}</span>
+						</button>
+					)}
+				</div>
+			)}
+			{error === undefined ? null : <p className="sb-menu-error">{error}</p>}
+		</div>
+	) : null;
+
+	return (
+		<>
+			<IconButton
+				ref={triggerRef}
+				size="xs"
+				active={isOpen}
+				aria-label={t("sidebar.sessionMenu")}
+				aria-haspopup="menu"
+				aria-expanded={isOpen}
+				style={triggerStyle}
+				onClick={() => {
+					if (isOpen) {
+						close(false);
+					} else {
+						setIsDeleting(false);
+						setError(undefined);
+						onOpenChange(true);
+					}
+				}}
+			>
+				<MoreHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
+			</IconButton>
+			{menuNode === null || typeof document === "undefined"
+				? menuNode
+				: createPortal(menuNode, document.body)}
+		</>
+	);
 }
 
 export const SettledRow = memo(function SettledRow({
@@ -53,8 +262,12 @@ export const SettledRow = memo(function SettledRow({
 	onSelect,
 	onReopen,
 	onArchive,
+	onDelete,
 }: SettledRowProps): ReactNode {
 	const { t } = useI18n();
+	const [menuOpen, setMenuOpen] = useState(false);
+	const hasMenu = onArchive !== undefined || onDelete !== undefined;
+
 	return (
 		<li className="settled-item">
 			<ListRow
@@ -63,15 +276,26 @@ export const SettledRow = memo(function SettledRow({
 				className="settled-main"
 				active={isActive}
 				onClick={() => onSelect(item)}
+				onContextMenu={
+					hasMenu
+						? (event) => {
+								event.preventDefault();
+								setMenuOpen(true);
+							}
+						: undefined
+				}
 			>
 				<span className="settled-title ell">{item.title}</span>
-				<span className="settled-time mono">{item.timeText}</span>
 			</ListRow>
-			{onArchive === undefined ? null : (
-				<IconButton size="xs" aria-label={t("inbox.archive")} onClick={() => onArchive(item)}>
-					<Archive size={ICON_SIZE.sm} />
-				</IconButton>
-			)}
+			{hasMenu ? (
+				<SettledRowMenu
+					item={item}
+					isOpen={menuOpen}
+					onOpenChange={setMenuOpen}
+					onArchive={onArchive}
+					onDelete={onDelete}
+				/>
+			) : null}
 			<IconButton size="xs" aria-label={t("inbox.reopen")} onClick={() => onReopen(item)}>
 				<RotateCcw size={ICON_SIZE.sm} />
 			</IconButton>
@@ -85,6 +309,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 	onSelect,
 	onReopen,
 	onArchive,
+	onDelete,
 }: SettledDrawerProps): ReactNode {
 	const { t } = useI18n();
 	const [isOpen, setIsOpen] = useState(false);
@@ -119,6 +344,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 							onSelect={onSelect}
 							onReopen={onReopen}
 							onArchive={onArchive}
+							onDelete={onDelete}
 						/>
 					))}
 					{items.length > visible ? (

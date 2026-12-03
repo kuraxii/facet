@@ -750,7 +750,8 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-1);
-	max-height: calc(var(--space-10) * 4);
+	/* 恰好容纳 5 条 `xs` 行与 4 条行距；超过 5 条时再由 `.scroll-y` 出现滚动条 */
+	max-height: calc(var(--control-xs) * 5 + var(--space-1) * 4);
 	margin: var(--space-1) 0 0;
 	padding: 0;
 	/* 滚动行为与细悬浮滚动条由 `.scroll-y` 统一给；条数少时不必预留沟槽，右缘与上方开关对齐 */
@@ -780,6 +781,32 @@
 .settled-time {
 	flex: none;
 	color: var(--fg-subtle);
+}
+
+.settled-menu {
+	position: fixed;
+	inset: auto;
+	bottom: anchor(top);
+	left: anchor(left);
+	z-index: var(--z-popup);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 150px;
+	max-width: 240px;
+	margin: 0;
+	margin-block-end: var(--space-1);
+	padding: var(--space-2);
+	border-radius: var(--radius-lg);
+	background: var(--bg-surface);
+	box-shadow: var(--shadow-popover);
+	position-try-fallbacks: flip-block, flip-inline;
+}
+
+.settled-menu-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
 }
 
 /* 窄档：侧栏收成贴左缘的全高抽屉，从窗口顶边到底边 */

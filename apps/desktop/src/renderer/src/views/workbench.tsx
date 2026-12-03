@@ -740,6 +740,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	}, [draftCwd, draftEndpoint]);
 
 	// 停留在引导页时按当前项目拉取本地分支与工作区 dirty 状态
+	const loadDraftBranches = session.gitBranches;
+	const knownWorktrees = session.worktrees;
 	useEffect(() => {
 		if (
 			sessionView !== undefined ||
@@ -751,9 +753,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			return;
 		}
 		let cancelled = false;
-		void session.worktrees;
-		void session
-			.gitBranches(draftCwd)
+		void knownWorktrees;
+		void loadDraftBranches(draftCwd)
 			.then((branches) => {
 				if (!cancelled) {
 					setDraftBranches(branches);
@@ -767,7 +768,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		return () => {
 			cancelled = true;
 		};
-	}, [draftCwd, host.phase, session, sessionView]);
+	}, [draftCwd, host.phase, knownWorktrees, loadDraftBranches, sessionView]);
 
 	const draftRunningPaths = useMemo(() => {
 		const running = new Set<string>();
@@ -788,6 +789,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftBranches, draftWorktrees, worktreeIntent],
 	);
 
+	const checkoutDraftBranch = session.gitCheckout;
 	const handleCheckoutDraftBranch = useCallback(
 		async (branch: string): Promise<void> => {
 			if (draftCwd === undefined) {
@@ -795,26 +797,27 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			}
 			setWorktreeBusy(true);
 			try {
-				await session.gitCheckout(draftCwd, branch);
-				const next = await session.gitBranches(draftCwd);
+				await checkoutDraftBranch(draftCwd, branch);
+				const next = await loadDraftBranches(draftCwd);
 				setDraftBranches(next);
 			} finally {
 				setWorktreeBusy(false);
 			}
 		},
-		[draftCwd, session],
+		[checkoutDraftBranch, draftCwd, loadDraftBranches],
 	);
 
+	const removeDraftWorktree = session.removeWorktree;
 	const handleRemoveDraftWorktree = useCallback(
 		async (path: string, removeOptions?: { force?: boolean }): Promise<void> => {
 			setWorktreeBusy(true);
 			try {
-				await session.removeWorktree(path, removeOptions?.force === true);
+				await removeDraftWorktree(path, removeOptions?.force === true);
 			} finally {
 				setWorktreeBusy(false);
 			}
 		},
-		[session],
+		[removeDraftWorktree],
 	);
 
 	/** 已经回填过引导页选择器的主机：只在该主机上做一次，不复写用户之后的选择 */

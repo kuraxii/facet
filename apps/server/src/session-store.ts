@@ -19,7 +19,7 @@
 import { statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
-import { isAcpLocator } from "@facet/protocol";
+import { isAcpLocator, type ProjectRecord } from "@facet/protocol";
 import { debugLog } from "./log.ts";
 import {
 	BUSY_TIMEOUT_MS,
@@ -27,6 +27,8 @@ import {
 	EVENT_COLUMNS,
 	hasUserIntent,
 	INTENT_COLUMNS,
+	isScratchDirectoryPath,
+	normalizeProjectName,
 	numberOrUndefined,
 	type Row,
 	SCHEMA,
@@ -38,6 +40,8 @@ import {
 	type SessionRecord,
 	type SessionRecordSink,
 	type SessionStoreOptions,
+	stringOrUndefined,
+	toProjectRecord,
 	toRecord,
 } from "./session-record.ts";
 
@@ -52,7 +56,13 @@ export type {
 	SessionRecordSink,
 	SessionStoreOptions,
 } from "./session-record.ts";
-export { hasUserIntent, toSessionSummary } from "./session-record.ts";
+export {
+	hasUserIntent,
+	isScratchDirectoryPath,
+	normalizeProjectName,
+	toProjectRecord,
+	toSessionSummary,
+} from "./session-record.ts";
 
 export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	private readonly file: string;
@@ -76,36 +86,73 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	 */
 	static async open(options: SessionStoreOptions): Promise<SessionStore> {
 		try {
-			return new SessionStore(options.file, SessionStore.connect(options.file));
+			return new SessionStore(options.file, SessionStore.connect(options.file, options.scratchDir));
 		} catch (error) {
 			debugLog("sessions", "Session database is unreadable, starting over", {
 				file: options.file,
 				error: String(error),
 			});
 			await rename(options.file, `${options.file}.broken-${Date.now()}`).catch(() => undefined);
-			return new SessionStore(options.file, SessionStore.connect(options.file));
+			return new SessionStore(options.file, SessionStore.connect(options.file, options.scratchDir));
 		}
 	}
 
-	private static connect(file: string): DatabaseSync {
+	private static connect(file: string, scratchDir?: string): DatabaseSync {
 		const db = new DatabaseSync(file);
 		try {
 			// 两个窗口共用一个数据目录时，写要按序排队而不是直接报 SQLITE_BUSY
 			db.exec(`PRAGMA journal_mode = WAL; PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS};`);
-			db.exec(SCHEMA);
-			const current = (db.prepare("PRAGMA user_version").get() as Row | undefined)?.user_version;
-			if (typeof current === "number" && current > SCHEMA_VERSION) {
+			const rawVersion = (db.prepare("PRAGMA user_version").get() as Row | undefined)?.user_version;
+			const current = typeof rawVersion === "number" ? rawVersion : 0;
+			if (current > SCHEMA_VERSION) {
 				throw new Error(`Session database schema ${current} is newer than ${SCHEMA_VERSION}`);
 			}
-			// 版本 1 就是当前 schema，建表语句本身幂等，首次打开把版本号写进去即可
-			if (current !== SCHEMA_VERSION) {
-				db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+			db.exec("BEGIN");
+			try {
+				db.exec(SCHEMA);
+				// v1 升级到 v2：一次性把既有非归档会话的目录回填进 `project` 表，之后不再由扫描写回
+				if (current === 1) {
+					SessionStore.migrateV1Projects(db, scratchDir);
+				}
+				if (current !== SCHEMA_VERSION) {
+					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+				}
+				db.exec("COMMIT");
+			} catch (error) {
+				db.exec("ROLLBACK");
+				throw error;
 			}
 			return db;
 		} catch (error) {
 			// 句柄先关掉再往上抛：留档要改名库文件，Windows 上还开着就改不动
 			db.close();
 			throw error;
+		}
+	}
+
+	/** 从 v1 的 `session` 表一次性回填已有工作目录到 `project` 表（排除归档与 scratch）。 */
+	private static migrateV1Projects(db: DatabaseSync, scratchDir?: string): void {
+		const rows = db
+			.prepare(
+				`SELECT cwd,
+				        MIN(created) AS created_at,
+				        MAX(COALESCE(last_activity_at, created)) AS last_used_at
+				 FROM session
+				 WHERE cwd != '' AND archived_at IS NULL
+				 GROUP BY cwd`,
+			)
+			.all() as Row[];
+		const insert = db.prepare(
+			"INSERT OR IGNORE INTO project (path, name, created_at, last_used_at) VALUES (?, NULL, ?, ?)",
+		);
+		for (const row of rows) {
+			const cwd = stringOrUndefined(row.cwd);
+			if (cwd === undefined || isScratchDirectoryPath(cwd, scratchDir)) {
+				continue;
+			}
+			const createdAt = numberOrUndefined(row.created_at) ?? 0;
+			const lastUsedAt = numberOrUndefined(row.last_used_at) ?? createdAt;
+			insert.run(cwd, createdAt, lastUsedAt);
 		}
 	}
 
@@ -422,6 +469,73 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	remove(id: string): void {
 		this.pending.delete(id);
 		this.db.prepare("DELETE FROM session WHERE id = ?").run(id);
+	}
+
+	/** 列出全部已登记项目，按最近使用时间倒序（同时刻按路径稳定排序）。 */
+	listProjects(): ProjectRecord[] {
+		const rows = this.db.prepare("SELECT * FROM project ORDER BY last_used_at DESC, path ASC").all() as Row[];
+		return rows.map(toProjectRecord);
+	}
+
+	/** 按路径读取一条已登记项目。 */
+	getProject(path: string): ProjectRecord | undefined {
+		const row = this.db.prepare("SELECT * FROM project WHERE path = ? LIMIT 1").get(path) as Row | undefined;
+		return row === undefined ? undefined : toProjectRecord(row);
+	}
+
+	/**
+	 * 登记或刷新一个项目。
+	 *
+	 * 默认仅刷新 `last_used_at` 不改既有别名；只有显式传 `hasName: true`（如用户添加时指明别名）
+	 * 才覆写 `name`。
+	 */
+	upsertProject(
+		path: string,
+		options?: { name?: string | undefined; hasName?: boolean; now?: number },
+	): ProjectRecord {
+		const now = options?.now ?? Date.now();
+		const normalizedName = normalizeProjectName(options?.name) ?? null;
+		if (options?.hasName === true) {
+			this.db
+				.prepare(
+					`INSERT INTO project (path, name, created_at, last_used_at)
+					 VALUES (?, ?, ?, ?)
+					 ON CONFLICT(path) DO UPDATE SET
+					   name = excluded.name,
+					   last_used_at = excluded.last_used_at`,
+				)
+				.run(path, normalizedName, now, now);
+		} else {
+			this.db
+				.prepare(
+					`INSERT INTO project (path, name, created_at, last_used_at)
+					 VALUES (?, ?, ?, ?)
+					 ON CONFLICT(path) DO UPDATE SET
+					   last_used_at = excluded.last_used_at`,
+				)
+				.run(path, normalizedName, now, now);
+		}
+		const saved = this.getProject(path);
+		if (saved === undefined) {
+			throw new Error(`Failed to persist project: ${path}`);
+		}
+		return saved;
+	}
+
+	/** 修改已登记项目的自定义名称；传 `undefined` 或空白串清回默认目录末段名。 */
+	renameProject(path: string, name: string | undefined): ProjectRecord | undefined {
+		const normalized = normalizeProjectName(name) ?? null;
+		const result = this.db.prepare("UPDATE project SET name = ? WHERE path = ?").run(normalized, path);
+		if (result.changes === 0) {
+			return undefined;
+		}
+		return this.getProject(path);
+	}
+
+	/** 从项目清单移除（不动磁盘文件，也不影响既有会话记录）。 */
+	removeProject(path: string): boolean {
+		const result = this.db.prepare("DELETE FROM project WHERE path = ?").run(path);
+		return Number(result.changes) > 0;
 	}
 
 	/** 关库。攒着的更新会先落盘，落盘失败也要关掉句柄。 */

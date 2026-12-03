@@ -4,18 +4,21 @@
  * 每个处理器只拿到已经校验过的参数与主机上下文，不做形状检查：参数由
  * `generated/checks.ts` 的契约在网关里挡过一道，这里只处理语义。
  */
+import { realpath } from "node:fs/promises";
 import { normalizeProjectPath } from "@facet/agent";
 import {
 	type Channel,
 	isAcpLocator,
 	PI_AGENT_ID,
+	type ProjectRecord,
 	parseChannel,
 	type RequestParams,
 	type RequestResults,
+	sessionsChannelFor,
 } from "@facet/protocol";
 import { type ArchiveTargets, archiveSessionRecord } from "../../session-archive.ts";
 import { normalizeFile } from "../../session-hub/types.ts";
-import { type SessionRecord, toSessionSummary } from "../../session-store.ts";
+import { isScratchDirectoryPath, type SessionRecord, toSessionSummary } from "../../session-store.ts";
 import { deriveTier } from "../../session-tier.ts";
 import { type Connection, RequestError, type RpcContext } from "../context.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
@@ -48,13 +51,41 @@ type SessionMethod =
 	| "unarchiveSession"
 	| "renameSession"
 	| "deleteSession"
-	| "markSessionsSeen";
+	| "markSessionsSeen"
+	| "listProjects"
+	| "addProject"
+	| "renameProject"
+	| "removeProject";
 
 /** 归档是冻结：改档位与排序的命令一律拒绝，先解档。 */
 function requireNotArchived(record: SessionRecord, file: string): void {
 	if (record.archivedAt !== undefined) {
 		throw new RequestError("session_archived", `Session is archived: ${file}`);
 	}
+}
+
+/** 从记录库读出最新项目列表并广播给清单通道订阅端。 */
+function publishProjects(context: RpcContext): ProjectRecord[] {
+	const projects = context.sessionStore.listProjects();
+	if (context.hostId !== undefined) {
+		context.sessions?.publish?.(sessionsChannelFor(context.hostId), {
+			type: "sessions/projectsChanged",
+			projects,
+		});
+	}
+	return projects;
+}
+
+/** 按路径（或存在时的 realpath）命中已登记项目；磁盘目录已删除时仍能命中。 */
+async function resolveExistingProjectPath(context: RpcContext, rawPath: string): Promise<string> {
+	if (context.sessionStore.getProject(rawPath) !== undefined) {
+		return rawPath;
+	}
+	const real = await realpath(rawPath).catch(() => undefined);
+	if (real !== undefined && context.sessionStore.getProject(real) !== undefined) {
+		return real;
+	}
+	throw new RequestError("rejected", `Project not found: ${rawPath}`);
 }
 
 /**
@@ -169,7 +200,7 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	// pi 会在数据目录下凭空建出一个同名目录，并把这个路径当成项目登记下来。
 	createSession: async (params, context: RpcContext): Promise<RequestResults["createSession"]> => {
 		const cwd = params.cwd === undefined ? undefined : await resolveProjectDirectory(params.cwd);
-		return await context.hub.createSession({
+		const created = await context.hub.createSession({
 			...(cwd === undefined ? {} : { cwd }),
 			agentId: params.agentId,
 			model: params.model,
@@ -178,6 +209,15 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 			excludeTools: params.excludeTools,
 			name: params.name,
 		});
+		if (
+			cwd !== undefined &&
+			!isScratchDirectoryPath(cwd, context.config?.scratchDir) &&
+			context.sessionStore !== undefined
+		) {
+			context.sessionStore.upsertProject(cwd);
+			publishProjects(context);
+		}
+		return created;
 	},
 
 	// 打开已有会话,模型与工具集从会话记录恢复。
@@ -348,5 +388,39 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 			context.hub.markSeen(file);
 		}
 		return {};
+	},
+
+	listProjects: (_params, context: RpcContext): RequestResults["listProjects"] => ({
+		projects: context.sessionStore.listProjects(),
+	}),
+
+	addProject: async (params, context: RpcContext): Promise<RequestResults["addProject"]> => {
+		const cwd = await resolveProjectDirectory(params.cwd);
+		if (isScratchDirectoryPath(cwd, context.config?.scratchDir)) {
+			throw new RequestError("rejected", "Scratch directory cannot be added as a project");
+		}
+		const project = context.sessionStore.upsertProject(cwd, {
+			hasName: "name" in params,
+			name: params.name,
+		});
+		const projects = publishProjects(context);
+		return { project, projects };
+	},
+
+	renameProject: async (params, context: RpcContext): Promise<RequestResults["renameProject"]> => {
+		const targetPath = await resolveExistingProjectPath(context, params.path);
+		const project = context.sessionStore.renameProject(targetPath, params.name);
+		if (project === undefined) {
+			throw new RequestError("rejected", `Project not found: ${params.path}`);
+		}
+		const projects = publishProjects(context);
+		return { project, projects };
+	},
+
+	removeProject: async (params, context: RpcContext): Promise<RequestResults["removeProject"]> => {
+		const targetPath = await resolveExistingProjectPath(context, params.path);
+		context.sessionStore.removeProject(targetPath);
+		const projects = publishProjects(context);
+		return { projects };
 	},
 };

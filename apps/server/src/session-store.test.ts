@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { hasUserIntent, SessionStore } from "./session-store.ts";
 
@@ -275,5 +276,80 @@ describe("ACP 会话的意图行", () => {
 		store.ensureLocator(ACP);
 		store.remove(ACP);
 		expect(store.findByPath(ACP)).toBeUndefined();
+	});
+});
+
+describe("项目管理表与 v1 迁移", () => {
+	it("支持登记、按最近使用排序、触碰不覆写别名、改名与移除", () => {
+		store.upsertProject("/work/a", { name: "Alpha", hasName: true, now: 100 });
+		store.upsertProject("/work/b", { now: 200 });
+		expect(store.listProjects()).toEqual([
+			{ path: "/work/b", name: undefined, createdAt: 200, lastUsedAt: 200 },
+			{ path: "/work/a", name: "Alpha", createdAt: 100, lastUsedAt: 100 },
+		]);
+
+		// 新建会话只触碰 lastUsedAt，不抹掉已有别名
+		const touched = store.upsertProject("/work/a", { now: 300 });
+		expect(touched).toEqual({ path: "/work/a", name: "Alpha", createdAt: 100, lastUsedAt: 300 });
+		expect(store.listProjects().map((item) => item.path)).toEqual(["/work/a", "/work/b"]);
+
+		// 改名与清空别名
+		expect(store.renameProject("/work/b", "  CLI Project  ")?.name).toBe("CLI Project");
+		expect(store.renameProject("/work/b", "   ")?.name).toBeUndefined();
+		expect(store.renameProject("/work/missing", "X")).toBeUndefined();
+
+		// 移除项目不影响 session 表记录
+		store.upsertEvent(event({ id: "s-keep", cwd: "/work/a" }));
+		expect(store.removeProject("/work/a")).toBe(true);
+		expect(store.removeProject("/work/a")).toBe(false);
+		expect(store.getProject("/work/a")).toBeUndefined();
+		expect(store.get("s-keep")?.cwd).toBe("/work/a");
+	});
+
+	it("v1 旧库升级到 v2 时回填非归档、非 scratch 会话目录且仅执行一次", async () => {
+		await store.close();
+		const legacyFile = join(dir, "legacy.db");
+		const scratchDir = join(dir, "custom-scratch");
+		const db = new DatabaseSync(legacyFile);
+		db.exec(`
+			CREATE TABLE session (
+				id                  TEXT PRIMARY KEY,
+				path                TEXT NOT NULL DEFAULT '',
+				cwd                 TEXT NOT NULL DEFAULT '',
+				created             INTEGER NOT NULL DEFAULT 0,
+				name                TEXT,
+				first_message       TEXT NOT NULL DEFAULT '',
+				last_activity_at    INTEGER,
+				parent_session_path TEXT,
+				size                INTEGER,
+				mtime_ms            INTEGER,
+				pinned_at           INTEGER,
+				settled_override    TEXT,
+				settled_at          INTEGER,
+				archived_at         INTEGER,
+				seen_at             INTEGER NOT NULL DEFAULT 0
+			);
+			PRAGMA user_version = 1;
+		`);
+		const insert = db.prepare(
+			"INSERT INTO session (id, path, cwd, created, last_activity_at, archived_at) VALUES (?, ?, ?, ?, ?, ?)",
+		);
+		insert.run("s1", "/s/1.jsonl", "/work/proj-a", 10, 50, null);
+		insert.run("s2", "/s/2.jsonl", "/work/proj-a", 20, 90, null);
+		insert.run("s3", "/s/3.jsonl", "/work/archived-only", 30, 80, 999);
+		insert.run("s4", "/s/4.jsonl", scratchDir, 40, 120, null);
+		insert.run("s5", "/s/5.jsonl", "/home/u/.facet/scratch", 45, 130, null);
+		db.close();
+
+		store = await SessionStore.open({ file: legacyFile, scratchDir });
+		expect(store.listProjects()).toEqual([
+			{ path: "/work/proj-a", name: undefined, createdAt: 10, lastUsedAt: 90 },
+		]);
+
+		// 用户移除后重开数据库不会再次从历史会话复活
+		expect(store.removeProject("/work/proj-a")).toBe(true);
+		await store.close();
+		store = await SessionStore.open({ file: legacyFile, scratchDir });
+		expect(store.listProjects()).toEqual([]);
 	});
 });

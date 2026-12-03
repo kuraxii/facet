@@ -16,9 +16,10 @@
  * 否则活跃，见 `docs/session-lifecycle.md` §5。这条边界决定了这里只有「记下事实」与
  * 「记下意图」两种写，没有「改状态」这种写。
  */
-import type { SessionSummary } from "@facet/protocol";
+import { resolve } from "node:path";
+import type { ProjectRecord, SessionSummary } from "@facet/protocol";
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** 等别的连接放锁的上限，毫秒。 */
 export const BUSY_TIMEOUT_MS = 2000;
@@ -46,6 +47,14 @@ CREATE INDEX IF NOT EXISTS session_activity ON session(last_activity_at DESC);
 CREATE INDEX IF NOT EXISTS session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
 -- 路径是外部写者的入口：装载、归档拦截、清单与补行都按它查，缺了索引就是每条写路径一次全表扫
 CREATE INDEX IF NOT EXISTS session_path ON session(path);
+
+CREATE TABLE IF NOT EXISTS project (
+  path         TEXT PRIMARY KEY,
+  name         TEXT,
+  created_at   INTEGER NOT NULL,
+  last_used_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS project_last_used ON project(last_used_at DESC);
 `;
 
 export interface SessionRecord {
@@ -194,6 +203,8 @@ export interface SeenWatermarkStore {
 export interface SessionStoreOptions {
 	/** 库文件路径，通常是 `{agentDir}/session.db` */
 	file: string;
+	/** 无项目会话的临时工作目录，v1 → v2 迁移项目表时据此排除 */
+	scratchDir?: string;
 }
 
 /** 一行原始查询结果，SQL 列名原样。 */
@@ -263,4 +274,38 @@ export function hasUserIntent(record: SessionRecord): boolean {
 		record.archivedAt !== undefined ||
 		record.seenAt > 0
 	);
+}
+
+/** 归一化项目展示名；空白串收成 `undefined`（界面退回目录末段）。 */
+export function normalizeProjectName(name: string | undefined): string | undefined {
+	if (name === undefined) {
+		return undefined;
+	}
+	const trimmed = name.trim();
+	return trimmed.length > 0 ? trimmed : undefined;
+}
+
+/** 把一行项目查询结果还原成协议类型。 */
+export function toProjectRecord(row: Row): ProjectRecord {
+	return {
+		path: String(row.path ?? ""),
+		name: normalizeProjectName(stringOrUndefined(row.name)),
+		createdAt: numberOrUndefined(row.created_at) ?? 0,
+		lastUsedAt: numberOrUndefined(row.last_used_at) ?? 0,
+	};
+}
+
+/** 判断路径是否属于无项目会话的 `scratch` 目录（含配置的 `scratchDir` 与默认目录模式）。 */
+export function isScratchDirectoryPath(cwd: string, scratchDir?: string): boolean {
+	if (cwd.length === 0) {
+		return true;
+	}
+	if (scratchDir !== undefined && scratchDir.length > 0) {
+		const target = resolve(cwd);
+		const scratch = resolve(scratchDir);
+		if (target === scratch || target.startsWith(`${scratch}/`) || target.startsWith(`${scratch}\\`)) {
+			return true;
+		}
+	}
+	return /[\\/]\.facet(?:-dev)?[\\/]scratch(?:[\\/]|$)/i.test(cwd);
 }

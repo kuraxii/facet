@@ -461,8 +461,12 @@ describe("派发去重", () => {
 
 describe("契约表", () => {
 	it("每个方法的权限档只在生成物里声明一次", () => {
-		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(65);
+		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(69);
 		expect(REQUEST_CONTRACTS.contextDetails?.auth).toBe("public");
+		expect(REQUEST_CONTRACTS.listProjects?.auth).toBe("public");
+		expect(REQUEST_CONTRACTS.addProject?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.renameProject?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.removeProject?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.respondUi?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.gitCreateCommit?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.gitAmendCommit?.auth).toBe("write");

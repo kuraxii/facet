@@ -24,6 +24,11 @@ export function testSessionStore(records: readonly SessionRecord[] = []): Sessio
 		revive: () => {},
 		ensureLocator: (locator: string) => ({ id: locator, path: locator }) as SessionRecord,
 		reconcile: () => ({ removed: 0, orphaned: 0 }),
+		listProjects: () => [],
+		getProject: () => undefined,
+		upsertProject: (path: string) => ({ path, name: undefined, createdAt: 0, lastUsedAt: 0 }),
+		renameProject: () => undefined,
+		removeProject: () => false,
 		close: async () => {},
 	};
 	return store as unknown as SessionStore;

@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -248,5 +248,76 @@ describe("置顶命令", () => {
 		);
 		expect(store.get("s1")?.pinnedAt).toBeTypeOf("number");
 		expect(touched).toEqual([FILE]);
+	});
+});
+
+describe("项目管理命令", () => {
+	it("支持添加、列出、改名、移除并广播 sessions/projectsChanged，且在目录被删后仍可移除", async () => {
+		const projectDir = join(dir, "demo-project");
+		const scratchDir = join(dir, "scratch");
+		await mkdir(projectDir, { recursive: true });
+		await mkdir(scratchDir, { recursive: true });
+		const resolvedDir = await realpath(projectDir);
+
+		const broadcasts: Array<{ channel: string; action: unknown }> = [];
+		const ctx = {
+			config: { scratchDir },
+			hostId: "h1",
+			sessionStore: store,
+			hub: {
+				holdsOf: () => false,
+				sessionIdByFile: () => undefined,
+				release: () => {},
+				createSession: async () => ({ id: "s-new", file: "/work/new.jsonl", cwd: resolvedDir }),
+			},
+			sessions: {
+				publish: (channel: string, action: unknown) => broadcasts.push({ channel, action }),
+			},
+			touchSession: (file: string) => void touched.push(file),
+		} as unknown as RpcContext;
+
+		// 拒绝 scratch 目录与不存在的目录
+		await expect(sessionHandlers.addProject({ cwd: scratchDir }, ctx, connection())).rejects.toMatchObject({
+			code: "rejected",
+		});
+		await expect(
+			sessionHandlers.addProject({ cwd: join(dir, "missing") }, ctx, connection()),
+		).rejects.toMatchObject({ code: "rejected" });
+
+		// 添加并带可选别名
+		const added = await sessionHandlers.addProject(
+			{ cwd: projectDir, name: "CLI Project" },
+			ctx,
+			connection(),
+		);
+		expect(added.project.path).toBe(resolvedDir);
+		expect(added.project.name).toBe("CLI Project");
+		expect(added.projects).toHaveLength(1);
+		expect((await sessionHandlers.listProjects({}, ctx, connection())).projects).toHaveLength(1);
+
+		// createSession 会刷新 lastUsedAt 但保留既有别名
+		await sessionHandlers.createSession({ cwd: projectDir }, ctx, connection());
+		expect(store.getProject(resolvedDir)?.name).toBe("CLI Project");
+
+		// 磁盘目录已删时仍能改名与移除
+		await rm(projectDir, { recursive: true, force: true });
+		const renamed = await sessionHandlers.renameProject(
+			{ path: resolvedDir, name: "Renamed" },
+			ctx,
+			connection(),
+		);
+		expect(renamed.project.name).toBe("Renamed");
+
+		const removed = await sessionHandlers.removeProject({ path: resolvedDir }, ctx, connection());
+		expect(removed.projects).toEqual([]);
+		expect(broadcasts.map((item) => item.channel)).toEqual([
+			"sessions:/h1",
+			"sessions:/h1",
+			"sessions:/h1",
+			"sessions:/h1",
+		]);
+		expect(
+			broadcasts.every((item) => (item.action as { type?: string }).type === "sessions/projectsChanged"),
+		).toBe(true);
 	});
 });

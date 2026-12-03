@@ -215,7 +215,11 @@ describe("空状态页", () => {
 
 		const pop = container.querySelector<HTMLElement>(".chip-pop.is-worktree");
 		expect(pop).not.toBeNull();
-		expect(pop?.textContent).toContain("2 个未提交改动");
+		expect(pop?.querySelector(".chip-pop-head")?.textContent).not.toContain("未提交");
+		expect(pop?.querySelector(".chip-pop-dirty")).toBeNull();
+		const branchRows = pop?.querySelectorAll(".chip-pop-list:not(.is-worktree-list) .chip-pop-item") ?? [];
+		expect(branchRows[0]?.classList.contains("is-on")).toBe(true);
+		expect(branchRows[0]?.querySelector("svg.lucide-check")).toBeNull();
 		expect(pop?.textContent).toContain("2 条会话");
 		expect(pop?.textContent).not.toContain("facet-1 · main");
 
@@ -256,5 +260,117 @@ describe("空状态页", () => {
 		});
 		expect(onSend).toHaveBeenCalledWith("保留这条草稿", []);
 		expect(onDraftChange).not.toHaveBeenCalled();
+	});
+
+	it("本地切换分支前检查工作区是否干净，不干净时弹出二次确认", async () => {
+		const cleanBranches = {
+			isRepo: true,
+			currentBranch: "main",
+			detached: false,
+			isDirty: false,
+			dirtyCount: 0,
+			branches: [
+				{ name: "main", current: true },
+				{ name: "feat/acp", current: false },
+			],
+		};
+		const dirtyBranches = {
+			...cleanBranches,
+			isDirty: true,
+			dirtyCount: 3,
+		};
+		const onCheckoutBranch = vi
+			.fn()
+			.mockResolvedValueOnce(undefined)
+			.mockRejectedValueOnce(new Error("local changes would be overwritten"))
+			.mockResolvedValueOnce(undefined);
+		const onRefreshBranches = vi.fn().mockResolvedValueOnce(cleanBranches).mockResolvedValue(dirtyBranches);
+		const onChangeWorktreeIntent = vi.fn();
+
+		act(() => {
+			root.render(
+				<EmptyState
+					hostName="Local"
+					cwd="/work/facet"
+					directories={["/work/facet"]}
+					agents={AGENTS}
+					selectedAgentId="pi"
+					onSelectCwd={() => {}}
+					onSelectAgent={() => {}}
+					canCreate={true}
+					onSend={() => {}}
+					onPickFolder={() => {}}
+					gitBranches={cleanBranches}
+					worktreeIntent={{ kind: "local" }}
+					onCheckoutBranch={onCheckoutBranch}
+					onRefreshBranches={onRefreshBranches}
+					onChangeWorktreeIntent={onChangeWorktreeIntent}
+				/>,
+			);
+		});
+
+		const openBranchMenu = (): HTMLElement | null => {
+			const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择分支或工作树"]');
+			act(() => trigger?.click());
+			return container.querySelector<HTMLElement>(".chip-pop.is-worktree");
+		};
+		const clickFeatBranch = async (pop: HTMLElement | null): Promise<void> => {
+			const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
+				btn.textContent?.includes("feat/acp"),
+			);
+			await act(async () => {
+				featBtn?.click();
+				await Promise.resolve();
+			});
+		};
+
+		// 1) 干净工作区：直接切换，不弹确认框
+		await clickFeatBranch(openBranchMenu());
+		expect(onCheckoutBranch).toHaveBeenCalledTimes(1);
+		expect(onCheckoutBranch).toHaveBeenCalledWith("feat/acp");
+		expect(document.body.querySelector("dialog.dialog")).toBeNull();
+
+		// 2) 脏工作区：弹出二次确认，点取消不执行 checkout
+		await clickFeatBranch(openBranchMenu());
+		expect(onCheckoutBranch).toHaveBeenCalledTimes(1);
+		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog");
+		expect(dialog).not.toBeNull();
+		expect(dialog?.querySelector(".dialog-close")).toBeNull();
+		expect(dialog?.textContent).toContain("3 个未提交改动");
+		expect(dialog?.textContent).toContain("feat/acp");
+
+		const actionButtons = [...(dialog?.querySelectorAll<HTMLButtonElement>(".dialog-actions button") ?? [])];
+		expect(actionButtons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "取消"]);
+		expect(actionButtons[0]?.getAttribute("data-variant")).toBe("secondary");
+		expect(actionButtons[1]?.getAttribute("data-variant")).toBe("primary");
+		expect(document.activeElement).toBe(actionButtons[1]);
+
+		const cancelBtn = actionButtons[1];
+		act(() => cancelBtn?.click());
+		expect(document.body.querySelector("dialog.dialog")).toBeNull();
+		expect(onCheckoutBranch).toHaveBeenCalledTimes(1);
+
+		// 3) 再次点击分支确认切换：失败时在弹窗内保留错误，重试成功后关闭弹窗
+		await clickFeatBranch(openBranchMenu());
+		const confirmBtn = (): HTMLButtonElement | undefined =>
+			[...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog button") ?? [])].find(
+				(btn) => btn.textContent?.trim() === "继续切换",
+			);
+		await act(async () => {
+			confirmBtn()?.click();
+			await Promise.resolve();
+		});
+		expect(onCheckoutBranch).toHaveBeenCalledTimes(2);
+		expect(document.body.querySelector("dialog.dialog .dialog-error")?.textContent).toBe(
+			"local changes would be overwritten",
+		);
+
+		await act(async () => {
+			confirmBtn()?.click();
+			await Promise.resolve();
+		});
+		expect(onCheckoutBranch).toHaveBeenCalledTimes(3);
+		expect(document.body.querySelector("dialog.dialog")).toBeNull();
+		expect(onChangeWorktreeIntent).toHaveBeenCalledWith({ kind: "local" });
 	});
 });

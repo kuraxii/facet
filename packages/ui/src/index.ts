@@ -167,6 +167,8 @@ export type { BadgeProps, BadgeShape, BadgeVariant } from "./common/Badge.tsx";
 export { Badge } from "./common/Badge.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./common/Button.tsx";
 export { Button } from "./common/Button.tsx";
+export type { ConfirmDialogProps, ConfirmDialogTone } from "./common/ConfirmDialog.tsx";
+export { ConfirmDialog } from "./common/ConfirmDialog.tsx";
 export {
 	FACET_FILE_DRAG_MIME,
 	isSupportedImageFile,

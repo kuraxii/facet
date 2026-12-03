@@ -10,6 +10,7 @@
 import type { GitBranchesResult } from "@facet/protocol";
 import { Check, Folder, GitBranch, GitFork } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -44,6 +45,8 @@ export interface DraftWorktreeMenuProps {
 	onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
 	/** 切换主项目本地分支 */
 	onCheckoutBranch?: (branch: string) => Promise<void> | void;
+	/** 切换分支前刷新一次仓库工作树状态，确认是否干净 */
+	onRefreshBranches?: () => Promise<GitBranchesResult | undefined> | GitBranchesResult | undefined;
 	/** 更新草稿 worktree 意图 */
 	onChangeIntent: (next: DraftWorktreeIntent) => void;
 	/** 移除已有 worktree；dirty 时外层可能拒绝并由二次确认传 `force: true` */
@@ -81,12 +84,17 @@ export function DraftWorktreeMenu({
 	onClose,
 	onKeyDown,
 	onCheckoutBranch,
+	onRefreshBranches,
 	onChangeIntent,
 	onRemoveWorktree,
 }: DraftWorktreeMenuProps): ReactNode {
 	const { t } = useI18n();
 	const [confirmRemovePath, setConfirmRemovePath] = useState<string | undefined>(undefined);
 	const [forceRemovePath, setForceRemovePath] = useState<string | undefined>(undefined);
+	const [pendingCheckout, setPendingCheckout] = useState<{ branch: string; dirtyCount: number } | undefined>(
+		undefined,
+	);
+	const [checkoutDialogError, setCheckoutDialogError] = useState<string | undefined>(undefined);
 	const [pendingAction, setPendingAction] = useState(false);
 	const [menuError, setMenuError] = useState<string | undefined>(undefined);
 
@@ -109,21 +117,6 @@ export function DraftWorktreeMenu({
 		"HEAD";
 	const selectedBranchName = intent.kind === "new-worktree" ? intent.baseRef : branches.currentBranch;
 
-	const runAction = async (work: () => Promise<void> | void): Promise<boolean> => {
-		setPendingAction(true);
-		setMenuError(undefined);
-		try {
-			await work();
-			return true;
-		} catch (failure) {
-			const message = failure instanceof Error ? failure.message : String(failure);
-			setMenuError(message);
-			return false;
-		} finally {
-			setPendingAction(false);
-		}
-	};
-
 	const handleBranchClick = async (branchName: string): Promise<void> => {
 		if (intent.kind === "new-worktree") {
 			onChangeIntent({ kind: "new-worktree", baseRef: branchName });
@@ -139,12 +132,40 @@ export function DraftWorktreeMenu({
 			onClose();
 			return;
 		}
-		const ok = await runAction(async () => {
+		setPendingAction(true);
+		setMenuError(undefined);
+		try {
+			const latest = (await onRefreshBranches?.()) ?? branches;
+			if (latest.isDirty) {
+				setPendingCheckout({ branch: branchName, dirtyCount: latest.dirtyCount });
+				setCheckoutDialogError(undefined);
+				onClose();
+				return;
+			}
 			await onCheckoutBranch(branchName);
 			onChangeIntent({ kind: "local" });
-		});
-		if (ok) {
 			onClose();
+		} catch (failure) {
+			setMenuError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setPendingAction(false);
+		}
+	};
+
+	const handleConfirmDirtyCheckout = async (): Promise<void> => {
+		if (pendingCheckout === undefined || onCheckoutBranch === undefined) {
+			return;
+		}
+		setPendingAction(true);
+		setCheckoutDialogError(undefined);
+		try {
+			await onCheckoutBranch(pendingCheckout.branch);
+			onChangeIntent({ kind: "local" });
+			setPendingCheckout(undefined);
+		} catch (failure) {
+			setCheckoutDialogError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setPendingAction(false);
 		}
 	};
 
@@ -209,11 +230,6 @@ export function DraftWorktreeMenu({
 							<Folder size={ICON_SIZE.sm} />
 							<span className="ell">{projectLabel}</span>
 						</span>
-						{branches.isDirty ? (
-							<span className="chip-pop-meta">
-								{t("empty.worktreeDirtyChanges", { count: branches.dirtyCount })}
-							</span>
-						) : null}
 					</div>
 
 					<DraftWorktreeListSection
@@ -257,7 +273,6 @@ export function DraftWorktreeMenu({
 										<GitBranch size={ICON_SIZE.sm} />
 										<span className="ell">{branch.name}</span>
 									</span>
-									{active ? <Check size={ICON_SIZE.sm} /> : null}
 								</button>
 							);
 						})}
@@ -283,6 +298,27 @@ export function DraftWorktreeMenu({
 					{menuError !== undefined ? <p className="chip-pop-error">{menuError}</p> : null}
 				</div>
 			) : null}
+			<ConfirmDialog
+				open={pendingCheckout !== undefined}
+				title={t("empty.checkoutDirtyTitle")}
+				description={
+					pendingCheckout === undefined
+						? ""
+						: t("empty.checkoutDirtyHint", {
+								project: projectLabel,
+								count: pendingCheckout.dirtyCount,
+								branch: pendingCheckout.branch,
+							})
+				}
+				confirmLabel={t("empty.checkoutDirtyConfirm")}
+				busy={pendingAction}
+				error={checkoutDialogError}
+				onCancel={() => {
+					setPendingCheckout(undefined);
+					setCheckoutDialogError(undefined);
+				}}
+				onConfirm={() => void handleConfirmDirtyCheckout()}
+			/>
 		</div>
 	);
 }

@@ -277,6 +277,13 @@ dialog.dialog {
 	font-weight: 500;
 }
 
+.dialog-body {
+	margin: 0;
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
 .dialog-error {
 	margin: 10px 2px 0;
 	color: var(--status-err-fg);
@@ -366,9 +373,34 @@ dialog.dialog.is-picker .dialog-actions {
 	margin-top: 14px;
 }
 
-/* 只问一项的对话框：收窄到输入框合适的宽度 */
+/* 只问一项或二次确认的窄对话框：收窄宽度并收紧内边距与段距 */
 .dialog.is-narrow {
 	width: 380px;
+	padding: var(--space-8) var(--space-10);
+}
+
+.dialog.is-narrow .dialog-head {
+	align-items: center;
+	margin-bottom: var(--space-6);
+}
+
+.dialog.is-narrow .dialog-title {
+	font-size: var(--text-title-sm);
+	line-height: var(--leading-ui);
+}
+
+.dialog.is-narrow .dialog-close {
+	margin: 0 calc(-1 * var(--space-2)) 0 0;
+}
+
+dialog.dialog.is-narrow .dialog-actions {
+	gap: var(--space-4);
+	margin-top: var(--space-8);
+}
+
+/* 紧凑确认弹窗：无头部关闭图标，标题紧贴提示正文 */
+.dialog.is-confirm .dialog-title {
+	margin-bottom: var(--space-3);
 }
 
 .ssh-password-input {

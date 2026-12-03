@@ -63,6 +63,8 @@ export interface DraftSelectorsProps {
 	worktreeBusy?: boolean;
 	/** 切换主项目本地分支 */
 	onCheckoutBranch?: (branch: string) => Promise<void> | void;
+	/** 切换分支前刷新一次仓库工作树状态 */
+	onRefreshBranches?: () => Promise<GitBranchesResult | undefined> | GitBranchesResult | undefined;
 	/** 更新草稿 worktree 意图 */
 	onChangeWorktreeIntent?: (next: DraftWorktreeIntent) => void;
 	/** 移除已有 worktree */
@@ -91,6 +93,7 @@ export function DraftSelectors({
 	worktreeIntent = { kind: "local" },
 	worktreeBusy,
 	onCheckoutBranch,
+	onRefreshBranches,
 	onChangeWorktreeIntent,
 	onRemoveWorktree,
 	agents,
@@ -209,6 +212,7 @@ export function DraftSelectors({
 					onClose={closeMenus}
 					onKeyDown={handleMenuKeyDown}
 					onCheckoutBranch={onCheckoutBranch}
+					onRefreshBranches={onRefreshBranches}
 					onChangeIntent={onChangeWorktreeIntent}
 					onRemoveWorktree={onRemoveWorktree}
 				/>

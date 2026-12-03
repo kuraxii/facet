@@ -66,10 +66,10 @@ describe("SidebarToggle", () => {
 });
 
 describe("PanelToggle", () => {
-	it("切换开合状态时保留同一按钮与图标节点，仅变更右向内部竖线状态与角标显隐", () => {
+	it("切换开合状态时保留同一按钮与图标节点，仅变更右向内部竖线状态", () => {
 		const onToggle = vi.fn();
 		const openButton = mountButton(
-			createElement(PanelToggle, { isOpen: true, onToggle, badge: 3 }),
+			createElement(PanelToggle, { isOpen: true, onToggle }),
 			"button.chrome-toggle.is-panel",
 		);
 		const openSvg = openButton.querySelector("svg.panel-toggle-icon");
@@ -78,10 +78,9 @@ describe("PanelToggle", () => {
 		expect(openSvg?.getAttribute("data-side")).toBe("right");
 		expect(openSvg?.getAttribute("data-open")).toBe("true");
 		expect(openBar?.getAttribute("x1")).toBe("15");
-		expect(openButton.querySelector(".chrome-toggle-badge")).toBeNull();
 
 		const collapsedButton = mountButton(
-			createElement(PanelToggle, { isOpen: false, onToggle, badge: 3 }),
+			createElement(PanelToggle, { isOpen: false, onToggle }),
 			"button.chrome-toggle.is-panel",
 		);
 		expect(collapsedButton).toBe(openButton);
@@ -89,7 +88,6 @@ describe("PanelToggle", () => {
 		expect(collapsedButton.querySelector("line.panel-toggle-bar")).toBe(openBar);
 		expect(collapsedButton.getAttribute("aria-expanded")).toBe("false");
 		expect(openSvg?.getAttribute("data-open")).toBe("false");
-		expect(collapsedButton.querySelector(".chrome-toggle-badge")?.textContent).toBe("3");
 
 		act(() => collapsedButton.click());
 		expect(onToggle).toHaveBeenCalledTimes(1);

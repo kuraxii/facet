@@ -6,7 +6,6 @@
  * 支持原地连续点击。它们各自标 `no-drag`，中间空白可拖动窗口。
  */
 import type { ReactNode } from "react";
-import { Badge } from "../common/Badge.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -52,19 +51,9 @@ export function SidebarToggle({ isOpen, onToggle }: { isOpen: boolean; onToggle:
 }
 
 /** 右栏开关：固定锚在窗口按钮簇左侧，随开合态在 `panel-right` 与 `square-padding-right` 间平滑过渡。 */
-export function PanelToggle({
-	isOpen,
-	onToggle,
-	badge,
-}: {
-	isOpen: boolean;
-	onToggle: () => void;
-	/** 角标：右栏收起时把未提交的改动数挂在它上面；不给、为 0 或展开时不显示 */
-	badge?: number | string | undefined;
-}): ReactNode {
+export function PanelToggle({ isOpen, onToggle }: { isOpen: boolean; onToggle: () => void }): ReactNode {
 	const { t } = useI18n();
 	const label = isOpen ? t("panel.collapsePanel") : t("panel.expandPanel");
-	const showsBadge = !isOpen && badge !== undefined && badge !== 0 && badge !== "";
 	return (
 		<IconButton
 			variant="ghost"
@@ -76,11 +65,6 @@ export function PanelToggle({
 			onClick={onToggle}
 		>
 			<PanelEdgeGlyph side="right" isOpen={isOpen} />
-			{showsBadge ? (
-				<Badge variant="accent" className="chrome-toggle-badge" aria-hidden="true">
-					{badge}
-				</Badge>
-			) : null}
 		</IconButton>
 	);
 }

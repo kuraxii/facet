@@ -1141,6 +1141,37 @@
 	margin-top: var(--context-summary-gap);
 }
 
+/* 目标会话装载超时时贴在主区顶缘的浏览器式不确定进度条，纯动效表达进行态 */
+.session-loading-bar {
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	z-index: var(--z-content-local);
+	height: var(--space-1);
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.session-loading-bar::before {
+	display: block;
+	width: 35%;
+	height: 100%;
+	border-radius: var(--radius-pill);
+	background: linear-gradient(90deg, transparent, var(--accent-fill), transparent);
+	content: "";
+	animation: session-loading-sweep var(--live-cycle) var(--ease-panel) infinite;
+}
+
+@keyframes session-loading-sweep {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(380%);
+	}
+}
+
 /* 空会话与外层占位 */
 .empty-wrap {
 	display: flex;

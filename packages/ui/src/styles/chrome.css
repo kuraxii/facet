@@ -431,21 +431,6 @@
 }
 
 /*
- * 顶栏开关上的计数角标。
- *
- * 外观来自 `common/Badge.tsx`（强调色胶囊、12px 等宽数字），这里只做两件事：贴到开关的
- * 右上角，以及把高度收到一行字——20px 的胶囊压在 28px 的图标上会把图标盖掉。
- */
-.chrome-toggle-badge {
-	position: absolute;
-	top: calc(-1 * var(--space-1));
-	right: calc(-1 * var(--space-1));
-	min-height: var(--leading-tight);
-	padding-inline: var(--space-2);
-	pointer-events: none;
-}
-
-/*
  * 窗口按钮：右上角的固定簇，`.app` 的直接子元素（不能放进带 `--z-chrome` 的顶带里，
  * 否则会被锁在那一层）。它是全仓唯一浮在抽屉之上的顶带控件，恒定可点。
  */

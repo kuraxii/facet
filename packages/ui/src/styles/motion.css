@@ -32,6 +32,14 @@ html[data-window-resizing] {
 	--dur-structural: 0ms;
 }
 
+/*
+ * 切换会话引发右栏显隐或状态变化时，只冻结这一帧的结构过渡时长，让右栏立即到位而不播放滑入/滑出。
+ */
+.app[data-panel-instant="true"] {
+	--dur-fast: 0ms;
+	--dur-structural: 0ms;
+}
+
 /* 运行中文字的呼吸与扫光：停在最终形态，不再循环 */
 @media (prefers-reduced-motion: reduce) {
 	.tr-name.is-live,
@@ -52,5 +60,12 @@ html[data-window-resizing] {
 	.pulse,
 	.caret {
 		animation: none;
+	}
+
+	.session-loading-bar::before {
+		width: 100%;
+		background: color-mix(in srgb, var(--accent-fill) 55%, transparent);
+		animation: none;
+		transform: none;
 	}
 }

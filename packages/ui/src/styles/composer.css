@@ -1157,6 +1157,31 @@ button.composer-mention.is-clickable {
 	line-height: var(--leading-ui);
 }
 
+.chip-pop-section > .chip-pop-head {
+	margin: 0;
+	padding: var(--space-1) var(--space-3);
+}
+
+.chip-pop.is-worktree > .chip-pop-head {
+	margin: 0;
+	padding: var(--space-2) var(--space-3);
+}
+
+.chip-pop-list.is-worktree-list {
+	max-height: calc(var(--control-xs) * 4 + var(--space-1) * 4);
+}
+
+.chip-pop-row-end {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.chip-pop-row-actions.is-visible {
+	display: flex;
+}
+
 /* 窄档：输入区下沿收一档 */
 .app.is-narrow .footer {
 	padding: 0 0 var(--space-5);

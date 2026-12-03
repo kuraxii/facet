@@ -44,6 +44,8 @@ export interface HostSessionFeed {
 	pinned?: ReadonlySet<string>;
 	/** 已登记项目的自定义展示名映射（按归一化目录路径检索） */
 	projectNames?: ReadonlyMap<string, string>;
+	/** 活跃 worktree 到主项目路径的映射（worktree 路径 -> 主项目路径） */
+	worktreeProjects?: ReadonlyMap<string, string>;
 }
 
 /** 远端主机意外断线时保留在本地的未解决任务快照。 */
@@ -147,20 +149,22 @@ function isEmptyIdle(summary: SessionSummary, attention: TaskAttentionState): bo
 	return attention === "idle";
 }
 
-/** 从目录路径抽出项目显示名（优先自定义别名，其次末段目录名），scratch 目录返回空串。 */
+/** 从目录路径（或所属主项目路径）抽出项目显示名（优先自定义别名，其次末段目录名），scratch 目录返回空串。 */
 function resolveProjectName(
-	cwd: string,
+	summary: Pick<SessionSummary, "cwd" | "projectPath">,
 	isScratchCwd?: (cwd: string) => boolean,
 	projectNames?: ReadonlyMap<string, string>,
+	worktreeProjects?: ReadonlyMap<string, string>,
 ): string {
-	if (cwd.length === 0 || isScratchCwd?.(cwd) === true) {
+	if (summary.cwd.length === 0 || isScratchCwd?.(summary.cwd) === true) {
 		return "";
 	}
-	const custom = projectNames?.get(cwd);
+	const ownerPath = summary.projectPath ?? worktreeProjects?.get(summary.cwd) ?? summary.cwd;
+	const custom = projectNames?.get(ownerPath) ?? projectNames?.get(summary.cwd);
 	if (custom !== undefined && custom.length > 0) {
 		return custom;
 	}
-	return baseName(cwd) || cwd;
+	return baseName(ownerPath) || ownerPath;
 }
 
 /** 聚合多台主机的实时流与离线缓存，生成活跃卡片与收起区单行。 */
@@ -182,7 +186,12 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 			}
 			const key = sessionKeyOf(feed.endpoint, summary.path);
 			seenKeys.add(key);
-			const projectName = resolveProjectName(summary.cwd, input.isScratchCwd, feed.projectNames);
+			const projectName = resolveProjectName(
+				summary,
+				input.isScratchCwd,
+				feed.projectNames,
+				feed.worktreeProjects,
+			);
 			const monogram = projectMonogram(projectName);
 			const title = sessionTitle(summary.name, summary.firstMessage, input.untitled);
 			const agentId = summary.agentId ?? "pi";

@@ -52,6 +52,14 @@ export {
 	writeDraftContextStore,
 } from "./chat/draft-context.ts";
 export { resolveProjectDisplayName } from "./chat/draft-project-options.ts";
+export {
+	type DraftWorktreeIntent,
+	type DraftWorktreeOption,
+	deriveDraftWorktreeOptions,
+	formatWorktreeShortLabel,
+	resolveEffectiveWorktreeIntent,
+	resolveSessionTargetFromIntent,
+} from "./chat/draft-worktree-options.ts";
 export type { EmptyStateProps } from "./chat/EmptyState.tsx";
 export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";

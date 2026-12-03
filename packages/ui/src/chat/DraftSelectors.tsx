@@ -3,7 +3,7 @@
  *
  * Host 与 Agent 为单层选择菜单，项目栏复用 `DraftProjectMenu` 三段式项目管理菜单。
  */
-import type { AgentAvailability } from "@facet/protocol";
+import type { AgentAvailability, GitBranchesResult } from "@facet/protocol";
 import { Monitor, Server } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -14,11 +14,13 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { BackendIcon } from "./AgentsIcon.tsx";
 import { DraftProjectMenu } from "./DraftProjectMenu.tsx";
+import { DraftWorktreeMenu } from "./DraftWorktreeMenu.tsx";
 import {
 	type DraftProjectOption,
 	resolveDraftProjects,
 	resolveProjectDisplayName,
 } from "./draft-project-options.ts";
+import type { DraftWorktreeIntent, DraftWorktreeOption } from "./draft-worktree-options.ts";
 import type { HostNodePhase } from "./host-node-dot.ts";
 
 export type { DraftProjectOption } from "./draft-project-options.ts";
@@ -56,12 +58,26 @@ export interface DraftSelectorsProps {
 	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
 	/** 从项目清单移除（不影响磁盘目录与既有会话） */
 	onRemoveProject?: (path: string) => Promise<void> | void;
+	/** 当前项目的本地分支清单（仅 Git 仓库时存在） */
+	gitBranches?: GitBranchesResult;
+	/** 当前项目关联的已有活跃 worktree 选项 */
+	worktrees?: readonly DraftWorktreeOption[];
+	/** 当前工作区/分支草稿意图 */
+	worktreeIntent?: DraftWorktreeIntent;
+	/** 是否正在执行分支切换或 worktree 变更 */
+	worktreeBusy?: boolean;
+	/** 切换主项目本地分支 */
+	onCheckoutBranch?: (branch: string) => Promise<void> | void;
+	/** 更新草稿 worktree 意图 */
+	onChangeWorktreeIntent?: (next: DraftWorktreeIntent) => void;
+	/** 移除已有 worktree */
+	onRemoveWorktree?: (path: string, options?: { force?: boolean }) => Promise<void> | void;
 	agents: readonly AgentAvailability[];
 	selectedAgentId: string;
 	onSelectAgent: (agentId: string) => void;
 }
 
-type OpenMenu = "host" | "project" | "agent" | undefined;
+type OpenMenu = "host" | "project" | "worktree" | "agent" | undefined;
 
 function dotClassFor(phase: HostNodePhase): string {
 	if (phase === "ready") return "host-dot is-ready";
@@ -83,6 +99,13 @@ export function DraftSelectors({
 	onAddProjectPath,
 	onRenameProject,
 	onRemoveProject,
+	gitBranches,
+	worktrees = [],
+	worktreeIntent = { kind: "local" },
+	worktreeBusy,
+	onCheckoutBranch,
+	onChangeWorktreeIntent,
+	onRemoveWorktree,
 	agents,
 	selectedAgentId,
 	onSelectAgent,
@@ -221,6 +244,27 @@ export function DraftSelectors({
 				onRenameProject={onRenameProject}
 				onRemoveProject={onRemoveProject}
 			/>
+
+			{cwd !== undefined &&
+			cwdLabel !== undefined &&
+			gitBranches?.isRepo === true &&
+			onChangeWorktreeIntent !== undefined ? (
+				<DraftWorktreeMenu
+					popRef={popRef}
+					isOpen={openMenu === "worktree"}
+					projectLabel={cwdLabel}
+					branches={gitBranches}
+					worktrees={worktrees}
+					intent={worktreeIntent}
+					isBusy={worktreeBusy}
+					onToggle={() => setOpenMenu((cur) => (cur === "worktree" ? undefined : "worktree"))}
+					onClose={closeMenus}
+					onKeyDown={handleMenuKeyDown}
+					onCheckoutBranch={onCheckoutBranch}
+					onChangeIntent={onChangeWorktreeIntent}
+					onRemoveWorktree={onRemoveWorktree}
+				/>
+			) : null}
 
 			<div className="chip-wrap">
 				<button

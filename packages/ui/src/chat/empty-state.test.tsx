@@ -174,4 +174,102 @@ describe("空状态页", () => {
 		act(() => noProjectBtn?.click());
 		expect(onSelectCwd).toHaveBeenCalledWith(undefined);
 	});
+
+	it("Git 仓库展示分支与 Work in a New Worktree 开关，且延迟发送失败时不清空草稿", async () => {
+		const onCheckoutBranch = vi.fn().mockResolvedValue(undefined);
+		const onChangeWorktreeIntent = vi.fn();
+		const onRemoveWorktree = vi.fn().mockResolvedValue(undefined);
+		const onSend = vi.fn().mockResolvedValue(false);
+
+		act(() => {
+			root.render(
+				<EmptyState
+					hostName="Local"
+					cwd="/work/facet"
+					directories={["/work/facet"]}
+					agents={AGENTS}
+					selectedAgentId="pi"
+					onSelectCwd={() => {}}
+					onSelectAgent={() => {}}
+					canCreate={true}
+					value="实现 worktree"
+					onSend={onSend}
+					onPickFolder={() => {}}
+					gitBranches={{
+						isRepo: true,
+						currentBranch: "main",
+						detached: false,
+						isDirty: true,
+						dirtyCount: 2,
+						branches: [
+							{ name: "main", current: true },
+							{ name: "feat/acp", current: false },
+						],
+					}}
+					worktrees={[
+						{
+							id: "wt1",
+							path: "/wt/facet-1",
+							branch: "(detached)",
+							baseRef: "main",
+							managed: true,
+							runningCount: 1,
+							sessionCount: 2,
+						},
+					]}
+					worktreeIntent={{ kind: "new-worktree", baseRef: "main" }}
+					onCheckoutBranch={onCheckoutBranch}
+					onChangeWorktreeIntent={onChangeWorktreeIntent}
+					onRemoveWorktree={onRemoveWorktree}
+				/>,
+			);
+		});
+
+		const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择分支或工作树"]');
+		expect(trigger?.textContent).toContain("main · 新工作树");
+		act(() => trigger?.click());
+
+		const pop = container.querySelector<HTMLElement>(".chip-pop.is-worktree");
+		expect(pop).not.toBeNull();
+		expect(pop?.textContent).toContain("2 个未提交改动");
+		expect(pop?.textContent).toContain("facet-1 · main");
+
+		// 切换到本地已有分支 feat/acp（处于 new-worktree 模式时更新基准分支）
+		const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
+			btn.textContent?.includes("feat/acp"),
+		);
+		await act(async () => {
+			featBtn?.click();
+			await Promise.resolve();
+		});
+		expect(onChangeWorktreeIntent).toHaveBeenCalledWith({ kind: "new-worktree", baseRef: "feat/acp" });
+
+		// 点击发送按钮，onSend 返回 false 时保留草稿（在受控/非受控模式下都不触发清空）
+		const onDraftChange = vi.fn();
+		act(() => {
+			root.render(
+				<EmptyState
+					hostName="Local"
+					cwd="/work/facet"
+					directories={["/work/facet"]}
+					agents={AGENTS}
+					selectedAgentId="pi"
+					onSelectCwd={() => {}}
+					onSelectAgent={() => {}}
+					canCreate={true}
+					value="保留这条草稿"
+					onDraftChange={onDraftChange}
+					onSend={onSend}
+					onPickFolder={() => {}}
+				/>,
+			);
+		});
+		const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送"]');
+		await act(async () => {
+			sendBtn?.click();
+			await Promise.resolve();
+		});
+		expect(onSend).toHaveBeenCalledWith("保留这条草稿", []);
+		expect(onDraftChange).not.toHaveBeenCalled();
+	});
 });

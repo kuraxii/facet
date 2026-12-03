@@ -105,6 +105,39 @@ describe("inbox-model", () => {
 		});
 		expect(searchByProj.map((item) => item.key)).toEqual([settledKey]);
 	});
+
+	it("worktree 会话通过 summary.projectPath 与 worktreeProjects 映射回主项目名称", () => {
+		const data = buildInbox({
+			now: NOW,
+			feeds: [
+				{
+					endpoint: "local",
+					hostLabel: "This computer",
+					isLocal: true,
+					isOnline: true,
+					statuses: new Map(),
+					tiers: new Map(),
+					projectNames: new Map([["/repo/facet", "Facet App"]]),
+					worktreeProjects: new Map([["/wt/old-wt", "/repo/facet"]]),
+					sessions: [
+						summary({
+							id: "s1",
+							path: "/s/1.jsonl",
+							cwd: "/wt/deleted-wt",
+							projectPath: "/repo/facet",
+						}),
+						summary({
+							id: "s2",
+							path: "/s/2.jsonl",
+							cwd: "/wt/old-wt",
+						}),
+					],
+				},
+			],
+		});
+		expect(data.active.map((item) => item.projectName)).toEqual(["Facet App", "Facet App"]);
+		expect(data.active.map((item) => item.projectMonogram)).toEqual(["FA", "FA"]);
+	});
 });
 
 describe("置顶", () => {

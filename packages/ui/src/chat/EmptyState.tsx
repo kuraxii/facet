@@ -10,16 +10,18 @@ import {
 	type AgentAvailability,
 	type AgentCapabilities,
 	type ContextRef,
+	type GitBranchesResult,
 	type ModelInfo,
 	type TextMention,
 	type ThinkingLevel,
 	trimTextWithMentions,
 } from "@facet/protocol";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Composer, type ComposerAttachment } from "./Composer.tsx";
 import { type DraftHostOption, type DraftProjectOption, DraftSelectors } from "./DraftSelectors.tsx";
 import { resolveProjectDisplayName } from "./draft-project-options.ts";
+import type { DraftWorktreeIntent, DraftWorktreeOption } from "./draft-worktree-options.ts";
 
 /** 引导页参数。 */
 export interface EmptyStateProps {
@@ -47,8 +49,15 @@ export interface EmptyStateProps {
 	onSelectAgent: (agentId: string) => void;
 	/** 新建会话是否可用 */
 	canCreate: boolean;
-	/** 发送首条消息：由上层创建会话并投递 */
-	onSend: (text: string, mentions?: readonly TextMention[]) => void;
+	/**
+	 * 发送首条消息：由上层创建会话并投递。
+	 *
+	 * 若返回 `false` 或 Promise reject，保留草稿正文与引用不清空，避免延迟建 worktree 失败丢草稿。
+	 */
+	onSend: (
+		text: string,
+		mentions?: readonly TextMention[],
+	) => Promise<boolean | undefined> | Promise<void> | boolean | void;
 	/** 打开系统文件夹选择器，选中的目录成为落点并持久化 */
 	onPickFolder: () => void;
 	/** 手动输入路径新增项目（远端 SSH 主机用） */
@@ -57,6 +66,20 @@ export interface EmptyStateProps {
 	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
 	/** 从项目清单移除 */
 	onRemoveProject?: (path: string) => Promise<void> | void;
+	/** 当前项目的本地分支清单（仅 Git 仓库时存在） */
+	gitBranches?: GitBranchesResult;
+	/** 当前项目关联的已有活跃 worktree 选项 */
+	worktrees?: readonly DraftWorktreeOption[];
+	/** 当前工作区/分支草稿意图 */
+	worktreeIntent?: DraftWorktreeIntent;
+	/** 是否正在执行分支切换或 worktree 变更 */
+	worktreeBusy?: boolean;
+	/** 切换主项目本地分支 */
+	onCheckoutBranch?: (branch: string) => Promise<void> | void;
+	/** 更新草稿 worktree 意图 */
+	onChangeWorktreeIntent?: (next: DraftWorktreeIntent) => void;
+	/** 移除已有 worktree */
+	onRemoveWorktree?: (path: string, options?: { force?: boolean }) => Promise<void> | void;
 	/** 发送键位：true 表示 Shift+回车发送 */
 	shiftEnterToSend?: boolean;
 	/** 当前模型 */
@@ -141,6 +164,13 @@ export function EmptyState({
 	onAddProjectPath,
 	onRenameProject,
 	onRemoveProject,
+	gitBranches,
+	worktrees,
+	worktreeIntent,
+	worktreeBusy,
+	onCheckoutBranch,
+	onChangeWorktreeIntent,
+	onRemoveWorktree,
 	shiftEnterToSend = false,
 	model,
 	models,
@@ -177,6 +207,8 @@ export function EmptyState({
 	const { t } = useI18n();
 	const [localDraft, setLocalDraft] = useState("");
 	const [localMentions, setLocalMentions] = useState<readonly TextMention[]>([]);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const submittingRef = useRef(false);
 	const draft = value ?? localDraft;
 	const draftMentions = mentions ?? localMentions;
 	const setDraft = onChange ?? setLocalDraft;
@@ -193,14 +225,33 @@ export function EmptyState({
 	const directoryName = resolveProjectDisplayName(cwd, projects);
 
 	const submit = (): void => {
+		if (submittingRef.current) {
+			return;
+		}
 		const trimmed = trimTextWithMentions(draft, draftMentions);
 		const hasImages = (attachments?.length ?? 0) > 0;
 		const hasVisibleRefs = (refs ?? []).some((item) => item.placement !== "inline");
 		if (!canCreate || (trimmed.text.length === 0 && !hasImages && !hasVisibleRefs)) {
 			return;
 		}
-		handleDraftChange("", []);
-		onSend(trimmed.text, trimmed.mentions);
+		submittingRef.current = true;
+		setIsSubmitting(true);
+		void Promise.resolve()
+			.then(() => onSend(trimmed.text, trimmed.mentions))
+			.then(
+				(accepted) => {
+					if (accepted !== false) {
+						handleDraftChange("", []);
+					}
+				},
+				() => {
+					// 发送/创建失败（如延迟建 worktree 报错）时保留输入框内容与引用供修改重试
+				},
+			)
+			.finally(() => {
+				submittingRef.current = false;
+				setIsSubmitting(false);
+			});
 	};
 
 	return (
@@ -226,6 +277,13 @@ export function EmptyState({
 						onAddProjectPath={onAddProjectPath}
 						onRenameProject={onRenameProject}
 						onRemoveProject={onRemoveProject}
+						gitBranches={gitBranches}
+						worktrees={worktrees}
+						worktreeIntent={worktreeIntent}
+						worktreeBusy={worktreeBusy}
+						onCheckoutBranch={onCheckoutBranch}
+						onChangeWorktreeIntent={onChangeWorktreeIntent}
+						onRemoveWorktree={onRemoveWorktree}
 						agents={agents}
 						selectedAgentId={selectedAgentId}
 						onSelectAgent={onSelectAgent}
@@ -239,6 +297,7 @@ export function EmptyState({
 				onEnsureInlineFileRef={onEnsureInlineFileRef}
 				onSend={submit}
 				onStop={() => {}}
+				isSending={isSubmitting}
 				activity="idle"
 				model={model}
 				models={models}

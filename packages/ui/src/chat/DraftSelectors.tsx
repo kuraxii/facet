@@ -51,8 +51,6 @@ export interface DraftSelectorsProps {
 	onPickFolder: () => void;
 	/** 手动输入路径并登记项目（用于远端 SSH 主机或无原生弹窗环境） */
 	onAddProjectPath?: (path: string) => Promise<void> | void;
-	/** 修改项目展示名；传 `undefined` 清回末段目录名 */
-	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
 	/** 从项目清单移除（不影响磁盘目录与既有会话） */
 	onRemoveProject?: (path: string) => Promise<void> | void;
 	/** 当前项目的本地分支清单（仅 Git 仓库时存在） */
@@ -87,7 +85,6 @@ export function DraftSelectors({
 	onSelectCwd,
 	onPickFolder,
 	onAddProjectPath,
-	onRenameProject,
 	onRemoveProject,
 	gitBranches,
 	worktrees = [],
@@ -193,7 +190,6 @@ export function DraftSelectors({
 				onSelectCwd={onSelectCwd}
 				onPickFolder={onPickFolder}
 				onAddProjectPath={onAddProjectPath}
-				onRenameProject={onRenameProject}
 				onRemoveProject={onRemoveProject}
 			/>
 

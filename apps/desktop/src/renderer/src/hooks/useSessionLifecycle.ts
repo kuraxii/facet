@@ -241,8 +241,6 @@ export interface SessionLifecycle {
 	sessionError: SessionErrorNotice | undefined;
 	/** 登记或刷新一个项目目录 */
 	addProject: (cwd: string, name?: string) => Promise<ProjectRecord>;
-	/** 修改项目展示名 */
-	renameProject: (path: string, name: string | undefined) => Promise<ProjectRecord>;
 	/** 从项目清单移除（不动磁盘文件与历史会话） */
 	removeProject: (path: string) => Promise<void>;
 	/** 拉一次 worktree 清单 */
@@ -822,13 +820,6 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		[client],
 	);
 
-	const renameProject = useCallback(
-		async (path: string, name: string | undefined): Promise<ProjectRecord> => {
-			return await client.renameProject(path, name);
-		},
-		[client],
-	);
-
 	const removeProject = useCallback(
 		async (path: string): Promise<void> => {
 			await client.removeProject(path);
@@ -887,7 +878,6 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		createCwd,
 		sessionError,
 		addProject,
-		renameProject,
 		removeProject,
 		refreshWorktrees,
 		gitBranches,

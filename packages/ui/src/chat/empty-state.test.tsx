@@ -97,10 +97,9 @@ describe("空状态页", () => {
 		expect(html).toContain("laptop");
 	});
 
-	it("项目弹窗展示三段式结构并支持新建、无项目与行内改名移除", async () => {
+	it("项目弹窗展示三段式结构并支持新建、无项目与行内移除", async () => {
 		const onSelectCwd = vi.fn();
 		const onPickFolder = vi.fn();
-		const onRenameProject = vi.fn().mockResolvedValue(undefined);
 		const onRemoveProject = vi.fn().mockResolvedValue(undefined);
 
 		act(() => {
@@ -120,7 +119,6 @@ describe("空状态页", () => {
 					canCreate={true}
 					onSend={() => {}}
 					onPickFolder={onPickFolder}
-					onRenameProject={onRenameProject}
 					onRemoveProject={onRemoveProject}
 				/>,
 			);
@@ -136,31 +134,15 @@ describe("空状态页", () => {
 		expect(pop?.querySelectorAll("hr.chip-pop-divider")).toHaveLength(2);
 		const labels = [...(pop?.querySelectorAll(".chip-pop-item") ?? [])].map((el) => el.textContent?.trim());
 		expect(labels).toEqual(["CLI Project", "other", "新建项目", "无项目"]);
-
-		// 悬停改名保存
-		const renameBtn = pop?.querySelectorAll<HTMLButtonElement>('button[aria-label="重命名"]')[1];
-		expect(renameBtn).toBeDefined();
-		act(() => renameBtn?.click());
-		const input = pop?.querySelector<HTMLInputElement>('input[aria-label="项目名称"]');
-		expect(input).not.toBeNull();
-		act(() => {
-			if (input) {
-				const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-				setter?.call(input, "Other Alias");
-				input.dispatchEvent(new Event("input", { bubbles: true }));
-			}
-		});
-		await act(async () => {
-			pop
-				?.querySelector("form.chip-pop-inline")
-				?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-			await Promise.resolve();
-		});
-		expect(onRenameProject).toHaveBeenCalledWith("/work/other", "Other Alias");
+		expect(pop?.querySelector("svg.lucide-folder-plus-corner")).not.toBeNull();
+		expect(pop?.querySelector('button[aria-label="重命名"]')).toBeNull();
+		const projectRows = pop?.querySelectorAll(".chip-pop-row-wrap .chip-pop-item") ?? [];
+		expect(projectRows[0]?.querySelector("svg.lucide-check")).toBeNull();
 
 		// 移除项目
 		const removeBtn = pop?.querySelectorAll<HTMLButtonElement>('button[aria-label="移除"]')[0];
 		expect(removeBtn).toBeDefined();
+		expect(removeBtn?.querySelector("svg.lucide-trash-2")).not.toBeNull();
 		await act(async () => {
 			removeBtn?.click();
 			await Promise.resolve();
@@ -171,6 +153,7 @@ describe("空状态页", () => {
 		const noProjectBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
 			btn.textContent?.includes("无项目"),
 		);
+		expect(noProjectBtn?.querySelector("svg.lucide-folder-x-corner")).not.toBeNull();
 		act(() => noProjectBtn?.click());
 		expect(onSelectCwd).toHaveBeenCalledWith(undefined);
 	});

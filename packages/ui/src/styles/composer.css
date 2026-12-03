@@ -1149,6 +1149,32 @@ button.composer-mention.is-clickable {
 	display: flex;
 }
 
+/* 项目列表行操作内嵌在行右缘，不挤占行背景与项目名宽度 */
+.chip-pop.is-project .chip-pop-row-wrap {
+	position: relative;
+}
+
+.chip-pop.is-project .chip-pop-row-wrap:hover > .chip-pop-item:not(:disabled) {
+	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.chip-pop.is-project .chip-pop-row-wrap:hover > .chip-pop-item.is-on:not(:disabled) {
+	background: var(--bg-active);
+}
+
+.chip-pop.is-project .chip-pop-row-actions {
+	position: absolute;
+	inset-inline-end: var(--space-1);
+	top: 50%;
+	transform: translateY(-50%);
+}
+
+.chip-pop.is-project .chip-pop-row-wrap:hover .chip-pop-row,
+.chip-pop.is-project .chip-pop-row-wrap:focus-within .chip-pop-row {
+	mask-image: linear-gradient(to right, black 0, black calc(100% - var(--space-12)), transparent 100%);
+}
+
 .chip-pop-inline {
 	display: flex;
 	align-items: center;

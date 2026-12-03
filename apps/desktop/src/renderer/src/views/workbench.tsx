@@ -729,13 +729,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[handleSelectDraftCwd, session],
 	);
 
-	const handleRenameProject = useCallback(
-		async (path: string, name: string | undefined) => {
-			await session.renameProject(path, name);
-		},
-		[session],
-	);
-
 	const handleRemoveProject = useCallback(
 		async (path: string) => {
 			await session.removeProject(path);
@@ -1073,7 +1066,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				onRemoveRef={composer.removeRef}
 				onPickFolder={pickDraftFolder}
 				onAddProjectPath={handleAddProjectPath}
-				onRenameProject={handleRenameProject}
 				onRemoveProject={handleRemoveProject}
 				shiftEnterToSend={localInput.sendKey === "shiftEnter"}
 				capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}

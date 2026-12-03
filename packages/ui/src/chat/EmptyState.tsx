@@ -62,8 +62,6 @@ export interface EmptyStateProps {
 	onPickFolder: () => void;
 	/** 手动输入路径新增项目（远端 SSH 主机用） */
 	onAddProjectPath?: (path: string) => Promise<void> | void;
-	/** 修改项目展示名 */
-	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
 	/** 从项目清单移除 */
 	onRemoveProject?: (path: string) => Promise<void> | void;
 	/** 当前项目的本地分支清单（仅 Git 仓库时存在） */
@@ -162,7 +160,6 @@ export function EmptyState({
 	onSend,
 	onPickFolder,
 	onAddProjectPath,
-	onRenameProject,
 	onRemoveProject,
 	gitBranches,
 	worktrees,
@@ -274,7 +271,6 @@ export function EmptyState({
 					onSelectCwd={onSelectCwd}
 					onPickFolder={onPickFolder}
 					onAddProjectPath={onAddProjectPath}
-					onRenameProject={onRenameProject}
 					onRemoveProject={onRemoveProject}
 					gitBranches={gitBranches}
 					worktrees={worktrees}

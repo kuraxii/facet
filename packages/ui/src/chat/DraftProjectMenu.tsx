@@ -6,7 +6,7 @@
  * 2. 新建项目入口（本地弹原生选目录，远端或无原生框时行内输入路径）
  * 3. 无项目（对应 `cwd = undefined`，发消息后落入主机 `scratchDir`）
  */
-import { Check, Folder, FolderPlus, FolderX, Pencil, Trash2, X } from "lucide-react";
+import { Check, createLucideIcon, Folder, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
@@ -16,6 +16,40 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import type { DraftProjectOption } from "./draft-project-options.ts";
 import { baseName, samePath } from "./sidebar-model.ts";
+
+/** 按 Lucide 24x24 栅格构造右下角带角标的文件夹图标，统一文件夹外框几何。 */
+function createCornerFolderIcon(
+	name: string,
+	cutoff: { readonly rightEnd: number; readonly bottomWidth: number },
+	corner: readonly (readonly [string, Record<string, string>])[],
+) {
+	return createLucideIcon(name, [
+		[
+			"path",
+			{
+				d: `M22 ${cutoff.rightEnd}V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h${cutoff.bottomWidth}`,
+				key: "folder-outline",
+			},
+		],
+		...corner.map(([tag, attrs]) => [tag, attrs] as ["path", Record<string, string>]),
+	]);
+}
+
+/** `folder-plus-corner` 图标（当前 `lucide-react` 1.72 尚未导出，按 Lucide 官方路径构造）。 */
+const FolderPlusCorner = createCornerFolderIcon(
+	"folder-plus-corner",
+	{ rightEnd: 11.354, bottomWidth: 9.354 },
+	[
+		["path", { d: "M16 17h6", key: "1ook5g" }],
+		["path", { d: "M19 14v6", key: "1ckrd5" }],
+	],
+);
+
+/** `folder-x-corner` 图标：与 `FolderPlusCorner` 对齐的右下角 `×` 变体，用于「无项目」。 */
+const FolderXCorner = createCornerFolderIcon("folder-x-corner", { rightEnd: 11, bottomWidth: 9 }, [
+	["path", { d: "m17 15 5 5", key: "1w2j8r" }],
+	["path", { d: "m22 15-5 5", key: "1x9k3p" }],
+]);
 
 export interface DraftProjectMenuProps {
 	/** 弹出层容器引用，交给外层接入 `pageLayerStack` */
@@ -42,8 +76,6 @@ export interface DraftProjectMenuProps {
 	onPickFolder: () => void;
 	/** 手动输入路径新增项目 */
 	onAddProjectPath?: (path: string) => Promise<void> | void;
-	/** 修改项目展示名 */
-	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
 	/** 从项目清单移除 */
 	onRemoveProject?: (path: string) => Promise<void> | void;
 }
@@ -61,12 +93,9 @@ export function DraftProjectMenu({
 	onSelectCwd,
 	onPickFolder,
 	onAddProjectPath,
-	onRenameProject,
 	onRemoveProject,
 }: DraftProjectMenuProps): ReactNode {
 	const { t } = useI18n();
-	const [editingPath, setEditingPath] = useState<string | undefined>(undefined);
-	const [renameDraft, setRenameDraft] = useState("");
 	const [isAddingPath, setIsAddingPath] = useState(false);
 	const [pathDraft, setPathDraft] = useState("");
 	const [isBusy, setIsBusy] = useState(false);
@@ -74,7 +103,6 @@ export function DraftProjectMenu({
 
 	useEffect(() => {
 		if (!isOpen) {
-			setEditingPath(undefined);
 			setIsAddingPath(false);
 			setPathDraft("");
 			setMenuError(undefined);
@@ -92,20 +120,6 @@ export function DraftProjectMenu({
 			return false;
 		} finally {
 			setIsBusy(false);
-		}
-	};
-
-	const submitRename = async (): Promise<void> => {
-		if (editingPath === undefined || onRenameProject === undefined) {
-			return;
-		}
-		const target = editingPath;
-		const trimmed = renameDraft.trim();
-		const ok = await runMutation(
-			async () => await onRenameProject(target, trimmed.length > 0 ? trimmed : undefined),
-		);
-		if (ok) {
-			setEditingPath(undefined);
 		}
 	};
 
@@ -132,7 +146,7 @@ export function DraftProjectMenu({
 				aria-expanded={isOpen}
 				onClick={onToggle}
 			>
-				{cwdLabel !== undefined ? <Folder size={ICON_SIZE.sm} /> : <FolderX size={ICON_SIZE.sm} />}
+				{cwdLabel !== undefined ? <Folder size={ICON_SIZE.sm} /> : <FolderXCorner size={ICON_SIZE.sm} />}
 				<span className="ell">{cwdLabel ?? t("empty.noProject")}</span>
 				<ChevronIcon isOpen={isOpen} />
 			</button>
@@ -151,46 +165,6 @@ export function DraftProjectMenu({
 								{projects.map((project) => {
 									const isSelected = cwd !== undefined && samePath(project.path, cwd);
 									const label = project.name ?? (baseName(project.path) || project.path);
-									if (editingPath !== undefined && samePath(editingPath, project.path)) {
-										return (
-											<form
-												key={project.path}
-												className="chip-pop-inline"
-												onSubmit={(event) => {
-													event.preventDefault();
-													void submitRename();
-												}}
-											>
-												<Input
-													size="sm"
-													className="chip-pop-inline-input"
-													value={renameDraft}
-													autoFocus
-													placeholder={baseName(project.path) || project.path}
-													aria-label={t("empty.projectName")}
-													disabled={isBusy}
-													onChange={(event) => setRenameDraft(event.target.value)}
-													onKeyDown={(event) => {
-														if (event.key === "Escape" && !isComposingKey(event)) {
-															event.preventDefault();
-															event.stopPropagation();
-															setEditingPath(undefined);
-														}
-													}}
-												/>
-												<IconButton size="xs" type="submit" aria-label={t("common.save")} disabled={isBusy}>
-													<Check size={ICON_SIZE.sm} />
-												</IconButton>
-												<IconButton
-													size="xs"
-													aria-label={t("common.cancel")}
-													onClick={() => setEditingPath(undefined)}
-												>
-													<X size={ICON_SIZE.sm} />
-												</IconButton>
-											</form>
-										);
-									}
 									return (
 										<div key={project.path} className="chip-pop-row-wrap">
 											<button
@@ -206,40 +180,22 @@ export function DraftProjectMenu({
 													<Folder size={ICON_SIZE.sm} aria-hidden="true" />
 													<span className="ell">{label}</span>
 												</span>
-												{isSelected ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}
 											</button>
-											{onRenameProject !== undefined || onRemoveProject !== undefined ? (
+											{onRemoveProject === undefined ? null : (
 												<div className="chip-pop-row-actions">
-													{onRenameProject === undefined ? null : (
-														<IconButton
-															size="xs"
-															aria-label={t("common.rename")}
-															disabled={isBusy}
-															onClick={(event) => {
-																event.stopPropagation();
-																setMenuError(undefined);
-																setEditingPath(project.path);
-																setRenameDraft(project.name ?? "");
-															}}
-														>
-															<Pencil size={ICON_SIZE.sm} />
-														</IconButton>
-													)}
-													{onRemoveProject === undefined ? null : (
-														<IconButton
-															size="xs"
-															aria-label={t("common.remove")}
-															disabled={isBusy}
-															onClick={(event) => {
-																event.stopPropagation();
-																void runMutation(async () => await onRemoveProject(project.path));
-															}}
-														>
-															<Trash2 size={ICON_SIZE.sm} />
-														</IconButton>
-													)}
+													<IconButton
+														size="xs"
+														aria-label={t("common.remove")}
+														disabled={isBusy}
+														onClick={(event) => {
+															event.stopPropagation();
+															void runMutation(async () => await onRemoveProject(project.path));
+														}}
+													>
+														<Trash2 size={ICON_SIZE.sm} />
+													</IconButton>
 												</div>
-											) : null}
+											)}
 										</div>
 									);
 								})}
@@ -304,7 +260,7 @@ export function DraftProjectMenu({
 								}}
 							>
 								<span className="chip-pop-row">
-									<FolderPlus size={ICON_SIZE.sm} aria-hidden="true" />
+									<FolderPlusCorner size={ICON_SIZE.sm} aria-hidden="true" />
 									<span className="ell">{t("empty.newProject")}</span>
 								</span>
 							</button>
@@ -323,7 +279,7 @@ export function DraftProjectMenu({
 							}}
 						>
 							<span className="chip-pop-row">
-								<FolderX size={ICON_SIZE.sm} aria-hidden="true" />
+								<FolderXCorner size={ICON_SIZE.sm} aria-hidden="true" />
 								<span className="ell">{t("empty.noProject")}</span>
 							</span>
 							{cwd === undefined ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}

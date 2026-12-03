@@ -114,21 +114,23 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 		void hosts.registryVersion;
 		const unsubs: Array<() => void> = [];
 		for (const runtime of hosts.registry.all()) {
-			signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime.client.store.sessionList()));
+			const sig = (): string =>
+				feedSignatureOf(runtime.client.store.sessionList(), runtime.client.store.projectList());
+			signatureRef.current.set(runtime.endpoint, sig());
 			const snap = runtime.getSnapshot();
 			if (snap.phase === "ready" && fetchedEpochRef.current.get(runtime.endpoint) !== snap.connectEpoch) {
 				fetchedEpochRef.current.set(runtime.endpoint, snap.connectEpoch);
-				void runtime.client
-					.refreshSessionList()
-					.catch(() => undefined)
-					.finally(() => {
-						signatureRef.current.set(runtime.endpoint, feedSignatureOf(runtime.client.store.sessionList()));
-						setTick((c) => c + 1);
-					});
+				void Promise.allSettled([
+					runtime.client.refreshSessionList(),
+					runtime.client.refreshProjects(),
+				]).finally(() => {
+					signatureRef.current.set(runtime.endpoint, sig());
+					setTick((c) => c + 1);
+				});
 			}
 			unsubs.push(
 				runtime.client.store.subscribe(() => {
-					const nextSig = feedSignatureOf(runtime.client.store.sessionList());
+					const nextSig = sig();
 					if (signatureRef.current.get(runtime.endpoint) === nextSig) {
 						return;
 					}
@@ -192,6 +194,12 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 		void hosts.registryVersion;
 		return hosts.registry.all().map((runtime) => {
 			const snap = runtime.getSnapshot();
+			const projectNames = new Map<string, string>();
+			for (const project of runtime.client.store.projectList()) {
+				if (project.name !== undefined && project.name.length > 0) {
+					projectNames.set(project.path, project.name);
+				}
+			}
 			return {
 				endpoint: runtime.endpoint,
 				hostLabel: hostNameMap.get(runtime.endpoint) ?? runtime.endpoint,
@@ -201,6 +209,7 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 				statuses: statusesOf(runtime),
 				tiers: tiersOf(runtime),
 				pinned: pinnedOf(runtime),
+				projectNames,
 			};
 		});
 	}, [hostNameMap, hosts.registry, hosts.registryVersion, tick]);

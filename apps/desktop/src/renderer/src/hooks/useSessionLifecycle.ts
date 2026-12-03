@@ -10,6 +10,7 @@ import {
 	type ContextRef,
 	type ImageBlock,
 	PI_AGENT_ID,
+	type ProjectRecord,
 	type SessionStatus,
 	type SessionSummary,
 	type TextMention,
@@ -137,12 +138,39 @@ function summariesOf(client: SessionClient): readonly SessionSummary[] {
 	return client.store.sessionList().map((entry) => entry.summary);
 }
 
-/** 两份目录表是否一模一样。目录只用于选择器，顺序变了才需要重绘。 */
-function sameDirectories(left: readonly string[], right: readonly string[]): boolean {
+/** 两份项目列表是否完全一致，避免 store 广播无关事件时引发重绘。 */
+function sameProjects(left: readonly ProjectRecord[], right: readonly ProjectRecord[]): boolean {
 	if (left.length !== right.length) {
 		return false;
 	}
-	return left.every((directory, index) => directory === right[index]);
+	return left.every(
+		(item, index) =>
+			item.path === right[index]?.path &&
+			item.name === right[index]?.name &&
+			item.lastUsedAt === right[index]?.lastUsedAt,
+	);
+}
+
+/** 优先读取主机 SQLite 持久化的项目清单；尚未取回（或老版本主机）时退回会话目录推导。 */
+function resolveProjectsFromClient(client: SessionClient): {
+	loaded: boolean;
+	projects: readonly ProjectRecord[];
+	directories: readonly string[];
+} {
+	if (client.store.hasLoadedProjects()) {
+		const list = client.store.projectList();
+		return {
+			loaded: true,
+			projects: list,
+			directories: list.map((item) => item.path),
+		};
+	}
+	const fallbackDirs = recentSessionCwds(summariesOf(client));
+	return {
+		loaded: false,
+		projects: fallbackDirs.map((path) => ({ path, name: undefined, createdAt: 0, lastUsedAt: 0 })),
+		directories: fallbackDirs,
+	};
 }
 
 export interface SessionLifecycleOptions {
@@ -195,12 +223,22 @@ export interface SessionLifecycle {
 	statuses: ReadonlyMap<string, SessionStatus>;
 	/** 当前打开的会话文件 */
 	activeFile: string | undefined;
-	/** 打开过的目录，最近在前；引导页的目录选择器与终端启动目录都用它 */
+	/** 已登记的项目列表（含别名与无会话项目）；未加载完时由会话目录兜底 */
+	projects: readonly ProjectRecord[];
+	/** 主机持久化的项目清单是否已取回 */
+	projectsLoaded: boolean;
+	/** 可选项目路径，最近在前；引导页选择器与终端启动目录都用它 */
 	directories: readonly string[];
 	/** 新建会话落在哪个目录 */
 	createCwd: string;
 	/** 打开类操作失败时的提示 */
 	sessionError: SessionErrorNotice | undefined;
+	/** 登记或刷新一个项目目录 */
+	addProject: (cwd: string, name?: string) => Promise<ProjectRecord>;
+	/** 修改项目展示名 */
+	renameProject: (path: string, name: string | undefined) => Promise<ProjectRecord>;
+	/** 从项目清单移除（不动磁盘文件与历史会话） */
+	removeProject: (path: string) => Promise<void>;
 	/** 拉一次会话清单 */
 	refreshSessions: () => Promise<readonly SessionSummary[] | undefined>;
 	/** 刷新代理后端可用性清单 */
@@ -262,9 +300,10 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	 * 摘要就变成两份投影——协议新增字段时漏一处，界面就会一半新一半旧。这份目录是唯一还需要
 	 * 会话列表的地方（引导页与终端启动目录），所以直接由清单现算成它。
 	 */
-	const [directories, setDirectories] = useState<readonly string[]>(() =>
-		recentSessionCwds(summariesOf(client)),
-	);
+	const initialProjects = resolveProjectsFromClient(client);
+	const [projects, setProjects] = useState<readonly ProjectRecord[]>(initialProjects.projects);
+	const [projectsLoaded, setProjectsLoaded] = useState<boolean>(initialProjects.loaded);
+	const directories = projects.map((item) => item.path);
 	const [agents, setBackends] = useState<readonly AgentAvailability[]>(DEFAULT_BACKENDS);
 	const [selectedAgentId, setSelectedBackendId] = useState<string>(
 		() => readStoredSessionPath(storage, SELECTED_BACKEND_KEY) ?? PI_AGENT_ID,
@@ -331,10 +370,14 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		listSeq.current += 1;
 		const seq = listSeq.current;
 		try {
-			const pool = await client.refreshSessionList();
+			const [pool] = await Promise.all([
+				client.refreshSessionList(),
+				client.refreshProjects().catch(() => undefined),
+			]);
 			if (seq === listSeq.current) {
-				const nextDirectories = recentSessionCwds(pool);
-				setDirectories((current) => (sameDirectories(current, nextDirectories) ? current : nextDirectories));
+				const resolved = resolveProjectsFromClient(client);
+				setProjectsLoaded(resolved.loaded);
+				setProjects((current) => (sameProjects(current, resolved.projects) ? current : resolved.projects));
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
 			}
@@ -358,7 +401,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		started.current = false;
 		switchSeq.current += 1;
 		setSessionError(undefined);
-		setDirectories(recentSessionCwds(summariesOf(client)));
+		const resolved = resolveProjectsFromClient(client);
+		setProjectsLoaded(resolved.loaded);
+		setProjects(resolved.projects);
 		setStatuses(statusesOf(client));
 		setSelectedBackendId(readStoredSessionPath(storage, SELECTED_BACKEND_KEY) ?? PI_AGENT_ID);
 		const nextCwd = snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "";
@@ -369,13 +414,13 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		preferredStartupFile.current = nextFile;
 	}, [client, projectDir, snapshot, storage, targetFile]);
 
-	// 主机推来清单变化时侧栏跟着变，别的端新建、改名或删除会话这边立刻看到
+	// 主机推来清单变化时侧栏与项目列表跟着变，别的端新建、改名或删除这边立刻看到
 	useEffect(
 		() =>
 			client.store.subscribe(() => {
-				// 清单可以被清空（主机断线、最后一条被归档）：空清单也得写进去，否则界面留着旧条目
-				const next = recentSessionCwds(summariesOf(client));
-				setDirectories((current) => (sameDirectories(current, next) ? current : next));
+				const resolved = resolveProjectsFromClient(client);
+				setProjectsLoaded(resolved.loaded);
+				setProjects((current) => (sameProjects(current, resolved.projects) ? current : resolved.projects));
 				// 流式期间每帧都会走到这里，状态没变就不换引用，侧栏因此不必重渲染
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
@@ -437,7 +482,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			}
 			// 还没有选过落地目录时按会话清单定一个：远端主机没有本机启动目录可退
 			if (!createCwdChosen.current) {
-				const first = pickFirstCwd(pool, projectDir);
+				const first = pickFirstCwd(pool, projectDir) ?? client.store.projectList()[0]?.path;
 				if (first !== undefined) {
 					createCwdChosen.current = true;
 					setCreateCwd(first);
@@ -713,6 +758,27 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		[client],
 	);
 
+	const addProject = useCallback(
+		async (cwd: string, name?: string): Promise<ProjectRecord> => {
+			return await client.addProject(cwd, name);
+		},
+		[client],
+	);
+
+	const renameProject = useCallback(
+		async (path: string, name: string | undefined): Promise<ProjectRecord> => {
+			return await client.renameProject(path, name);
+		},
+		[client],
+	);
+
+	const removeProject = useCallback(
+		async (path: string): Promise<void> => {
+			await client.removeProject(path);
+		},
+		[client],
+	);
+
 	/** 丢掉当前会话：续订回不来时连订阅一起放掉，界面回到没有会话的状态。 */
 	const resetActive = useCallback(() => {
 		backgroundedRef.current.clear();
@@ -727,9 +793,14 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		selectedAgentId,
 		statuses,
 		activeFile,
+		projects,
+		projectsLoaded,
 		directories,
 		createCwd,
 		sessionError,
+		addProject,
+		renameProject,
+		removeProject,
 		refreshSessions,
 		refreshAgents,
 		selectAgent,

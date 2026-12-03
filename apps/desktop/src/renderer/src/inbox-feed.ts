@@ -4,7 +4,7 @@
  * 都从主机推下来的 `SessionListItem` 里取，不碰 React 与连接：调用方是
  * `useMultiHostInbox`，它只负责订阅与重绘。
  */
-import type { SessionListItem, SessionSummary } from "@facet/protocol";
+import type { ProjectRecord, SessionListItem, SessionSummary } from "@facet/protocol";
 
 /**
  * 侧栏关心的字段摘要。
@@ -12,8 +12,11 @@ import type { SessionListItem, SessionSummary } from "@facet/protocol";
  * 订阅回调拿它和上一次比：一样就不重绘。所以凡是会改变侧栏呈现的字段都得列进来——漏一个
  * 就等于那条变化永远换不来一次重绘。流式文本（条目内容）刻意不在里面，它每帧都在变。
  */
-export function feedSignatureOf(entries: readonly SessionListItem[]): string {
-	return entries
+export function feedSignatureOf(
+	entries: readonly SessionListItem[],
+	projects: readonly ProjectRecord[] = [],
+): string {
+	const sessionSig = entries
 		.map(({ summary, status, tier, pinned }) =>
 			[
 				summary.path,
@@ -34,6 +37,11 @@ export function feedSignatureOf(entries: readonly SessionListItem[]): string {
 			].join("\0"),
 		)
 		.join("\n");
+	if (projects.length === 0) {
+		return sessionSig;
+	}
+	const projectSig = projects.map((project) => `${project.path}\0${project.name ?? ""}`).join("\n");
+	return `${sessionSig}\n---\n${projectSig}`;
 }
 
 /**

@@ -26,7 +26,6 @@ import {
 } from "@facet/protocol";
 import {
 	Button,
-	baseName,
 	CodeThemeProvider,
 	type ComposerHandle,
 	capabilitiesOf,
@@ -38,7 +37,6 @@ import {
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
-	isScratchCwd,
 	matchDraftContext,
 	normalizeEndpoint,
 	PanelToggle,
@@ -47,11 +45,13 @@ import {
 	readDraftContextStore,
 	readExternalOpenTarget,
 	resolveComposerFilePath,
+	resolveProjectDisplayName,
 	SessionSearch,
 	SessionSidebar,
 	SettingsPage,
 	SidebarHeader,
 	SidebarToggle,
+	samePath,
 	updateEndpointDraftMemory,
 	useI18n,
 	useModalPresence,
@@ -90,6 +90,7 @@ import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
 import { type ActiveTarget, toSessionKey } from "../session-target.ts";
+import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
@@ -206,6 +207,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onDraftEndpointChange,
 	} = props;
 	const { t } = useI18n();
+	const toast = useToast();
 	const runtime = useHostRuntime();
 	const client = runtime.client;
 	const activeKey =
@@ -666,17 +668,51 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftContexts, draftEndpoint, onDraftCwdChange, updateDraftContexts],
 	);
 
-	/** 现场选一个目录当落点：选中即生效，在这个目录里发首条消息就建出会话 */
+	/** 现场选一个目录当落点：登记进主机项目表并选定为当前落点 */
 	const pickDraftFolder = useCallback(() => {
 		void bridge
 			.pickDirectory()
-			.then((picked) => {
-				if (picked !== undefined) {
-					handleSelectDraftCwd(picked);
+			.then(async (picked) => {
+				if (picked === undefined) {
+					return;
+				}
+				try {
+					const saved = await session.addProject(picked);
+					handleSelectDraftCwd(saved.path);
+				} catch (error) {
+					toast.show({
+						level: "error",
+						message: error instanceof Error ? error.message : String(error),
+					});
 				}
 			})
 			.catch(() => undefined);
-	}, [handleSelectDraftCwd]);
+	}, [handleSelectDraftCwd, session, toast]);
+
+	const handleAddProjectPath = useCallback(
+		async (path: string) => {
+			const saved = await session.addProject(path);
+			handleSelectDraftCwd(saved.path);
+		},
+		[handleSelectDraftCwd, session],
+	);
+
+	const handleRenameProject = useCallback(
+		async (path: string, name: string | undefined) => {
+			await session.renameProject(path, name);
+		},
+		[session],
+	);
+
+	const handleRemoveProject = useCallback(
+		async (path: string) => {
+			await session.removeProject(path);
+			if (draftCwd !== undefined && samePath(draftCwd, path)) {
+				handleSelectDraftCwd(undefined);
+			}
+		},
+		[draftCwd, handleSelectDraftCwd, session],
+	);
 
 	const handleSelectDraftAgent = useCallback(
 		(agentId: string) => {
@@ -705,15 +741,18 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		if (memory === undefined) {
 			return;
 		}
+		const projectsReady = session.projectsLoaded || session.directories.length > 0;
 		// 目录与 Agent 清单是连接就绪后异步取回的，缺一份会把对应字段误判成「匹配不上」
-		if (session.agents.length === 0 || (memory.cwd !== undefined && session.directories.length === 0)) {
+		if (session.agents.length === 0 || (memory.cwd !== undefined && !projectsReady)) {
 			return;
 		}
 		refilledDraftEndpoint.current = draftEndpoint;
-		// 记忆里的目录可能还没有会话（刚选好就切走），一并作为候选；它是否还在磁盘上由主机
-		// 在 createSession 时核对
+		// 未接入项目表的主机仍兼容把暂未建会话的记忆目录留作候选；已接入项目表的以持久化表为准
 		const target = matchDraftContext(memory, {
-			cwds: memory.cwd === undefined ? session.directories : [...session.directories, memory.cwd],
+			cwds:
+				session.projectsLoaded || memory.cwd === undefined
+					? session.directories
+					: [...session.directories, memory.cwd],
 			agentIds: session.agents.filter((agent) => agent.enabled && agent.available).map((agent) => agent.id),
 		});
 		if (target.cwd !== undefined && target.cwd !== draftCwd) {
@@ -730,6 +769,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onDraftCwdChange,
 		session.agents,
 		session.directories,
+		session.projectsLoaded,
 		session.selectAgent,
 		session.selectedAgentId,
 		sessionView,
@@ -745,10 +785,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			activeTarget.endpoint
 		);
 	}, [activeTarget, host.hostList.hosts, t]);
-	const activeProjectLabel =
-		sessionCwd !== undefined && sessionCwd.length > 0 && !isScratchCwd(sessionCwd)
-			? baseName(sessionCwd) || sessionCwd
-			: undefined;
+	const activeProjectLabel = resolveProjectDisplayName(sessionCwd, session.projects);
 	const [externalOpenTarget, setExternalOpenTarget] = useState<ExternalOpenTarget>(() =>
 		readExternalOpenTarget(appStorage),
 	);
@@ -824,6 +861,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				selectedHostEndpoint={draftEndpoint}
 				onSelectHost={handleSelectDraftHost}
 				cwd={draftCwd}
+				projects={session.projects}
 				directories={session.directories}
 				agents={session.agents}
 				selectedAgentId={session.selectedAgentId}
@@ -872,6 +910,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				refs={composer.pendingRefs}
 				onRemoveRef={composer.removeRef}
 				onPickFolder={pickDraftFolder}
+				onAddProjectPath={handleAddProjectPath}
+				onRenameProject={handleRenameProject}
+				onRemoveProject={handleRemoveProject}
 				shiftEnterToSend={localInput.sendKey === "shiftEnter"}
 				capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
 				acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}

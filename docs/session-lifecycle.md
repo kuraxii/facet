@@ -113,8 +113,18 @@ CREATE TABLE session (
 );
 CREATE INDEX session_activity ON session(last_activity_at DESC);
 CREATE INDEX session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
-PRAGMA user_version = 1;
+
+CREATE TABLE project (
+  path         TEXT PRIMARY KEY,              -- 目录绝对路径（经服务端 realpath 归一化）
+  name         TEXT,                          -- 自定义展示名；NULL 时界面取末段目录名
+  created_at   INTEGER NOT NULL,              -- 首次登记时刻，Unix 毫秒
+  last_used_at INTEGER NOT NULL               -- 最近使用时刻，倒序决定列表排序
+);
+CREATE INDEX project_last_used ON project(last_used_at DESC);
+PRAGMA user_version = 2;
 ```
+
+`project` 表与 `session` 表并存、互相解耦：v1 升级到 v2 时从现有非归档、非 `scratch` 会话目录一次性回填；之后仅由显式添加、改名、移除与 `createSession` 维护，某项目下会话全部归档或删除不会移除该项目，显式移除的项目也不会被历史扫描复活。
 
 **容器合并，语义分开**。两组字段的产生者不同，实现规则也不同：
 

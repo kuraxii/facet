@@ -8,18 +8,17 @@
  * - 当项目已有活跃 worktree 时，顶部额外出现 Worktrees 分组供并发复用（附运行态指示与移除操作）。
  */
 import type { GitBranchesResult } from "@facet/protocol";
-import { Check, Folder, GitBranch, GitFork, Trash2, X } from "lucide-react";
+import { Check, Folder, GitBranch, GitFork } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
-import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
+import { DraftWorktreeListSection } from "./DraftWorktreeListSection.tsx";
 import {
 	type DraftWorktreeIntent,
 	type DraftWorktreeOption,
 	formatWorktreeShortLabel,
 } from "./draft-worktree-options.ts";
-import { SessionStatusMark } from "./session-status-mark.tsx";
 import { samePath } from "./sidebar-model.ts";
 
 export interface DraftWorktreeMenuProps {
@@ -218,98 +217,29 @@ export function DraftWorktreeMenu({
 						) : null}
 					</div>
 
-					{worktrees.length > 0 ? (
-						<>
-							<hr className="chip-pop-divider" />
-							<div className="chip-pop-section">
-								<div className="chip-pop-head">{t("empty.worktrees")}</div>
-								<div className="chip-pop-list is-worktree-list">
-									{worktrees.map((wt) => {
-										const active =
-											intent.kind === "existing-worktree" && samePath(wt.path, intent.worktreePath);
-										const confirming = confirmRemovePath === wt.path || forceRemovePath === wt.path;
-										const needsForce = forceRemovePath === wt.path;
-										return (
-											<div key={wt.id} className="chip-pop-row-wrap">
-												<button
-													type="button"
-													disabled={disabled}
-													className={active ? "chip-pop-item is-on" : "chip-pop-item"}
-													title={wt.path}
-													onClick={() => {
-														onChangeIntent({ kind: "existing-worktree", worktreePath: wt.path });
-														onClose();
-													}}
-												>
-													<span className="chip-pop-row">
-														<GitFork size={ICON_SIZE.sm} />
-														<span className="ell">{formatWorktreeShortLabel(wt)}</span>
-													</span>
-													<span className="chip-pop-row-end">
-														{wt.runningCount > 0 ? <SessionStatusMark bucket="running" /> : null}
-														{wt.sessionCount > 0 ? (
-															<span className="chip-pop-meta">
-																{t("empty.worktreeSessionCount", { count: wt.sessionCount })}
-															</span>
-														) : null}
-														{active ? <Check size={ICON_SIZE.sm} /> : null}
-													</span>
-												</button>
-												{onRemoveWorktree !== undefined ? (
-													confirming ? (
-														<div className="chip-pop-row-actions is-visible">
-															<IconButton
-																variant="ghost"
-																size="xs"
-																disabled={disabled || wt.runningCount > 0}
-																aria-label={t("empty.confirmRemoveWorktree")}
-																title={
-																	needsForce ? t("empty.confirmRemoveWorktree") : t("empty.removeWorktree")
-																}
-																onClick={() => void handleRemoveWorktree(wt.path, needsForce)}
-															>
-																<Check size={ICON_SIZE.sm} />
-															</IconButton>
-															<IconButton
-																variant="ghost"
-																size="xs"
-																disabled={disabled}
-																aria-label={t("common.cancel")}
-																onClick={() => {
-																	setConfirmRemovePath(undefined);
-																	setForceRemovePath(undefined);
-																	setMenuError(undefined);
-																}}
-															>
-																<X size={ICON_SIZE.sm} />
-															</IconButton>
-														</div>
-													) : (
-														<div className="chip-pop-row-actions">
-															<IconButton
-																variant="ghost"
-																size="xs"
-																disabled={disabled || wt.runningCount > 0}
-																aria-label={t("empty.removeWorktree")}
-																title={t("empty.removeWorktree")}
-																onClick={() => {
-																	setConfirmRemovePath(wt.path);
-																	setForceRemovePath(undefined);
-																	setMenuError(undefined);
-																}}
-															>
-																<Trash2 size={ICON_SIZE.sm} />
-															</IconButton>
-														</div>
-													)
-												) : null}
-											</div>
-										);
-									})}
-								</div>
-							</div>
-						</>
-					) : null}
+					<DraftWorktreeListSection
+						worktrees={worktrees}
+						intent={intent}
+						disabled={disabled}
+						canRemove={onRemoveWorktree !== undefined}
+						confirmRemovePath={confirmRemovePath}
+						forceRemovePath={forceRemovePath}
+						onSelectWorktree={(path) => {
+							onChangeIntent({ kind: "existing-worktree", worktreePath: path });
+							onClose();
+						}}
+						onStartConfirmRemove={(path) => {
+							setConfirmRemovePath(path);
+							setForceRemovePath(undefined);
+							setMenuError(undefined);
+						}}
+						onCancelConfirmRemove={() => {
+							setConfirmRemovePath(undefined);
+							setForceRemovePath(undefined);
+							setMenuError(undefined);
+						}}
+						onConfirmRemove={(path, force) => void handleRemoveWorktree(path, force)}
+					/>
 
 					<hr className="chip-pop-divider" />
 

@@ -154,8 +154,6 @@ export interface ComposerProps {
 	onAcpModeChange?: (modeId: string) => void;
 	/** 修改 ACP 动态配置项 */
 	onAcpConfigOptionChange?: (configId: string, value: string) => void;
-	/** 输入框顶部的额外选择栏（例如新建引导页的 Host / Project / Agent 芯片） */
-	header?: ReactNode;
 	/** 是否显示右下角的会话速度与上下文窗口芯片，默认显示 */
 	showStatusChips?: boolean;
 }
@@ -213,7 +211,6 @@ export function Composer({
 	acpConfigOptions,
 	onAcpModeChange,
 	onAcpConfigOptionChange,
-	header,
 	showStatusChips = true,
 }: ComposerProps) {
 	const { t } = useI18n();
@@ -290,7 +287,6 @@ export function Composer({
 			onDrop={onDrop}
 			onPaste={onPaste}
 		>
-			{header}
 			<ComposerAttachments
 				attachments={attachments}
 				onRemove={onRemoveAttachment}

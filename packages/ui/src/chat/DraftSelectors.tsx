@@ -4,15 +4,12 @@
  * Host 与 Agent 为单层选择菜单，项目栏复用 `DraftProjectMenu` 三段式项目管理菜单。
  */
 import type { AgentAvailability, GitBranchesResult } from "@facet/protocol";
-import { Monitor, Server } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
-import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { ChevronIcon } from "../transcript/chevron.tsx";
-import { BackendIcon } from "./AgentsIcon.tsx";
+import { DraftAgentMenu } from "./DraftAgentMenu.tsx";
+import { DraftHostMenu } from "./DraftHostMenu.tsx";
 import { DraftProjectMenu } from "./DraftProjectMenu.tsx";
 import { DraftWorktreeMenu } from "./DraftWorktreeMenu.tsx";
 import {
@@ -79,13 +76,6 @@ export interface DraftSelectorsProps {
 
 type OpenMenu = "host" | "project" | "worktree" | "agent" | undefined;
 
-function dotClassFor(phase: HostNodePhase): string {
-	if (phase === "ready") return "host-dot is-ready";
-	if (phase === "connecting" || phase === "auth") return "host-dot is-busy";
-	if (phase === "failed") return "host-dot is-failed";
-	return "host-dot";
-}
-
 export function DraftSelectors({
 	hostName,
 	hosts,
@@ -110,7 +100,6 @@ export function DraftSelectors({
 	selectedAgentId,
 	onSelectAgent,
 }: DraftSelectorsProps): ReactNode {
-	const { t } = useI18n();
 	const depth = useModalDepth();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(undefined);
 	const barRef = useRef<HTMLDivElement>(null);
@@ -152,7 +141,6 @@ export function DraftSelectors({
 
 	const projectOptions = resolveDraftProjects(projects, directories);
 	const cwdLabel = resolveProjectDisplayName(cwd, projectOptions);
-	const activeAgent = agents.find((item) => item.id === selectedAgentId) ?? agents[0];
 	const currentHost = hosts?.find((item) => item.endpoint === selectedHostEndpoint);
 	const isLocalHost = currentHost === undefined || currentHost.isLocal;
 	const hostList: readonly DraftHostOption[] =
@@ -180,53 +168,17 @@ export function DraftSelectors({
 
 	return (
 		<div className="empty-selectors" ref={barRef}>
-			<div className="chip-wrap">
-				<button
-					type="button"
-					className="chip"
-					aria-label={t("empty.selectHost")}
-					aria-expanded={openMenu === "host"}
-					onClick={() => setOpenMenu((cur) => (cur === "host" ? undefined : "host"))}
-				>
-					{isLocalHost ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
-					<span className="ell">{currentHost?.name ?? hostName}</span>
-					{currentHost !== undefined && !currentHost.isLocal ? (
-						<span className={dotClassFor(currentHost.phase)} aria-hidden="true" />
-					) : null}
-					<ChevronIcon isOpen={openMenu === "host"} />
-				</button>
-				{openMenu === "host" ? (
-					// biome-ignore lint/a11y/useSemanticElements: Host 选项列表
-					<div
-						ref={popRef}
-						className="chip-pop"
-						role="group"
-						aria-label={t("empty.selectHost")}
-						onKeyDown={handleMenuKeyDown}
-					>
-						{hostList.map((item) => {
-							const active = item.endpoint === (selectedHostEndpoint ?? item.endpoint);
-							return (
-								<button
-									type="button"
-									key={item.endpoint}
-									className={active ? "chip-pop-item is-on" : "chip-pop-item"}
-									onClick={() => {
-										onSelectHost?.(item.endpoint);
-										closeMenus();
-									}}
-								>
-									<span className="chip-pop-row">
-										{item.isLocal ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
-										<span className="ell">{item.name}</span>
-									</span>
-									{!item.isLocal ? <span className={dotClassFor(item.phase)} aria-hidden="true" /> : null}
-								</button>
-							);
-						})}
-					</div>
-				) : null}
-			</div>
+			<DraftHostMenu
+				popRef={popRef}
+				isOpen={openMenu === "host"}
+				hostName={hostName}
+				hosts={hostList}
+				selectedEndpoint={selectedHostEndpoint}
+				onToggle={() => setOpenMenu((cur) => (cur === "host" ? undefined : "host"))}
+				onClose={closeMenus}
+				onKeyDown={handleMenuKeyDown}
+				onSelect={onSelectHost}
+			/>
 
 			<DraftProjectMenu
 				popRef={popRef}
@@ -266,45 +218,16 @@ export function DraftSelectors({
 				/>
 			) : null}
 
-			<div className="chip-wrap">
-				<button
-					type="button"
-					className="chip"
-					aria-label={t("empty.selectAgent")}
-					aria-expanded={openMenu === "agent"}
-					onClick={() => setOpenMenu((cur) => (cur === "agent" ? undefined : "agent"))}
-				>
-					<BackendIcon agentId={selectedAgentId} size={ICON_SIZE.sm} />
-					<span className="ell">{activeAgent?.name ?? selectedAgentId}</span>
-					<ChevronIcon isOpen={openMenu === "agent"} />
-				</button>
-				{openMenu === "agent" ? (
-					// biome-ignore lint/a11y/useSemanticElements: Agent 列表
-					<div
-						ref={popRef}
-						className="chip-pop"
-						role="group"
-						aria-label={t("empty.selectAgent")}
-						onKeyDown={handleMenuKeyDown}
-					>
-						{agents.map((agent) => (
-							<button
-								type="button"
-								key={agent.id}
-								disabled={!agent.enabled || !agent.available}
-								className={agent.id === selectedAgentId ? "chip-pop-item is-on" : "chip-pop-item"}
-								onClick={() => {
-									onSelectAgent(agent.id);
-									closeMenus();
-								}}
-							>
-								<BackendIcon agentId={agent.id} size={ICON_SIZE.sm} />
-								<span className="ell">{agent.name}</span>
-							</button>
-						))}
-					</div>
-				) : null}
-			</div>
+			<DraftAgentMenu
+				popRef={popRef}
+				isOpen={openMenu === "agent"}
+				agents={agents}
+				selectedAgentId={selectedAgentId}
+				onToggle={() => setOpenMenu((cur) => (cur === "agent" ? undefined : "agent"))}
+				onClose={closeMenus}
+				onKeyDown={handleMenuKeyDown}
+				onSelect={onSelectAgent}
+			/>
 		</div>
 	);
 }

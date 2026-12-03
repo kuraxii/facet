@@ -520,24 +520,43 @@ button.composer-mention.is-clickable {
 	color: var(--status-err-fg);
 }
 
-/* 模型与档位芯片：默认只有文字，悬停或展开时给一层底色 */
-.composer-row .chip {
+/* 模型、档位与引导页选择器：默认只显文字与图标，悬停或展开时出现椭圆胶囊底色 */
+.composer-row .chip,
+.empty-selectors .chip {
 	height: 28px;
-	margin-left: 2px;
 	padding: 0 var(--space-4);
 	border: 0;
 	border-radius: var(--radius-pill);
 	background: transparent;
 	color: var(--fg-muted);
+	cursor: pointer;
 	transition:
 		background-color var(--dur-fast) var(--ease-standard),
 		color var(--dur-fast) var(--ease-standard);
 }
 
+.composer-row .chip {
+	margin-left: 2px;
+}
+
+.empty-selectors .chip.is-selected {
+	border: 0;
+	background: transparent;
+	color: var(--fg-default);
+}
+
 .composer-row .chip:hover:not(:disabled),
-.composer-row .chip[aria-expanded="true"] {
+.composer-row .chip[aria-expanded="true"],
+.empty-selectors .chip:hover:not(:disabled),
+.empty-selectors .chip[aria-expanded="true"] {
 	background: var(--bg-hover);
 	color: var(--fg-default);
+}
+
+/* 引导页选择栏位于输入区正上方，弹出菜单向下展开避免遮挡标题 */
+.empty-selectors .chip-pop {
+	top: calc(100% + var(--space-2));
+	bottom: auto;
 }
 
 .composer-send {

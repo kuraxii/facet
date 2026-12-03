@@ -227,6 +227,7 @@ describe("空状态页", () => {
 
 		const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="选择分支或工作树"]');
 		expect(trigger?.textContent).toContain("main · 新工作树");
+		expect(container.querySelector(".composer .empty-selectors")).toBeNull();
 		act(() => trigger?.click());
 
 		const pop = container.querySelector<HTMLElement>(".chip-pop.is-worktree");

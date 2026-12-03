@@ -28,6 +28,7 @@ import type {
 	GitCommitDetail,
 	GitCommits,
 	GitDiff,
+	GitDiffScope,
 	GitStatus,
 	ImageBlock,
 	ModelInfo,
@@ -659,10 +660,11 @@ export class SessionClient {
 	 * 口径是 git：已暂存与未暂存合在一份，未跟踪文件单独标出来；不是 git 仓库时
 	 * 返回 isRepo 为假。
 	 */
-	async gitStatus(cwd: string, options: { force?: boolean } = {}): Promise<GitStatus> {
+	async gitStatus(cwd: string, options: { force?: boolean; scope?: GitDiffScope } = {}): Promise<GitStatus> {
 		return await this.transport.request("gitStatus", {
 			cwd,
 			...(options.force === true ? { force: true } : {}),
+			...(options.scope === undefined ? {} : { scope: options.scope }),
 		});
 	}
 
@@ -697,12 +699,33 @@ export class SessionClient {
 		);
 	}
 
-	/** 取单个文件的补丁；未跟踪文件由主机按「从空文件新增」合成。 */
-	async gitDiff(cwd: string, path: string, untracked = false): Promise<GitDiff> {
-		return await this.transport.request(
-			"gitDiff",
-			untracked ? { cwd, path, untracked: true } : { cwd, path },
-		);
+	/** 取单个文件相对指定基准的补丁；未跟踪文件由主机按「从空文件新增」合成。 */
+	async gitDiff(cwd: string, path: string, untracked = false, scope?: GitDiffScope): Promise<GitDiff> {
+		return await this.transport.request("gitDiff", {
+			cwd,
+			path,
+			...(untracked ? { untracked: true } : {}),
+			...(scope === undefined ? {} : { scope }),
+		});
+	}
+
+	/** 暂存并创建一次提交。 */
+	async gitCreateCommit(cwd: string, options: { message: string; includeUnstaged: boolean }): Promise<void> {
+		await this.transport.request("gitCreateCommit", {
+			cwd,
+			message: options.message,
+			includeUnstaged: options.includeUnstaged,
+		});
+	}
+
+	/** 暂存当前变更并修补进最新提交。 */
+	async gitAmendCommit(cwd: string): Promise<void> {
+		await this.transport.request("gitAmendCommit", { cwd });
+	}
+
+	/** 推送当前分支到远端。 */
+	async gitPush(cwd: string): Promise<void> {
+		await this.transport.request("gitPush", { cwd });
 	}
 
 	/** 列出用户自己添加的提供方。 */

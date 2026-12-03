@@ -760,9 +760,9 @@
 }
 
 .settled-item {
+	position: relative;
 	display: flex;
 	align-items: center;
-	gap: var(--space-1);
 }
 
 /* 行本身是原语按钮，这里只给它一行里应占的宽度与收起区自己的字号配色 */
@@ -778,6 +778,41 @@
 	min-width: 0;
 }
 
+/* 展开按钮浮在行右缘内嵌，悬停或聚焦时才出现，不挤占标题宽度与行底色 */
+.settled-item:hover > .settled-main:not(:disabled) {
+	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.settled-item:hover > .settled-main[data-active="true"]:not(:disabled) {
+	background: var(--bg-active);
+	color: var(--fg-default);
+}
+
+.settled-item:hover > .settled-main:not(.settled-more),
+.settled-item:focus-within > .settled-main:not(.settled-more) {
+	padding-inline-end: var(--control-xs);
+}
+
+.settled-item:hover > .settled-main:not(.settled-more) .settled-title,
+.settled-item:focus-within > .settled-main:not(.settled-more) .settled-title {
+	text-overflow: clip;
+	mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--sb-title-fade)), transparent 100%);
+}
+
+.settled-reopen {
+	position: absolute;
+	inset-inline-end: 0;
+	top: 50%;
+	transform: translateY(-50%);
+	display: none;
+}
+
+.settled-item:hover .settled-reopen,
+.settled-item:focus-within .settled-reopen {
+	display: inline-flex;
+}
+
 .settled-time {
 	flex: none;
 	color: var(--fg-subtle);
@@ -785,9 +820,6 @@
 
 .settled-menu {
 	position: fixed;
-	inset: auto;
-	bottom: anchor(top);
-	left: anchor(left);
 	z-index: var(--z-popup);
 	display: flex;
 	flex-direction: column;
@@ -795,12 +827,10 @@
 	min-width: 150px;
 	max-width: 240px;
 	margin: 0;
-	margin-block-end: var(--space-1);
 	padding: var(--space-2);
 	border-radius: var(--radius-lg);
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-popover);
-	position-try-fallbacks: flip-block, flip-inline;
 }
 
 .settled-menu-item {

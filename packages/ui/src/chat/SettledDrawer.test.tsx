@@ -76,17 +76,19 @@ describe("收起区", () => {
 		expect(renderDrawer({ items: [] })).toBe("");
 	});
 
-	it("一行默认只有展开入口，不展示时间，给了归档或删除才出操作菜单入口", () => {
+	it("一行只保留内嵌展开入口，不展示时间与菜单按钮", () => {
 		const plain = renderRow();
 		expect(plain).toContain("压测脚本");
 		expect(plain).not.toContain("刚刚");
+		expect(plain).toContain("settled-reopen");
 		expect(plain).toContain('aria-label="展开"');
 		expect(plain).not.toContain('aria-label="会话操作"');
 		expect(plain).not.toContain('aria-label="归档"');
 
 		const withMenu = renderRow({ onArchive: () => {}, onDelete: () => {} });
-		expect(withMenu).toContain('aria-label="会话操作"');
+		expect(withMenu).toContain("settled-reopen");
 		expect(withMenu).toContain('aria-label="展开"');
+		expect(withMenu).not.toContain('aria-label="会话操作"');
 		expect(withMenu).not.toContain('aria-label="归档"');
 	});
 
@@ -96,7 +98,7 @@ describe("收起区", () => {
 		expect(renderRow()).not.toContain('data-active="true"');
 	});
 
-	it("菜单内提供归档与带二次确认的删除动作，失败时保留错误提示", async () => {
+	it("右键打开菜单并提供归档与带二次确认的删除动作，失败时保留错误提示", async () => {
 		const onArchive = vi
 			.fn()
 			.mockRejectedValueOnce(new Error("archive failed"))
@@ -118,9 +120,15 @@ describe("收起区", () => {
 			);
 		});
 
-		const menuTrigger = container.querySelector<HTMLButtonElement>('button[aria-label="会话操作"]');
-		expect(menuTrigger).not.toBeNull();
-		act(() => menuTrigger?.click());
+		// 行内不渲染菜单按钮，右键行才弹出菜单
+		expect(container.querySelector('button[aria-label="会话操作"]')).toBeNull();
+		const rowButton = container.querySelector<HTMLButtonElement>("button.settled-main");
+		expect(rowButton).not.toBeNull();
+		act(() => {
+			rowButton?.dispatchEvent(
+				new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 48, clientY: 120 }),
+			);
+		});
 
 		const menu = document.body.querySelector<HTMLElement>('.settled-menu[role="menu"]');
 		expect(menu).not.toBeNull();
@@ -143,8 +151,21 @@ describe("收起区", () => {
 		expect(onArchive).toHaveBeenCalledTimes(2);
 		expect(document.body.querySelector(".settled-menu")).toBeNull();
 
-		// 右键行同样可以打开菜单并触发删除二次确认
-		const rowButton = container.querySelector<HTMLButtonElement>("button.settled-main");
+		// 再次右键打开菜单并按 Esc 收起，焦点回到行按钮
+		act(() => {
+			rowButton?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+		});
+		const reopenedMenu = document.body.querySelector<HTMLElement>('.settled-menu[role="menu"]');
+		expect(reopenedMenu).not.toBeNull();
+		act(() => {
+			reopenedMenu?.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+			);
+		});
+		expect(document.body.querySelector(".settled-menu")).toBeNull();
+		expect(document.activeElement).toBe(rowButton);
+
+		// 右键菜单触发删除二次确认
 		act(() => {
 			rowButton?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
 		});
@@ -162,6 +183,21 @@ describe("收起区", () => {
 			await Promise.resolve();
 		});
 		expect(onDelete).toHaveBeenCalledWith(ITEM);
+		expect(document.body.querySelector(".settled-menu")).toBeNull();
+	});
+
+	it("未提供归档和删除回调时，右键不弹出菜单", () => {
+		act(() => {
+			root.render(
+				<ul>
+					<SettledRow item={ITEM} isActive={false} onSelect={() => {}} onReopen={() => {}} />
+				</ul>,
+			);
+		});
+		const rowButton = container.querySelector<HTMLButtonElement>("button.settled-main");
+		act(() => {
+			rowButton?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
+		});
 		expect(document.body.querySelector(".settled-menu")).toBeNull();
 	});
 });

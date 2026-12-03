@@ -102,10 +102,12 @@ export const en = {
 	empty: {
 		title: "Hey, what shall we do?",
 		titleInProject: "Hey, what shall we do in {{project}}?",
-		noFolder: "No folder",
+		noProject: "No Project",
 		selectHost: "Choose host",
-		selectFolder: "Choose folder",
-		chooseFolder: "Choose a folder…",
+		selectFolder: "Choose project",
+		newProject: "New Project",
+		projectName: "Project name",
+		projectPathPlaceholder: "Enter directory path…",
 		selectAgent: "Choose Agent",
 	},
 	inbox: {
@@ -753,10 +755,12 @@ export const zhCN = {
 	empty: {
 		title: "嘿，我们接下来做什么?",
 		titleInProject: "嘿，我们接下来在 {{project}} 里做什么？",
-		noFolder: "未选择目录",
+		noProject: "无项目",
 		selectHost: "选择 Host",
-		selectFolder: "选择目录",
-		chooseFolder: "选择文件夹…",
+		selectFolder: "选择项目",
+		newProject: "新建项目",
+		projectName: "项目名称",
+		projectPathPlaceholder: "输入目录路径…",
 		selectAgent: "选择 Agent",
 	},
 	inbox: {

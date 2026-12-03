@@ -12,8 +12,8 @@
  * 几处深处的变化，也不要把用户的 inotify 额度用光。
  */
 import { type FSWatcher, watch } from "node:fs";
-import { readdir, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { debugLog } from "./log.ts";
 
 /** 一批变化。 */
@@ -32,6 +32,8 @@ export interface ProjectWatchOptions {
 	debounceMs?: number;
 	/** 一批变化 */
 	onChange: (change: ProjectChange) => void;
+	/** 被监听的项目/worktree 根目录已在磁盘上消失时回调（调用前自动停表） */
+	onMissing?: () => void;
 }
 
 /** 版本库目录名：它有自己的事件分类，不参与工作树那一套目录遍历。 */
@@ -145,17 +147,46 @@ export class ProjectWatch {
 		}
 	}
 
-	/** 挂上版本库：`.git` 的根，加 `refs` 子树。 */
+	/** 挂上版本库：`.git` 既可能是目录，也可能是 linked worktree 的 `gitdir:` 指针文件。 */
 	private async watchGit(): Promise<void> {
-		const gitDir = join(this.options.cwd, GIT_DIR);
-		const info = await stat(gitDir).catch(() => undefined);
-		// `.git` 可能是文件（子模块、linked worktree），那种情况取不到引用，就不挂了
-		if (info === undefined || !info.isDirectory()) {
+		const gitEntry = join(this.options.cwd, GIT_DIR);
+		const info = await stat(gitEntry).catch(() => undefined);
+		if (info === undefined) {
+			return;
+		}
+		if (info.isDirectory()) {
+			this.gitRoot = gitEntry;
+			this.addWatcher(gitEntry, "git");
+			await this.walkRefs(join(gitEntry, "refs"));
+			return;
+		}
+		if (!info.isFile()) {
+			return;
+		}
+		// linked worktree：`.git` 文件写着 `gitdir: <main>/.git/worktrees/<name>`，
+		// HEAD 在 gitDir 里，公共 refs 在 commondir 下，两侧都需要盯住。
+		const raw = await readFile(gitEntry, "utf8").catch(() => undefined);
+		const match = raw?.match(/^gitdir:\s*(.+)$/m);
+		const rawGitDir = match?.[1]?.trim();
+		if (rawGitDir === undefined || rawGitDir.length === 0) {
+			return;
+		}
+		const gitDir = isAbsolute(rawGitDir) ? rawGitDir : resolve(this.options.cwd, rawGitDir);
+		const gitDirInfo = await stat(gitDir).catch(() => undefined);
+		if (gitDirInfo === undefined || !gitDirInfo.isDirectory()) {
 			return;
 		}
 		this.gitRoot = gitDir;
 		this.addWatcher(gitDir, "git");
-		await this.walkRefs(join(gitDir, "refs"));
+		const rawCommon = await readFile(join(gitDir, "commondir"), "utf8").catch(() => undefined);
+		const trimmedCommon = rawCommon?.trim();
+		if (trimmedCommon !== undefined && trimmedCommon.length > 0) {
+			const commonDir = isAbsolute(trimmedCommon) ? trimmedCommon : resolve(gitDir, trimmedCommon);
+			this.addWatcher(commonDir, "git");
+			await this.walkRefs(join(commonDir, "refs"));
+		} else {
+			await this.walkRefs(join(gitDir, "refs"));
+		}
 	}
 
 	/** 铺开 `refs` 子树：按远端与分支分层，深度很浅。 */
@@ -195,7 +226,12 @@ export class ProjectWatch {
 			const watcher = watch(dir, { persistent: true }, (_event, filename) => {
 				this.onEvent(dir, kind, filename);
 			});
-			watcher.on("error", () => this.dropWatcher(dir));
+			watcher.on("error", () => {
+				this.dropWatcher(dir);
+				if (dir === this.options.cwd) {
+					void this.checkRootMissing();
+				}
+			});
 			this.watchers.set(dir, watcher);
 		} catch (error) {
 			// 目录已经被删掉或没有权限：少一处监听不影响其余部分
@@ -211,6 +247,19 @@ export class ProjectWatch {
 		}
 		watcher.close();
 		this.watchers.delete(dir);
+	}
+
+	/** 根目录监听报错或巡检失踪时确认一次，确实不在了就停止监听并通知上层进入只读降级。 */
+	private async checkRootMissing(): Promise<void> {
+		if (this.stopped) {
+			return;
+		}
+		const info = await stat(this.options.cwd).catch(() => undefined);
+		if (info?.isDirectory()) {
+			return;
+		}
+		this.stop();
+		this.options.onMissing?.();
 	}
 
 	/** 收到一条事件：归类、记账，再把发车时刻定下来。 */
@@ -235,9 +284,9 @@ export class ProjectWatch {
 			this.schedule();
 			return;
 		}
-		// `refs` 子树里的任何变化都是引用变化；`.git` 根上只看那几个关键文件
-		const isRoot = dir === this.gitRoot;
-		const relevant = filename === null || (isRoot ? GIT_HISTORY_FILES.has(filename) : true);
+		// `refs` 子树与公共 gitdir 里的引用变化都是历史变化；worktree gitDir 根上只看那几个关键文件
+		const isGitDirRoot = dir === this.gitRoot || dir.endsWith(`${sep}.git`);
+		const relevant = filename === null || (isGitDirRoot ? GIT_HISTORY_FILES.has(filename) : true);
 		if (!relevant) {
 			return;
 		}
@@ -280,6 +329,10 @@ export class ProjectWatch {
 			const entries = await readdir(dir, { withFileTypes: true }).catch(() => undefined);
 			if (entries === undefined) {
 				this.dropWatcher(dir);
+				if (dir === this.options.cwd) {
+					await this.checkRootMissing();
+					return;
+				}
 				continue;
 			}
 			const present = new Set<string>();

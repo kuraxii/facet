@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -319,5 +321,127 @@ describe("项目管理命令", () => {
 		expect(
 			broadcasts.every((item) => (item.action as { type?: string }).type === "sessions/projectsChanged"),
 		).toBe(true);
+	});
+});
+
+describe("worktree 延迟创建、外部关联与删除护栏", () => {
+	function runGitSync(cwd: string, args: string[]): string {
+		return execFileSync("git", args, {
+			cwd,
+			encoding: "utf8",
+			env: {
+				...process.env,
+				GIT_AUTHOR_NAME: "Facet Test",
+				GIT_AUTHOR_EMAIL: "test@example.com",
+				GIT_COMMITTER_NAME: "Facet Test",
+				GIT_COMMITTER_EMAIL: "test@example.com",
+			},
+		}).trim();
+	}
+
+	it("createSession 传 worktree 参数时延迟建游离 worktree、记录基线并归属到主项目", async () => {
+		const repo = join(dir, "repo");
+		const worktreeDir = join(dir, "worktrees");
+		const scratchDir = join(dir, "scratch");
+		await mkdir(repo, { recursive: true });
+		await mkdir(scratchDir, { recursive: true });
+		runGitSync(repo, ["init", "-b", "main"]);
+		await writeFile(join(repo, "README.md"), "hello\n");
+		runGitSync(repo, ["add", "."]);
+		runGitSync(repo, ["commit", "-m", "init"]);
+		const headSha = runGitSync(repo, ["rev-parse", "HEAD"]);
+		const realRepo = await realpath(repo);
+
+		let createdCwd = "";
+		let heldCwds: string[] = [];
+		const broadcasts: Array<{ channel: string; action: unknown }> = [];
+		const ctx = {
+			config: { scratchDir, worktreeDir },
+			hostId: "h1",
+			sessionStore: store,
+			hub: {
+				holdsOf: () => false,
+				holdsInCwd: (cwd: string) => (heldCwds.includes(cwd) ? ["/s/running.jsonl"] : []),
+				sessionIdByFile: () => undefined,
+				release: () => {},
+				createSession: async (opts: { cwd?: string }) => {
+					createdCwd = opts.cwd ?? "";
+					return { id: "s-wt-1", file: "/work/s-wt-1.jsonl", cwd: createdCwd };
+				},
+			},
+			sessions: {
+				publish: (channel: string, action: unknown) => broadcasts.push({ channel, action }),
+			},
+			touchSession: () => {},
+		} as unknown as RpcContext;
+
+		const created = await sessionHandlers.createSession(
+			{ cwd: repo, worktree: { baseRef: "main" } },
+			ctx,
+			connection(),
+		);
+		expect(created.cwd).toBe(createdCwd);
+		expect(createdCwd.startsWith(await realpath(worktreeDir).catch(() => worktreeDir))).toBe(true);
+		expect(existsSync(createdCwd)).toBe(true);
+
+		// 主项目表只存主仓库根目录，绝不混入 worktree 目录
+		expect(store.listProjects().map((p) => p.path)).toEqual([realRepo]);
+		const worktrees = store.listWorktrees(realRepo);
+		expect(worktrees).toHaveLength(1);
+		expect(worktrees[0]).toMatchObject({
+			projectPath: realRepo,
+			path: createdCwd,
+			branch: "(detached)",
+			baseRef: "main",
+			baseCommit: headSha,
+			managed: true,
+		});
+		expect(store.get("s-wt-1")?.projectPath).toBe(realRepo);
+
+		// 有运行中会话占着该 worktree 时硬拒绝删除
+		heldCwds = [createdCwd];
+		await expect(
+			sessionHandlers.removeWorktree({ path: createdCwd }, ctx, connection()),
+		).rejects.toMatchObject({ code: "rejected" });
+		heldCwds = [];
+
+		// 无运行中会话后可正常删除，worktree 从活跃清单移除
+		const afterRemove = await sessionHandlers.removeWorktree({ path: createdCwd }, ctx, connection());
+		expect(afterRemove.worktrees).toEqual([]);
+		expect(existsSync(createdCwd)).toBe(false);
+		expect(broadcasts.some((b) => (b.action as { type?: string }).type === "sessions/worktreesChanged")).toBe(
+			true,
+		);
+	});
+
+	it("延迟建 worktree 后若 hub.createSession 失败会回滚新建的空 worktree", async () => {
+		const repo = join(dir, "repo-rollback");
+		const worktreeDir = join(dir, "worktrees-rollback");
+		await mkdir(repo, { recursive: true });
+		runGitSync(repo, ["init", "-b", "main"]);
+		await writeFile(join(repo, "a.txt"), "1\n");
+		runGitSync(repo, ["add", "."]);
+		runGitSync(repo, ["commit", "-m", "init"]);
+
+		let attemptedCwd = "";
+		const ctx = {
+			config: { scratchDir: join(dir, "scratch"), worktreeDir },
+			hostId: "h1",
+			sessionStore: store,
+			hub: {
+				createSession: async (opts: { cwd?: string }) => {
+					attemptedCwd = opts.cwd ?? "";
+					throw new Error("boom");
+				},
+			},
+			sessions: { publish: () => {} },
+		} as unknown as RpcContext;
+
+		await expect(
+			sessionHandlers.createSession({ cwd: repo, worktree: { baseRef: "main" } }, ctx, connection()),
+		).rejects.toThrow("boom");
+		expect(attemptedCwd.length).toBeGreaterThan(0);
+		expect(existsSync(attemptedCwd)).toBe(false);
+		expect(store.listWorktrees()).toEqual([]);
 	});
 });

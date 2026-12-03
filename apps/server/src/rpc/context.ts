@@ -14,6 +14,7 @@ import type { Channel, ClientEntry, ClientRole, ErrorCode, OutboundFrame } from 
 import type { AuditLog } from "../audit.ts";
 import type { ServerConfig } from "../config.ts";
 import type { GitRefreshService } from "../git-refresh.ts";
+import { WorktreeDirtyError } from "../git-worktree.ts";
 import type { HostSource } from "../host-identity.ts";
 import type { ModelsChannel } from "../models-channel.ts";
 import { RevealFailedError } from "../reveal.ts";
@@ -132,6 +133,9 @@ export function toProtocolError(error: unknown): { code: ErrorCode; message: str
 	}
 	if (error instanceof RevealFailedError) {
 		return { code: "rejected", message: error.message };
+	}
+	if (error instanceof WorktreeDirtyError) {
+		return { code: "worktree_dirty", message: error.message };
 	}
 	if (
 		error instanceof SessionEntryNotFoundError ||

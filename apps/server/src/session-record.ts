@@ -17,9 +17,9 @@
  * 「记下意图」两种写，没有「改状态」这种写。
  */
 import { resolve } from "node:path";
-import type { ProjectRecord, SessionSummary } from "@facet/protocol";
+import type { ProjectRecord, SessionSummary, WorktreeRecord } from "@facet/protocol";
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** 等别的连接放锁的上限，毫秒。 */
 export const BUSY_TIMEOUT_MS = 2000;
@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS session (
   id                  TEXT PRIMARY KEY,
   path                TEXT NOT NULL DEFAULT '',
   cwd                 TEXT NOT NULL DEFAULT '',
+  project_path        TEXT,
   created             INTEGER NOT NULL DEFAULT 0,
   name                TEXT,
   first_message       TEXT NOT NULL DEFAULT '',
@@ -55,6 +56,22 @@ CREATE TABLE IF NOT EXISTS project (
   last_used_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS project_last_used ON project(last_used_at DESC);
+
+CREATE TABLE IF NOT EXISTS worktree (
+  id             TEXT PRIMARY KEY,
+  project_path   TEXT NOT NULL,
+  path           TEXT NOT NULL,
+  branch         TEXT NOT NULL,
+  created_branch TEXT,
+  base_ref       TEXT NOT NULL,
+  base_commit    TEXT NOT NULL,
+  managed        INTEGER NOT NULL DEFAULT 1,
+  created_at     INTEGER NOT NULL,
+  last_used_at   INTEGER NOT NULL,
+  removed_at     INTEGER
+);
+CREATE UNIQUE INDEX IF NOT EXISTS worktree_active_path ON worktree(path) WHERE removed_at IS NULL;
+CREATE INDEX IF NOT EXISTS worktree_project ON worktree(project_path, last_used_at DESC);
 `;
 
 export interface SessionRecord {
@@ -64,6 +81,8 @@ export interface SessionRecord {
 	path: string;
 	/** 工作目录 */
 	cwd: string;
+	/** 归属的主项目路径（worktree 会话指向其所属主项目，独立于 event 组保留） */
+	projectPath: string | undefined;
 	/** 创建时刻，Unix 毫秒 */
 	created: number;
 	/** 展示名；没有自定义名时为空 */
@@ -231,6 +250,7 @@ export function toRecord(row: Row): SessionRecord {
 		id: String(row.id),
 		path: String(row.path ?? ""),
 		cwd: String(row.cwd ?? ""),
+		projectPath: stringOrUndefined(row.project_path),
 		created: numberOrUndefined(row.created) ?? 0,
 		name: stringOrUndefined(row.name),
 		firstMessage: String(row.first_message ?? ""),
@@ -257,6 +277,7 @@ export function toSessionSummary(record: SessionRecord): SessionSummary {
 		id: record.id,
 		path: record.path,
 		cwd: record.cwd,
+		...(record.projectPath === undefined ? {} : { projectPath: record.projectPath }),
 		name: record.name,
 		parentSessionPath: record.parentSessionPath,
 		created: record.created,
@@ -290,6 +311,23 @@ export function toProjectRecord(row: Row): ProjectRecord {
 	return {
 		path: String(row.path ?? ""),
 		name: normalizeProjectName(stringOrUndefined(row.name)),
+		createdAt: numberOrUndefined(row.created_at) ?? 0,
+		lastUsedAt: numberOrUndefined(row.last_used_at) ?? 0,
+	};
+}
+
+/** 把一行 worktree 查询结果还原成协议类型。 */
+export function toWorktreeRecord(row: Row): WorktreeRecord {
+	const createdBranch = stringOrUndefined(row.created_branch);
+	return {
+		id: String(row.id ?? ""),
+		projectPath: String(row.project_path ?? ""),
+		path: String(row.path ?? ""),
+		branch: String(row.branch ?? "(detached)"),
+		...(createdBranch === undefined ? {} : { createdBranch }),
+		baseRef: String(row.base_ref ?? ""),
+		baseCommit: String(row.base_commit ?? ""),
+		managed: Number(row.managed ?? 0) !== 0,
 		createdAt: numberOrUndefined(row.created_at) ?? 0,
 		lastUsedAt: numberOrUndefined(row.last_used_at) ?? 0,
 	};

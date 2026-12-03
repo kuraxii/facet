@@ -352,4 +352,85 @@ describe("项目管理表与 v1 迁移", () => {
 		store = await SessionStore.open({ file: legacyFile, scratchDir });
 		expect(store.listProjects()).toEqual([]);
 	});
+
+	it("v2 升级到 v3 补齐 session.project_path 与 worktree 表，且软删后同路径重建不撞主键", async () => {
+		const v2File = join(dir, "v2.db");
+		const { DatabaseSync } = await import("node:sqlite");
+		const db = new DatabaseSync(v2File);
+		db.exec(`
+			CREATE TABLE session (
+				id TEXT PRIMARY KEY,
+				path TEXT NOT NULL DEFAULT '',
+				cwd TEXT NOT NULL DEFAULT '',
+				created INTEGER NOT NULL DEFAULT 0,
+				name TEXT,
+				first_message TEXT NOT NULL DEFAULT '',
+				last_activity_at INTEGER,
+				parent_session_path TEXT,
+				size INTEGER,
+				mtime_ms INTEGER,
+				pinned_at INTEGER,
+				settled_override TEXT,
+				settled_at INTEGER,
+				archived_at INTEGER,
+				seen_at INTEGER NOT NULL DEFAULT 0
+			);
+			CREATE TABLE project (
+				path TEXT PRIMARY KEY,
+				name TEXT,
+				created_at INTEGER NOT NULL,
+				last_used_at INTEGER NOT NULL
+			);
+			INSERT INTO project (path, name, created_at, last_used_at) VALUES ('/work/repo', 'Repo', 10, 50);
+			INSERT INTO session (id, path, cwd, created) VALUES ('s1', '/s/1.jsonl', '/work/repo', 15);
+			PRAGMA user_version = 2;
+		`);
+		db.close();
+
+		store = await SessionStore.open({ file: v2File });
+		expect(store.get("s1")?.projectPath).toBe("/work/repo");
+
+		// 事件刷新不会冲掉 projectPath
+		store.setSessionProject("s-wt", "/work/repo");
+		store.upsertEvent({
+			id: "s-wt",
+			path: "/s/wt.jsonl",
+			cwd: "/worktrees/fix-auth",
+			created: 100,
+			name: "wt",
+			firstMessage: "hi",
+			lastActivityAt: 200,
+			parentSessionPath: undefined,
+			size: 10,
+			mtimeMs: 20,
+		});
+		expect(store.get("s-wt")?.projectPath).toBe("/work/repo");
+
+		// worktree 软删除后允许同路径重新建立，保留各自基线与不同 id
+		const first = store.upsertWorktree({
+			projectPath: "/work/repo",
+			path: "/worktrees/fix-auth",
+			branch: "(detached)",
+			baseRef: "main",
+			baseCommit: "aaa111",
+			managed: true,
+			now: 100,
+		});
+		expect(store.markWorktreeRemoved("/worktrees/fix-auth", 150)).toBe(true);
+		expect(store.listWorktrees("/work/repo")).toEqual([]);
+
+		const second = store.upsertWorktree({
+			projectPath: "/work/repo",
+			path: "/worktrees/fix-auth",
+			branch: "(detached)",
+			baseRef: "release",
+			baseCommit: "bbb222",
+			managed: true,
+			now: 200,
+		});
+		expect(second.id).not.toBe(first.id);
+		expect(second.baseRef).toBe("release");
+		expect(second.baseCommit).toBe("bbb222");
+		expect(store.listWorktrees("/work/repo")).toHaveLength(1);
+	});
 });

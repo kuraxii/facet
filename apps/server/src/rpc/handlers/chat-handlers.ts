@@ -4,6 +4,7 @@
  * 这一域只有客户端派发的动作，没有一问一答的请求：发送、中止、回退、改配置都由通道上的
  * 动作反映结果，端点只回「受理」或一条带原因的拒绝帧。
  */
+import { existsSync } from "node:fs";
 import type { Channel, ContextRef, TextMention } from "@facet/protocol";
 import { type Connection, RequestError, type RpcContext } from "../context.ts";
 
@@ -92,6 +93,10 @@ export const chatHandlers: DispatchHandlerMap = {
 			}
 			if (agent.isStreaming && action.streamingBehavior === undefined) {
 				throw new RequestError("rejected", "session is running, streamingBehavior is required");
+			}
+			const snapCwd = agent.snapshot?.().cwd;
+			if (snapCwd !== undefined && snapCwd.length > 0 && !existsSync(snapCwd)) {
+				throw new RequestError("rejected", `Directory does not exist: ${snapCwd}`);
 			}
 			// prompt 在运行开始后返回，这里不会挂到整轮结束；启动、排队、被扩展消费都算受理
 			await agent.prompt(action.text, {

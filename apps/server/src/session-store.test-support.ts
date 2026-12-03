@@ -29,6 +29,33 @@ export function testSessionStore(records: readonly SessionRecord[] = []): Sessio
 		upsertProject: (path: string) => ({ path, name: undefined, createdAt: 0, lastUsedAt: 0 }),
 		renameProject: () => undefined,
 		removeProject: () => false,
+		listWorktrees: () => [],
+		getWorktreeByPath: () => undefined,
+		upsertWorktree: (input: {
+			id?: string;
+			projectPath: string;
+			path: string;
+			branch: string;
+			createdBranch?: string;
+			baseRef: string;
+			baseCommit: string;
+			managed: boolean;
+		}) => ({
+			id: input.id ?? "wt-test",
+			projectPath: input.projectPath,
+			path: input.path,
+			branch: input.branch,
+			...(input.createdBranch === undefined ? {} : { createdBranch: input.createdBranch }),
+			baseRef: input.baseRef,
+			baseCommit: input.baseCommit,
+			managed: input.managed,
+			createdAt: 0,
+			lastUsedAt: 0,
+		}),
+		touchWorktree: () => undefined,
+		markWorktreeRemoved: () => false,
+		setSessionProject: () => {},
+		countNonArchivedSessionsForCwd: () => 0,
 		close: async () => {},
 	};
 	return store as unknown as SessionStore;

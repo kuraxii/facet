@@ -131,6 +131,7 @@ function config(dataDir: string, overrides: Partial<ServerConfig> = {}): ServerC
 		configDir: dataDir,
 		acpDir: dataDir,
 		scratchDir: `${dataDir}/scratch`,
+		worktreeDir: `${dataDir}/worktrees`,
 		remotePermission: "view",
 		webPort: undefined,
 		webRoot: undefined,

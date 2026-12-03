@@ -19,6 +19,7 @@
  * 留给 `pre-commit` 那类脚本。
  */
 import { execFile, spawn } from "node:child_process";
+import { resolve } from "node:path";
 
 /** 只读单次调用的默认超时；具体查询可以按自己的开销放宽。 */
 const READ_TIMEOUT_MS = 15_000;
@@ -194,6 +195,8 @@ export interface GitWriteOptions {
 	timeoutMs?: number;
 	/** 取消信号 */
 	signal?: AbortSignal | undefined;
+	/** 串行队列粒度：`root` 按工作区顶层目录排队，`common` 按共享 `.git` 公共目录排队 */
+	scope?: "root" | "common";
 }
 
 /** 一次调用的结果；退出码原样给出，由业务层判断 0 / 1 / 128 各自的含义。 */
@@ -226,10 +229,12 @@ export interface GitExec {
 		args: readonly string[],
 		options: GitReadStreamingOptions,
 	): Promise<GitStreamingResult>;
-	/** 写调用：同一仓库根目录严格串行，撞锁短退避重试 */
+	/** 写调用：同一仓库根目录（或 `scope: "common"` 时同一公共 `.git`）严格串行，撞锁短退避重试 */
 	runWrite(cwd: string, args: readonly string[], options?: GitWriteOptions): Promise<GitResult>;
 	/** 规范化后的仓库根目录；不是仓库时退回 `cwd` 本身 */
 	repoRootOf(cwd: string): Promise<string>;
+	/** 共享 `.git` 公共目录绝对路径；不是仓库时退回 `cwd` 本身 */
+	commonDirOf(cwd: string): Promise<string>;
 }
 
 /**
@@ -242,7 +247,9 @@ export function createGitExec(options: { runner?: GitRunner } = {}): GitExec {
 	const runner = options.runner ?? nodeRunner;
 	/** 仓库根缓存：键是调用方给的目录，值是 `rev-parse --show-toplevel` 的结果 */
 	const repoRoots = new Map<string, string>();
-	/** 每个仓库根一条写队列：排队的是「上一次写结束」，不是它的结果 */
+	/** 公共 `.git` 目录缓存：键是调用方给的目录，值是 `rev-parse --git-common-dir` 解析后的绝对路径 */
+	const commonDirs = new Map<string, string>();
+	/** 每个仓库根或公共 `.git` 一条写队列：排队的是「上一次写结束」，不是它的结果 */
 	const writeQueues = new Map<string, Promise<void>>();
 
 	/** 一条调用：起进程、把「被取消 / 超时 / 输出超限」翻译成可识别的错误。 */
@@ -297,6 +304,37 @@ export function createGitExec(options: { runner?: GitRunner } = {}): GitExec {
 		return root;
 	};
 
+	/** 取共享 `.git` 公共目录（linked worktree 与主仓库指向同一份公共 `.git`）。 */
+	const commonDirOf = async (cwd: string): Promise<string> => {
+		const cached = commonDirs.get(cwd);
+		if (cached !== undefined) {
+			commonDirs.delete(cwd);
+			commonDirs.set(cwd, cached);
+			return cached;
+		}
+		let common = cwd;
+		try {
+			const result = await invoke("read", cwd, ["rev-parse", "--git-common-dir"], {
+				timeoutMs: READ_TIMEOUT_MS,
+				maxBuffer: MAX_BUFFER_BYTES,
+			});
+			const text = result.stdout.trim();
+			if (result.code === 0 && text.length > 0) {
+				common = resolve(cwd, text);
+			}
+		} catch {
+			// 不是仓库或命令失败时退回目录本身
+		}
+		commonDirs.set(cwd, common);
+		for (const oldest of commonDirs.keys()) {
+			if (commonDirs.size <= REPO_ROOT_LIMIT) {
+				break;
+			}
+			commonDirs.delete(oldest);
+		}
+		return common;
+	};
+
 	/**
 	 * 写一次，撞上 `index.lock` 就短退避重试。
 	 *
@@ -340,15 +378,17 @@ export function createGitExec(options: { runner?: GitRunner } = {}): GitExec {
 			return { code: result.code, stderr: result.stderr, stopped: result.stopped };
 		},
 		runWrite: async (cwd, args, writeOptions = {}) => {
-			const root = await repoRootOf(cwd);
+			const lockKey =
+				writeOptions.scope === "common" ? `common:${await commonDirOf(cwd)}` : await repoRootOf(cwd);
 			const runOptions: GitRunOptions = {
 				timeoutMs: writeOptions.timeoutMs ?? WRITE_TIMEOUT_MS,
 				maxBuffer: MAX_BUFFER_BYTES,
 				signal: writeOptions.signal,
 			};
-			return await serialized(writeQueues, root, async () => await writeWithRetry(cwd, args, runOptions));
+			return await serialized(writeQueues, lockKey, async () => await writeWithRetry(cwd, args, runOptions));
 		},
 		repoRootOf,
+		commonDirOf,
 	};
 }
 

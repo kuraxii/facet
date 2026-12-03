@@ -14,6 +14,7 @@
  * 转发，导入路径不变。
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, rm, stat } from "node:fs/promises";
 import {
 	type AcpAgentRuntime,
@@ -813,7 +814,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		return {
 			seq,
 			resync,
-			session: parsed.kind === "session" ? row.agent?.snapshot() : undefined,
+			session: parsed.kind === "session" && row.agent !== undefined ? this.snapshotRow(row) : undefined,
 		};
 	}
 
@@ -1135,10 +1136,29 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		return row;
 	}
 
+	/** 列出此刻正在占用或运行且工作目录等于目标路径的会话文件，用于删除 worktree 前硬拦截。 */
+	holdsInCwd(cwd: string): string[] {
+		const files: string[] = [];
+		for (const row of this.table.values()) {
+			const snap = row.agent?.snapshot();
+			if (snap?.cwd !== cwd || row.file === undefined) {
+				continue;
+			}
+			if (this.status.activityOf(row) !== "idle" || (row.agent?.pendingPromptCount ?? 0) > 0) {
+				files.push(row.file);
+			}
+		}
+		return files;
+	}
+
 	private snapshotRow(row: SessionState<A>): SessionSnapshot {
 		if (!row.agent) {
 			throw new SessionNotFoundError(row.sessionId);
 		}
-		return row.agent.snapshot();
+		const snap = row.agent.snapshot();
+		if (snap.cwd.length > 0 && !existsSync(snap.cwd)) {
+			return { ...snap, cwdExists: false };
+		}
+		return snap;
 	}
 }

@@ -272,6 +272,7 @@ function config(dataDir: string, overrides: Partial<ServerConfig> = {}): ServerC
 		configDir: dataDir,
 		acpDir: dataDir,
 		scratchDir: `${dataDir}/scratch`,
+		worktreeDir: `${dataDir}/worktrees`,
 		replayLimit: 32,
 		sessionIdleMs: 60_000,
 		hostName: "测试主机",

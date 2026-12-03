@@ -10,12 +10,11 @@ import {
 	type Channel,
 	isAcpLocator,
 	PI_AGENT_ID,
-	type ProjectRecord,
 	parseChannel,
 	type RequestParams,
 	type RequestResults,
-	sessionsChannelFor,
 } from "@facet/protocol";
+import { gitRemoveWorktree } from "../../git-worktree.ts";
 import { type ArchiveTargets, archiveSessionRecord } from "../../session-archive.ts";
 import { normalizeFile } from "../../session-hub/types.ts";
 import { isScratchDirectoryPath, type SessionRecord, toSessionSummary } from "../../session-store.ts";
@@ -28,6 +27,16 @@ import {
 	toSink,
 	unsubscribeChannel,
 } from "../helpers.ts";
+import {
+	type PendingCreatedWorktree,
+	prepareSessionWorktree,
+	publishProjects,
+	publishWorktrees,
+	recordSessionProjectAndWorktree,
+	removeSessionWorktree,
+	resolveProjectPathForCwd,
+	syncExternalWorktrees,
+} from "./session-worktree.ts";
 
 /** 会话域负责的方法。 */
 type SessionMethod =
@@ -55,25 +64,15 @@ type SessionMethod =
 	| "listProjects"
 	| "addProject"
 	| "renameProject"
-	| "removeProject";
+	| "removeProject"
+	| "listWorktrees"
+	| "removeWorktree";
 
 /** 归档是冻结：改档位与排序的命令一律拒绝，先解档。 */
 function requireNotArchived(record: SessionRecord, file: string): void {
 	if (record.archivedAt !== undefined) {
 		throw new RequestError("session_archived", `Session is archived: ${file}`);
 	}
-}
-
-/** 从记录库读出最新项目列表并广播给清单通道订阅端。 */
-function publishProjects(context: RpcContext): ProjectRecord[] {
-	const projects = context.sessionStore.listProjects();
-	if (context.hostId !== undefined) {
-		context.sessions?.publish?.(sessionsChannelFor(context.hostId), {
-			type: "sessions/projectsChanged",
-			projects,
-		});
-	}
-	return projects;
 }
 
 /** 按路径（或存在时的 realpath）命中已登记项目；磁盘目录已删除时仍能命中。 */
@@ -150,7 +149,15 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 						.filter((record) => record.path.length > 0 && !isAcpLocator(record.path))
 						.filter((record) => wantCwd === undefined || record.cwd === wantCwd)
 						.map((record) => {
-							const summary = { agentId: PI_AGENT_ID, ...toSessionSummary(record) };
+							const derivedProject = record.projectPath ?? resolveProjectPathForCwd(context, record.cwd);
+							const base = toSessionSummary(record);
+							const summary = {
+								agentId: PI_AGENT_ID,
+								...base,
+								...(derivedProject !== undefined && base.projectPath === undefined
+									? { projectPath: derivedProject }
+									: {}),
+							};
 							return {
 								summary,
 								status: context.hub.statusOf(summary.path),
@@ -173,9 +180,15 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 						if ((tier.tier === "archived") !== (scope === "archived")) {
 							return [];
 						}
+						const derivedProject =
+							summary.projectPath ?? record?.projectPath ?? resolveProjectPathForCwd(context, summary.cwd);
+						const nextSummary =
+							derivedProject !== undefined && summary.projectPath === undefined
+								? { ...summary, projectPath: derivedProject }
+								: summary;
 						return [
 							{
-								summary,
+								summary: nextSummary,
 								status: context.hub.statusOf(summary.path),
 								tier,
 								pinned: record?.pinnedAt !== undefined,
@@ -199,24 +212,36 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	// （Windows 的 `C:\Program Files\facet` 在 Linux 上就是一条不存在的相对路径），直接透传给
 	// pi 会在数据目录下凭空建出一个同名目录，并把这个路径当成项目登记下来。
 	createSession: async (params, context: RpcContext): Promise<RequestResults["createSession"]> => {
-		const cwd = params.cwd === undefined ? undefined : await resolveProjectDirectory(params.cwd);
-		const created = await context.hub.createSession({
-			...(cwd === undefined ? {} : { cwd }),
-			agentId: params.agentId,
-			model: params.model,
-			thinkingLevel: params.thinkingLevel,
-			tools: params.tools,
-			excludeTools: params.excludeTools,
-			name: params.name,
-		});
-		if (
-			cwd !== undefined &&
-			!isScratchDirectoryPath(cwd, context.config?.scratchDir) &&
-			context.sessionStore !== undefined
-		) {
-			context.sessionStore.upsertProject(cwd);
-			publishProjects(context);
+		const requestedCwd = params.cwd === undefined ? undefined : await resolveProjectDirectory(params.cwd);
+		const createdWorktree: PendingCreatedWorktree | undefined =
+			params.worktree === undefined
+				? undefined
+				: await prepareSessionWorktree(context, requestedCwd, params.worktree.baseRef);
+		const sessionCwd = createdWorktree?.path ?? requestedCwd;
+
+		let created: RequestResults["createSession"];
+		try {
+			created = await context.hub.createSession({
+				...(sessionCwd === undefined ? {} : { cwd: sessionCwd }),
+				agentId: params.agentId,
+				model: params.model,
+				thinkingLevel: params.thinkingLevel,
+				tools: params.tools,
+				excludeTools: params.excludeTools,
+				name: params.name,
+			});
+		} catch (error) {
+			if (createdWorktree !== undefined) {
+				await gitRemoveWorktree({
+					path: createdWorktree.path,
+					projectPath: createdWorktree.projectPath,
+					force: true,
+				}).catch(() => undefined);
+			}
+			throw error;
 		}
+
+		await recordSessionProjectAndWorktree(context, sessionCwd, created, createdWorktree);
 		return created;
 	},
 
@@ -423,4 +448,21 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		const projects = publishProjects(context);
 		return { projects };
 	},
+
+	listWorktrees: async (params, context: RpcContext): Promise<RequestResults["listWorktrees"]> => {
+		if (params.projectPath !== undefined) {
+			const canonicalProject =
+				context.sessionStore.getProject(params.projectPath)?.path ??
+				(await resolveProjectDirectory(params.projectPath));
+			const changed = await syncExternalWorktrees(context, canonicalProject);
+			if (changed) {
+				publishWorktrees(context);
+			}
+			return { worktrees: context.sessionStore.listWorktrees(canonicalProject) };
+		}
+		return { worktrees: context.sessionStore.listWorktrees() };
+	},
+
+	removeWorktree: async (params, context: RpcContext): Promise<RequestResults["removeWorktree"]> =>
+		await removeSessionWorktree(context, params),
 };

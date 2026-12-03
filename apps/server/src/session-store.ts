@@ -16,10 +16,11 @@
  * 多实例会写同一份库（桌面端没有单实例锁，两个窗口可以共用一个 `FACET_AGENT_DIR`），
  * 所以开 WAL 与 `busy_timeout`，整份重写的做法在这里不成立。
  */
+import { randomUUID } from "node:crypto";
 import { statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
-import { isAcpLocator, type ProjectRecord } from "@facet/protocol";
+import { isAcpLocator, type ProjectRecord, type WorktreeRecord } from "@facet/protocol";
 import { debugLog } from "./log.ts";
 import {
 	BUSY_TIMEOUT_MS,
@@ -43,6 +44,7 @@ import {
 	stringOrUndefined,
 	toProjectRecord,
 	toRecord,
+	toWorktreeRecord,
 } from "./session-record.ts";
 
 // 记录的形状、列名映射与建表语句在 `session-record.ts`：调用方拿类型与 `hasUserIntent` 时
@@ -109,10 +111,16 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 			}
 			db.exec("BEGIN");
 			try {
+				if (current >= 1 && current < 3) {
+					SessionStore.ensureSessionProjectColumn(db);
+				}
 				db.exec(SCHEMA);
 				// v1 升级到 v2：一次性把既有非归档会话的目录回填进 `project` 表，之后不再由扫描写回
 				if (current === 1) {
 					SessionStore.migrateV1Projects(db, scratchDir);
+				}
+				if (current >= 1 && current < 3) {
+					SessionStore.migrateV2SessionProjects(db);
 				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
@@ -154,6 +162,24 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 			const lastUsedAt = numberOrUndefined(row.last_used_at) ?? createdAt;
 			insert.run(cwd, createdAt, lastUsedAt);
 		}
+	}
+
+	/** 升级到 v3：确保老库 `session` 表具备可空的 `project_path` 列。 */
+	private static ensureSessionProjectColumn(db: DatabaseSync): void {
+		const columns = db.prepare("PRAGMA table_info(session)").all() as Row[];
+		const hasColumn = columns.some((column) => stringOrUndefined(column.name) === "project_path");
+		if (!hasColumn) {
+			db.exec("ALTER TABLE session ADD COLUMN project_path TEXT");
+		}
+	}
+
+	/** 升级到 v3：为落在已登记项目根目录下的既有会话回填 `project_path`。 */
+	private static migrateV2SessionProjects(db: DatabaseSync): void {
+		db.exec(
+			`UPDATE session
+			 SET project_path = cwd
+			 WHERE project_path IS NULL AND cwd IN (SELECT path FROM project)`,
+		);
 	}
 
 	/** 库文件路径。 */
@@ -536,6 +562,118 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	removeProject(path: string): boolean {
 		const result = this.db.prepare("DELETE FROM project WHERE path = ?").run(path);
 		return Number(result.changes) > 0;
+	}
+
+	/** 列出活跃 worktree（按最近使用倒序）；给出 `projectPath` 时只列该项目下的记录。 */
+	listWorktrees(projectPath?: string): WorktreeRecord[] {
+		const rows =
+			projectPath === undefined
+				? (this.db
+						.prepare("SELECT * FROM worktree WHERE removed_at IS NULL ORDER BY last_used_at DESC, path ASC")
+						.all() as Row[])
+				: (this.db
+						.prepare(
+							"SELECT * FROM worktree WHERE removed_at IS NULL AND project_path = ? ORDER BY last_used_at DESC, path ASC",
+						)
+						.all(projectPath) as Row[]);
+		return rows.map(toWorktreeRecord);
+	}
+
+	/** 按路径读取一条当前活跃的 worktree 记录。 */
+	getWorktreeByPath(path: string): WorktreeRecord | undefined {
+		const row = this.db
+			.prepare("SELECT * FROM worktree WHERE path = ? AND removed_at IS NULL LIMIT 1")
+			.get(path) as Row | undefined;
+		return row === undefined ? undefined : toWorktreeRecord(row);
+	}
+
+	/** 登记或刷新一条活跃 worktree；若曾软删除过，会在 `removed_at IS NULL` 下生成新 UUID 行避免主键撞车。 */
+	upsertWorktree(input: {
+		id?: string;
+		projectPath: string;
+		path: string;
+		branch: string;
+		createdBranch?: string;
+		baseRef: string;
+		baseCommit: string;
+		managed: boolean;
+		now?: number;
+	}): WorktreeRecord {
+		const now = input.now ?? Date.now();
+		const existing = this.getWorktreeByPath(input.path);
+		if (existing !== undefined) {
+			this.db
+				.prepare("UPDATE worktree SET project_path = ?, branch = ?, last_used_at = ? WHERE id = ?")
+				.run(input.projectPath, input.branch, now, existing.id);
+			return this.getWorktreeByPath(input.path) ?? existing;
+		}
+		const id = input.id ?? randomUUID();
+		this.db
+			.prepare(
+				`INSERT INTO worktree (
+				   id, project_path, path, branch, created_branch, base_ref, base_commit,
+				   managed, created_at, last_used_at, removed_at
+				 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+			)
+			.run(
+				id,
+				input.projectPath,
+				input.path,
+				input.branch,
+				input.createdBranch ?? null,
+				input.baseRef,
+				input.baseCommit,
+				input.managed ? 1 : 0,
+				now,
+				now,
+			);
+		const created = this.getWorktreeByPath(input.path);
+		if (created === undefined) {
+			throw new Error(`Failed to persist worktree: ${input.path}`);
+		}
+		return created;
+	}
+
+	/** 刷新活跃 worktree 的最近使用时间（可选更新当前分支名）。 */
+	touchWorktree(path: string, branch?: string, now = Date.now()): WorktreeRecord | undefined {
+		const existing = this.getWorktreeByPath(path);
+		if (existing === undefined) {
+			return undefined;
+		}
+		if (branch !== undefined) {
+			this.db
+				.prepare("UPDATE worktree SET branch = ?, last_used_at = ? WHERE id = ?")
+				.run(branch, now, existing.id);
+		} else {
+			this.db.prepare("UPDATE worktree SET last_used_at = ? WHERE id = ?").run(now, existing.id);
+		}
+		return this.getWorktreeByPath(path);
+	}
+
+	/** 软删除一条活跃 worktree 记录（保留历史基线，同时释放 `path` 给后续同名重建）。 */
+	markWorktreeRemoved(path: string, removedAt = Date.now()): boolean {
+		const result = this.db
+			.prepare("UPDATE worktree SET removed_at = ? WHERE path = ? AND removed_at IS NULL")
+			.run(removedAt, path);
+		return Number(result.changes) > 0;
+	}
+
+	/** 记录会话所属主项目路径（独立于事件组保留，不随摘要刷新丢失）。 */
+	setSessionProject(id: string, projectPath: string | undefined): void {
+		this.db
+			.prepare(
+				`INSERT INTO session (id, project_path) VALUES (?, ?)
+				 ON CONFLICT(id) DO UPDATE SET project_path = excluded.project_path`,
+			)
+			.run(id, projectPath ?? null);
+	}
+
+	/** 统计指向某个工作目录的非归档 Pi 会话数量（用于删除 worktree 前的引用检查）。 */
+	countNonArchivedSessionsForCwd(cwd: string): number {
+		const row = this.db
+			.prepare("SELECT COUNT(*) AS count FROM session WHERE cwd = ? AND archived_at IS NULL AND path != ''")
+			.get(cwd) as Row | undefined;
+		return numberOrUndefined(row?.count) ?? 0;
 	}
 
 	/** 关库。攒着的更新会先落盘，落盘失败也要关掉句柄。 */

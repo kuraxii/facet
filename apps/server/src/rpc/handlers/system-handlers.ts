@@ -8,6 +8,7 @@ import { type CustomProviderInfo, PROTOCOL_VERSION, type RequestResults } from "
 import { buildDiagnostics } from "../../diagnostics.ts";
 import { listDirectory, readTextFile, writeTextFile } from "../../files.ts";
 import { gitAmendCommit, gitCreateCommit, gitPush } from "../../git.ts";
+import { gitBranches, gitCheckoutBranch } from "../../git-worktree.ts";
 import { revealInFileManager } from "../../reveal.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
@@ -26,6 +27,8 @@ type SystemMethod =
 	| "gitCreateCommit"
 	| "gitAmendCommit"
 	| "gitPush"
+	| "gitBranches"
+	| "gitCheckout"
 	| "gitCommits"
 	| "gitCommit"
 	| "gitCommitDiff"
@@ -118,6 +121,12 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 		await gitPush(cwd);
 		return {};
 	},
+
+	gitBranches: async (params): Promise<RequestResults["gitBranches"]> =>
+		await gitBranches(await resolveProjectDirectory(params.cwd)),
+
+	gitCheckout: async (params): Promise<RequestResults["gitCheckout"]> =>
+		await gitCheckoutBranch(await resolveProjectDirectory(params.cwd), params.branch),
 
 	gitCommits: async (params, context): Promise<RequestResults["gitCommits"]> =>
 		await context.gitRefresh.commits(await resolveProjectDirectory(params.cwd), {

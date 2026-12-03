@@ -141,6 +141,14 @@ export class WorkspaceService {
 					sink.send(frame);
 				}
 			},
+			onMissing: () => {
+				entry.watch = undefined;
+				const sequenced = entry.log.append({ type: "workspace/missing" });
+				const frame = toFrame(channel, sequenced.action, sequenced.seq);
+				for (const sink of [...entry.sinks]) {
+					sink.send(frame);
+				}
+			},
 		});
 		return watch;
 	}

@@ -11,6 +11,7 @@ function record(overrides: Partial<SessionRecord> = {}): SessionRecord {
 		id: "s1",
 		path: "/tmp/s1.jsonl",
 		cwd: "/work/a",
+		projectPath: undefined,
 		created: NOW - 90 * DAY,
 		name: undefined,
 		firstMessage: "",

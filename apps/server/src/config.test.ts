@@ -93,6 +93,7 @@ describe("数据目录的缺省位置", () => {
 		expect(cfg.agentDir).toBe(join(home, "pi"));
 		expect(cfg.acpDir).toBe(join(home, "acp"));
 		expect(cfg.scratchDir).toBe(join(home, "scratch"));
+		expect(cfg.worktreeDir).toBe(join(home, "worktrees"));
 	});
 
 	it("支持 FACET_HOME 与子目录环境变量覆盖", () => {

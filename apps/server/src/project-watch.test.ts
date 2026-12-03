@@ -114,4 +114,24 @@ describe("ProjectWatch", () => {
 	it("目录不存在时 start 抛错", async () => {
 		await expect(start(join(tmpdir(), "facet-missing-project"))).rejects.toThrow(/Not a directory/);
 	});
+
+	it("linked worktree 的 .git 文件指针能正常监听 HEAD 与公共 refs 变化", async () => {
+		const root = await tempProject();
+		const wt = join(root, "wt");
+		const mainGit = join(root, "main-git");
+		const wtGit = join(mainGit, "worktrees", "wt1");
+		await mkdir(join(mainGit, "refs", "heads"), { recursive: true });
+		await mkdir(wtGit, { recursive: true });
+		await writeFile(join(wtGit, "commondir"), "../..\n");
+		await writeFile(join(wtGit, "HEAD"), "ref: refs/heads/main\n");
+		await mkdir(wt, { recursive: true });
+		await writeFile(join(wt, ".git"), `gitdir: ${wtGit}\n`);
+
+		const { batches } = await start(wt);
+		await writeFile(join(mainGit, "refs", "heads", "main"), "abc123\n");
+		await vi.waitFor(() => expect(batches.some((batch) => batch.history)).toBe(true), {
+			timeout: 5000,
+			interval: 25,
+		});
+	});
 });

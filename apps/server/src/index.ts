@@ -114,8 +114,16 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			// 会话文件变化或首次打开时读一次那份摘要，顺手把记录校正过来：侧栏的列表读记录表，
 			// 这一笔写下去之后下一次冷启动就不用再碰这个文件
 			summaryOf: async (file) => {
+				const recordProjectOf = (summaryFile: string, cwd: string): string | undefined =>
+					sessionStore.findByPath(summaryFile)?.projectPath ??
+					sessionStore.getWorktreeByPath(cwd)?.projectPath;
 				if (isAcpLocator(file)) {
-					return acpRuntime.index.summaryOf(file);
+					const acpSummary = acpRuntime.index.summaryOf(file);
+					if (acpSummary === undefined) {
+						return undefined;
+					}
+					const projectPath = acpSummary.projectPath ?? recordProjectOf(file, acpSummary.cwd);
+					return projectPath === undefined ? acpSummary : { ...acpSummary, projectPath };
 				}
 				const summary = await factory.sessionSummary(file);
 				if (summary !== undefined) {
@@ -123,6 +131,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 					if (info !== undefined) {
 						sessionStore.upsertEvent(eventFieldsOf(summary, { size: info.size, mtimeMs: info.mtimeMs }));
 					}
+					const projectPath = summary.projectPath ?? recordProjectOf(file, summary.cwd);
+					return projectPath === undefined ? summary : { ...summary, projectPath };
 				}
 				return summary;
 			},

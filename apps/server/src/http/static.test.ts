@@ -101,6 +101,7 @@ describe("WebSocket 接入", () => {
 			configDir: dataDir,
 			acpDir: dataDir,
 			scratchDir: join(dataDir, "scratch"),
+			worktreeDir: join(dataDir, "worktrees"),
 			remotePermission: "view",
 			webPort,
 			webRoot,

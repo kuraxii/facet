@@ -52,6 +52,7 @@ async function start(source: string): Promise<void> {
 		configDir: dir,
 		acpDir: dir,
 		scratchDir: join(dir, "scratch"),
+		worktreeDir: join(dir, "worktrees"),
 		replayLimit: 8,
 		sessionIdleMs: 60_000,
 		hostName: "交互测试",

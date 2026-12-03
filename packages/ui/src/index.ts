@@ -36,7 +36,7 @@ export {
 } from "./chat/command-palette.ts";
 export type { ContextRefLabel } from "./chat/context-ref-label.ts";
 export { formatContextRef } from "./chat/context-ref-label.ts";
-export type { DraftHostOption, DraftSelectorsProps } from "./chat/DraftSelectors.tsx";
+export type { DraftHostOption, DraftProjectOption, DraftSelectorsProps } from "./chat/DraftSelectors.tsx";
 export { DraftSelectors } from "./chat/DraftSelectors.tsx";
 export type {
 	DraftContextMemory,
@@ -51,6 +51,7 @@ export {
 	updateEndpointDraftMemory,
 	writeDraftContextStore,
 } from "./chat/draft-context.ts";
+export { resolveProjectDisplayName } from "./chat/draft-project-options.ts";
 export type { EmptyStateProps } from "./chat/EmptyState.tsx";
 export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";

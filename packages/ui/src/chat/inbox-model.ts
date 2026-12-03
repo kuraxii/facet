@@ -42,6 +42,8 @@ export interface HostSessionFeed {
 	tiers: ReadonlyMap<string, SessionTierInfo>;
 	/** 置顶的会话文件，活跃区里排在其余之前 */
 	pinned?: ReadonlySet<string>;
+	/** 已登记项目的自定义展示名映射（按归一化目录路径检索） */
+	projectNames?: ReadonlyMap<string, string>;
 }
 
 /** 远端主机意外断线时保留在本地的未解决任务快照。 */
@@ -145,10 +147,18 @@ function isEmptyIdle(summary: SessionSummary, attention: TaskAttentionState): bo
 	return attention === "idle";
 }
 
-/** 从目录路径抽出项目显示名（仅末段目录名），scratch 目录返回空串。 */
-function resolveProjectName(cwd: string, isScratchCwd?: (cwd: string) => boolean): string {
+/** 从目录路径抽出项目显示名（优先自定义别名，其次末段目录名），scratch 目录返回空串。 */
+function resolveProjectName(
+	cwd: string,
+	isScratchCwd?: (cwd: string) => boolean,
+	projectNames?: ReadonlyMap<string, string>,
+): string {
 	if (cwd.length === 0 || isScratchCwd?.(cwd) === true) {
 		return "";
+	}
+	const custom = projectNames?.get(cwd);
+	if (custom !== undefined && custom.length > 0) {
+		return custom;
 	}
 	return baseName(cwd) || cwd;
 }
@@ -172,7 +182,7 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 			}
 			const key = sessionKeyOf(feed.endpoint, summary.path);
 			seenKeys.add(key);
-			const projectName = resolveProjectName(summary.cwd, input.isScratchCwd);
+			const projectName = resolveProjectName(summary.cwd, input.isScratchCwd, feed.projectNames);
 			const monogram = projectMonogram(projectName);
 			const title = sessionTitle(summary.name, summary.firstMessage, input.untitled);
 			const agentId = summary.agentId ?? "pi";

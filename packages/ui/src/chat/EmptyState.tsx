@@ -18,8 +18,8 @@ import {
 import { useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Composer, type ComposerAttachment } from "./Composer.tsx";
-import { type DraftHostOption, DraftSelectors } from "./DraftSelectors.tsx";
-import { baseName, isScratchCwd } from "./sidebar-model.ts";
+import { type DraftHostOption, type DraftProjectOption, DraftSelectors } from "./DraftSelectors.tsx";
+import { resolveProjectDisplayName } from "./draft-project-options.ts";
 
 /** 引导页参数。 */
 export interface EmptyStateProps {
@@ -33,6 +33,8 @@ export interface EmptyStateProps {
 	onSelectHost?: (endpoint: string) => void;
 	/** 当前选中的目录；缺省表示未关联目录 */
 	cwd: string | undefined;
+	/** 已登记的项目列表；缺省时由 `directories` 派生 */
+	projects?: readonly DraftProjectOption[];
 	/** 打开过的目录，最近在前 */
 	directories: readonly string[];
 	/** 可选 Agent 列表 */
@@ -47,8 +49,14 @@ export interface EmptyStateProps {
 	canCreate: boolean;
 	/** 发送首条消息：由上层创建会话并投递 */
 	onSend: (text: string, mentions?: readonly TextMention[]) => void;
-	/** 打开系统文件夹选择器，选中的目录成为落点 */
+	/** 打开系统文件夹选择器，选中的目录成为落点并持久化 */
 	onPickFolder: () => void;
+	/** 手动输入路径新增项目（远端 SSH 主机用） */
+	onAddProjectPath?: (path: string) => Promise<void> | void;
+	/** 修改项目展示名 */
+	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
+	/** 从项目清单移除 */
+	onRemoveProject?: (path: string) => Promise<void> | void;
 	/** 发送键位：true 表示 Shift+回车发送 */
 	shiftEnterToSend?: boolean;
 	/** 当前模型 */
@@ -121,6 +129,7 @@ export function EmptyState({
 	selectedHostEndpoint,
 	onSelectHost,
 	cwd,
+	projects,
 	directories,
 	agents,
 	selectedAgentId,
@@ -129,6 +138,9 @@ export function EmptyState({
 	canCreate,
 	onSend,
 	onPickFolder,
+	onAddProjectPath,
+	onRenameProject,
+	onRemoveProject,
 	shiftEnterToSend = false,
 	model,
 	models,
@@ -178,8 +190,7 @@ export function EmptyState({
 			}
 		}
 	};
-	const directoryName =
-		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
+	const directoryName = resolveProjectDisplayName(cwd, projects);
 
 	const submit = (): void => {
 		const trimmed = trimTextWithMentions(draft, draftMentions);
@@ -208,9 +219,13 @@ export function EmptyState({
 						selectedHostEndpoint={selectedHostEndpoint}
 						onSelectHost={onSelectHost}
 						cwd={cwd}
+						projects={projects}
 						directories={directories}
 						onSelectCwd={onSelectCwd}
 						onPickFolder={onPickFolder}
+						onAddProjectPath={onAddProjectPath}
+						onRenameProject={onRenameProject}
+						onRemoveProject={onRemoveProject}
 						agents={agents}
 						selectedAgentId={selectedAgentId}
 						onSelectAgent={onSelectAgent}

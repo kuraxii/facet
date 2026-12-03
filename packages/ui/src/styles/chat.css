@@ -1092,6 +1092,12 @@
 	font-size: var(--text-xs);
 }
 
+.chip.is-selected {
+	border-color: var(--border-default);
+	background: var(--bg-active);
+	color: var(--fg-default);
+}
+
 .chip.is-warn {
 	border-color: var(--status-warn-border);
 	background: var(--status-warn-bg);

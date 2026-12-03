@@ -1,18 +1,27 @@
 /**
- * 新建会话引导页顶部的 Host / 目录 / Agent 选择器。
+ * 新建会话引导页顶部的 Host / 项目 / Agent 选择器。
  *
- * 目录一项只有「打开过的目录」与「选文件夹」：没有单独的项目清单与项目管理，目录在本机开过
- * 会话就出现在这里。
+ * Host 与 Agent 为单层选择菜单，项目栏复用 `DraftProjectMenu` 三段式项目管理菜单。
  */
 import type { AgentAvailability } from "@facet/protocol";
-import { Folder, FolderPlus, Monitor, Server } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Monitor, Server } from "lucide-react";
+import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { mountPageLayer } from "../layer-dom.ts";
+import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
+import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { BackendIcon } from "./AgentsIcon.tsx";
+import { DraftProjectMenu } from "./DraftProjectMenu.tsx";
+import {
+	type DraftProjectOption,
+	resolveDraftProjects,
+	resolveProjectDisplayName,
+} from "./draft-project-options.ts";
 import type { HostNodePhase } from "./host-node-dot.ts";
-import { baseName, isScratchCwd, samePath } from "./sidebar-model.ts";
+
+export type { DraftProjectOption } from "./draft-project-options.ts";
 
 /** 引导页 Host 下拉里的单个主机节点。 */
 export interface DraftHostOption {
@@ -31,14 +40,22 @@ export interface DraftSelectorsProps {
 	hosts?: readonly DraftHostOption[];
 	selectedHostEndpoint?: string;
 	onSelectHost?: (endpoint: string) => void;
-	/** 此刻的落点目录，`undefined` 表示不关联目录 */
+	/** 此刻的落点目录，`undefined` 表示无项目（落入 scratch） */
 	cwd: string | undefined;
-	/** 打开过的目录，最近在前；显示末段，完整路径作悬浮提示 */
+	/** 已登记的项目列表；缺省时由 `directories` 派生 */
+	projects?: readonly DraftProjectOption[];
+	/** 打开过的目录，最近在前；`projects` 未传时作为候选 */
 	directories: readonly string[];
-	/** 换落点目录；`undefined` 表示不关联目录 */
+	/** 换落点目录；`undefined` 表示无项目 */
 	onSelectCwd: (cwd: string | undefined) => void;
-	/** 打开系统文件夹选择器，选中的目录成为落点 */
+	/** 本地主机：打开系统文件夹选择器并登记为项目 */
 	onPickFolder: () => void;
+	/** 手动输入路径并登记项目（用于远端 SSH 主机或无原生弹窗环境） */
+	onAddProjectPath?: (path: string) => Promise<void> | void;
+	/** 修改项目展示名；传 `undefined` 清回末段目录名 */
+	onRenameProject?: (path: string, name: string | undefined) => Promise<void> | void;
+	/** 从项目清单移除（不影响磁盘目录与既有会话） */
+	onRemoveProject?: (path: string) => Promise<void> | void;
 	agents: readonly AgentAvailability[];
 	selectedAgentId: string;
 	onSelectAgent: (agentId: string) => void;
@@ -59,36 +76,62 @@ export function DraftSelectors({
 	selectedHostEndpoint,
 	onSelectHost,
 	cwd,
+	projects,
 	directories,
 	onSelectCwd,
 	onPickFolder,
+	onAddProjectPath,
+	onRenameProject,
+	onRemoveProject,
 	agents,
 	selectedAgentId,
 	onSelectAgent,
-}: DraftSelectorsProps) {
+}: DraftSelectorsProps): ReactNode {
 	const { t } = useI18n();
+	const depth = useModalDepth();
 	const [openMenu, setOpenMenu] = useState<OpenMenu>(undefined);
 	const barRef = useRef<HTMLDivElement>(null);
+	const popRef = useRef<HTMLDivElement>(null);
+	const layerIdRef = useRef<symbol>(Symbol("draft-selector-pop"));
 
-	useEffect(() => {
+	const closeMenus = useCallback((): void => {
+		setOpenMenu(undefined);
+	}, []);
+
+	useLayoutEffect(() => {
 		if (openMenu === undefined) {
 			return;
 		}
+		const unmountLayer = mountPageLayer(
+			{
+				id: layerIdRef.current,
+				kind: "popup",
+				depth,
+				onClose: closeMenus,
+			},
+			popRef.current,
+		);
 		const onPointerDown = (event: PointerEvent): void => {
+			if (!pageLayerStack.isTop(layerIdRef.current)) {
+				return;
+			}
 			if (event.target instanceof Node && barRef.current?.contains(event.target)) {
 				return;
 			}
-			setOpenMenu(undefined);
+			closeMenus();
 		};
 		document.addEventListener("pointerdown", onPointerDown);
-		return () => document.removeEventListener("pointerdown", onPointerDown);
-	}, [openMenu]);
+		return () => {
+			document.removeEventListener("pointerdown", onPointerDown);
+			unmountLayer();
+		};
+	}, [closeMenus, depth, openMenu]);
 
-	/** 落点是 scratch 目录时视为没选目录，chip 上不显示名字 */
-	const cwdLabel =
-		cwd !== undefined && cwd.length > 0 && !isScratchCwd(cwd) ? baseName(cwd) || cwd : undefined;
+	const projectOptions = resolveDraftProjects(projects, directories);
+	const cwdLabel = resolveProjectDisplayName(cwd, projectOptions);
 	const activeAgent = agents.find((item) => item.id === selectedAgentId) ?? agents[0];
 	const currentHost = hosts?.find((item) => item.endpoint === selectedHostEndpoint);
+	const isLocalHost = currentHost === undefined || currentHost.isLocal;
 	const hostList: readonly DraftHostOption[] =
 		hosts !== undefined && hosts.length > 0
 			? hosts
@@ -101,6 +144,17 @@ export function DraftSelectors({
 					},
 				];
 
+	const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+		if (
+			event.key === "Escape" &&
+			shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)
+		) {
+			event.preventDefault();
+			event.stopPropagation();
+			closeMenus();
+		}
+	};
+
 	return (
 		<div className="empty-selectors" ref={barRef}>
 			<div className="chip-wrap">
@@ -111,11 +165,7 @@ export function DraftSelectors({
 					aria-expanded={openMenu === "host"}
 					onClick={() => setOpenMenu((cur) => (cur === "host" ? undefined : "host"))}
 				>
-					{currentHost === undefined || currentHost.isLocal ? (
-						<Monitor size={ICON_SIZE.sm} />
-					) : (
-						<Server size={ICON_SIZE.sm} />
-					)}
+					{isLocalHost ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
 					<span className="ell">{currentHost?.name ?? hostName}</span>
 					{currentHost !== undefined && !currentHost.isLocal ? (
 						<span className={dotClassFor(currentHost.phase)} aria-hidden="true" />
@@ -124,7 +174,13 @@ export function DraftSelectors({
 				</button>
 				{openMenu === "host" ? (
 					// biome-ignore lint/a11y/useSemanticElements: Host 选项列表
-					<div className="chip-pop" role="group" aria-label={t("empty.selectHost")}>
+					<div
+						ref={popRef}
+						className="chip-pop"
+						role="group"
+						aria-label={t("empty.selectHost")}
+						onKeyDown={handleMenuKeyDown}
+					>
 						{hostList.map((item) => {
 							const active = item.endpoint === (selectedHostEndpoint ?? item.endpoint);
 							return (
@@ -134,13 +190,14 @@ export function DraftSelectors({
 									className={active ? "chip-pop-item is-on" : "chip-pop-item"}
 									onClick={() => {
 										onSelectHost?.(item.endpoint);
-										setOpenMenu(undefined);
+										closeMenus();
 									}}
 								>
 									<span className="chip-pop-row">
-										<span className={dotClassFor(item.phase)} aria-hidden="true" />
+										{item.isLocal ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
 										<span className="ell">{item.name}</span>
 									</span>
+									{!item.isLocal ? <span className={dotClassFor(item.phase)} aria-hidden="true" /> : null}
 								</button>
 							);
 						})}
@@ -148,61 +205,22 @@ export function DraftSelectors({
 				) : null}
 			</div>
 
-			<div className="chip-wrap">
-				<button
-					type="button"
-					className="chip"
-					aria-label={t("empty.selectFolder")}
-					aria-expanded={openMenu === "project"}
-					onClick={() => setOpenMenu((cur) => (cur === "project" ? undefined : "project"))}
-				>
-					<Folder size={ICON_SIZE.sm} />
-					<span className="ell">{cwdLabel ?? t("empty.noFolder")}</span>
-					<ChevronIcon isOpen={openMenu === "project"} />
-				</button>
-				{openMenu === "project" ? (
-					// biome-ignore lint/a11y/useSemanticElements: 打开过的目录与选文件夹
-					<div className="chip-pop" role="group" aria-label={t("empty.selectFolder")}>
-						<button
-							type="button"
-							className={cwd === undefined ? "chip-pop-item is-on" : "chip-pop-item"}
-							onClick={() => {
-								onSelectCwd(undefined);
-								setOpenMenu(undefined);
-							}}
-						>
-							<span className="ell">{t("empty.noFolder")}</span>
-						</button>
-						{directories.map((dir) => (
-							<button
-								type="button"
-								key={dir}
-								title={dir}
-								className={cwd !== undefined && samePath(dir, cwd) ? "chip-pop-item is-on" : "chip-pop-item"}
-								onClick={() => {
-									onSelectCwd(dir);
-									setOpenMenu(undefined);
-								}}
-							>
-								<span className="ell">{baseName(dir) || dir}</span>
-							</button>
-						))}
-						<button
-							type="button"
-							className="chip-pop-item"
-							onClick={() => {
-								setOpenMenu(undefined);
-								onPickFolder();
-							}}
-						>
-							<span className="chip-pop-row">
-								<FolderPlus size={ICON_SIZE.sm} />
-								<span className="ell">{t("empty.chooseFolder")}</span>
-							</span>
-						</button>
-					</div>
-				) : null}
-			</div>
+			<DraftProjectMenu
+				popRef={popRef}
+				isOpen={openMenu === "project"}
+				cwd={cwd}
+				cwdLabel={cwdLabel}
+				projects={projectOptions}
+				isLocalHost={isLocalHost}
+				onToggle={() => setOpenMenu((cur) => (cur === "project" ? undefined : "project"))}
+				onClose={closeMenus}
+				onKeyDown={handleMenuKeyDown}
+				onSelectCwd={onSelectCwd}
+				onPickFolder={onPickFolder}
+				onAddProjectPath={onAddProjectPath}
+				onRenameProject={onRenameProject}
+				onRemoveProject={onRemoveProject}
+			/>
 
 			<div className="chip-wrap">
 				<button
@@ -218,7 +236,13 @@ export function DraftSelectors({
 				</button>
 				{openMenu === "agent" ? (
 					// biome-ignore lint/a11y/useSemanticElements: Agent 列表
-					<div className="chip-pop" role="group" aria-label={t("empty.selectAgent")}>
+					<div
+						ref={popRef}
+						className="chip-pop"
+						role="group"
+						aria-label={t("empty.selectAgent")}
+						onKeyDown={handleMenuKeyDown}
+					>
 						{agents.map((agent) => (
 							<button
 								type="button"
@@ -227,7 +251,7 @@ export function DraftSelectors({
 								className={agent.id === selectedAgentId ? "chip-pop-item is-on" : "chip-pop-item"}
 								onClick={() => {
 									onSelectAgent(agent.id);
-									setOpenMenu(undefined);
+									closeMenus();
 								}}
 							>
 								<BackendIcon agentId={agent.id} size={ICON_SIZE.sm} />

@@ -14,6 +14,7 @@ import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
+import type { ProjectRecord } from "./project.ts";
 import type { REQUEST_SCHEMAS } from "./schema/contracts.ts";
 import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "./session.ts";
 import type { FacetSettings } from "./settings.ts";
@@ -261,6 +262,10 @@ export interface RequestResults {
 	renameSession: Record<string, never>;
 	deleteSession: Record<string, never>;
 	markSessionsSeen: Record<string, never>;
+	listProjects: { projects: ProjectRecord[] };
+	addProject: { project: ProjectRecord; projects: ProjectRecord[] };
+	renameProject: { project: ProjectRecord; projects: ProjectRecord[] };
+	removeProject: { projects: ProjectRecord[] };
 	getSettings: { settings: FacetSettings };
 	updateSettings: { settings: FacetSettings };
 	/** pi 自己的默认设置：新建会话时由它开局 */

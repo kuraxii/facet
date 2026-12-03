@@ -20,6 +20,7 @@ export * from "./generated/checks.ts";
 export type * from "./git.ts";
 export type * from "./message.ts";
 export type * from "./model.ts";
+export type * from "./project.ts";
 export type * from "./request.ts";
 export type * from "./session.ts";
 export * from "./settings.ts";

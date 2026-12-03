@@ -5,6 +5,7 @@ import type { DeltaKind, NoticeLevel } from "./event.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ModelRef, ProviderLoginEvent, ThinkingLevel } from "./model.ts";
+import type { ProjectRecord } from "./project.ts";
 import type { StreamingBehavior } from "./request.ts";
 import type {
 	ContextUsage,
@@ -39,7 +40,9 @@ export type SessionsAction =
 			pinned: boolean;
 	  }
 	/** 会话文件被删掉 */
-	| { type: "sessions/removed"; path: string };
+	| { type: "sessions/removed"; path: string }
+	/** 主机侧项目列表变化（登记、改名、移除或新建会话更新最近使用时间） */
+	| { type: "sessions/projectsChanged"; projects: ProjectRecord[] };
 
 /**
  * 模型通道动作。

@@ -396,6 +396,22 @@ export const REQUEST_SCHEMAS = {
 		auth: "public",
 		params: Type.Object({ sessionFiles: Type.Array(SessionFile) }),
 	},
+	listProjects: { auth: "public", params: NoParams },
+	addProject: {
+		auth: "write",
+		params: Type.Object({ cwd: Cwd, name: Type.Optional(Type.String()) }),
+		nonEmpty: ["cwd"],
+	},
+	renameProject: {
+		auth: "write",
+		params: Type.Object({ path: Path, name: Type.Optional(Type.String()) }),
+		nonEmpty: ["path"],
+	},
+	removeProject: {
+		auth: "write",
+		params: Type.Object({ path: Path }),
+		nonEmpty: ["path"],
+	},
 	getSettings: { auth: "public", params: NoParams },
 	updateSettings: {
 		auth: "admin",

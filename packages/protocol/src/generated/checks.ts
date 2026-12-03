@@ -641,6 +641,76 @@ function buildRequestMarkSessionsSeen(): (value: unknown) => boolean {
 const checkRequestMarkSessionsSeen = buildRequestMarkSessionsSeen();
 
 /**
+ * listProjects 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListProjects(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestListProjects = buildRequestListProjects();
+
+/**
+ * addProject 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestAddProject(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && (typeof value.cwd === "string" && (value.name === undefined || (!("name" in value) || typeof value.name === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestAddProject = buildRequestAddProject();
+
+/**
+ * renameProject 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRenameProject(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("path" in value && (typeof value.path === "string" && (value.name === undefined || (!("name" in value) || typeof value.name === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.path === "string" && source.path.length > 0
+		);
+	};
+}
+
+const checkRequestRenameProject = buildRequestRenameProject();
+
+/**
+ * removeProject 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemoveProject(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("path" in value && typeof value.path === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.path === "string" && source.path.length > 0
+		);
+	};
+}
+
+const checkRequestRemoveProject = buildRequestRemoveProject();
+
+/**
  * getSettings 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1336,6 +1406,10 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"renameSession": { auth: "write", check: checkRequestRenameSession },
 	"deleteSession": { auth: "write", check: checkRequestDeleteSession },
 	"markSessionsSeen": { auth: "public", check: checkRequestMarkSessionsSeen },
+	"listProjects": { auth: "public", check: checkRequestListProjects },
+	"addProject": { auth: "write", check: checkRequestAddProject },
+	"renameProject": { auth: "write", check: checkRequestRenameProject },
+	"removeProject": { auth: "write", check: checkRequestRemoveProject },
 	"getSettings": { auth: "public", check: checkRequestGetSettings },
 	"updateSettings": { auth: "admin", check: checkRequestUpdateSettings },
 	"getAgentDefaults": { auth: "public", check: checkRequestGetAgentDefaults },

@@ -999,7 +999,6 @@ export class SessionClient {
 		};
 		const runtime = this.createRuntime(opened);
 		this.runtimes.set(snapshot.id, runtime);
-		this.activate(runtime);
 
 		if (chatSub.resync) {
 			await this.reloadRecent(runtime);
@@ -1007,6 +1006,9 @@ export class SessionClient {
 			const page = await this.fetchPages(snapshot.id, this.initialPages);
 			this.applyHistory(runtime, page);
 		}
+
+		// 等首屏历史装载进 store 后再切激活会话，避免界面先闪一帧空消息页
+		this.activate(runtime);
 
 		if (!this.isGapWatched) {
 			this.isGapWatched = true;

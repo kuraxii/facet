@@ -157,10 +157,11 @@ export function HostWorkspace({
 		};
 	}, [runtime, session.resetActive]);
 
-	const sessionView = client.sessionView();
-	const chat = client.chatView();
+	const hasTargetSession = activeTarget !== undefined || session.activeFile !== undefined;
+	const sessionView = hasTargetSession ? client.sessionView() : undefined;
+	const chat = hasTargetSession ? client.chatView() : undefined;
 	/** 当前会话的标识，图省事时用通道名兜底 */
-	const openedSessionId = client.current?.snapshot.id;
+	const openedSessionId = hasTargetSession ? client.current?.snapshot.id : undefined;
 	// 对话此刻的状态由会话状态得出，界面不自己拼布尔量
 	const activity = chatActivity(sessionView);
 	/** 会话所在的目录，git 命令都在它下面跑 */

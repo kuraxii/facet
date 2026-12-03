@@ -351,9 +351,12 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			client.current?.snapshot.file ??
 			readStoredSessionPath(storage, ACTIVE_SESSION_KEY),
 	);
+	const activeFileRef = useRef(activeFile);
+	activeFileRef.current = activeFile;
 	const onActiveFileChangeRef = useRef(onActiveFileChange);
 	onActiveFileChangeRef.current = onActiveFileChange;
 	const commitActiveFile = useCallback((file: string | undefined) => {
+		activeFileRef.current = file;
 		setActiveFile(file);
 		onActiveFileChangeRef.current?.(file);
 	}, []);
@@ -436,7 +439,8 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		}
 		prevClientRef.current = client;
 		inFlightOpenRef.current = undefined;
-		started.current = false;
+		// 启动自动打开只做一次；运行期切草稿主机（`targetFile === undefined`）时停留在引导页
+		started.current = true;
 		switchSeq.current += 1;
 		setSessionError(undefined);
 		const resolved = resolveProjectsFromClient(client);
@@ -448,9 +452,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		const nextCwd = snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "";
 		createCwdChosen.current = nextCwd.length > 0;
 		setCreateCwd(nextCwd);
-		const nextFile = targetFile ?? snapshot?.activeSessionFile ?? client.current?.snapshot.file;
-		setActiveFile(nextFile);
-		preferredStartupFile.current = nextFile;
+		activeFileRef.current = targetFile;
+		setActiveFile(targetFile);
+		preferredStartupFile.current = targetFile;
 	}, [client, projectDir, snapshot, storage, targetFile]);
 
 	// 主机推来清单变化时侧栏与项目列表跟着变，别的端新建、改名或删除这边立刻看到
@@ -505,7 +509,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				if (client.current?.snapshot.file !== targetFile) {
 					openSessionRef.current(targetFile);
 				} else {
-					if (!started.current) {
+					if (activeFileRef.current !== targetFile) {
 						commitActiveFile(targetFile);
 					}
 					if (document.hasFocus()) {
@@ -857,8 +861,9 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		[client, refreshWorktrees],
 	);
 
-	/** 丢掉当前会话：续订回不来时连订阅一起放掉，界面回到没有会话的状态。 */
+	/** 丢掉当前会话：续订回不来或显式回到引导页时连订阅一起放掉，且不再触发启动自动打开。 */
 	const resetActive = useCallback(() => {
+		started.current = true;
 		backgroundedRef.current.clear();
 		scheduledCloseRef.current.clear();
 		onSessionReleasedRef.current?.("");

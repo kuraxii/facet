@@ -293,11 +293,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[client, host.endpoint, hosts, onActiveTargetChange, onDraftCwdChange, session],
 	);
 
-	const sessionView = client.sessionView();
-	const chat: ChatView | undefined = client.chatView();
+	const targetSessionFile = activeTarget?.file ?? session.activeFile;
+	const hasTargetSession = targetSessionFile !== undefined;
+	const sessionView = hasTargetSession ? client.sessionView() : undefined;
+	const chat: ChatView | undefined = hasTargetSession ? client.chatView() : undefined;
 	const activity = chatActivity(sessionView);
 	const sessionCwd: string | undefined = sessionView?.state.cwd;
-	const targetSessionFile = activeTarget?.file ?? session.activeFile;
 	const loadState = useSessionLoadState({
 		endpoint: host.endpoint,
 		targetFile: targetSessionFile,
@@ -816,6 +817,19 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftBranches, draftWorktrees, worktreeIntent],
 	);
 
+	const refreshDraftBranches = useCallback(async (): Promise<GitBranchesResult | undefined> => {
+		if (draftCwd === undefined || draftCwd.length === 0) {
+			return undefined;
+		}
+		try {
+			const next = await loadDraftBranches(draftCwd);
+			setDraftBranches(next);
+			return next;
+		} catch {
+			return undefined;
+		}
+	}, [draftCwd, loadDraftBranches]);
+
 	const checkoutDraftBranch = session.gitCheckout;
 	const handleCheckoutDraftBranch = useCallback(
 		async (branch: string): Promise<void> => {
@@ -1060,6 +1074,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				worktreeIntent={effectiveWorktreeIntent}
 				worktreeBusy={worktreeBusy}
 				onCheckoutBranch={handleCheckoutDraftBranch}
+				onRefreshBranches={refreshDraftBranches}
 				onChangeWorktreeIntent={setWorktreeIntent}
 				onRemoveWorktree={handleRemoveDraftWorktree}
 				refs={composer.pendingRefs}

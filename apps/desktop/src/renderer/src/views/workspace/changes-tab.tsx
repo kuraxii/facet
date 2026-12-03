@@ -1,17 +1,19 @@
 /**
- * 变更标签：工作树相对 HEAD 的改动。
- *
- * 只看高频的工作区态：已暂存与未暂存合成一份的文件清单、单文件补丁预览。提交历史不在这里
- * ——那是低频的历史态，归「提交图谱」。
- *
- * 文件清单与补丁在同一条滚动轴上一前一后：文件头可以点开收起，补丁进视口附近才取。原先还
- * 另有一个索栏列，和文件头重复，删掉之后点一下文件头就是看补丁。
+ * 变更标签：支持切换「未提交」与「自 origin 主分支以来」两种比较范围，并在顶栏右侧提供
+ * Commit（弹窗输入提交说明）、Amend 与 Push 操作。
  */
 import type { GitFileChange } from "@facet/protocol";
-import { ChangesDocument, useI18n } from "@facet/ui";
-import type { ReactNode } from "react";
+import {
+	ChangesDocument,
+	CommitDialog,
+	type GitWriteAction,
+	resolveGitToolbarState,
+	useI18n,
+} from "@facet/ui";
+import { type ReactNode, useCallback, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
 import { useHostClient } from "../../host-context.tsx";
+import { useToast } from "../../toast-provider.tsx";
 
 /** 变更标签的参数。 */
 export interface ChangesTabProps {
@@ -19,25 +21,111 @@ export interface ChangesTabProps {
 	docs: WorkspaceDocs;
 	/** 当前会话所在的目录；没有会话时为空 */
 	sessionCwd: string | undefined;
+	/** 当前连接是否有写权限（只读 viewer 为 false） */
+	canWrite?: boolean;
 }
 
 /** 变更标签。 */
-export function ChangesTab({ docs, sessionCwd }: ChangesTabProps): ReactNode {
+export function ChangesTab({ docs, sessionCwd, canWrite = true }: ChangesTabProps): ReactNode {
 	const { t } = useI18n();
 	const client = useHostClient();
+	const toast = useToast();
+	const [busyAction, setBusyAction] = useState<GitWriteAction | null>(null);
+	const [isCommitOpen, setIsCommitOpen] = useState(false);
+	const [commitError, setCommitError] = useState<string | undefined>(undefined);
+
+	const runDirectAction = useCallback(
+		async (
+			action: Exclude<GitWriteAction, "commit">,
+			work: (cwd: string) => Promise<void>,
+		): Promise<void> => {
+			if (sessionCwd === undefined || busyAction !== null) {
+				return;
+			}
+			setBusyAction(action);
+			try {
+				await work(sessionCwd);
+				await docs.refreshChanges({ force: true });
+			} catch (error) {
+				toast.show({
+					level: "error",
+					message: error instanceof Error ? error.message : String(error),
+				});
+			} finally {
+				setBusyAction(null);
+			}
+		},
+		[busyAction, docs, sessionCwd, toast],
+	);
+
+	const handlePush = useCallback(() => {
+		void runDirectAction("push", (cwd) => client.gitPush(cwd));
+	}, [client, runDirectAction]);
+
+	const handleAmend = useCallback(() => {
+		void runDirectAction("amend", (cwd) => client.gitAmendCommit(cwd));
+	}, [client, runDirectAction]);
+
+	const handleSubmitCommit = useCallback(
+		async ({ message, includeUnstaged }: { message: string; includeUnstaged: boolean }) => {
+			if (sessionCwd === undefined || busyAction !== null) {
+				return;
+			}
+			setBusyAction("commit");
+			setCommitError(undefined);
+			try {
+				await client.gitCreateCommit(sessionCwd, { message, includeUnstaged });
+				setIsCommitOpen(false);
+				await docs.refreshChanges({ force: true });
+			} catch (error) {
+				setCommitError(error instanceof Error ? error.message : String(error));
+			} finally {
+				setBusyAction(null);
+			}
+		},
+		[busyAction, client, docs, sessionCwd],
+	);
+
+	const toolbarState = resolveGitToolbarState(docs.changes.status, { canWrite, busyAction });
 
 	return (
-		<ChangesDocument
-			status={docs.changes.status}
-			error={docs.changes.error}
-			focusPath={docs.changesFocus?.path}
-			focusRequestId={docs.changesFocus?.requestId}
-			loadDiff={(file: GitFileChange) =>
-				sessionCwd === undefined
-					? Promise.reject(new Error(t("app.noSession")))
-					: client.gitDiff(sessionCwd, file.path, file.status === "untracked")
-			}
-			onRefresh={() => void docs.refreshChanges({ force: true })}
-		/>
+		<>
+			<ChangesDocument
+				status={docs.changes.status}
+				error={docs.changes.error}
+				focusPath={docs.changesFocus?.path}
+				focusRequestId={docs.changesFocus?.requestId}
+				loadDiff={(file: GitFileChange) =>
+					sessionCwd === undefined
+						? Promise.reject(new Error(t("app.noSession")))
+						: client.gitDiff(sessionCwd, file.path, file.status === "untracked", docs.changesScope)
+				}
+				onRefresh={() => void docs.refreshChanges({ force: true })}
+				gitControls={{
+					scope: docs.changesScope,
+					onScopeChange: docs.setChangesScope,
+					canWrite,
+					busyAction,
+					onPush: handlePush,
+					onAmend: handleAmend,
+					onOpenCommit: () => {
+						setCommitError(undefined);
+						setIsCommitOpen(true);
+					},
+				}}
+			/>
+			<CommitDialog
+				open={isCommitOpen}
+				summary={toolbarState.commitSummary}
+				busy={busyAction === "commit"}
+				error={commitError}
+				onClose={() => {
+					if (busyAction !== "commit") {
+						setIsCommitOpen(false);
+					}
+				}}
+				onSubmit={(payload) => void handleSubmitCommit(payload)}
+			/>
+		</>
 	);
 }

@@ -41,6 +41,8 @@ export interface WorkspaceBodyProps {
 	sessionCwd: string | undefined;
 	/** 按主机隔离的持久化存储 */
 	storage?: ScopedStorage;
+	/** 是否允许在变更页执行 Git 写操作（Commit / Amend / Push） */
+	canWriteGit?: boolean;
 	/** 是否允许从内嵌浏览器拾取元素 */
 	canPickBrowserElement?: boolean;
 	/** 拾取元素时是否允许附带截图 */
@@ -66,6 +68,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		onCreateTerminal,
 		sessionCwd,
 		storage,
+		canWriteGit,
 		canPickBrowserElement,
 		canIncludeBrowserScreenshot,
 		onAddPickedRef,
@@ -82,7 +85,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 			) : null}
 			{openTabs.includes("changes") ? (
 				<TabView isActive={activeTab === "changes"}>
-					<ChangesTab docs={docs} sessionCwd={sessionCwd} />
+					<ChangesTab docs={docs} sessionCwd={sessionCwd} canWrite={canWriteGit !== false} />
 				</TabView>
 			) : null}
 			{openTabs.includes("git-graph") ? (

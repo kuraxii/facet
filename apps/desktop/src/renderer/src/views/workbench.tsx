@@ -1108,6 +1108,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								onCreateTerminal={onCreateTerminal}
 								sessionCwd={sessionCwd}
 								storage={workspaceStorage}
+								canWriteGit={host.host?.role !== "viewer"}
 								canPickBrowserElement={host.host?.role !== "viewer"}
 								canIncludeBrowserScreenshot={
 									sessionView === undefined

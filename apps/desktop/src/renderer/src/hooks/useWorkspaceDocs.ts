@@ -12,7 +12,12 @@
  */
 
 import type { SessionClient, SessionView } from "@facet/client-core";
-import { type FileContent, type GitFileChange, workspaceChannelFor } from "@facet/protocol";
+import {
+	type FileContent,
+	type GitDiffScope,
+	type GitFileChange,
+	workspaceChannelFor,
+} from "@facet/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { decideOnSignal, shouldCatchUp } from "../changes-refresh.ts";
 import type { ChangesState, CommitDetailState, CommitsState } from "../workspace-state.ts";
@@ -83,6 +88,8 @@ export interface WorkspaceDocs {
 	fileError: string | undefined;
 	/** 变更页数据 */
 	changes: ChangesState;
+	/** 当前变更比较基准（未提交 / 自 origin 主分支以来） */
+	changesScope: GitDiffScope;
 	/** 提交历史（分页累积） */
 	commits: CommitsState;
 	/** 拿到手的这段历史可能已经过期：工作树刷新过，HEAD 也许动了 */
@@ -99,10 +106,12 @@ export interface WorkspaceDocs {
 	clearFileError: () => void;
 	/** 在变更预览里定位到某个文件，并回到工作树那一份 */
 	focusDiff: (file: GitFileChange) => void;
+	/** 切换变更比较基准并立刻刷新 */
+	setChangesScope: (scope: GitDiffScope) => void;
 	/** 重取某个提交的详情 */
 	loadCommit: (cwd: string, sha: string) => Promise<void>;
 	/** 重取工作树状态（变更页的刷新） */
-	refreshChanges: (options?: { force?: boolean }) => Promise<void>;
+	refreshChanges: (options?: { force?: boolean; scope?: GitDiffScope }) => Promise<void>;
 	/** 重取提交历史的第一页（图谱的刷新） */
 	refreshCommits: (options?: { force?: boolean }) => Promise<void>;
 	/** 取下一页追加到列表末尾 */
@@ -140,6 +149,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	);
 	const [fileError, setFileError] = useState<string | undefined>(undefined);
 	const [changes, setChanges] = useState<ChangesState>({});
+	const [changesScope, setChangesScopeState] = useState<GitDiffScope>("uncommitted");
 	const changesSeq = useRef(0);
 	const [commits, setCommits] = useState<CommitsState>({ isLoading: false });
 	const [commitDetails, setCommitDetails] = useState<Record<string, CommitDetailState>>(
@@ -266,14 +276,15 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 
 	/** 重新取工作树状态。并发调用只采用最后一次的结果。 */
 	const refreshStatus = useCallback(
-		async (options: { force?: boolean } = {}): Promise<void> => {
+		async (options: { force?: boolean; scope?: GitDiffScope } = {}): Promise<void> => {
 			if (sessionCwd === undefined) {
 				return;
 			}
+			const scope = options.scope ?? changesScope;
 			changesSeq.current += 1;
 			const seq = changesSeq.current;
 			setChanges((current) => ({ ...current, error: undefined }));
-			const result = await client.gitStatus(sessionCwd, options).then(
+			const result = await client.gitStatus(sessionCwd, { force: options.force, scope }).then(
 				(status) => ({ ok: true as const, status }),
 				(reason: unknown) => ({ ok: false as const, reason }),
 			);
@@ -282,6 +293,9 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			}
 			if (result.ok) {
 				worktreeRevision.current += 1;
+				if (result.status.scope === "uncommitted" && scope === "branch") {
+					setChangesScopeState("uncommitted");
+				}
 				setChanges({ status: result.status });
 				return;
 			}
@@ -289,7 +303,15 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				error: result.reason instanceof Error ? result.reason.message : String(result.reason),
 			});
 		},
-		[client, sessionCwd],
+		[changesScope, client, sessionCwd],
+	);
+
+	const setChangesScope = useCallback(
+		(nextScope: GitDiffScope) => {
+			setChangesScopeState(nextScope);
+			void refreshStatus({ force: true, scope: nextScope });
+		},
+		[refreshStatus],
 	);
 
 	/**
@@ -363,7 +385,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	 * 不该再等冷却。
 	 */
 	const refreshChanges = useCallback(
-		async (options: { force?: boolean } = {}): Promise<void> => {
+		async (options: { force?: boolean; scope?: GitDiffScope } = {}): Promise<void> => {
 			await refreshStatus(options);
 		},
 		[refreshStatus],
@@ -517,6 +539,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			fileContents,
 			fileError,
 			changes,
+			changesScope,
 			commits,
 			isHistoryStale: commits.data !== undefined && worktreeRevision.current > historyRevision,
 			commitDetails,
@@ -525,6 +548,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			setFileContent,
 			clearFileError,
 			focusDiff,
+			setChangesScope,
 			loadCommit,
 			refreshChanges,
 			refreshCommits,
@@ -535,6 +559,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			fileContents,
 			fileError,
 			changes,
+			changesScope,
 			commits,
 			historyRevision,
 			commitDetails,
@@ -543,6 +568,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			setFileContent,
 			clearFileError,
 			focusDiff,
+			setChangesScope,
 			loadCommit,
 			refreshChanges,
 			refreshCommits,

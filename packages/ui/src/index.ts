@@ -217,8 +217,16 @@ export { useModalPresence } from "./modal.tsx";
 export type { BrowserPaneProps, BrowserPaneState } from "./panel/BrowserPane.tsx";
 export { BrowserPane } from "./panel/BrowserPane.tsx";
 export { isAllowedBrowserUrl, normalizeBrowserUrl } from "./panel/browser-url.ts";
-export type { ChangesDocumentProps } from "./panel/changes-document.tsx";
+export type { CommitDialogProps } from "./panel/CommitDialog.tsx";
+export { CommitDialog } from "./panel/CommitDialog.tsx";
+export type { ChangesDocumentProps, ChangesGitControls } from "./panel/changes-document.tsx";
 export { ChangesDocument } from "./panel/changes-document.tsx";
+export type { CommitSummary, GitToolbarState, GitWriteAction } from "./panel/changes-git-controls.ts";
+export {
+	resolveCommitDialogStats,
+	resolveEffectiveScope,
+	resolveGitToolbarState,
+} from "./panel/changes-git-controls.ts";
 export type { ExternalOpenButtonProps } from "./panel/external-open-button.tsx";
 export { ExternalOpenButton } from "./panel/external-open-button.tsx";
 export type { ExternalOpenTarget, FileTreeStorage } from "./panel/file-tree-state.ts";

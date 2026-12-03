@@ -327,3 +327,212 @@
 .commitTipLink:hover {
 	text-decoration: underline;
 }
+
+/* ============================ 变更顶栏与 Git 操作 ============================ */
+
+.scopeTrigger {
+	gap: var(--space-2);
+	padding-inline: var(--space-4);
+	border-radius: var(--radius-md);
+	background: var(--bg-hover);
+	color: var(--fg-default);
+	font-weight: 500;
+}
+
+.scopeTrigger:hover:not(:disabled),
+.scopeTrigger[aria-expanded="true"] {
+	background: var(--bg-active);
+}
+
+.scopeTriggerLabel {
+	max-width: 140px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.scopeMenu,
+.gitActionMenu {
+	position: fixed;
+	inset: auto;
+	top: anchor(bottom);
+	z-index: var(--z-modal-popup);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	margin-block-start: var(--space-2);
+	padding: var(--space-2);
+	border-radius: var(--radius-xl);
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-popover);
+	position-try-fallbacks: flip-block;
+}
+
+.scopeMenu {
+	left: anchor(left);
+	min-width: 240px;
+	max-width: min(320px, calc(100vw - 24px));
+}
+
+.gitActionMenu {
+	right: anchor(right);
+	min-width: 168px;
+}
+
+.popoverMenuItem,
+.popoverActionItem {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	width: 100%;
+	min-height: var(--control-md);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	text-align: left;
+	cursor: pointer;
+	transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.popoverMenuItem {
+	padding: var(--space-3) var(--space-4);
+}
+
+.popoverActionItem {
+	gap: var(--space-3);
+	height: var(--control-sm);
+	padding: 0 var(--space-4);
+}
+
+.popoverMenuItem:hover:not(:disabled),
+.popoverActionItem:hover:not(:disabled) {
+	background: var(--bg-hover);
+}
+
+.popoverMenuItem:disabled,
+.popoverActionItem:disabled {
+	color: var(--fg-subtle);
+	opacity: 0.55;
+	cursor: default;
+}
+
+.popoverItemText {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.popoverItemTitle {
+	font-size: var(--text-ui);
+	font-weight: 500;
+	line-height: var(--leading-tight);
+}
+
+.popoverItemDesc {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.popoverCheck {
+	flex: none;
+	color: var(--fg-default);
+}
+
+/* 右侧分裂操作按钮：左侧 Push 与右侧下拉箭头共组一枚胶囊 */
+.gitSplit {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	border-radius: var(--radius-pill);
+	overflow: hidden;
+}
+
+.gitSplitPrimary {
+	height: var(--control-sm);
+	padding-inline: var(--space-5);
+	border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+	border-right: 1px solid color-mix(in srgb, var(--accent-on-fill) 22%, transparent);
+}
+
+.gitSplitChevron {
+	width: var(--control-sm);
+	height: var(--control-sm);
+	border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+/* Commit 弹窗 */
+.commitDialog[open] {
+	display: flex;
+	flex-direction: column;
+	width: min(460px, calc(100vw - 48px));
+	padding: 0;
+	overflow: hidden;
+}
+
+.commitSummary {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+.commitBranch {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	font-weight: 500;
+}
+
+.commitCheckboxRow {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-3);
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	cursor: pointer;
+}
+
+.commitCheckbox {
+	flex: none;
+	margin: 0;
+	accent-color: var(--accent-fill);
+}
+
+.commitTextarea {
+	width: 100%;
+	min-height: 96px;
+	padding: var(--space-4) var(--space-5);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background: var(--bg-canvas);
+	color: var(--fg-default);
+	font-family: var(--font-sans);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	resize: vertical;
+}
+
+.commitTextarea:focus {
+	outline: none;
+	border-color: var(--accent-fill);
+}
+
+.commitTextarea::placeholder {
+	color: var(--fg-subtle);
+}
+
+.commitActions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-3);
+}

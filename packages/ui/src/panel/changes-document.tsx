@@ -5,7 +5,7 @@
  * 进入视口附近才取。这里只显示工作树相对 HEAD 的差异。
  */
 
-import type { GitDiff, GitFileChange, GitStatus } from "@facet/protocol";
+import type { GitDiff, GitDiffScope, GitFileChange, GitStatus } from "@facet/protocol";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
@@ -14,6 +14,30 @@ import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import styles from "./changes.module.css";
+import {
+	type GitWriteAction,
+	resolveEffectiveScope,
+	resolveGitToolbarState,
+} from "./changes-git-controls.ts";
+import { ChangesGitSplitButton, ChangesScopeMenu } from "./changes-toolbar-actions.tsx";
+
+/** 变更文档顶栏附带的 Git 范围切换与操作入口（Review 页提供，提交详情不提供）。 */
+export interface ChangesGitControls {
+	/** 当前选中的比较范围 */
+	readonly scope: GitDiffScope;
+	/** 切换比较范围 */
+	readonly onScopeChange: (scope: GitDiffScope) => void;
+	/** 当前连接是否有写权限 */
+	readonly canWrite: boolean;
+	/** 正在执行中的 Git 动作 */
+	readonly busyAction: GitWriteAction | null;
+	/** 触发直接推送 */
+	readonly onPush: () => void;
+	/** 触发直接修补提交（不弹窗） */
+	readonly onAmend: () => void;
+	/** 打开 Commit 说明弹窗 */
+	readonly onOpenCommit: () => void;
+}
 
 export interface ChangesDocumentProps {
 	/** 工作树状态 */
@@ -45,6 +69,8 @@ export interface ChangesDocumentProps {
 	 * 的退路。
 	 */
 	toolbarLeading?: ReactNode;
+	/** Review 页顶栏的差异范围与 Commit / Amend / Push 操作入口 */
+	gitControls?: ChangesGitControls;
 }
 
 /** 一个文件补丁的加载状态。 */
@@ -274,6 +300,7 @@ export function ChangesDocument({
 	onRefresh,
 	toolbarLeading,
 	toolbarTrailing,
+	gitControls,
 }: ChangesDocumentProps): ReactNode {
 	const { t } = useI18n();
 	const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(new Set());
@@ -350,27 +377,58 @@ export function ChangesDocument({
 	 * 提交没有分支名）就留一条空位撑住右侧那组动作，只有还没拿到状态时才补一个省略号占位。
 	 */
 	const label = title ?? status?.branch ?? (status === undefined ? "…" : undefined);
+	const effectiveScope =
+		gitControls === undefined ? undefined : resolveEffectiveScope(gitControls.scope, status);
+	const toolbarState = useMemo(
+		() =>
+			gitControls === undefined
+				? undefined
+				: resolveGitToolbarState(status, {
+						canWrite: gitControls.canWrite,
+						busyAction: gitControls.busyAction,
+					}),
+		[gitControls, status],
+	);
+
+	const totalNode =
+		status === undefined ? null : (
+			<span className={styles.total}>
+				<b className={styles.add}>+{totalAdded}</b>
+				<b className={styles.del}>−{totalRemoved}</b>
+			</span>
+		);
 
 	const header = (
 		<div className={styles.docToolbar}>
 			{toolbarLeading}
-			{label === undefined ? (
-				<span className={styles.toolbarSpacer} />
+			{gitControls !== undefined ? (
+				<>
+					{effectiveScope !== undefined && status?.isRepo === true ? (
+						<ChangesScopeMenu
+							scope={effectiveScope}
+							originBase={status.originBase}
+							onSelect={gitControls.onScopeChange}
+						/>
+					) : null}
+					{totalNode}
+					<span className={styles.toolbarSpacer} />
+				</>
 			) : (
-				<span className={styles.branch}>
-					{label}
-					{status?.upstream === undefined ? null : (
-						<span className={styles.upstream}>
-							↑{status.upstream.ahead} ↓{status.upstream.behind}
+				<>
+					{label === undefined ? (
+						<span className={styles.toolbarSpacer} />
+					) : (
+						<span className={styles.branch}>
+							{label}
+							{status?.upstream === undefined ? null : (
+								<span className={styles.upstream}>
+									↑{status.upstream.ahead} ↓{status.upstream.behind}
+								</span>
+							)}
 						</span>
 					)}
-				</span>
-			)}
-			{status === undefined ? null : (
-				<span className={styles.total}>
-					<b className={styles.add}>+{totalAdded}</b>
-					<b className={styles.del}>−{totalRemoved}</b>
-				</span>
+					{totalNode}
+				</>
 			)}
 			{files.length === 0 ? null : (
 				<button
@@ -382,6 +440,15 @@ export function ChangesDocument({
 					{allCollapsed ? <ChevronsUpDown size={ICON_SIZE.md} /> : <ChevronsDownUp size={ICON_SIZE.md} />}
 				</button>
 			)}
+			{gitControls !== undefined && toolbarState?.isRepo === true ? (
+				<ChangesGitSplitButton
+					toolbar={toolbarState}
+					busyAction={gitControls.busyAction}
+					onPush={gitControls.onPush}
+					onAmend={gitControls.onAmend}
+					onOpenCommit={gitControls.onOpenCommit}
+				/>
+			) : null}
 			{toolbarTrailing}
 		</div>
 	);

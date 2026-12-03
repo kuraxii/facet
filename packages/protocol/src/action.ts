@@ -5,7 +5,7 @@ import type { DeltaKind, NoticeLevel } from "./event.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ModelRef, ProviderLoginEvent, ThinkingLevel } from "./model.ts";
-import type { ProjectRecord } from "./project.ts";
+import type { ProjectRecord, WorktreeRecord } from "./project.ts";
 import type { StreamingBehavior } from "./request.ts";
 import type {
 	ContextUsage,
@@ -42,7 +42,9 @@ export type SessionsAction =
 	/** 会话文件被删掉 */
 	| { type: "sessions/removed"; path: string }
 	/** 主机侧项目列表变化（登记、改名、移除或新建会话更新最近使用时间） */
-	| { type: "sessions/projectsChanged"; projects: ProjectRecord[] };
+	| { type: "sessions/projectsChanged"; projects: ProjectRecord[] }
+	/** 主机侧活跃 worktree 清单变化（创建、更新、发现或移除） */
+	| { type: "sessions/worktreesChanged"; worktrees: WorktreeRecord[] };
 
 /**
  * 模型通道动作。
@@ -62,7 +64,9 @@ export type ModelsAction =
  */
 export type WorkspaceAction =
 	/** 工作树或提交历史有变化；`history` 为真表示 HEAD、索引或引用动过，提交历史也可能变了 */
-	{ type: "workspace/changed"; history: boolean };
+	| { type: "workspace/changed"; history: boolean }
+	/** 被监听的工作区目录在磁盘上已不存在或被删除 */
+	| { type: "workspace/missing" };
 
 /** 会话动作。 */
 export type SessionAction =

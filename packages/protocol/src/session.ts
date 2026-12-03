@@ -217,6 +217,8 @@ export interface SessionSummary {
 	path: string;
 	/** 会话创建时的工作目录，之后不再变化 */
 	cwd: string;
+	/** 归属的主项目路径（worktree 会话指向其所属主项目；无项目时为空） */
+	projectPath?: string;
 	name: string | undefined;
 	/** 分叉来源的会话文件路径 */
 	parentSessionPath: string | undefined;
@@ -344,6 +346,8 @@ export interface SessionSnapshot {
 	file: string | undefined;
 	/** 会话的工作目录 */
 	cwd: string;
+	/** 会话工作目录此刻是否在主机磁盘上存在；缺省按 true 处理 */
+	cwdExists?: boolean;
 	name: string | undefined;
 	/** 本轮的生命周期 */
 	phase: TurnPhase;

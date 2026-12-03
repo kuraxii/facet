@@ -224,6 +224,7 @@ export const REQUEST_SCHEMAS = {
 		auth: "write",
 		params: Type.Object({
 			cwd: Type.Optional(Cwd),
+			worktree: Type.Optional(Type.Object({ baseRef: Type.Optional(Type.String()) })),
 			agentId: Type.Optional(Id),
 			model: Type.Optional(ModelRef),
 			thinkingLevel: Type.Optional(ThinkingLevel),
@@ -335,6 +336,16 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ cwd: Cwd }),
 		nonEmpty: ["cwd"],
 	},
+	gitBranches: {
+		auth: "public",
+		params: Type.Object({ cwd: Cwd }),
+		nonEmpty: ["cwd"],
+	},
+	gitCheckout: {
+		auth: "write",
+		params: Type.Object({ cwd: Cwd, branch: Id }),
+		nonEmpty: ["cwd", "branch"],
+	},
 	gitCommits: {
 		auth: "public",
 		// force 与 gitStatus 一致：跳过主机侧的冷却窗口；limit / skip 是图谱的分页参数
@@ -410,6 +421,19 @@ export const REQUEST_SCHEMAS = {
 	removeProject: {
 		auth: "write",
 		params: Type.Object({ path: Path }),
+		nonEmpty: ["path"],
+	},
+	listWorktrees: {
+		auth: "public",
+		params: Type.Object({ projectPath: Type.Optional(Path) }),
+	},
+	removeWorktree: {
+		auth: "write",
+		params: Type.Object({
+			path: Path,
+			force: Type.Optional(Type.Boolean()),
+			deleteBranch: Type.Optional(Type.Boolean()),
+		}),
 		nonEmpty: ["path"],
 	},
 	getSettings: { auth: "public", params: NoParams },

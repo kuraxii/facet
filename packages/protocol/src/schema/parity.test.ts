@@ -32,6 +32,7 @@ interface FrozenRequestParams {
 	/** 新建会话并返回初始快照。 */
 	createSession: {
 		cwd?: string;
+		worktree?: { baseRef?: string };
 		agentId?: string;
 		model?: ModelRef;
 		thinkingLevel?: ThinkingLevel;

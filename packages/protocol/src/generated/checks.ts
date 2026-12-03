@@ -80,7 +80,7 @@ const checkRequestBusySessions = buildRequestBusySessions();
  */
 function buildRequestCreateSession(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((((((value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string")) && (value.agentId === undefined || (!("agentId" in value) || typeof value.agentId === "string"))) && (value.model === undefined || (!("model" in value) || ((typeof value.model === "object" && value.model !== null && !(Array.isArray(value.model))) && (("provider" in value.model && "id" in value.model) && (typeof value.model.provider === "string" && typeof value.model.id === "string")))))) && (value.thinkingLevel === undefined || (!("thinkingLevel" in value) || (((((((typeof value.thinkingLevel === "string" && value.thinkingLevel === "off") || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "minimal")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "low")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "medium")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "high")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "xhigh")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "max"))))) && (value.tools === undefined || (!("tools" in value) || (Array.isArray(value.tools) && value.tools.every((element, index) => (typeof element === "string")))))) && (value.excludeTools === undefined || (!("excludeTools" in value) || (Array.isArray(value.excludeTools) && value.excludeTools.every((element, index) => (typeof element === "string")))))) && (value.name === undefined || (!("name" in value) || typeof value.name === "string")))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((((((((value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string")) && (value.worktree === undefined || (!("worktree" in value) || ((typeof value.worktree === "object" && value.worktree !== null && !(Array.isArray(value.worktree))) && (value.worktree.baseRef === undefined || (!("baseRef" in value.worktree) || typeof value.worktree.baseRef === "string")))))) && (value.agentId === undefined || (!("agentId" in value) || typeof value.agentId === "string"))) && (value.model === undefined || (!("model" in value) || ((typeof value.model === "object" && value.model !== null && !(Array.isArray(value.model))) && (("provider" in value.model && "id" in value.model) && (typeof value.model.provider === "string" && typeof value.model.id === "string")))))) && (value.thinkingLevel === undefined || (!("thinkingLevel" in value) || (((((((typeof value.thinkingLevel === "string" && value.thinkingLevel === "off") || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "minimal")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "low")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "medium")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "high")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "xhigh")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "max"))))) && (value.tools === undefined || (!("tools" in value) || (Array.isArray(value.tools) && value.tools.every((element, index) => (typeof element === "string")))))) && (value.excludeTools === undefined || (!("excludeTools" in value) || (Array.isArray(value.excludeTools) && value.excludeTools.every((element, index) => (typeof element === "string")))))) && (value.name === undefined || (!("name" in value) || typeof value.name === "string")))));
 	return check_0;
 }
 
@@ -423,6 +423,45 @@ function buildRequestGitPush(): (value: unknown) => boolean {
 const checkRequestGitPush = buildRequestGitPush();
 
 /**
+ * gitBranches 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGitBranches(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestGitBranches = buildRequestGitBranches();
+
+/**
+ * gitCheckout 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGitCheckout(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "branch" in value) && (typeof value.cwd === "string" && typeof value.branch === "string"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0 &&
+			typeof source.branch === "string" && source.branch.length > 0
+		);
+	};
+}
+
+const checkRequestGitCheckout = buildRequestGitCheckout();
+
+/**
  * gitCommits 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -709,6 +748,38 @@ function buildRequestRemoveProject(): (value: unknown) => boolean {
 }
 
 const checkRequestRemoveProject = buildRequestRemoveProject();
+
+/**
+ * listWorktrees 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListWorktrees(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (value.projectPath === undefined || (!("projectPath" in value) || typeof value.projectPath === "string"))));
+	return check_0;
+}
+
+const checkRequestListWorktrees = buildRequestListWorktrees();
+
+/**
+ * removeWorktree 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemoveWorktree(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("path" in value && ((typeof value.path === "string" && (value.force === undefined || (!("force" in value) || typeof value.force === "boolean"))) && (value.deleteBranch === undefined || (!("deleteBranch" in value) || typeof value.deleteBranch === "boolean"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.path === "string" && source.path.length > 0
+		);
+	};
+}
+
+const checkRequestRemoveWorktree = buildRequestRemoveWorktree();
 
 /**
  * getSettings 的参数判断。
@@ -1394,6 +1465,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"gitCreateCommit": { auth: "write", check: checkRequestGitCreateCommit },
 	"gitAmendCommit": { auth: "write", check: checkRequestGitAmendCommit },
 	"gitPush": { auth: "write", check: checkRequestGitPush },
+	"gitBranches": { auth: "public", check: checkRequestGitBranches },
+	"gitCheckout": { auth: "write", check: checkRequestGitCheckout },
 	"gitCommits": { auth: "public", check: checkRequestGitCommits },
 	"gitCommit": { auth: "public", check: checkRequestGitCommit },
 	"gitCommitDiff": { auth: "public", check: checkRequestGitCommitDiff },
@@ -1410,6 +1483,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"addProject": { auth: "write", check: checkRequestAddProject },
 	"renameProject": { auth: "write", check: checkRequestRenameProject },
 	"removeProject": { auth: "write", check: checkRequestRemoveProject },
+	"listWorktrees": { auth: "public", check: checkRequestListWorktrees },
+	"removeWorktree": { auth: "write", check: checkRequestRemoveWorktree },
 	"getSettings": { auth: "public", check: checkRequestGetSettings },
 	"updateSettings": { auth: "admin", check: checkRequestUpdateSettings },
 	"getAgentDefaults": { auth: "public", check: checkRequestGetAgentDefaults },

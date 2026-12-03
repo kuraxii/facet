@@ -161,3 +161,29 @@ export interface GitDiff {
 	/** 二进制文件不产生补丁 */
 	binary: boolean;
 }
+
+/** 一条本地分支的展示信息。 */
+export interface GitBranchInfo {
+	/** 短分支名，如 `main`、`feat/acp` */
+	name: string;
+	/** 目标仓库主工作区当前是否正检出在这条分支上 */
+	current: boolean;
+	/** 若该分支已被某个 worktree 检出，为对应目录路径 */
+	checkedOutAt?: string;
+}
+
+/** 指定目录的 Git 分支清单与工作树脏态摘要。 */
+export interface GitBranchesResult {
+	/** 是否为 Git 仓库 */
+	isRepo: boolean;
+	/** 当前分支名；游离 HEAD 时为 `(detached)` */
+	currentBranch?: string;
+	/** 当前是否处于游离 HEAD */
+	detached: boolean;
+	/** 当前工作树是否有未提交改动（含未跟踪文件） */
+	isDirty: boolean;
+	/** 未提交改动条目数 */
+	dirtyCount: number;
+	/** 本地分支列表（当前分支优先，其余按字母序） */
+	branches: readonly GitBranchInfo[];
+}

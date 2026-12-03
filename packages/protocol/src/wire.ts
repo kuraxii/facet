@@ -12,9 +12,9 @@ import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability 
 import type { Channel } from "./channel.ts";
 import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
-import type { GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
+import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
-import type { ProjectRecord } from "./project.ts";
+import type { ProjectRecord, WorktreeRecord } from "./project.ts";
 import type { REQUEST_SCHEMAS } from "./schema/contracts.ts";
 import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "./session.ts";
 import type { FacetSettings } from "./settings.ts";
@@ -69,6 +69,8 @@ export type ErrorCode =
 	| "file_too_large"
 	/** 文件在磁盘上已被改动，与预期版本不一致 */
 	| "file_conflict"
+	/** Worktree 存在未提交改动或未合入提交，需显式强制确认才能删除 */
+	| "worktree_dirty"
 	/** 主机侧内部错误 */
 	| "internal";
 
@@ -249,6 +251,8 @@ export interface RequestResults {
 	gitCreateCommit: Record<string, never>;
 	gitAmendCommit: Record<string, never>;
 	gitPush: Record<string, never>;
+	gitBranches: GitBranchesResult;
+	gitCheckout: GitBranchesResult;
 	gitCommits: GitCommits;
 	gitCommit: GitCommitDetail;
 	gitCommitDiff: GitDiff;
@@ -266,6 +270,8 @@ export interface RequestResults {
 	addProject: { project: ProjectRecord; projects: ProjectRecord[] };
 	renameProject: { project: ProjectRecord; projects: ProjectRecord[] };
 	removeProject: { projects: ProjectRecord[] };
+	listWorktrees: { worktrees: WorktreeRecord[] };
+	removeWorktree: { worktrees: WorktreeRecord[]; removedBranch?: string };
 	getSettings: { settings: FacetSettings };
 	updateSettings: { settings: FacetSettings };
 	/** pi 自己的默认设置：新建会话时由它开局 */

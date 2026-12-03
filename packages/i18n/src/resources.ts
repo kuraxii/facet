@@ -101,8 +101,8 @@ export const en = {
 		},
 	},
 	empty: {
-		title: "Hey, what shall we do?",
-		titleInProject: "Hey, what shall we do in {{project}}?",
+		title: "What shall we do?",
+		titleInProject: "What shall we do in {{project}}?",
 		noProject: "No Project",
 		selectHost: "Choose host",
 		selectFolder: "Choose project",
@@ -766,8 +766,8 @@ export const zhCN = {
 		},
 	},
 	empty: {
-		title: "嘿，我们接下来做什么?",
-		titleInProject: "嘿，我们接下来在 {{project}} 里做什么？",
+		title: "我们接下来做什么？",
+		titleInProject: "我们接下来在 {{project}} 里做什么？",
 		noProject: "无项目",
 		selectHost: "选择 Host",
 		selectFolder: "选择项目",

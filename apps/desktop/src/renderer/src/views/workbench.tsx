@@ -9,7 +9,7 @@
  * 头部（搜索、新建、收起），中格是会话标题与右栏入口，右格是右栏的标签、`+` 与两枚动作。
  */
 
-import type { ChatView } from "@facet/client-core";
+import type { ChatView, SessionClient } from "@facet/client-core";
 import { chatActivity } from "@facet/client-core";
 import type { LanguageSetting } from "@facet/i18n";
 import {
@@ -176,6 +176,29 @@ export interface WorkbenchProps {
 	onDraftEndpointChange: (endpoint: string) => void;
 }
 
+/** 选中或切回某会话时，把 worktree 工作目录映射回所属主项目根目录，避免引导页项目选择器落成 worktree 分支名。 */
+function resolveProjectRootForTarget(
+	targetClient: SessionClient | undefined,
+	file: string | undefined,
+	cwd: string | undefined,
+): string | undefined {
+	if (cwd === undefined || cwd.length === 0 || targetClient === undefined) {
+		return cwd;
+	}
+	const bySession =
+		file === undefined
+			? undefined
+			: targetClient.store.sessionList().find((entry) => entry.summary.path === file)?.summary.projectPath;
+	if (bySession !== undefined && bySession.length > 0) {
+		return bySession;
+	}
+	const byWorktree = targetClient.store.worktreeList().find((wt) => samePath(wt.path, cwd))?.projectPath;
+	if (byWorktree !== undefined && byWorktree.length > 0) {
+		return byWorktree;
+	}
+	return cwd;
+}
+
 /** 三栏工作区。 */
 export function Workbench(props: WorkbenchProps): ReactNode {
 	const {
@@ -253,8 +276,10 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	const handleSelectTarget = useCallback(
 		(endpoint: string, file: string, knownCwd?: string) => {
-			if (knownCwd !== undefined) {
-				onDraftCwdChange(knownCwd);
+			const targetRuntime = endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(endpoint);
+			const resolvedCwd = resolveProjectRootForTarget(targetRuntime?.client ?? client, file, knownCwd);
+			if (resolvedCwd !== undefined) {
+				onDraftCwdChange(resolvedCwd);
 			}
 			if (endpoint !== LOCAL_TARGET && hosts.registry.get(endpoint) === undefined) {
 				hosts.connectHost(endpoint);
@@ -265,7 +290,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			}
 			onActiveTargetChange({ endpoint, file });
 		},
-		[host.endpoint, hosts, onActiveTargetChange, onDraftCwdChange, session],
+		[client, host.endpoint, hosts, onActiveTargetChange, onDraftCwdChange, session],
 	);
 
 	const sessionView = client.sessionView();
@@ -658,7 +683,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				hosts.connectHost(endpoint);
 			}
 			const remembered = draftContexts.byEndpoint[endpoint];
-			onDraftCwdChange(remembered?.cwd);
+			const targetRuntime = endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(endpoint);
+			onDraftCwdChange(resolveProjectRootForTarget(targetRuntime?.client, undefined, remembered?.cwd));
 			if (remembered?.agentId !== undefined) {
 				session.selectAgent(remembered.agentId);
 			}
@@ -739,9 +765,17 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		setWorktreeIntent({ kind: "local" });
 	}, [draftCwd, draftEndpoint]);
 
-	// 停留在引导页时按当前项目拉取本地分支与工作区 dirty 状态
 	const loadDraftBranches = session.gitBranches;
 	const knownWorktrees = session.worktrees;
+	// 若先前误把 worktree 路径记入 draftCwd，异步收到 worktree 映射后自动收敛回所属主项目目录
+	useEffect(() => {
+		void knownWorktrees;
+		const resolved = resolveProjectRootForTarget(client, undefined, draftCwd);
+		if (resolved !== draftCwd) {
+			onDraftCwdChange(resolved);
+		}
+	}, [client, draftCwd, knownWorktrees, onDraftCwdChange]);
+	// 停留在引导页时按当前项目拉取本地分支与工作区 dirty 状态
 	useEffect(() => {
 		if (
 			sessionView !== undefined ||
@@ -1220,7 +1254,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
-							onDraftCwdChange(draftCwd ?? session.directories[0]);
+							const normalized = resolveProjectRootForTarget(client, undefined, draftCwd);
+							const safeDraft =
+								normalized !== undefined &&
+								(!session.projectsLoaded ||
+									session.projects.some((project) => samePath(project.path, normalized)))
+									? normalized
+									: undefined;
+							onDraftCwdChange(safeDraft ?? activeSessionProjectCwd ?? session.directories[0]);
 							session.resetActive();
 							onActiveTargetChange(undefined);
 						}}

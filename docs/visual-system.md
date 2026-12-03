@@ -154,7 +154,7 @@
   （`visual-contract.test.ts`）。豁免逐条写在测试里——遮罩只取 alpha、"跟随系统"色片要两种底色
   同屏、贴在图片上的移除按钮必须一直是深色。
 
-## 3. 控件原语
+## 3. 控件原语与标准组件
 
 五个原语在 `packages/ui/src/common/`，外观在 `styles/primitives.css`（`index.css` 里紧跟
 `base.css`、排在所有业务样式表之前），样式与类型从 `@facet/ui/primitives` 一起出去。
@@ -190,6 +190,23 @@
 即将来加一个控件，先问三句：它是按钮、输入、行还是徽标？几何上能不能只用 `--control-*` 与
 `--radius-*` 表达？业务差异是不是只有外边距与颜色？三句都"是"就用原语，否则先在原语里加一个
 维度，而不是在业务样式表里重写一遍几何。
+
+### 3.1 标准复合组件与交互基础设施
+
+涉及以下常见交互模式时，先直接复用现成组件或 Hook，不要自己另起炉灶；在 `packages/ui/src/common/` 新增或调整公共组件时，同步维护本表：
+
+| 场景 | 标准组件 / Hook | 位置 | 使用约定与边界 |
+| :--- | :--- | :--- | :--- |
+| 二次确认弹窗 | `ConfirmDialog` | `packages/ui/src/common/ConfirmDialog.tsx` | 紧凑确认框（无头部 `×`）；提供 `caution`（默认，左确认、右高亮取消）、`danger`（左取消、右危险确认）、`default`（左取消、右高亮确认）三档，内置退场内容锁定与 `busy` 拦截 |
+| 模态弹层 | `Modal` / `useModalPresence` / `useModalDepth` | `packages/ui/src/modal.tsx` | 必须配 `useModalPresence(open)` 控制挂载与退场动画，禁止使用原生 `dialog.showModal()` |
+| 浮层 / 菜单层级 | `mountPageLayer` / `pageLayerStack` / `shouldHandleLayerEscape` | `packages/ui/src/layer-dom.ts`、`packages/ui/src/layer-stack.ts` | 弹出菜单与 Popover 必须接入全局层级栈，禁止裸绑 `window` 的 `Escape` 监听抢关外层弹层 |
+| 悬浮提示 | `useHoverTip` | `packages/ui/src/tip.tsx` | Portal 到 `body`（`--z-tip`），带延时、防裁剪与视口翻转；不另写固定定位提示条 |
+| 轻提示与撤销条 | `ToastHost` / `pushToast`（桌面端经 `useToast()`） | `packages/ui/src/toast-host.tsx`、`packages/ui/src/toast.ts` | 操作结果与错误反馈走轻提示队列，不手写页面级报错横幅 |
+| 贴边纵向滚动列表 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），确保滚动条贴紧容器右缘且不跳动 |
+| 原生语义下拉框 | `Select` | `packages/ui/src/common/select.tsx` | 带选中态单行省略号与统一高度，不裸写 `<select>` |
+| 文件与目录图标 | `FileSymbolIcon` / `FolderSymbolIcon` | `packages/ui/src/common/FileSymbolIcon.tsx` | 文件树与变更列表按扩展名/文件名自动解析图标 |
+| 键盘跟随候选列表 | `OptionList` / `scrollTopToReveal` | `packages/ui/src/chat/OptionList.tsx` | `listbox` 候选上下键切换时只滚列表容器自身，不调 `scrollIntoView` |
+| 折叠与状态指示 | `ChevronIcon` / `TreeChevron`、`SessionStatusMark`、`ChangeMark` | `transcript/chevron.tsx`、`chat/session-status-mark.tsx`、`git/git-status-mark.tsx` | 折叠箭头、会话运行态与 Git 文件状态统一复用，不用文字代替状态 |
 
 ## 4. 配套基准
 

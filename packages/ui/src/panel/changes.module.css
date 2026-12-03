@@ -466,6 +466,27 @@
 	border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
+/* Push 不可用时，右侧下拉按钮与左侧禁用底色同步为中性灰，避免半灰半蓝撕裂 */
+.gitSplit[data-primary="false"] .gitSplitPrimary {
+	border-right-color: var(--border-subtle);
+}
+
+.gitSplit[data-primary="false"] .gitSplitChevron {
+	background: var(--bg-active);
+	color: var(--fg-muted);
+}
+
+.gitSplit[data-primary="false"] .gitSplitChevron:hover:not(:disabled) {
+	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.gitSplit[data-primary="false"] .gitSplitChevron:disabled {
+	background: var(--bg-active);
+	color: var(--fg-subtle);
+	opacity: 1;
+}
+
 /* Commit 弹窗 */
 .commitDialog[open] {
 	display: flex;

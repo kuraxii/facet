@@ -98,16 +98,18 @@ describe("ChangesDocument 顶栏与 Git 操作", () => {
 		act(() => scopeItems[1]?.click());
 		expect(onScopeChange).toHaveBeenCalledWith("branch");
 
-		// 右侧主按钮直接触发 Push
+		// Push 与更多操作可用时，分裂按钮左右两侧同为主色强调态
 		const pushBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
 			(btn) => btn.textContent === "推送",
 		);
 		expect(pushBtn).toBeTruthy();
+		expect(pushBtn?.dataset.variant).toBe("primary");
+		const moreBtn = host.querySelector<HTMLButtonElement>('button[aria-label="更多 Git 操作"]');
+		expect(moreBtn?.dataset.variant).toBe("primary");
 		act(() => pushBtn?.click());
 		expect(onPush).toHaveBeenCalledTimes(1);
 
 		// 右侧下拉打开 Commit 与 Amend（Amend 直接执行不弹窗，Commit 打开弹窗）
-		const moreBtn = host.querySelector<HTMLButtonElement>('button[aria-label="更多 Git 操作"]');
 		act(() => moreBtn?.click());
 		const menuItems = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
 		expect(menuItems.map((item) => item.textContent)).toEqual(["提交", "修补提交"]);
@@ -119,6 +121,48 @@ describe("ChangesDocument 顶栏与 Git 操作", () => {
 		const amendItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')][1];
 		act(() => amendItem?.click());
 		expect(onAmend).toHaveBeenCalledTimes(1);
+	});
+
+	it("Push 不可用但菜单可打开时，分裂按钮同步切为非强调色", () => {
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+
+		const upToDate: GitStatus = {
+			...STATUS,
+			upstream: { name: "origin/feat/review", ahead: 0, behind: 0 },
+		};
+
+		act(() => {
+			root?.render(
+				<I18nProvider language="zh-CN">
+					<ChangesDocument
+						status={upToDate}
+						error={undefined}
+						loadDiff={() => Promise.resolve({ patch: "", truncated: false, binary: false })}
+						onRefresh={() => {}}
+						gitControls={{
+							scope: "uncommitted",
+							onScopeChange: () => {},
+							canWrite: true,
+							busyAction: null,
+							onPush: () => {},
+							onAmend: () => {},
+							onOpenCommit: () => {},
+						}}
+					/>
+				</I18nProvider>,
+			);
+		});
+
+		const pushBtn = [...host.querySelectorAll<HTMLButtonElement>("button")].find(
+			(btn) => btn.textContent === "推送",
+		);
+		const moreBtn = host.querySelector<HTMLButtonElement>('button[aria-label="更多 Git 操作"]');
+		expect(pushBtn?.disabled).toBe(true);
+		expect(moreBtn?.disabled).toBe(false);
+		expect(moreBtn?.dataset.variant).not.toBe("primary");
+		expect(moreBtn?.parentElement?.getAttribute("data-primary")).toBe("false");
 	});
 });
 

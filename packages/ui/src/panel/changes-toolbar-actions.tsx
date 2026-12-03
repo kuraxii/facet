@@ -276,7 +276,12 @@ export function ChangesGitSplitButton({
 
 	return (
 		<>
-			<div className={styles.gitSplit} style={splitStyle} data-busy={busyAction ?? undefined}>
+			<div
+				className={styles.gitSplit}
+				style={splitStyle}
+				data-primary={toolbar.canPush ? "true" : "false"}
+				data-busy={busyAction ?? undefined}
+			>
 				<Button
 					variant="primary"
 					size="sm"
@@ -288,7 +293,7 @@ export function ChangesGitSplitButton({
 				</Button>
 				<IconButton
 					ref={triggerRef}
-					variant="primary"
+					variant={toolbar.canPush ? "primary" : "ghost"}
 					size="sm"
 					className={styles.gitSplitChevron}
 					aria-label={t("panel.gitMoreActions")}

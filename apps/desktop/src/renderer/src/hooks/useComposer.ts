@@ -364,6 +364,12 @@ export function useComposer(options: ComposerOptions): Composer {
 		[getLatestMentions, takePendingRefs],
 	);
 
+	const peekPendingRefsForDraft = useCallback(
+		(activeMentions?: readonly TextMention[]) =>
+			pruneOrphanInlineRefs(pendingRefs, activeMentions ?? getLatestMentions()),
+		[getLatestMentions, pendingRefs],
+	);
+
 	return {
 		draftKey,
 		draft,
@@ -394,6 +400,8 @@ export function useComposer(options: ComposerOptions): Composer {
 		revertTo,
 		retryTurn,
 		forgetDraft,
+		peekPendingRefs: peekPendingRefsForDraft,
+		encodePendingImages,
 		takePendingImages,
 		takePendingRefs: takePendingRefsForDraft,
 	};

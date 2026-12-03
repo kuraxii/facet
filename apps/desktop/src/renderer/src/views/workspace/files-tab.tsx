@@ -134,6 +134,13 @@ export function FilesTab({ docs, sessionCwd, storage }: FilesTabProps): ReactNod
 					},
 	});
 	const hasOpenFile = docs.fileError === undefined && fileRef !== undefined && fileContent !== undefined;
+	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
+		return (
+			<div className="workspace-files" ref={filesRef}>
+				<p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>
+			</div>
+		);
+	}
 
 	/** 编辑器顶栏最右端的「文件树开关」 */
 	const treeToggle = <FileTreeToggle isOpen={isFileTreeOpen} onToggle={toggleFileTree} />;

@@ -87,6 +87,9 @@ export function ChangesTab({ docs, sessionCwd, canWrite = true }: ChangesTabProp
 	);
 
 	const toolbarState = resolveGitToolbarState(docs.changes.status, { canWrite, busyAction });
+	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
+		return <p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>;
+	}
 
 	return (
 		<>

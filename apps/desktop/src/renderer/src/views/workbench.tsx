@@ -17,6 +17,7 @@ import {
 	type AcpModeState,
 	type AgentCapabilities,
 	type AppearanceSettings,
+	type GitBranchesResult,
 	type InputSettings,
 	type ModelInfo,
 	type NotificationSettings,
@@ -31,6 +32,8 @@ import {
 	capabilitiesOf,
 	type DraftContextStore,
 	type DraftHostOption,
+	type DraftWorktreeIntent,
+	deriveDraftWorktreeOptions,
 	EmptyState,
 	ExternalOpenButton,
 	type ExternalOpenTarget,
@@ -45,7 +48,9 @@ import {
 	readDraftContextStore,
 	readExternalOpenTarget,
 	resolveComposerFilePath,
+	resolveEffectiveWorktreeIntent,
 	resolveProjectDisplayName,
+	resolveSessionTargetFromIntent,
 	SessionSearch,
 	SessionSidebar,
 	SettingsPage,
@@ -464,6 +469,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		host.host?.role === "viewer" ||
 		activity === "compacting" ||
 		activity === "stopping" ||
+		docs.isDirectoryMissing ||
 		(sessionView !== undefined && sessionView.state.initialization.kind !== "ready") ||
 		(sessionView?.state.extensionUi.prompts.length ?? 0) > 0 ||
 		(capabilities.configStyle === "pi" &&
@@ -722,6 +728,95 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[draftContexts, draftEndpoint, session, updateDraftContexts],
 	);
 
+	const [draftBranches, setDraftBranches] = useState<GitBranchesResult | undefined>(undefined);
+	const [worktreeIntent, setWorktreeIntent] = useState<DraftWorktreeIntent>({ kind: "local" });
+	const [worktreeBusy, setWorktreeBusy] = useState(false);
+
+	// 切换草稿目录或主机时清空上个项目的 worktree 选择意图，避免跨仓误用
+	useEffect(() => {
+		void draftCwd;
+		void draftEndpoint;
+		setWorktreeIntent({ kind: "local" });
+	}, [draftCwd, draftEndpoint]);
+
+	// 停留在引导页时按当前项目拉取本地分支与工作区 dirty 状态
+	useEffect(() => {
+		if (
+			sessionView !== undefined ||
+			host.phase !== "ready" ||
+			draftCwd === undefined ||
+			draftCwd.length === 0
+		) {
+			setDraftBranches(undefined);
+			return;
+		}
+		let cancelled = false;
+		void session.worktrees;
+		void session
+			.gitBranches(draftCwd)
+			.then((branches) => {
+				if (!cancelled) {
+					setDraftBranches(branches);
+				}
+			})
+			.catch(() => {
+				if (!cancelled) {
+					setDraftBranches(undefined);
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [draftCwd, host.phase, session, sessionView]);
+
+	const draftRunningPaths = useMemo(() => {
+		const running = new Set<string>();
+		for (const [path, status] of session.statuses) {
+			if (status.activity !== "idle") {
+				running.add(path);
+			}
+		}
+		return running;
+	}, [session.statuses]);
+	const hostSessions = client.store.sessionList();
+	const draftWorktrees = useMemo(
+		() => deriveDraftWorktreeOptions(session.worktrees, draftCwd, hostSessions, draftRunningPaths),
+		[draftCwd, draftRunningPaths, hostSessions, session.worktrees],
+	);
+	const effectiveWorktreeIntent = useMemo(
+		() => resolveEffectiveWorktreeIntent(worktreeIntent, draftBranches, draftWorktrees),
+		[draftBranches, draftWorktrees, worktreeIntent],
+	);
+
+	const handleCheckoutDraftBranch = useCallback(
+		async (branch: string): Promise<void> => {
+			if (draftCwd === undefined) {
+				return;
+			}
+			setWorktreeBusy(true);
+			try {
+				await session.gitCheckout(draftCwd, branch);
+				const next = await session.gitBranches(draftCwd);
+				setDraftBranches(next);
+			} finally {
+				setWorktreeBusy(false);
+			}
+		},
+		[draftCwd, session],
+	);
+
+	const handleRemoveDraftWorktree = useCallback(
+		async (path: string, removeOptions?: { force?: boolean }): Promise<void> => {
+			setWorktreeBusy(true);
+			try {
+				await session.removeWorktree(path, removeOptions?.force === true);
+			} finally {
+				setWorktreeBusy(false);
+			}
+		},
+		[session],
+	);
+
 	/** 已经回填过引导页选择器的主机：只在该主机上做一次，不复写用户之后的选择 */
 	const refilledDraftEndpoint = useRef<string | undefined>(undefined);
 	/**
@@ -785,7 +880,16 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			activeTarget.endpoint
 		);
 	}, [activeTarget, host.hostList.hosts, t]);
-	const activeProjectLabel = resolveProjectDisplayName(sessionCwd, session.projects);
+	const activeSessionProjectCwd =
+		sessionView === undefined
+			? undefined
+			: ((sessionCwd === undefined
+					? undefined
+					: session.worktrees.find((wt) => samePath(wt.path, sessionCwd))?.projectPath) ??
+				client.store.sessionList().find((entry) => entry.summary.path === sessionView.state.file)?.summary
+					.projectPath ??
+				sessionCwd);
+	const activeProjectLabel = resolveProjectDisplayName(activeSessionProjectCwd, session.projects);
 	const [externalOpenTarget, setExternalOpenTarget] = useState<ExternalOpenTarget>(() =>
 		readExternalOpenTarget(appStorage),
 	);
@@ -848,6 +952,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				</Button>
 			</div>
 		) : null;
+	const directoryMissingBanner =
+		sessionView !== undefined && docs.isDirectoryMissing && sessionCwd !== undefined ? (
+			<div className="session-error">
+				<span className="session-error-text">{t("panel.directoryMissing", { path: sessionCwd })}</span>
+			</div>
+		) : null;
 
 	/** 主区的内容：目标会话装载中只铺纯背景，无目标会话时渲染新建引导页，就绪后渲染对话 */
 	const mainContent = loadState.isLoading ? (
@@ -873,7 +983,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				onChange={composer.updateDraft}
 				onDraftChange={composer.updateDraftContent}
 				onEnsureInlineFileRef={composer.ensureInlineFileRef}
-				onSend={(text, mentions) => {
+				onSend={async (text, mentions): Promise<boolean> => {
 					updateDraftContexts(
 						updateEndpointDraftMemory(draftContexts, draftEndpoint, {
 							cwd: draftCwd,
@@ -884,29 +994,44 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
 						}),
 					);
-					const refs = composer.takePendingRefs(mentions);
-					void composer.takePendingImages().then((images) => {
-						const acpConfig =
-							session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
-								? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
-								: undefined;
-						session.createSession(draftCwd ?? "", text, {
-							...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
-								? { model: { provider: draftModel.provider, id: draftModel.id } }
-								: {}),
-							...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
-								? { thinkingLevel: draftThinkingLevel }
-								: {}),
-							...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
-								? { acpModeId: draftAcpState.mode.currentModeId }
-								: {}),
-							...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
-							...(images.length === 0 ? {} : { images }),
-							...(refs.length === 0 ? {} : { refs }),
-							...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
-						});
+					const draftKeyBeforeCreate = composer.draftKey;
+					const refs = composer.peekPendingRefs(mentions);
+					const images = await composer.encodePendingImages(composer.pendingImages);
+					const target = resolveSessionTargetFromIntent(draftCwd, effectiveWorktreeIntent);
+					const acpConfig =
+						session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
+							? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
+							: undefined;
+					const created = await session.createSession(target.cwd ?? "", text, {
+						...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
+							? { model: { provider: draftModel.provider, id: draftModel.id } }
+							: {}),
+						...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
+							? { thinkingLevel: draftThinkingLevel }
+							: {}),
+						...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
+							? { acpModeId: draftAcpState.mode.currentModeId }
+							: {}),
+						...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
+						...(images.length === 0 ? {} : { images }),
+						...(refs.length === 0 ? {} : { refs }),
+						...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
+						...(target.worktreeBaseRef !== undefined ? { worktreeBaseRef: target.worktreeBaseRef } : {}),
 					});
+					if (!created) {
+						return false;
+					}
+					composer.forgetDraft(draftKeyBeforeCreate);
+					setWorktreeIntent({ kind: "local" });
+					return true;
 				}}
+				gitBranches={draftBranches}
+				worktrees={draftWorktrees}
+				worktreeIntent={effectiveWorktreeIntent}
+				worktreeBusy={worktreeBusy}
+				onCheckoutBranch={handleCheckoutDraftBranch}
+				onChangeWorktreeIntent={setWorktreeIntent}
+				onRemoveWorktree={handleRemoveDraftWorktree}
 				refs={composer.pendingRefs}
 				onRemoveRef={composer.removeRef}
 				onPickFolder={pickDraftFolder}
@@ -975,7 +1100,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			canFork={canFork}
 			isBlocked={isBlocked}
 			queued={queued}
-			errorBar={errorBar ?? offlineTargetBanner}
+			errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
 			copyText={copyText}
 			composerInput={composerInput}
 			mentionFiles={mentionFiles}

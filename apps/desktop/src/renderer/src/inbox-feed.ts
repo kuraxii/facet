@@ -4,7 +4,7 @@
  * 都从主机推下来的 `SessionListItem` 里取，不碰 React 与连接：调用方是
  * `useMultiHostInbox`，它只负责订阅与重绘。
  */
-import type { ProjectRecord, SessionListItem, SessionSummary } from "@facet/protocol";
+import type { ProjectRecord, SessionListItem, SessionSummary, WorktreeRecord } from "@facet/protocol";
 
 /**
  * 侧栏关心的字段摘要。
@@ -15,6 +15,7 @@ import type { ProjectRecord, SessionListItem, SessionSummary } from "@facet/prot
 export function feedSignatureOf(
 	entries: readonly SessionListItem[],
 	projects: readonly ProjectRecord[] = [],
+	worktrees: readonly WorktreeRecord[] = [],
 ): string {
 	const sessionSig = entries
 		.map(({ summary, status, tier, pinned }) =>
@@ -37,11 +38,14 @@ export function feedSignatureOf(
 			].join("\0"),
 		)
 		.join("\n");
-	if (projects.length === 0) {
+	if (projects.length === 0 && worktrees.length === 0) {
 		return sessionSig;
 	}
 	const projectSig = projects.map((project) => `${project.path}\0${project.name ?? ""}`).join("\n");
-	return `${sessionSig}\n---\n${projectSig}`;
+	const worktreeSig = worktrees
+		.map((worktree) => `${worktree.path}\0${worktree.projectPath}\0${worktree.branch}`)
+		.join("\n");
+	return `${sessionSig}\n---\n${projectSig}\n---\n${worktreeSig}`;
 }
 
 /**

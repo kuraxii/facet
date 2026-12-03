@@ -8,6 +8,7 @@ import type { SessionClient } from "@facet/client-core";
 import {
 	type AgentAvailability,
 	type ContextRef,
+	type GitBranchesResult,
 	type ImageBlock,
 	PI_AGENT_ID,
 	type ProjectRecord,
@@ -16,6 +17,7 @@ import {
 	type TextMention,
 	type ThinkingLevel,
 	trimTextWithMentions,
+	type WorktreeRecord,
 } from "@facet/protocol";
 import { recentSessionCwds, resolveAgentSelection, samePath } from "@facet/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -212,6 +214,8 @@ export interface CreateSessionOptions {
 	refs?: readonly ContextRef[];
 	/** 首条消息正文里与 `refs` 绑定的内联偏移区间 */
 	mentions?: readonly TextMention[];
+	/** 可选的 worktree 基线引用；设置后由服务端在创建会话时切出独立 worktree */
+	worktreeBaseRef?: string;
 }
 
 export interface SessionLifecycle {
@@ -225,6 +229,8 @@ export interface SessionLifecycle {
 	activeFile: string | undefined;
 	/** 已登记的项目列表（含别名与无会话项目）；未加载完时由会话目录兜底 */
 	projects: readonly ProjectRecord[];
+	/** 已关联的 Git worktree 清单 */
+	worktrees: readonly WorktreeRecord[];
 	/** 主机持久化的项目清单是否已取回 */
 	projectsLoaded: boolean;
 	/** 可选项目路径，最近在前；引导页选择器与终端启动目录都用它 */
@@ -239,6 +245,14 @@ export interface SessionLifecycle {
 	renameProject: (path: string, name: string | undefined) => Promise<ProjectRecord>;
 	/** 从项目清单移除（不动磁盘文件与历史会话） */
 	removeProject: (path: string) => Promise<void>;
+	/** 拉一次 worktree 清单 */
+	refreshWorktrees: () => Promise<readonly WorktreeRecord[] | undefined>;
+	/** 获取指定目录的本地分支清单与 dirty 状态 */
+	gitBranches: (cwd: string) => Promise<GitBranchesResult>;
+	/** 切换本地分支 */
+	gitCheckout: (cwd: string, branch: string) => Promise<void>;
+	/** 移除一个 worktree（可选强制移除有未提交改动的 worktree） */
+	removeWorktree: (path: string, force?: boolean) => Promise<void>;
 	/** 拉一次会话清单 */
 	refreshSessions: () => Promise<readonly SessionSummary[] | undefined>;
 	/** 刷新代理后端可用性清单 */
@@ -247,8 +261,8 @@ export interface SessionLifecycle {
 	selectAgent: (agentId: string) => void;
 	/** 打开一个会话；已经缓存过的直接切过去 */
 	openSession: (path: string) => void;
-	/** 新建会话；传入 initialPrompt 时在会话创建完成后自动发送首条消息 */
-	createSession: (cwd: string, initialPrompt?: string, options?: CreateSessionOptions) => void;
+	/** 新建会话；传入 initialPrompt 时在会话创建完成后自动发送首条消息，返回是否成功创建 */
+	createSession: (cwd: string, initialPrompt?: string, options?: CreateSessionOptions) => Promise<boolean>;
 	/** 侧栏与搜索用的稳定回调：直接选会话 */
 	selectSession: (path: string) => void;
 	/** 侧栏用的稳定回调：记下目录并新建会话 */
@@ -271,6 +285,28 @@ export interface SessionLifecycle {
 	) => void;
 	/** 丢掉当前会话：续订回不来时用 */
 	resetActive: () => void;
+}
+
+function sameWorktrees(a: readonly WorktreeRecord[], b: readonly WorktreeRecord[]): boolean {
+	if (a.length !== b.length) {
+		return false;
+	}
+	for (let i = 0; i < a.length; i += 1) {
+		const left = a[i];
+		const right = b[i];
+		if (
+			left?.id !== right?.id ||
+			left?.path !== right?.path ||
+			left?.projectPath !== right?.projectPath ||
+			left?.branch !== right?.branch ||
+			left?.baseRef !== right?.baseRef ||
+			left?.lastUsedAt !== right?.lastUsedAt ||
+			left?.managed !== right?.managed
+		) {
+			return false;
+		}
+	}
+	return true;
 }
 
 export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLifecycle {
@@ -302,6 +338,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	 */
 	const initialProjects = resolveProjectsFromClient(client);
 	const [projects, setProjects] = useState<readonly ProjectRecord[]>(initialProjects.projects);
+	const [worktrees, setWorktrees] = useState<readonly WorktreeRecord[]>(() => client.store.worktreeList());
 	const [projectsLoaded, setProjectsLoaded] = useState<boolean>(initialProjects.loaded);
 	const directories = projects.map((item) => item.path);
 	const [agents, setBackends] = useState<readonly AgentAvailability[]>(DEFAULT_BACKENDS);
@@ -373,11 +410,14 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 			const [pool] = await Promise.all([
 				client.refreshSessionList(),
 				client.refreshProjects().catch(() => undefined),
+				client.refreshWorktrees().catch(() => undefined),
 			]);
 			if (seq === listSeq.current) {
 				const resolved = resolveProjectsFromClient(client);
 				setProjectsLoaded(resolved.loaded);
 				setProjects((current) => (sameProjects(current, resolved.projects) ? current : resolved.projects));
+				const nextWorktrees = client.store.worktreeList();
+				setWorktrees((current) => (sameWorktrees(current, nextWorktrees) ? current : nextWorktrees));
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
 			}
@@ -404,6 +444,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		const resolved = resolveProjectsFromClient(client);
 		setProjectsLoaded(resolved.loaded);
 		setProjects(resolved.projects);
+		setWorktrees(client.store.worktreeList());
 		setStatuses(statusesOf(client));
 		setSelectedBackendId(readStoredSessionPath(storage, SELECTED_BACKEND_KEY) ?? PI_AGENT_ID);
 		const nextCwd = snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "";
@@ -421,6 +462,8 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				const resolved = resolveProjectsFromClient(client);
 				setProjectsLoaded(resolved.loaded);
 				setProjects((current) => (sameProjects(current, resolved.projects) ? current : resolved.projects));
+				const nextWorktrees = client.store.worktreeList();
+				setWorktrees((current) => (sameWorktrees(current, nextWorktrees) ? current : nextWorktrees));
 				// 流式期间每帧都会走到这里，状态没变就不换引用，侧栏因此不必重渲染
 				const nextStatuses = statusesOf(client);
 				setStatuses((current) => (sameStatuses(current, nextStatuses) ? current : nextStatuses));
@@ -523,38 +566,49 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	 * 只采用最后一次选择的文件：后发起的操作会推进序号，先前那次的成功或失败都不再落到
 	 * 界面上。失败留下带重试的提示，成功则清掉旧提示并刷新列表。
 	 */
+	const executeSessionAction = useCallback(
+		async (
+			action: () => Promise<string | undefined>,
+			onDone?: (file: string | undefined) => void,
+			actionOptions: { refresh?: boolean } = {},
+		): Promise<boolean> => {
+			switchSeq.current += 1;
+			const seq = switchSeq.current;
+			try {
+				const file = await action();
+				if (seq !== switchSeq.current) {
+					return false;
+				}
+				onDone?.(file);
+				commitActiveFile(file);
+				setSessionError(undefined);
+				if (actionOptions.refresh !== false) {
+					await refreshSessions();
+				}
+				return true;
+			} catch (error) {
+				if (seq !== switchSeq.current) {
+					return false;
+				}
+				setSessionError({
+					message: error instanceof Error ? error.message : String(error),
+					retry: () => void executeSessionAction(action, onDone, actionOptions),
+				});
+				return false;
+			}
+		},
+		[commitActiveFile, refreshSessions],
+	);
+
 	const runSessionAction = useCallback(
 		(
 			action: () => Promise<string | undefined>,
 			onDone?: (file: string | undefined) => void,
 			actionOptions: { refresh?: boolean } = {},
 		) => {
-			switchSeq.current += 1;
-			const seq = switchSeq.current;
-			void (async () => {
-				try {
-					const file = await action();
-					if (seq !== switchSeq.current) {
-						return;
-					}
-					onDone?.(file);
-					commitActiveFile(file);
-					setSessionError(undefined);
-					if (actionOptions.refresh !== false) {
-						await refreshSessions();
-					}
-				} catch (error) {
-					if (seq !== switchSeq.current) {
-						return;
-					}
-					setSessionError({
-						message: error instanceof Error ? error.message : String(error),
-						retry: () => runSessionAction(action, onDone, actionOptions),
-					});
-				}
-			})();
+			void executeSessionAction(action, onDone, actionOptions);
 		},
-		[commitActiveFile, refreshSessions],
+		[executeSessionAction],
 	);
 
 	useEffect(() => {
@@ -647,13 +701,16 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 
 	/** 新建会话：Pi 默认模型与思考档位交给 pi；ACP 后端由选中的 agentId 决定。 */
 	const createSession = useCallback(
-		(cwd: string, initialPrompt?: string, options?: CreateSessionOptions) => {
+		async (cwd: string, initialPrompt?: string, options?: CreateSessionOptions): Promise<boolean> => {
 			const normalizedCwd = cwd.length > 0 ? cwd : undefined;
-			runSessionAction(
+			return await executeSessionAction(
 				async () => {
 					const opened = await client.createSession({
 						...(normalizedCwd !== undefined ? { cwd: normalizedCwd } : {}),
 						...(selectedAgentId === PI_AGENT_ID ? {} : { agentId: selectedAgentId }),
+						...(options?.worktreeBaseRef !== undefined
+							? { worktree: { baseRef: options.worktreeBaseRef } }
+							: {}),
 					});
 					return opened.file;
 				},
@@ -693,7 +750,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 				},
 			);
 		},
-		[client, onSessionOpened, runSessionAction, selectedAgentId],
+		[client, executeSessionAction, onSessionOpened, selectedAgentId],
 	);
 
 	/**
@@ -779,6 +836,36 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		[client],
 	);
 
+	const refreshWorktrees = useCallback(async (): Promise<readonly WorktreeRecord[] | undefined> => {
+		try {
+			return await client.refreshWorktrees();
+		} catch {
+			return undefined;
+		}
+	}, [client]);
+
+	const gitBranches = useCallback(
+		async (cwd: string): Promise<GitBranchesResult> => {
+			return await client.gitBranches(cwd);
+		},
+		[client],
+	);
+
+	const gitCheckout = useCallback(
+		async (cwd: string, branch: string): Promise<void> => {
+			await client.gitCheckout(cwd, branch);
+		},
+		[client],
+	);
+
+	const removeWorktree = useCallback(
+		async (path: string, force = false): Promise<void> => {
+			await client.removeWorktree(path, force ? { force: true } : undefined);
+			await refreshWorktrees();
+		},
+		[client, refreshWorktrees],
+	);
+
 	/** 丢掉当前会话：续订回不来时连订阅一起放掉，界面回到没有会话的状态。 */
 	const resetActive = useCallback(() => {
 		backgroundedRef.current.clear();
@@ -794,6 +881,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		statuses,
 		activeFile,
 		projects,
+		worktrees,
 		projectsLoaded,
 		directories,
 		createCwd,
@@ -801,6 +889,10 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		addProject,
 		renameProject,
 		removeProject,
+		refreshWorktrees,
+		gitBranches,
+		gitCheckout,
+		removeWorktree,
 		refreshSessions,
 		refreshAgents,
 		selectAgent,

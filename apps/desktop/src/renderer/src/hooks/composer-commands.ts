@@ -79,6 +79,8 @@ export interface Composer {
 		mentions?: readonly TextMention[],
 	) => void;
 	forgetDraft: (file: string) => void;
+	peekPendingRefs: (activeMentions?: readonly TextMention[]) => ContextRef[];
+	encodePendingImages: (items: readonly DraftImage[]) => Promise<ImageBlock[]>;
 	takePendingImages: () => Promise<ImageBlock[]>;
 	takePendingRefs: (activeMentions?: readonly TextMention[]) => ContextRef[];
 }

@@ -98,6 +98,8 @@ export interface WorkspaceDocs {
 	commitDetails: Readonly<Record<string, CommitDetailState>>;
 	/** 变更预览要定位到的文件；没有时从文档顶部开始 */
 	changesFocus: { path: string; requestId: number } | undefined;
+	/** 当前会话目录是否已从磁盘消失（只读降级态） */
+	isDirectoryMissing: boolean;
 	/** 打开一个文件：取内容之后放进预览 */
 	openFile: (cwd: string, path: string) => Promise<void>;
 	/** 记下某个文件的新内容 */
@@ -178,6 +180,14 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 
 	/** 会话所在的目录，git 命令都在它下面跑 */
 	const sessionCwd = session?.state.cwd;
+	/** 当前项目目录的工作树通道；没有会话时没有通道可订。 */
+	const workspaceChannel = sessionCwd === undefined ? undefined : workspaceChannelFor(sessionCwd);
+	const storeWorkspaceMissing = useSyncExternalStore(
+		(onChange) => client.store.subscribe(onChange),
+		() => (workspaceChannel === undefined ? false : client.store.workspaceMissing(workspaceChannel)),
+	);
+	const isDirectoryMissing =
+		sessionCwd !== undefined && (session?.state.cwdExists === false || storeWorkspaceMissing);
 
 	// 提交历史与变更状态跟着当前会话目录；仅当同一会话目录变化时清掉不匹配的预览引用
 	useEffect(() => {
@@ -193,7 +203,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 
 	// 重启/切回会话恢复出预览文件引用但内容尚未加载时，自动拉取一次文件内容
 	useEffect(() => {
-		if (file === undefined || sessionCwd === undefined || file.cwd !== sessionCwd) {
+		if (file === undefined || sessionCwd === undefined || isDirectoryMissing || file.cwd !== sessionCwd) {
 			return;
 		}
 		const key = workspaceFileKey(file.cwd, file.path);
@@ -208,7 +218,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			.catch((error: unknown) => {
 				setFileError(error instanceof Error ? error.message : String(error));
 			});
-	}, [client, file, fileContents, sessionCwd]);
+	}, [client, file, fileContents, isDirectoryMissing, sessionCwd]);
 
 	// 换会话时清掉上一个会话留下的文件错误提示
 	// biome-ignore lint/correctness/useExhaustiveDependencies: 只在会话变化时清空，状态设置函数不必列入
@@ -219,6 +229,9 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	/** 打开一个文件：取内容之后放进当前会话的预览区。 */
 	const openFile = useCallback(
 		async (cwd: string, path: string): Promise<void> => {
+			if (isDirectoryMissing && cwd === sessionCwd) {
+				return;
+			}
 			const targetKey = sessionKeyRef.current;
 			setFileError(undefined);
 			setSessionFile(targetKey, { cwd, path });
@@ -229,7 +242,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				setFileError(error instanceof Error ? error.message : String(error));
 			}
 		},
-		[client, setSessionFile],
+		[client, isDirectoryMissing, sessionCwd, setSessionFile],
 	);
 
 	const setFileContent = useCallback((key: string, content: FileContent) => {
@@ -246,6 +259,9 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	/** 取一次提交的改动详情；同一个提交的旧请求不会覆盖新结果。 */
 	const loadCommit = useCallback(
 		async (cwd: string, sha: string): Promise<void> => {
+			if (isDirectoryMissing && cwd === sessionCwd) {
+				return;
+			}
 			const key = workspaceCommitKey(cwd, sha);
 			const request = (commitRequests.current.get(key) ?? 0) + 1;
 			commitRequests.current.set(key, request);
@@ -271,13 +287,13 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				}
 			}
 		},
-		[client],
+		[client, isDirectoryMissing, sessionCwd],
 	);
 
 	/** 重新取工作树状态。并发调用只采用最后一次的结果。 */
 	const refreshStatus = useCallback(
 		async (options: { force?: boolean; scope?: GitDiffScope } = {}): Promise<void> => {
-			if (sessionCwd === undefined) {
+			if (sessionCwd === undefined || isDirectoryMissing) {
 				return;
 			}
 			const scope = options.scope ?? changesScope;
@@ -303,7 +319,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				error: result.reason instanceof Error ? result.reason.message : String(result.reason),
 			});
 		},
-		[changesScope, client, sessionCwd],
+		[changesScope, client, isDirectoryMissing, sessionCwd],
 	);
 
 	const setChangesScope = useCallback(
@@ -322,7 +338,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	 */
 	const refreshCommits = useCallback(
 		async (options: { force?: boolean } = {}): Promise<void> => {
-			if (sessionCwd === undefined) {
+			if (sessionCwd === undefined || isDirectoryMissing) {
 				return;
 			}
 			const revision = worktreeRevision.current;
@@ -340,12 +356,12 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				}));
 			}
 		},
-		[client, sessionCwd],
+		[client, isDirectoryMissing, sessionCwd],
 	);
 
 	/** 取下一页并追加：主机那边按 `skip` 跳过已经拿到的那几条。 */
 	const loadMoreCommits = useCallback(async (): Promise<void> => {
-		if (sessionCwd === undefined) {
+		if (sessionCwd === undefined || isDirectoryMissing) {
 			return;
 		}
 		const loaded = commits.data;
@@ -376,7 +392,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 				error: error instanceof Error ? error.message : String(error),
 			}));
 		}
-	}, [client, commits.data, commits.isLoadingMore, sessionCwd]);
+	}, [client, commits.data, commits.isLoadingMore, isDirectoryMissing, sessionCwd]);
 
 	/**
 	 * 两样一起重取：刚打开变更页、切会话、错误态的重试与回到前台时用它。
@@ -391,9 +407,6 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 		[refreshStatus],
 	);
 
-	/** 当前项目目录的工作树通道；没有会话时没有通道可订。 */
-	const workspaceChannel = sessionCwd === undefined ? undefined : workspaceChannelFor(sessionCwd);
-
 	/**
 	 * 变更页看得见的时候才盯工作树。
 	 *
@@ -401,11 +414,11 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	 * 跟着停，没人看的时候不为任何目录付出代价。
 	 */
 	useEffect(() => {
-		if ((!isChangesVisible && !isHistoryVisible) || sessionCwd === undefined) {
+		if ((!isChangesVisible && !isHistoryVisible) || sessionCwd === undefined || isDirectoryMissing) {
 			return;
 		}
 		return client.watchWorkspace(sessionCwd);
-	}, [client, isChangesVisible, isHistoryVisible, sessionCwd]);
+	}, [client, isChangesVisible, isDirectoryMissing, isHistoryVisible, sessionCwd]);
 
 	// 主机推来的两类信号：工作树变了，以及其中提交历史可能也变了
 	const statusSignal = useSyncExternalStore(
@@ -432,7 +445,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	 * 超大仓同理——那种仓库每探一次都要扫一遍工作树，只在用户真的看过来时才值得。
 	 */
 	useEffect(() => {
-		if (statusSignal === 0) {
+		if (statusSignal === 0 || isDirectoryMissing) {
 			return;
 		}
 		const decision = decideOnSignal({
@@ -448,10 +461,10 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 		}
 		const timer = setTimeout(() => void refreshStatus(), SIGNAL_SETTLE_MS);
 		return () => clearTimeout(timer);
-	}, [isChangesVisible, isHistoryVisible, isTruncated, statusSignal, refreshStatus]);
+	}, [isChangesVisible, isDirectoryMissing, isHistoryVisible, isTruncated, statusSignal, refreshStatus]);
 
 	useEffect(() => {
-		if (historySignal === 0) {
+		if (historySignal === 0 || isDirectoryMissing) {
 			return;
 		}
 		const decision = decideOnSignal({
@@ -467,14 +480,14 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 		}
 		const timer = setTimeout(() => void refreshCommits(), SIGNAL_SETTLE_MS);
 		return () => clearTimeout(timer);
-	}, [isHistoryVisible, historySignal, isTruncated, refreshCommits]);
+	}, [isDirectoryMissing, isHistoryVisible, historySignal, isTruncated, refreshCommits]);
 
 	// 展开变更页、切换会话时各取一次：信号只覆盖「之后变了」，打开那一刻手上还没有东西
 	useEffect(() => {
-		if (isChangesVisible) {
+		if (isChangesVisible && !isDirectoryMissing) {
 			void refreshChanges();
 		}
-	}, [isChangesVisible, refreshChanges]);
+	}, [isChangesVisible, isDirectoryMissing, refreshChanges]);
 
 	/*
 	 * 图谱第一次打开、或者历史已经过期时取一次第一页。
@@ -483,13 +496,13 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 	 * 提交了东西（HEAD 动了），这时图谱该显示新提交，而不是上一次的缓存。
 	 */
 	useEffect(() => {
-		if (!isHistoryVisible) {
+		if (!isHistoryVisible || isDirectoryMissing) {
 			return;
 		}
 		if (commits.data === undefined || worktreeRevision.current > historyRevision) {
 			void refreshCommits({ force: true });
 		}
-	}, [isHistoryVisible, commits.data, historyRevision, refreshCommits]);
+	}, [isDirectoryMissing, isHistoryVisible, commits.data, historyRevision, refreshCommits]);
 
 	/**
 	 * 回到前台时补一次。
@@ -501,6 +514,9 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const wake = (): void => {
 			timer = undefined;
+			if (isDirectoryMissing) {
+				return;
+			}
 			const catchUp = shouldCatchUp({
 				isVisible: isChangesVisible || isHistoryVisible,
 				isActive: windowIsActive(),
@@ -531,7 +547,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			window.removeEventListener("focus", onWake);
 			document.removeEventListener("visibilitychange", onWake);
 		};
-	}, [isChangesVisible, isHistoryVisible, isTruncated, refreshChanges, refreshCommits]);
+	}, [isChangesVisible, isDirectoryMissing, isHistoryVisible, isTruncated, refreshChanges, refreshCommits]);
 
 	return useMemo(
 		() => ({
@@ -544,6 +560,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			isHistoryStale: commits.data !== undefined && worktreeRevision.current > historyRevision,
 			commitDetails,
 			changesFocus,
+			isDirectoryMissing,
 			openFile,
 			setFileContent,
 			clearFileError,
@@ -564,6 +581,7 @@ export function useWorkspaceDocs(options: WorkspaceDocsOptions): WorkspaceDocs {
 			historyRevision,
 			commitDetails,
 			changesFocus,
+			isDirectoryMissing,
 			openFile,
 			setFileContent,
 			clearFileError,

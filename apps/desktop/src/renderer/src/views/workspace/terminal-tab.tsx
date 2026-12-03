@@ -21,10 +21,17 @@ export interface TerminalTabProps {
 	readonly onCreateTerminal: (endpoint: string) => void;
 	/** 工作区当前是否停留在终端标签页 */
 	readonly isActive: boolean;
+	/** 当前会话目录已从磁盘缺失时展示只读提示路径 */
+	readonly directoryMissingPath?: string;
 }
 
 /** 全局多主机终端视图。 */
-export function TerminalTab({ terminals, onCreateTerminal, isActive }: TerminalTabProps): ReactNode {
+export function TerminalTab({
+	terminals,
+	onCreateTerminal,
+	isActive,
+	directoryMissingPath,
+}: TerminalTabProps): ReactNode {
 	const { t } = useI18n();
 	const hosts = useHostRegistry();
 	const viewRefs = useRef(new Map<string, TerminalViewHandle>());
@@ -60,7 +67,11 @@ export function TerminalTab({ terminals, onCreateTerminal, isActive }: TerminalT
 			/>
 			<div className="workspace-term-stage">
 				{terminals.entries.length === 0 ? (
-					<p className="panel-empty">{t("terminal.empty")}</p>
+					<p className="panel-empty">
+						{directoryMissingPath === undefined
+							? t("terminal.empty")
+							: t("panel.directoryMissing", { path: directoryMissingPath })}
+					</p>
 				) : (
 					terminals.entries.map((entry) => {
 						const runtime =

@@ -170,9 +170,10 @@ export function HostWorkspace({
 	const effectiveCwd = sessionCwd ?? draftCwd;
 	/** 终端能力：主机没装 pty 后端时不给入口 */
 	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
-	/** 新建终端的启动目录：依次取当前会话目录、引导页目录、最近打开过的目录、已保存的新建目录 */
+	/** 新建终端的启动目录：依次取当前会话目录（若仍存在）、引导页目录、最近打开过的目录、已保存的新建目录 */
+	const isSessionCwdMissing = sessionView?.state.cwdExists === false;
 	const terminalCwd =
-		sessionCwd ??
+		(isSessionCwdMissing ? undefined : sessionCwd) ??
 		draftCwd ??
 		session.directories[0] ??
 		(session.createCwd.length > 0 ? session.createCwd : undefined);
@@ -285,9 +286,9 @@ export function HostWorkspace({
 		[composer],
 	);
 
-	/** `@` 补全的文件清单：等主机握手就绪再拉取，重连后也会刷新 */
+	/** `@` 补全的文件清单：等主机握手就绪且当前目录存在时才拉取，重连后也会刷新 */
 	const mentionFiles = useMentionFiles(client, effectiveCwd, {
-		enabled: host.phase === "ready",
+		enabled: host.phase === "ready" && !(sessionCwd !== undefined && docs.isDirectoryMissing),
 		epoch: host.connectEpoch,
 	});
 

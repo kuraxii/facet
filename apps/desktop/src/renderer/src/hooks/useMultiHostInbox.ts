@@ -115,7 +115,11 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 		const unsubs: Array<() => void> = [];
 		for (const runtime of hosts.registry.all()) {
 			const sig = (): string =>
-				feedSignatureOf(runtime.client.store.sessionList(), runtime.client.store.projectList());
+				feedSignatureOf(
+					runtime.client.store.sessionList(),
+					runtime.client.store.projectList(),
+					runtime.client.store.worktreeList(),
+				);
 			signatureRef.current.set(runtime.endpoint, sig());
 			const snap = runtime.getSnapshot();
 			if (snap.phase === "ready" && fetchedEpochRef.current.get(runtime.endpoint) !== snap.connectEpoch) {
@@ -123,6 +127,7 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 				void Promise.allSettled([
 					runtime.client.refreshSessionList(),
 					runtime.client.refreshProjects(),
+					runtime.client.refreshWorktrees(),
 				]).finally(() => {
 					signatureRef.current.set(runtime.endpoint, sig());
 					setTick((c) => c + 1);
@@ -200,6 +205,10 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 					projectNames.set(project.path, project.name);
 				}
 			}
+			const worktreeProjects = new Map<string, string>();
+			for (const worktree of runtime.client.store.worktreeList()) {
+				worktreeProjects.set(worktree.path, worktree.projectPath);
+			}
 			return {
 				endpoint: runtime.endpoint,
 				hostLabel: hostNameMap.get(runtime.endpoint) ?? runtime.endpoint,
@@ -210,6 +219,7 @@ export function useMultiHostInbox(hosts: Hosts): MultiHostInbox {
 				tiers: tiersOf(runtime),
 				pinned: pinnedOf(runtime),
 				projectNames,
+				worktreeProjects,
 			};
 		});
 	}, [hostNameMap, hosts.registry, hosts.registryVersion, tick]);

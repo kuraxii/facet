@@ -45,6 +45,21 @@ describe("侧栏签名", () => {
 	it("层级变化换签名", () => {
 		expect(feedSignatureOf([item({ tier: "settled" })])).not.toBe(feedSignatureOf([item()]));
 	});
+
+	it("worktree 列表变化换签名", () => {
+		const wt = {
+			id: "w1",
+			projectPath: "/work/a",
+			path: "/wt/w1",
+			branch: "main",
+			baseRef: "main",
+			baseCommit: "abc",
+			managed: true,
+			createdAt: 100,
+			lastUsedAt: 100,
+		};
+		expect(feedSignatureOf([item()], [], [wt])).not.toBe(feedSignatureOf([item()], [], []));
+	});
 });
 
 describe("离线快照只收活跃档", () => {

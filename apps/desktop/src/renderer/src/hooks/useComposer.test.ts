@@ -45,6 +45,7 @@ function sessionView(file: string, hasPendingSend: boolean): SessionView {
 			extensionUi: { prompts: [] },
 			file,
 			cwd: "/w",
+			cwdExists: true,
 			title: undefined,
 			model: undefined,
 			thinkingLevel: "off",
@@ -660,5 +661,35 @@ describe("输入区的发送闸门", () => {
 		await act(async () => {
 			root.unmount();
 		});
+	});
+
+	it("peekPendingRefs 与 encodePendingImages 不清空草稿与待发附件，便于延迟建 worktree 失败后保留草稿", async () => {
+		const h = await mount();
+		await h.addImage();
+		await act(async () => {
+			h.current.addRef({ kind: "file", path: "src/app.ts" });
+		});
+		await act(async () => {
+			const inlineRef = h.current.ensureInlineFileRef("src/inline.ts");
+			h.current.ensureInlineFileRef("src/orphan.ts");
+			const text = "看下 src/inline.ts";
+			const start = text.indexOf("src/inline.ts");
+			h.current.updateDraftContent(text, [
+				{ start, end: start + "src/inline.ts".length, refId: inlineRef.id ?? "" },
+			]);
+		});
+
+		const refs = h.current.peekPendingRefs();
+		const images = await h.current.encodePendingImages(h.current.pendingImages);
+		expect(refs.map((item) => (item.kind === "file" ? item.path : ""))).toEqual([
+			"src/app.ts",
+			"src/inline.ts",
+		]);
+		expect(images).toHaveLength(1);
+		expect(h.current.draft).toBe("看下 src/inline.ts");
+		expect(h.current.pendingImages).toHaveLength(1);
+		expect(h.current.pendingRefs).toHaveLength(3);
+
+		h.unmount();
 	});
 });

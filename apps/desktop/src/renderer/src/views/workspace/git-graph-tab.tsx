@@ -114,6 +114,14 @@ export function GitGraphTab({ docs, sessionCwd, isActive }: GitGraphTabProps): R
 		return () => document.removeEventListener("keydown", onKeyDown);
 	}, [backToGraph, isActive, selected]);
 
+	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
+		return (
+			<div className="git-graph-view">
+				<p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>
+			</div>
+		);
+	}
+
 	if (selected === undefined) {
 		return (
 			<div className="git-graph-view">

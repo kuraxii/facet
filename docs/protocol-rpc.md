@@ -19,8 +19,8 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 
 `src/schema/contracts.ts` 里有三张表：
 
-- `REQUEST_SCHEMAS`：59 个请求方法的参数 Schema 与权限档。`RequestParams` 由它推导，
-  `src/schema/parity.test.ts` 冻结了重构前手写的声明确认两者逐方法完全相同。
+- `REQUEST_SCHEMAS`：73 个请求方法的参数 Schema 与权限档（含项目表、`gitBranches`、`gitCheckout` 与 worktree 管理）。`RequestParams` 由它推导，
+  `src/schema/parity.test.ts` 冻结了契约形状与生成产物的一致性。
 - `DISPATCH_SCHEMAS`：13 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
   客户端不能伪造 `sessions/*`、`chat/delta` 这类只由主机产生的动作。
 - `SERVER_FRAME_SCHEMAS`：主机推送的帧信封，传输层用它替掉 `as unknown as ActionFrame`。
@@ -57,9 +57,10 @@ TypeBox 的 `Code()` 会带三条 `typebox/*` 的 import，还会把 `pattern`�
 `models:/<hostId>` 通道（`models/loginEvent`），要浏览器回调与多步问答的流程因此同样能被
 远端界面驱动。
 
-处理器按领域放在 `rpc/handlers/`：`session-handlers.ts`、`chat-handlers.ts`、
-`terminal-handlers.ts`、`system-handlers.ts`。每个处理器只拿已经校验过的参数，不再做形状
-检查；语义约束（目录必须存在、通道必须可订阅、终端必须登记过）留在处理器与 `rpc/helpers.ts`。
+处理器按领域放在 `rpc/handlers/`：`session-handlers.ts`（含 `session-worktree.ts` 承接 worktree 创建与清理校验）、`chat-handlers.ts`、
+`terminal-handlers.ts`、`system-handlers.ts`（含 `gitBranches` 与 `gitCheckout`）。每个处理器只拿已经校验过的参数，不再做形状
+检查；语义约束（目录必须存在、通道必须可订阅、终端必须登记过、worktree 存在未提交改动时返回 `worktree_dirty` 拒绝并由端侧二次确认强制删除）留在处理器与 `rpc/helpers.ts`。
+工作区目录不存在时，`watchWorkspace` 与 `ProjectWatch` 发出 `workspace/missing` 通知并停止重试；`SessionSnapshot` 附带 `cwdExists` 标记，`chat/turnStarted` 直接拒绝已缺失目录上的新回合。
 
 `endpoint.ts` 只负责承载：切帧、认证、监听，以及 Web 入口的 HTTP 升级。Web 静态资源在
 `http/static.ts`。

@@ -109,7 +109,8 @@ CREATE TABLE session (
   settled_override    TEXT,                     -- 'settled' | 'active' | NULL
   settled_at          INTEGER,
   archived_at         INTEGER,
-  seen_at             INTEGER NOT NULL DEFAULT 0
+  seen_at             INTEGER NOT NULL DEFAULT 0,
+  project_path        TEXT                      -- 所属主项目路径（新建会话或关联 worktree 时写入，永不被事件或迁移覆盖）
 );
 CREATE INDEX session_activity ON session(last_activity_at DESC);
 CREATE INDEX session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
@@ -121,17 +122,39 @@ CREATE TABLE project (
   last_used_at INTEGER NOT NULL               -- 最近使用时刻，倒序决定列表排序
 );
 CREATE INDEX project_last_used ON project(last_used_at DESC);
-PRAGMA user_version = 2;
+
+CREATE TABLE worktree (
+  id             TEXT PRIMARY KEY,            -- UUID；与 path 脱耦，同名重建不覆盖历史软删记录
+  project_path   TEXT NOT NULL,               -- 所属主仓库根路径（realpath 归一化）
+  path           TEXT NOT NULL,               -- worktree 目录绝对路径
+  base_ref       TEXT NOT NULL,               -- 切出时的基准分支或提交引用
+  base_commit    TEXT NOT NULL,               -- 切出那一刻的 HEAD SHA
+  created_branch TEXT,                        -- 托管创建时若建过分支则记之；游离 HEAD 创建时为 NULL
+  managed        INTEGER NOT NULL DEFAULT 1,  -- 1 = {FACET_HOME}/worktrees 托管目录，0 = 外置已有 worktree
+  created_at     INTEGER NOT NULL,            -- 创建时刻，Unix 毫秒
+  last_used_at   INTEGER NOT NULL,            -- 最近新建会话或复用时刻，Unix 毫秒
+  removed_at     INTEGER                      -- 软删除时间戳；非空表示目录已清理
+);
+CREATE UNIQUE INDEX worktree_active_path ON worktree(path) WHERE removed_at IS NULL;
+CREATE INDEX worktree_project ON worktree(project_path, last_used_at DESC);
+PRAGMA user_version = 3;
 ```
 
 `project` 表与 `session` 表并存、互相解耦：v1 升级到 v2 时从现有非归档、非 `scratch` 会话目录一次性回填；之后仅由显式添加、改名、移除与 `createSession` 维护，某项目下会话全部归档或删除不会移除该项目，显式移除的项目也不会被历史扫描复活。
+
+v2 升级到 v3 时新增 `worktree` 表与 `session.project_path` 列，并支持 Git worktree 全生命周期：
+
+- **两级扁平托管目录**：新建 worktree 默认落在 `{FACET_HOME}/worktrees/<repo-slug>-<hash8>/<sanitized-ref>`（可通过环境变量 `FACET_WORKTREE_DIR` 覆盖），所有斜杠与不安全字符统一转义为 `-`，避免嵌套目录破坏扫描与清理。
+- **游离 HEAD 与延迟创建**：引导页选中 `Work in a New Worktree` 时不立刻建目录，只在发送首条消息触发 `createSession` 时以 `git worktree add --detach` 切出工作区，零自动临时分支残留；建区失败时保留全部草稿文本、引用与图片。
+- **主项目关联与软删引用计数**：在托管或外置 worktree 建会话时，会话自身仍记录真实工作目录 `cwd`，但 `project_path` 固定写所属主项目根路径，使侧栏分组与别名跨分支统一且不重复登记顶级项目；清理 worktree 时硬拦截运行中会话、对未提交改动返回 `worktree_dirty` 并走软删除（保留基线 `base_ref` / `base_commit`）。
+- **目录缺失只读降级**：worktree 或项目目录在磁盘上被删除后，`SessionSnapshot.cwdExists = false` 与 `workspace/missing` 通知面板和监听停探测，历史对话仍可完整阅读。
 
 **容器合并，语义分开**。两组字段的产生者不同，实现规则也不同：
 
 | 字段组 | 产生者 | 何时写 | 丢了怎样 |
 | --- | --- | --- | --- |
 | `path` `cwd` `created` `name` `first_message` `last_activity_at` `parent_session_path` `size` `mtime_ms` | **事件**：新建、`session_info_changed`、首条 user 条目落盘、条目提交、每轮收尾、flush 前 `stat` | 事件发生即写 | 一次迁移扫可重建（§4.4） |
-| `pinned_at` `settled_override` `settled_at` `archived_at` `seen_at` | **用户操作**：置顶、收起、展开、归档、解档、切换会话 | 命令完成即写 | 就是数据丢失 |
+| `pinned_at` `settled_override` `settled_at` `archived_at` `seen_at` `project_path` | **用户操作**：置顶、收起、展开、归档、解档、切换会话、建会话绑定主项目 | 命令完成即写（`EVENT_COLUMNS` 不覆盖） | 就是数据丢失 |
 
 沿用几条不变的约定：`settled_override` 只有 `NULL` 与 `'settled'` 两种取值（没有「永不自动收起」
 的那种取值——既然没有自动收起，它就没有对手）；`seen_at` 必须落盘（只活在 `session-hub` 行内的话

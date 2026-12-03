@@ -332,7 +332,7 @@ const checkRequestWriteFile = buildRequestWriteFile();
  */
 function buildRequestGitStatus(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && (typeof value.cwd === "string" && (value.force === undefined || (!("force" in value) || typeof value.force === "boolean"))))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && ((typeof value.cwd === "string" && (value.force === undefined || (!("force" in value) || typeof value.force === "boolean"))) && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "uncommitted") || (typeof value.scope === "string" && value.scope === "branch"))))))));
 	return (value: unknown): boolean => {
 		if (!check_0(value)) return false;
 		const source = value as Record<string, unknown>;
@@ -351,7 +351,7 @@ const checkRequestGitStatus = buildRequestGitStatus();
  */
 function buildRequestGitDiff(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "path" in value) && ((typeof value.cwd === "string" && typeof value.path === "string") && (value.untracked === undefined || (!("untracked" in value) || typeof value.untracked === "boolean"))))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "path" in value) && (((typeof value.cwd === "string" && typeof value.path === "string") && (value.untracked === undefined || (!("untracked" in value) || typeof value.untracked === "boolean"))) && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "uncommitted") || (typeof value.scope === "string" && value.scope === "branch"))))))));
 	return (value: unknown): boolean => {
 		if (!check_0(value)) return false;
 		const source = value as Record<string, unknown>;
@@ -363,6 +363,64 @@ function buildRequestGitDiff(): (value: unknown) => boolean {
 }
 
 const checkRequestGitDiff = buildRequestGitDiff();
+
+/**
+ * gitCreateCommit 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGitCreateCommit(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("cwd" in value && "message" in value) && "includeUnstaged" in value) && ((typeof value.cwd === "string" && typeof value.message === "string") && typeof value.includeUnstaged === "boolean"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0 &&
+			typeof source.message === "string" && source.message.length > 0
+		);
+	};
+}
+
+const checkRequestGitCreateCommit = buildRequestGitCreateCommit();
+
+/**
+ * gitAmendCommit 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGitAmendCommit(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestGitAmendCommit = buildRequestGitAmendCommit();
+
+/**
+ * gitPush 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGitPush(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestGitPush = buildRequestGitPush();
 
 /**
  * gitCommits 的参数判断。
@@ -1263,6 +1321,9 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"writeFile": { auth: "write", check: checkRequestWriteFile },
 	"gitStatus": { auth: "public", check: checkRequestGitStatus },
 	"gitDiff": { auth: "public", check: checkRequestGitDiff },
+	"gitCreateCommit": { auth: "write", check: checkRequestGitCreateCommit },
+	"gitAmendCommit": { auth: "write", check: checkRequestGitAmendCommit },
+	"gitPush": { auth: "write", check: checkRequestGitPush },
 	"gitCommits": { auth: "public", check: checkRequestGitCommits },
 	"gitCommit": { auth: "public", check: checkRequestGitCommit },
 	"gitCommitDiff": { auth: "public", check: checkRequestGitCommitDiff },

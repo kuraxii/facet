@@ -58,6 +58,9 @@ const ThinkingLevel = Type.Union([
 	Type.Literal("max"),
 ]);
 
+/** 变更比较基准，与 `GitDiffScope` 同一组取值。 */
+const GitDiffScopeSchema = Type.Optional(Type.Union([Type.Literal("uncommitted"), Type.Literal("branch")]));
+
 /** 输入模态，与 `InputModality` 同一组取值。 */
 const InputModality = Type.Union([Type.Literal("text"), Type.Literal("image")]);
 
@@ -304,13 +307,33 @@ export const REQUEST_SCHEMAS = {
 	gitStatus: {
 		auth: "public",
 		// force 跳过主机侧的冷却窗口：界面重新聚焦或用户明说要刷新时才用
-		params: Type.Object({ cwd: Cwd, force: Type.Optional(Type.Boolean()) }),
+		params: Type.Object({ cwd: Cwd, force: Type.Optional(Type.Boolean()), scope: GitDiffScopeSchema }),
 		nonEmpty: ["cwd"],
 	},
 	gitDiff: {
 		auth: "public",
-		params: Type.Object({ cwd: Cwd, path: Path, untracked: Type.Optional(Type.Boolean()) }),
+		params: Type.Object({
+			cwd: Cwd,
+			path: Path,
+			untracked: Type.Optional(Type.Boolean()),
+			scope: GitDiffScopeSchema,
+		}),
 		nonEmpty: ["cwd", "path"],
+	},
+	gitCreateCommit: {
+		auth: "write",
+		params: Type.Object({ cwd: Cwd, message: Type.String(), includeUnstaged: Type.Boolean() }),
+		nonEmpty: ["cwd", "message"],
+	},
+	gitAmendCommit: {
+		auth: "write",
+		params: Type.Object({ cwd: Cwd }),
+		nonEmpty: ["cwd"],
+	},
+	gitPush: {
+		auth: "write",
+		params: Type.Object({ cwd: Cwd }),
+		nonEmpty: ["cwd"],
 	},
 	gitCommits: {
 		auth: "public",

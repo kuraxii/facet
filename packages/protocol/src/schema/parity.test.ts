@@ -88,10 +88,10 @@ interface FrozenRequestParams {
 	 * `file_conflict`，由界面决定重新加载还是覆盖。
 	 */
 	writeFile: { cwd: string; path: string; content: string; expectedRevision: string };
-	/** 列出项目工作树相对 HEAD 的改动。force 跳过主机侧的冷却窗口。 */
-	gitStatus: { cwd: string; force?: boolean };
+	/** 列出项目工作树相对指定基准的改动。force 跳过主机侧的冷却窗口。 */
+	gitStatus: { cwd: string; force?: boolean; scope?: "uncommitted" | "branch" };
 	/** 取单个文件的补丁。untracked 为真时按「从空文件新增」合成补丁。 */
-	gitDiff: { cwd: string; path: string; untracked?: boolean };
+	gitDiff: { cwd: string; path: string; untracked?: boolean; scope?: "uncommitted" | "branch" };
 	/** 列出当前分支的提交。force 跳过主机侧的冷却窗口；limit / skip 是非图谱分页。 */
 	gitCommits: { cwd: string; force?: boolean; limit?: number; skip?: number };
 	/** 取一次提交相对第一父提交的改动清单。 */

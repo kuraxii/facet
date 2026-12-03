@@ -245,6 +245,9 @@ export interface RequestResults {
 	writeFile: FileWriteResult;
 	gitStatus: GitStatus;
 	gitDiff: GitDiff;
+	gitCreateCommit: Record<string, never>;
+	gitAmendCommit: Record<string, never>;
+	gitPush: Record<string, never>;
 	gitCommits: GitCommits;
 	gitCommit: GitCommitDetail;
 	gitCommitDiff: GitDiff;

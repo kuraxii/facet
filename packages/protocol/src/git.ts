@@ -5,8 +5,11 @@
  * 算出来之后直接给界面用的，字段尽量与界面展示一一对应，界面不再自己推断状态。
  */
 
-/** 一个文件相对 HEAD 的改动状态。 */
+/** 一个文件相对基准的改动状态。 */
 export type GitFileStatus = "added" | "modified" | "deleted" | "renamed" | "untracked" | "conflicted";
+
+/** 变更页的比较基准：`uncommitted` 为工作树相对 HEAD；`branch` 为工作树相对 origin 主分支合并基。 */
+export type GitDiffScope = "uncommitted" | "branch";
 
 /** 一个文件在改动清单里的样子。 */
 export interface GitFileChange {
@@ -16,6 +19,8 @@ export interface GitFileChange {
 	status: GitFileStatus;
 	/** 重命名或复制前的路径，其余状态为空 */
 	oldPath?: string;
+	/** 是否已在暂存区有改动；缺省表示未区分 */
+	staged?: boolean;
 	/** 新增行数，二进制文件为 0 */
 	added: number;
 	/** 删除行数，二进制文件为 0 */
@@ -101,6 +106,8 @@ export interface GitCommitDetail {
 export interface GitStatus {
 	/** 项目根是不是一个 git 仓库；不是时下面的字段都没有意义 */
 	isRepo: boolean;
+	/** 本次状态使用的比较基准；缺省按 `uncommitted` 处理 */
+	scope?: GitDiffScope;
 	/** 当前分支名；游离 HEAD 时是 `(detached)` */
 	branch?: string;
 	/** 上游分支与领先落后多少提交 */
@@ -111,6 +118,28 @@ export interface GitStatus {
 		ahead: number;
 		/** 本地落后的提交数 */
 		behind: number;
+	};
+	/** origin 主分支基准（存在对应远端分支且与 HEAD 有共同祖先时提供） */
+	originBase?: {
+		/** 主分支名，例如 main */
+		branch: string;
+		/** 远端分支引用，例如 origin/main */
+		ref: string;
+	};
+	/** 当前仓库是否已有 HEAD 提交（首次提交前为 false，不能 amend） */
+	hasHead?: boolean;
+	/** 工作区当前是否存在未提交改动（切换到分支对比视图时也保留事实） */
+	hasUncommitted?: boolean;
+	/** 工作区当前未提交改动的汇总规模（供 Commit 弹窗展示待提交文件数与行统计） */
+	uncommittedSummary?: {
+		/** 未提交文件总数 */
+		files: number;
+		/** 已暂存文件数 */
+		stagedFiles: number;
+		/** 新增行数 */
+		added: number;
+		/** 删除行数 */
+		removed: number;
 	};
 	/** 改动清单，按路径排序 */
 	files: readonly GitFileChange[];

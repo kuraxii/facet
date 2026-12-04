@@ -34,6 +34,7 @@ import {
 	type DraftHostOption,
 	type DraftWorktreeIntent,
 	deriveDraftWorktreeOptions,
+	deriveReviewOverviewStats,
 	EmptyState,
 	ExternalOpenButton,
 	type ExternalOpenTarget,
@@ -60,6 +61,7 @@ import {
 	updateEndpointDraftMemory,
 	useI18n,
 	useModalPresence,
+	WorkspaceOverviewButton,
 	type WorkspaceTabId,
 	writeDraftContextStore,
 	writeExternalOpenTarget,
@@ -1158,10 +1160,31 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器与全局终端在无项目时也可用 */
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
+	const hasSessionWorkspace = sessionCwd !== undefined && !docs.isDirectoryMissing;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
 	const hasTerminalTab = canUseTerminal && shell.panel.openTabs.includes("terminal");
 	const hasPanelColumn =
 		!loadState.isLoading && shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab || hasTerminalTab);
+	const overviewItems = useMemo(
+		() =>
+			hasSessionWorkspace
+				? tabItems
+				: tabItems.map((item) =>
+						item.id === "files" || item.id === "changes" || item.id === "git-graph"
+							? { ...item, disabled: true }
+							: item,
+					),
+		[hasSessionWorkspace, tabItems],
+	);
+	const reviewStats = useMemo(
+		() => (hasSessionWorkspace ? deriveReviewOverviewStats(docs.changes.status) : undefined),
+		[docs.changes.status, hasSessionWorkspace],
+	);
+	const refreshOverviewChanges = useCallback(() => {
+		if (hasSessionWorkspace) {
+			void docs.refreshChanges({ force: true });
+		}
+	}, [docs, hasSessionWorkspace]);
 	const settingsOpen = shell.view === "settings";
 	const settingsMounted = useModalPresence(settingsOpen);
 	const shellRef = useRef<HTMLDivElement | null>(null);
@@ -1215,6 +1238,19 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								canReveal={canRevealWorkspace}
 								onOpen={handleOpenWorkspaceExternal}
 							/>
+							{overviewItems.some((item) => item.disabled !== true) ? (
+								<WorkspaceOverviewButton
+									items={overviewItems}
+									isPanelOpen={shell.panelVisible}
+									activeTab={shell.panel.activeTab}
+									reviewStats={reviewStats}
+									canTogglePanel={hasWorkspaceCwd || hasBrowserTab || hasTerminalTab}
+									onOpenTab={selectWorkspaceTab}
+									onOpenOverview={hasSessionWorkspace ? refreshOverviewChanges : undefined}
+									onRefreshReview={hasSessionWorkspace ? refreshOverviewChanges : undefined}
+									onTogglePanel={shell.togglePanel}
+								/>
+							) : null}
 						</div>
 						{panelPresence.mounted ? (
 							<div className={panelChromeClass} style={panelChromeStyle}>

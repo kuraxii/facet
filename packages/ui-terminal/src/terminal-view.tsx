@@ -2,17 +2,38 @@
  * xterm 视图。
  *
  * 一个组件对应一个终端：挂载时取回滚写进去，之后主机推来的输出直接写；键盘输入按字符流
- * 送回主机；容器尺寸变化时重新 fit 并把新尺寸同步过去。切到别的终端时整个组件卸载，
- * 回来重新挂载并重取回滚，避免为每个标签各留一个 xterm 实例。
+ * 送回主机；优先接入 WebGL 渲染器避免 DOM 渲染器靠 `letter-spacing` 凑网格时在换字/粗体下
+ * 产生叠字，WebGL 不可用或上下文丢失时退回 DOM 渲染器。
  *
- * 挂载后把焦点交给终端：打开面板或切标签都是重新挂载，键盘输入因此不用再点一次。
+ * 容器尺寸变化时立即重算行列，并通过 `TerminalResizeGuard` 过滤服务端回推的自身过期尺寸，
+ * 避免拖拽或布局动画期间早先发出的旧尺寸回声把提示符刷乱。
  */
 
 import type { TerminalClient } from "@facet/client-core";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import { type ITheme, Terminal } from "@xterm/xterm";
 import { useEffect, useImperativeHandle, useRef } from "react";
+import {
+	areTerminalFontsLoaded,
+	ensureCanvasFontLeadingSpaceCompat,
+	preloadTerminalFonts,
+	TERMINAL_FONT_WEIGHT,
+	TERMINAL_FONT_WEIGHT_BOLD,
+} from "./canvas-font-compat.ts";
+import { type ContainerPixelSize, classifyContainerResize, TerminalResizeGuard } from "./terminal-resize.ts";
 import "@xterm/xterm/css/xterm.css";
+
+/** 通知同页面其余可见终端重建各自 WebGL 模型，避免共享图集被清空后残留过期纹理坐标。 */
+const sharedAtlasRebuildListeners = new Set<() => void>();
+
+function notifyOtherTerminalsAtlasReset(self: () => void): void {
+	for (const listener of sharedAtlasRebuildListeners) {
+		if (listener !== self) {
+			listener();
+		}
+	}
+}
 
 /** 构造 xterm 6 主题配置：透出底层面板背景，并将 overviewRuler 描边设为透明避免右缘出现常驻白线。 */
 export function buildXtermTheme(appearance: TerminalAppearance): ITheme {
@@ -91,6 +112,13 @@ export function TerminalView({
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const termRef = useRef<Terminal | null>(null);
 	const fitRef = useRef<FitAddon | null>(null);
+	const webglRef = useRef<WebglAddon | null>(null);
+	const resizeGuardRef = useRef<TerminalResizeGuard>(new TerminalResizeGuard());
+	const appearanceRef = useRef(appearance);
+	const syncDisplayRef = useRef<
+		((options?: { clearAtlas?: boolean; notifyServer?: boolean }) => void) | null
+	>(null);
+	const refreshFontsRef = useRef<((force?: boolean) => void) | null>(null);
 	const callbacksRef = useRef({ onExit, onClosed });
 	callbacksRef.current = { onExit, onClosed };
 
@@ -111,9 +139,15 @@ export function TerminalView({
 		if (container === null) {
 			return;
 		}
+		const resizeGuard = new TerminalResizeGuard();
+		resizeGuardRef.current = resizeGuard;
+		ensureCanvasFontLeadingSpaceCompat();
+
 		const terminal = new Terminal({
 			fontFamily: appearance.fontFamily,
 			fontSize: appearance.fontSize,
+			fontWeight: TERMINAL_FONT_WEIGHT,
+			fontWeightBold: TERMINAL_FONT_WEIGHT_BOLD,
 			lineHeight: appearance.lineHeight,
 			cursorBlink: appearance.cursorBlink,
 			scrollback: appearance.scrollback,
@@ -132,17 +166,144 @@ export function TerminalView({
 		const fit = new FitAddon();
 		terminal.loadAddon(fit);
 		terminal.open(container);
+
 		termRef.current = terminal;
 		fitRef.current = fit;
-		fit.fit();
+
+		let disposed = false;
+		let attachedDone = false;
+		let webgl: WebglAddon | null = null;
+		let webglDisabled = false;
+		let pendingFontRefresh = false;
+
+		const isContainerVisible = (): boolean => container.clientWidth > 0 && container.clientHeight > 0;
+
+		const detachWebgl = (): void => {
+			if (webgl === null) {
+				return;
+			}
+			const current = webgl;
+			webgl = null;
+			if (webglRef.current === current) {
+				webglRef.current = null;
+			}
+			try {
+				current.dispose();
+			} catch {
+				// 渲染器已随终端销毁时忽略清理异常
+			}
+		};
+
+		// WebGL 渲染器仅在容器可见时挂载，隐藏切走时释放以免积攒空转上下文或读取失效共享图集
+		const attachWebgl = (): void => {
+			if (disposed || webglDisabled || webgl !== null || !isContainerVisible()) {
+				return;
+			}
+			try {
+				const addon = new WebglAddon();
+				addon.onContextLoss(() => {
+					if (webgl === addon) {
+						webglDisabled = true;
+						detachWebgl();
+					}
+				});
+				terminal.loadAddon(addon);
+				webgl = addon;
+				webglRef.current = addon;
+			} catch {
+				// 无 WebGL 环境或测试环境下静默退回 DOM 渲染器
+				webglDisabled = true;
+				webgl = null;
+				webglRef.current = null;
+			}
+		};
+
+		const rebuildWebglModel = (): void => {
+			if (disposed || !isContainerVisible() || webgl === null) {
+				return;
+			}
+			detachWebgl();
+			attachWebgl();
+		};
+		sharedAtlasRebuildListeners.add(rebuildWebglModel);
+
+		const fitAndSync = (notifyServer: boolean, clearAtlas = false): void => {
+			if (disposed || !isContainerVisible()) {
+				return;
+			}
+			attachWebgl();
+			if (clearAtlas) {
+				terminal.clearTextureAtlas();
+				notifyOtherTerminalsAtlasReset(rebuildWebglModel);
+			}
+			try {
+				fit.fit();
+			} catch {
+				return;
+			}
+			if (notifyServer && resizeGuard.shouldSendResize(terminal.cols, terminal.rows)) {
+				client.resize(terminalId, terminal.cols, terminal.rows);
+			}
+		};
+		syncDisplayRef.current = (options) => {
+			fitAndSync(options?.notifyServer ?? attachedDone, options?.clearAtlas ?? false);
+		};
+
+		attachWebgl();
+		fitAndSync(false);
+		let lastBox: ContainerPixelSize | undefined = isContainerVisible()
+			? { width: Math.round(container.clientWidth), height: Math.round(container.clientHeight) }
+			: undefined;
+
 		// 挂载即聚焦：打开面板与切标签都会走到这里
 		terminal.focus();
 
-		let disposed = false;
+		// 仅在首次字体未就绪（或用户切字族/字号）时触发一次重测与清图集，避免每次切/开标签打断共享图集
+		const fontSet = typeof document !== "undefined" && "fonts" in document ? document.fonts : undefined;
+		let awaitingFontLoad = !areTerminalFontsLoaded(fontSet, appearance.fontFamily, appearance.fontSize);
+
+		const refreshFonts = (force = false): void => {
+			if (disposed || (!force && !awaitingFontLoad)) {
+				return;
+			}
+			const family = terminal.options.fontFamily ?? appearanceRef.current.fontFamily;
+			const size = terminal.options.fontSize ?? appearanceRef.current.fontSize;
+			if (!force && typeof fontSet?.check === "function" && !areTerminalFontsLoaded(fontSet, family, size)) {
+				return;
+			}
+			awaitingFontLoad = false;
+			if (!isContainerVisible()) {
+				pendingFontRefresh = true;
+				return;
+			}
+			pendingFontRefresh = false;
+			terminal.options.fontFamily = "";
+			terminal.options.fontFamily = family;
+			fitAndSync(attachedDone, true);
+		};
+		const onFontLoadingDone = (): void => {
+			refreshFonts(false);
+		};
+		refreshFontsRef.current = (force) => {
+			if (force) {
+				awaitingFontLoad = true;
+			}
+			refreshFonts(Boolean(force));
+		};
+		if (awaitingFontLoad) {
+			fontSet?.addEventListener("loadingdone", onFontLoadingDone);
+			void preloadTerminalFonts(fontSet, appearance.fontFamily, appearance.fontSize)?.then(() =>
+				refreshFonts(false),
+			);
+			if (fontSet !== undefined && fontSet.status !== "loaded") {
+				void fontSet.ready.then(() => refreshFonts(false));
+			}
+		}
+
 		const input = terminal.onData((data) => {
 			client.write(terminalId, data);
 		});
-		// 挂载：先取回滚再收增量，两段之间到达的输出落在增量里，不丢不重
+		// 挂载：先按主机原尺寸写回滚再 fit，确保旧列数输出按原宽度排版后再随容器正确折行
 		void client
 			.attach(terminalId, {
 				onData: (text) => {
@@ -153,7 +314,10 @@ export function TerminalView({
 					callbacksRef.current.onExit?.(exit.exitCode);
 				},
 				onResized: (cols, rows) => {
-					if (cols !== terminal.cols || rows !== terminal.rows) {
+					if (
+						resizeGuard.shouldApplyRemoteResize(cols, rows) &&
+						(cols !== terminal.cols || rows !== terminal.rows)
+					) {
 						terminal.resize(cols, rows);
 					}
 				},
@@ -165,11 +329,24 @@ export function TerminalView({
 				if (disposed) {
 					return;
 				}
+				attachedDone = true;
+				resizeGuard.seedKnownSize(attached.info.cols, attached.info.rows);
 				if (attached.text.length > 0) {
-					terminal.write(attached.text);
+					if (
+						attached.info.cols >= 2 &&
+						attached.info.rows >= 2 &&
+						(terminal.cols !== attached.info.cols || terminal.rows !== attached.info.rows)
+					) {
+						terminal.resize(attached.info.cols, attached.info.rows);
+					}
+					terminal.write(attached.text, () => {
+						if (!disposed) {
+							fitAndSync(true);
+						}
+					});
+					return;
 				}
-				// 把界面这边 fit 出来的尺寸报给主机，让 shell 的窗口大小跟面板一致
-				client.resize(terminalId, terminal.cols, terminal.rows);
+				fitAndSync(true);
 			})
 			.catch((error: unknown) => {
 				terminal.write(
@@ -178,61 +355,86 @@ export function TerminalView({
 			});
 
 		const observer = new ResizeObserver(() => {
-			try {
-				fit.fit();
-			} catch {
-				// 容器暂时没有尺寸时 fit 会抛，等下一次观察再试
+			const nextBox: ContainerPixelSize = {
+				width: Math.round(container.clientWidth),
+				height: Math.round(container.clientHeight),
+			};
+			const action = classifyContainerResize(lastBox, nextBox);
+			if (action === "hidden") {
+				lastBox = { width: 0, height: 0 };
+				detachWebgl();
 				return;
 			}
-			client.resize(terminalId, terminal.cols, terminal.rows);
+			if (action === "ignore") {
+				return;
+			}
+			const wasHidden = lastBox === undefined || lastBox.width <= 0 || lastBox.height <= 0;
+			lastBox = nextBox;
+			attachWebgl();
+			if (pendingFontRefresh) {
+				refreshFonts(true);
+				return;
+			}
+			fitAndSync(attachedDone);
+			if (wasHidden && webgl === null) {
+				terminal.refresh(0, terminal.rows - 1);
+			}
 		});
 		observer.observe(container);
 
 		return () => {
 			disposed = true;
+			sharedAtlasRebuildListeners.delete(rebuildWebglModel);
+			fontSet?.removeEventListener("loadingdone", onFontLoadingDone);
 			observer.disconnect();
 			input.dispose();
 			void client.detach(terminalId).catch(() => undefined);
+			syncDisplayRef.current = null;
+			refreshFontsRef.current = null;
+			detachWebgl();
 			terminal.dispose();
 			termRef.current = null;
 			fitRef.current = null;
 		};
 	}, [terminalId, client]);
 
-	// 外观就地更新，不动已有内容
+	// 外观就地更新，不动已有内容（跳过首帧挂载：初始值已在实例创建时传入）
 	useEffect(() => {
 		const terminal = termRef.current;
-		if (terminal === null) {
+		const previous = appearanceRef.current;
+		if (terminal === null || previous === appearance) {
 			return;
 		}
+		appearanceRef.current = appearance;
 		terminal.options.fontFamily = appearance.fontFamily;
 		terminal.options.fontSize = appearance.fontSize;
+		terminal.options.fontWeight = TERMINAL_FONT_WEIGHT;
+		terminal.options.fontWeightBold = TERMINAL_FONT_WEIGHT_BOLD;
 		terminal.options.lineHeight = appearance.lineHeight;
 		terminal.options.cursorBlink = appearance.cursorBlink;
 		terminal.options.overviewRuler = { width: appearance.scrollbarWidth };
 		terminal.options.theme = buildXtermTheme(appearance);
-		try {
-			fitRef.current?.fit();
-		} catch {
-			// 尺寸没变时 fit 会抛，忽略
+		syncDisplayRef.current?.({ clearAtlas: true });
+		if (previous.fontFamily !== appearance.fontFamily || previous.fontSize !== appearance.fontSize) {
+			const fontSet = typeof document !== "undefined" && "fonts" in document ? document.fonts : undefined;
+			if (!areTerminalFontsLoaded(fontSet, appearance.fontFamily, appearance.fontSize)) {
+				void preloadTerminalFonts(fontSet, appearance.fontFamily, appearance.fontSize)?.then(() => {
+					if (termRef.current === terminal) {
+						refreshFontsRef.current?.(true);
+					}
+				});
+			}
 		}
 	}, [appearance]);
 
 	// 窗口 zoom 改变时字符网格的物理宽度会变，显式再 fit 一次并同步主机的行列数
 	useEffect(() => {
 		const onZoom = (): void => {
-			const terminal = termRef.current;
-			if (terminal === null) return;
-			try {
-				fitRef.current?.fit();
-				client.resize(terminalId, terminal.cols, terminal.rows);
-			} catch {
-				// 容器暂时没有尺寸时等下一次事件或 ResizeObserver
-			}
+			syncDisplayRef.current?.({ clearAtlas: true });
 		};
 		window.addEventListener("facet:zoom-changed", onZoom);
 		return () => window.removeEventListener("facet:zoom-changed", onZoom);
-	}, [client, terminalId]);
+	}, []);
 
 	return <div className="term-surface" ref={containerRef} />;
 }

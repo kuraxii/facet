@@ -103,6 +103,13 @@ describe("openPanelTab", () => {
 		expect(next.openTabs).toEqual(["files", "changes"]);
 		expect(next.activeTab).toBe("files");
 	});
+
+	it("右栏收起时打开标签会顺带把右栏展开", () => {
+		const next = openPanelTab(state({ open: false, openTabs: ["changes"], activeTab: "changes" }), "changes");
+		expect(next.open).toBe(true);
+		expect(next.openTabs).toEqual(["changes"]);
+		expect(next.activeTab).toBe("changes");
+	});
 });
 
 describe("closePanelTab", () => {

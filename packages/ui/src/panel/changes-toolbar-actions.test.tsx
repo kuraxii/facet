@@ -167,6 +167,31 @@ describe("ChangesDocument 顶栏与 Git 操作", () => {
 });
 
 describe("CommitDialog", () => {
+	it("open 为 false 挂载时不渲染模态层，避免切换或打开侧栏时闪烁退场弹窗", () => {
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+
+		const toolbar = resolveGitToolbarState(STATUS, { canWrite: true, busyAction: null });
+		act(() => {
+			root?.render(
+				<I18nProvider language="zh-CN">
+					<CommitDialog
+						open={false}
+						summary={toolbar.commitSummary}
+						busy={false}
+						error={undefined}
+						onClose={() => {}}
+						onSubmit={() => {}}
+					/>
+				</I18nProvider>,
+			);
+		});
+
+		expect(document.body.querySelector(".modal-layer")).toBeNull();
+		expect(document.body.querySelector("dialog")).toBeNull();
+	});
+
 	it("展示分支与变更统计，填写说明后提交，且可切换包含未暂存变更", () => {
 		const host = document.createElement("div");
 		document.body.append(host);

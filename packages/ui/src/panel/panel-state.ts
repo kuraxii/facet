@@ -109,10 +109,10 @@ export function normalizePanelState<T extends PanelTabState>(state: T): T {
 	return { ...state, activeTab: active };
 }
 
-/** 打开一个标签：已经开着就只切过去，没开就追加到末尾。 */
+/** 打开一个标签：已经开着就只切过去，没开就追加到末尾，并顺手展开右栏。 */
 export function openPanelTab<T extends PanelTabState>(state: T, tab: RightPanelTab): T {
 	const openTabs = state.openTabs.includes(tab) ? state.openTabs : [...state.openTabs, tab];
-	return normalizePanelState({ ...state, openTabs, activeTab: tab });
+	return normalizePanelState({ ...state, open: true, openTabs, activeTab: tab });
 }
 
 /**

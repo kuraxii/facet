@@ -295,6 +295,14 @@ export { TerminalTabBar } from "./panel/TerminalTabBar.tsx";
 export { PanelToggle, SidebarToggle } from "./panel/top-bar.tsx";
 export type { WorkspaceLauncherProps } from "./panel/workspace-launcher.tsx";
 export { WorkspaceLauncher } from "./panel/workspace-launcher.tsx";
+export type { ReviewOverviewStats } from "./panel/workspace-overview.ts";
+export {
+	deriveReviewOverviewStats,
+	hasReviewDiffStats,
+	orderOverviewItems,
+} from "./panel/workspace-overview.ts";
+export type { WorkspaceOverviewButtonProps } from "./panel/workspace-overview-button.tsx";
+export { WorkspaceOverviewButton } from "./panel/workspace-overview-button.tsx";
 export type {
 	WorkspaceTabBarProps,
 	WorkspaceTabId,

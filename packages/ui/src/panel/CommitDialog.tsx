@@ -8,7 +8,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, 
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { Modal } from "../modal.tsx";
+import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import styles from "./changes.module.css";
 import { type CommitSummary, resolveCommitDialogStats } from "./changes-git-controls.ts";
@@ -37,6 +37,7 @@ export function CommitDialog({
 	onSubmit,
 }: CommitDialogProps): ReactNode {
 	const { t } = useI18n();
+	const isMounted = useModalPresence(open);
 	const [message, setMessage] = useState("");
 	const [includeUnstaged, setIncludeUnstaged] = useState(true);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -72,6 +73,10 @@ export function CommitDialog({
 			onSubmit({ message: trimmed, includeUnstaged });
 		}
 	};
+
+	if (!isMounted) {
+		return null;
+	}
 
 	return (
 		<Modal

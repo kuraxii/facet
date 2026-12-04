@@ -21,7 +21,7 @@ import { groupLabel, turnDurationText } from "./group.ts";
 import { MessageAction } from "./message-action.tsx";
 import { imagesOf, MessageImages } from "./message-images.tsx";
 import { bodyOf, isAborted, PartView, StoppedNote } from "./row-parts.tsx";
-import { CopyButton, Shell, textOf, useUntilFound } from "./row-shell.tsx";
+import { CopyButton, Fold, Shell, textOf } from "./row-shell.tsx";
 import { UserBubbleText } from "./UserBubbleText.tsx";
 
 /** 一行要用到的状态与回调。 */
@@ -133,12 +133,6 @@ export const RowView = memo(function RowView({
 	onOpenMentionFile,
 }: RowViewProps): ReactNode {
 	const { t } = useI18n();
-	/*
-	 * 收起体常驻 DOM 并标 `hidden="until-found"`：页内查找命中它时自动展开。
-	 * 这个 Hook 必须在所有分支之前无条件跑一遍——同一个位置的行会换种类，按分支调用会让
-	 * 两次渲染的 Hook 数量对不上。
-	 */
-	const groupBody = useUntilFound<HTMLDivElement>(!isCollapsed, () => onToggle(row));
 
 	if (row.kind === "fork") {
 		const fork = row.fork;
@@ -308,13 +302,15 @@ export const RowView = memo(function RowView({
 							{groupLabel(row, t)}
 						</span>
 					</button>
-					<div className="group-body" ref={groupBody}>
-						{row.items.flatMap((item) =>
-							item.parts.map((part) => (
-								<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />
-							)),
-						)}
-					</div>
+					<Fold isOpen={!isCollapsed} className="group-fold">
+						<div className="group-body">
+							{row.items.flatMap((item) =>
+								item.parts.map((part) => (
+									<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />
+								)),
+							)}
+						</div>
+					</Fold>
 					{isAborted(row) ? <StoppedNote /> : null}
 				</div>
 			</Shell>

@@ -659,11 +659,9 @@
  * `hidden` 的兜底。
  *
  * 浏览器自带的 `[hidden] { display: none }` 只是一条属性选择器，权重和组件自己的类名一样；
- * 组件样式表排在后面，所以 `.group-body { display: flex }` 这种规则会把 `hidden` 顶掉。
- * 这里补一条只在"不是 until-found"时生效的高权重规则，`hidden` 才真的藏得起来；
- * `hidden="until-found"` 交给浏览器做尺寸包含与页内查找，不在这里碰。
+ * 组件样式表排在后面，容易把 `hidden` 顶掉。这里补一条高权重规则保证声明了 `hidden` 的节点确实隐藏。
  */
-[hidden]:not([hidden="until-found"]) {
+[hidden] {
 	display: none;
 }
 

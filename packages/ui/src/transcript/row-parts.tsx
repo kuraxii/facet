@@ -21,7 +21,7 @@ import { Markdown } from "../markdown/Markdown.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
 import type { DisplayRow } from "./group.ts";
-import { useUntilFound } from "./row-shell.tsx";
+import { Fold } from "./row-shell.tsx";
 import { foldOutput, type ToolCategory, toolDetail, toolKind, toolTarget } from "./tool-text.ts";
 
 /** 归类对应的行首图标。 */
@@ -132,7 +132,6 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 			})),
 		[part.images, kind.label, t],
 	);
-	const outputBody = useUntilFound<HTMLDivElement>(isOpen, () => setOpen(true));
 
 	return (
 		<div className={`tr is-${part.status}`}>
@@ -168,14 +167,16 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 				</div>
 			)}
 			{body.length === 0 ? null : (
-				<div className="tr-out" ref={outputBody}>
-					<pre>{shown}</pre>
-					{isLong && !isExpanded ? (
-						<button type="button" className="tr-more" onClick={() => setExpanded(true)}>
-							{t("transcript.folded", { count: folded.hiddenLines })}
-						</button>
-					) : null}
-				</div>
+				<Fold isOpen={isOpen}>
+					<div className="tr-out">
+						<pre>{shown}</pre>
+						{isLong && !isExpanded ? (
+							<button type="button" className="tr-more" onClick={() => setExpanded(true)}>
+								{t("transcript.folded", { count: folded.hiddenLines })}
+							</button>
+						) : null}
+					</div>
+				</Fold>
 			)}
 			{tip.render()}
 		</div>
@@ -185,7 +186,6 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 /** 一段思考。收起时只有一行，点开是正文。 */
 function ThinkingRow({ text }: { text: string }) {
 	const [isOpen, setOpen] = useState(false);
-	const thinkingBody = useUntilFound<HTMLPreElement>(isOpen, () => setOpen(true));
 	return (
 		<div className="tr is-think">
 			<button type="button" className="tr-head" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen}>
@@ -194,9 +194,9 @@ function ThinkingRow({ text }: { text: string }) {
 				</span>
 				<span className="tr-name">Thinking</span>
 			</button>
-			<pre className="tr-think" ref={thinkingBody}>
-				{text}
-			</pre>
+			<Fold isOpen={isOpen}>
+				<pre className="tr-think">{text}</pre>
+			</Fold>
 		</div>
 	);
 }

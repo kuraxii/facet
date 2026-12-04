@@ -69,7 +69,7 @@
 *   **界面缩放 (Zoom)**：本机七档 `80 / 90 / 100 / 110 / 125 / 135 / 150` 百分比，默认 `100`；快捷键 `Mod+=`、`Mod+-`、`Mod+0` 调整，缩放变化后右上角短暂显示当前百分比。
 *   **行高 (Line Height)**：控件与普通正文落在 `20px` 基线（`--leading-ui`）；对话正文、气泡与 Markdown 长文都是 `24px`（`--leading-prose`）；标题 `32px`（`--leading-display`）。代码区例外，走比例行高 `--leading-code-block`（`1.6667`）与 `--text-code-inline`（`0.9285em`），跟着编辑器字号一起缩放。
 *   **动效 (Motion)**：四档时长（`--dur-fast` / `--dur-slow` / `--dur-enter` / `--dur-structural`）配五条方向性曲线（`--ease-standard` / `--ease-out` / `--ease-in` / `--ease-enter` / `--ease-panel`）；减少动效与拖窗口/拖分栏期间四档时长一起清零，全仓过渡退回瞬变。细则见 `docs/visual-system.md` §1.7 与 §6。
-*   **折叠体**：思考、工具输出与过程组收起时留在 DOM 里并标 `hidden="until-found"`，`Ctrl+F` 命中即自动展开；展开箭头是一枚 chevron 转 90°。
+*   **折叠体**：思考、工具输出与过程组收起时留在 DOM 里以保留嵌套条目的展开状态，展开/收起经 CSS Grid `0fr ↔ 1fr` 与透明度平滑过渡；展开箭头是一枚 chevron 转 90°。
 *   **对话排版**：正文与气泡同字号同行高（`--text-body` / `--leading-prose`）。竖向节奏只走下边距：段落、列表、引用、表格卡片与代码卡一律 `margin-bottom: var(--space-6)`，容器首尾用 `> :first-child` / `> :last-child` 贴边，相邻两块不叠加。表格采用圆角卡片容器配水平行分隔线，不画四周全网格。行内代码 `0.8em`、`--bg-elevated` 底、`--radius-sm`、无边框；标题按 `1.6 / 1.4 / 1.2 / 1.1` 相对正文放大（保留 `em`，跟着正文缩放）。气泡 `--bg-surface` 底、四角统一 `--radius-xl` 对称圆角、`1px` 渐变边框 `--bubble-rim` 与柔和底影 `--shadow-bubble` 撑出轻微悬浮立体感、`--bubble-padding-y` / `--bubble-padding-x`（6px / 14px）。气泡的内边距不复用 `--space-8`，那个刻度是代码块与 Markdown 段落的留白。
 
 ### 1.3 尺寸与圆角 (Sizing & Shape)

@@ -566,18 +566,38 @@
 }
 
 /*
- * 折叠体收起时的"零痕迹"。
- *
- * `hidden="until-found"` 让浏览器对内容做尺寸包含，元素自己的高度归零；但边框、内边距与
- * 外边距还留在盒子上——`.group-body` 那条左侧竖线会变成一小截悬空的线。这里把它们一起收掉，
- * 展开时各自由原来的规则重新给回。
+ * 折叠体展开与收起动画：CSS Grid `0fr ↔ 1fr` 按真实内容高度缓动，无需估算 `max-height`。
+ * 收起态保留 DOM 节点以维持嵌套条目的展开状态，同时用 `visibility: hidden` 阻断焦点与命中；
+ * `allow-discrete` 让 `visibility` 在收起动画播完那一刻才切到隐藏，展开时首帧立即可见。
  */
-.group-body[hidden="until-found"],
-.tr-out[hidden="until-found"],
-.tr-think[hidden="until-found"] {
-	margin: 0;
-	padding: 0;
-	border: 0;
+.fold {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	grid-template-rows: 0fr;
+	width: 100%;
+	min-width: 0;
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		grid-template-rows var(--dur-slow) var(--ease-standard),
+		opacity var(--dur-fast) var(--ease-in),
+		visibility var(--dur-slow) allow-discrete;
+}
+
+.fold.is-open {
+	grid-template-rows: 1fr;
+	opacity: 1;
+	visibility: visible;
+	transition:
+		grid-template-rows var(--dur-slow) var(--ease-out),
+		opacity var(--dur-fast) var(--ease-out),
+		visibility var(--dur-slow) allow-discrete;
+}
+
+.fold-inner {
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
 }
 
 .assistant-body {
@@ -740,7 +760,6 @@
 	display: flex;
 	flex-direction: column;
 	align-items: flex-start;
-	gap: var(--space-1);
 }
 
 .group-head {
@@ -758,6 +777,9 @@
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	text-align: left;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
 }
 
 /* 收起时只有文字变亮，不加底色；展开时标题才是药丸底 */
@@ -776,6 +798,40 @@
 	place-items: center;
 	width: 14px;
 	height: 14px;
+}
+
+/* 展开态替换挂载的箭头从 0° 起转到 90°，与下方过程组展开同拍 */
+.group-head.is-open .tree-chevron {
+	opacity: 1;
+	transform: rotate(90deg);
+	transition:
+		transform var(--dur-slow) var(--ease-out),
+		opacity var(--dur-fast) var(--ease-standard);
+}
+
+@starting-style {
+	.group-head.is-open .tree-chevron {
+		opacity: 0;
+		transform: rotate(0deg);
+	}
+}
+
+.group-fold {
+	margin-top: 0;
+	transition:
+		grid-template-rows var(--dur-structural) var(--ease-standard),
+		margin-top var(--dur-structural) var(--ease-standard),
+		opacity var(--dur-fast) var(--ease-in),
+		visibility var(--dur-structural) allow-discrete;
+}
+
+.group-fold.is-open {
+	margin-top: var(--space-2);
+	transition:
+		grid-template-rows var(--dur-structural) var(--ease-out),
+		margin-top var(--dur-structural) var(--ease-out),
+		opacity var(--dur-slow) var(--ease-out),
+		visibility var(--dur-structural) allow-discrete;
 }
 
 .group-label {
@@ -838,7 +894,7 @@
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-1);
-	margin: 2px 0 0 calc(var(--indent-rail-inset) + var(--group-head-padding-x));
+	margin: 0 0 0 calc(var(--indent-rail-inset) + var(--group-head-padding-x));
 	padding-left: calc(var(--indent-rail-offset) - 1px);
 	border-left: 1px solid var(--border-subtle);
 }
@@ -864,6 +920,7 @@
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	text-align: left;
+	transition: color var(--dur-fast) var(--ease-standard);
 }
 
 /* 工具行同样不加底色：悬停只让短名变亮，展开的也一样 */
@@ -879,6 +936,7 @@
 	width: var(--indent-rail-icon);
 	height: var(--indent-rail-icon);
 	color: var(--fg-subtle);
+	transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .tr-head:hover .tr-icon {
@@ -888,6 +946,7 @@
 .tr-name {
 	flex: none;
 	color: var(--fg-muted);
+	transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .tr-head:hover .tr-name,

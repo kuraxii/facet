@@ -281,11 +281,10 @@
 **滚动监听**一律显式声明 `passive`：不要 `preventDefault()` 的写 `true`，真要拦的（Mermaid 图
 的 Ctrl+滚轮缩放）写 `false`，漏写由 `visual-contract.test.ts` 拦下。
 
-**折叠体**：思考、工具输出与过程组收起时留在 DOM 里并标 `hidden="until-found"`，浏览器页内
-查找（`Ctrl+F`）命中时派 `beforematch`，我们据此展开。属性在 `useLayoutEffect` 里
-`setAttribute` 写入——React 把 `hidden` 当布尔属性，传字符串只会得到 `hidden=""`（那是
-`display: none`，正好把查找也关掉）。收起态由尺寸包含压到零高，边框与内边距另有一条规则收掉。
-展开箭头是一枚 chevron 转 90°（`--dur-slow` + `--ease-out`），与折叠体同一个节拍。
+**折叠体**：思考、工具输出与过程组收起时留在 DOM 里以保留嵌套条目的展开状态，由外层 `.fold` /
+`.fold.is-open` 走 CSS Grid `0fr ↔ 1fr` 与透明度过渡（过程组走 `--dur-structural`，单条输出与
+思考块走 `--dur-slow`），收起稳态由 `visibility: hidden`（配 `allow-discrete`）阻断焦点与指针命中。
+展开箭头是一枚 chevron 经 `@starting-style` 从 0° 转到 90°（`--dur-slow` + `--ease-out`）。
 
 ## 7. 滚动条
 

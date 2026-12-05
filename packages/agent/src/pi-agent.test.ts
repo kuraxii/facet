@@ -1,8 +1,8 @@
-import type { ExtensionUIContext, SessionEntry } from "@earendil-works/pi-coding-agent";
+import { type ExtensionUIContext, type SessionEntry, SessionManager } from "@earendil-works/pi-coding-agent";
 import type { ContextRef, SessionEvent } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import { ExtensionUi } from "./extension-ui.ts";
-import { PiAgent, type PiAgentContext } from "./pi-agent.ts";
+import { cloneContextEntries, PiAgent, type PiAgentContext } from "./pi-agent.ts";
 import { createTurnContextObserver, FACET_CONTEXT_ENTRY_TYPE } from "./pi-turn-context.ts";
 
 interface FakeRun {
@@ -777,5 +777,48 @@ describe("PiAgent 结构化上下文分离与排队", () => {
 			refs: [inlineRef],
 			mentions,
 		});
+	});
+});
+
+describe("继承条目", () => {
+	it("取压缩后的活动路径，压缩前的历史不跟着走", () => {
+		const manager = SessionManager.inMemory("/tmp/facet-inherit");
+		const droppedId = manager.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Q1" }],
+			timestamp: 1,
+		});
+		const keptId = manager.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Q2" }],
+			timestamp: 2,
+		});
+		const compactionId = manager.appendCompaction("摘要", keptId, 10);
+		const latestId = manager.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Q3" }],
+			timestamp: 3,
+		});
+
+		const entries = cloneContextEntries(manager);
+		expect(entries.map((entry) => entry.id)).toEqual([compactionId, keptId, latestId]);
+		expect(entries.some((entry) => entry.id === droppedId)).toBe(false);
+		// 不带 SessionHeader：接收方按这批条目重建时会拿到新的 sessionId
+		const receiver = SessionManager.inMemory("/tmp/facet-inherit-receiver", undefined, entries);
+		expect(receiver.getSessionId()).not.toBe(manager.getSessionId());
+	});
+
+	it("交出的是副本，改动它不影响来源会话", () => {
+		const manager = SessionManager.inMemory("/tmp/facet-inherit-copy");
+		manager.appendMessage({ role: "user", content: [{ type: "text", text: "Q1" }], timestamp: 1 });
+		const sourceIds = manager.getEntries().map((entry) => entry.id);
+
+		const entries = cloneContextEntries(manager);
+		const first = entries[0];
+		if (first === undefined) {
+			throw new Error("inherit copy is empty");
+		}
+		first.id = "改过的";
+		expect(manager.getEntries().map((entry) => entry.id)).toEqual(sourceIds);
 	});
 });

@@ -34,7 +34,7 @@ export {
 	expandPath,
 	resolveFacetHome,
 } from "./paths.ts";
-export { FACET_COMMANDS, PiAgent } from "./pi-agent.ts";
+export { cloneAgentBranchEntries, cloneContextEntries, FACET_COMMANDS, PiAgent } from "./pi-agent.ts";
 export { listSessionFiles, normalizeProjectPath } from "./projects.ts";
 export type {
 	ProviderLoginListener,
@@ -45,6 +45,7 @@ export type {
 export { ProviderLoginBusyError, ProviderLoginService } from "./provider-login.ts";
 export type {
 	ForkPiAgentOptions,
+	InMemoryPiAgentOptions,
 	OpenPiAgentOptions,
 	PiAgentFactoryOptions,
 	PiAgentLaunchOptions,

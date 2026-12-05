@@ -19,6 +19,7 @@ import {
 	type InlineExtension,
 	type LoadExtensionsResult,
 	ModelRuntime,
+	type SessionEntry,
 	SessionManager,
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
@@ -88,6 +89,13 @@ export interface PiAgentLaunchOptions {
 	noExtensions?: boolean;
 	/** 追加的内联扩展 */
 	extensionFactories?: InlineExtension[];
+	/**
+	 * 按名字跳过哪些内置扩展。
+	 *
+	 * 只作用于 `BUILTIN_EXTENSIONS`：文件里的扩展与 `extensionFactories` 不受影响。
+	 * 临时会话用它避开会额外发起模型调用的扩展（如自动命名）。
+	 */
+	skipBuiltinExtensions?: string[];
 	onError?: (error: unknown) => void;
 }
 
@@ -110,6 +118,17 @@ export interface OpenPiAgentOptions {
 /** 分叉会话的参数。entryId 缺省时复制整条活动分支。 */
 export interface ForkPiAgentOptions extends OpenPiAgentOptions {
 	entryId?: string;
+}
+
+/** 内存会话的参数：没有会话文件，可由外部条目起步。 */
+export interface InMemoryPiAgentOptions extends Omit<PiAgentLaunchOptions, "sessionDir" | "name"> {
+	/**
+	 * 起步条目，通常是从另一个会话复制来的活动分支，不带 `SessionHeader`。
+	 *
+	 * 不带头部时 `SessionManager` 会新建 `sessionId` 与新头部，因此来源会话与它互不影响；
+	 * 条目 id 原样保留，调用方据此定位继承段的边界。
+	 */
+	entries?: readonly SessionEntry[];
 }
 
 /** 自定义提供方可以选的接口协议，与 pi 认识的适配器一致。 */
@@ -148,7 +167,7 @@ export function thinkingLevelForModel(
  * 缺省就是这个），自动激活 `codemode`，所以配了 MCP 的目录里 `codemode` 不写 `defaultTools`
  * 也能用。
  */
-const BUILTIN_EXTENSIONS: InlineExtension[] = [
+const BUILTIN_EXTENSIONS: readonly Extract<InlineExtension, { name: string }>[] = [
 	{ name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
 	{ name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
 	{ name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
@@ -628,8 +647,37 @@ export class PiAgentFactory {
 			tools: options.tools,
 			excludeTools: options.excludeTools,
 			name: options.name,
+			skipBuiltinExtensions: options.skipBuiltinExtensions,
 		});
 		return agent;
+	}
+
+	/**
+	 * 建一个不落盘的内存会话。
+	 *
+	 * 会话全程只在内存里：`persist` 为假、`sessionFile` 为空，退出即消失，也不会进会话清单与
+	 * 会话记录。给出 `entries` 时按它们重建活动分支；条目由 `buildContextEntries()` 取来，
+	 * 压缩前的历史因此在入口处就被丢掉（见 `docs/side-question.md` §2.1）。
+	 */
+	async createInMemory(options: InMemoryPiAgentOptions = {}): Promise<PiAgent> {
+		this.assertAlive();
+		const cwd = options.cwd ?? process.cwd();
+		const sessionManager = SessionManager.inMemory(
+			cwd,
+			undefined,
+			options.entries === undefined ? undefined : [...options.entries],
+		);
+		if (options.entries !== undefined) {
+			// 继承来的 session_info 会让这个会话顶着来源会话的名字，追加一条空名字盖掉它
+			sessionManager.appendSessionInfo("");
+		}
+		return await this.launch(sessionManager, options, {
+			model: options.model,
+			thinkingLevel: this.thinkingLevelFor(options.model, options.thinkingLevel),
+			tools: options.tools,
+			excludeTools: options.excludeTools,
+			skipBuiltinExtensions: options.skipBuiltinExtensions,
+		});
 	}
 
 	/**
@@ -715,8 +763,10 @@ export class PiAgentFactory {
 			tools?: string[];
 			excludeTools?: string[];
 			name?: string;
+			skipBuiltinExtensions?: string[];
 		},
 	): Promise<PiAgent> {
+		const skippedBuiltins = new Set(tuning.skipBuiltinExtensions ?? []);
 		const cwd = sessionManager.getCwd();
 		const contextObserver = createContextObserver();
 		const turnContextObserver = createTurnContextObserver();
@@ -724,7 +774,8 @@ export class PiAgentFactory {
 			cwd,
 			agentDir: this.agentDir,
 			extensionFactories: [
-				...BUILTIN_EXTENSIONS,
+				// 内置扩展按名字剔除：跳过一个会额外调到模型的扩展，不必复制整份清单
+				...BUILTIN_EXTENSIONS.filter((extension) => !skippedBuiltins.has(extension.name)),
 				contextObserver.extension,
 				turnContextObserver.extension,
 				...(options.extensionFactories ?? []),

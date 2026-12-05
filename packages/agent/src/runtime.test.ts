@@ -1,7 +1,10 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { cloneContextEntries } from "./pi-agent.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { PiAgentFactory, thinkingLevelForModel } from "./runtime.ts";
 
@@ -178,5 +181,60 @@ describe("自定义提供方", () => {
 		const saved = await factory.customProviders();
 		expect(saved[0]?.models[0]).toEqual({ id: "glm-5.3-flash" });
 		expect(factory.providers().find((provider) => provider.id === "aimao")?.modelCount).toBe(1);
+	});
+});
+
+describe("内存会话", () => {
+	it("不落盘：没有会话文件，也不建会话目录", async () => {
+		const cwd = join(root, "in-memory");
+		await mkdir(cwd);
+		const agent = await factory.createInMemory({ cwd });
+		try {
+			expect(agent.file).toBeUndefined();
+			expect(agent.snapshot().file).toBeUndefined();
+			expect(existsSync(join(root, "agent", "sessions"))).toBe(false);
+		} finally {
+			agent.dispose();
+		}
+	});
+
+	it("从条目起步：保留条目 id，不顶着来源会话的名字", async () => {
+		const cwd = join(root, "in-memory-seed");
+		await mkdir(cwd);
+		const source = SessionManager.inMemory(cwd);
+		const firstId = source.appendMessage({
+			role: "user",
+			content: [{ type: "text", text: "Q1" }],
+			timestamp: 1,
+		});
+		source.appendSessionInfo("来源会话");
+		const seed = cloneContextEntries(source);
+
+		const agent = await factory.createInMemory({ cwd, entries: seed });
+		try {
+			expect(agent.name).toBeUndefined();
+			// 种子条目按原 id 进来，继承段末尾之后才是新建的那条空名字 session_info
+			expect(
+				agent
+					.entriesAfter(null)
+					.entries.map((entry) => entry.id)
+					.slice(0, 2),
+			).toEqual([firstId, seed[1]?.id]);
+		} finally {
+			agent.dispose();
+		}
+	});
+
+	it("按名字跳过内置扩展", async () => {
+		const cwd = join(root, "in-memory-skip");
+		await mkdir(cwd);
+		const agent = await factory.createInMemory({ cwd, skipBuiltinExtensions: ["ask-user-question"] });
+		try {
+			expect(agent.activeToolNames()).not.toContain("ask_user_question");
+			// 没跳过的内置扩展照旧注册
+			expect(agent.tools().some((tool) => tool.name === "codemode")).toBe(true);
+		} finally {
+			agent.dispose();
+		}
 	});
 });

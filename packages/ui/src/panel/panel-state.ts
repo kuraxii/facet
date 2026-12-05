@@ -11,9 +11,9 @@ import { clampPaneWidth, type PaneWidthBounds } from "./pane-width.ts";
 /**
  * 右栏的工具。
  *
- * 五者是工作区里的五类内容：文件、变更、提交图谱、终端与浏览器。
+ * 六者是工作区里的六类内容：文件、变更、提交图谱、终端、浏览器与旁路问答。
  */
-export type RightPanelTab = "files" | "changes" | "git-graph" | "terminal" | "browser";
+export type RightPanelTab = "files" | "changes" | "git-graph" | "terminal" | "browser" | "side-question";
 
 /** 单个会话关联的右栏标签页状态（仅存内存，不落盘）。 */
 export interface PanelTabState {
@@ -78,7 +78,14 @@ export const DEFAULT_PANEL_STATE: RightPanelState = {
 };
 
 /** 合法的工具取值；顺序即启动清单与 `+` 菜单的顺序。 */
-export const PANEL_TABS: readonly RightPanelTab[] = ["files", "changes", "git-graph", "terminal", "browser"];
+export const PANEL_TABS: readonly RightPanelTab[] = [
+	"files",
+	"changes",
+	"git-graph",
+	"terminal",
+	"browser",
+	"side-question",
+];
 
 /** 本地存储用的宽度键（只存宽度，标签页集合与开合不落盘）。 */
 const WIDTH_KEY = "facet.panel.width";

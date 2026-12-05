@@ -5,7 +5,7 @@
  * `generated/checks.ts` 的契约在网关里挡过一道，这里只处理语义。
  */
 import { realpath } from "node:fs/promises";
-import { normalizeProjectPath } from "@facet/agent";
+import { cloneAgentBranchEntries, normalizeProjectPath } from "@facet/agent";
 import {
 	type Channel,
 	isAcpLocator,
@@ -47,6 +47,8 @@ type SessionMethod =
 	| "createSession"
 	| "openSession"
 	| "forkSession"
+	| "createSideSession"
+	| "releaseSession"
 	| "snapshot"
 	| "contextDetails"
 	| "entries"
@@ -248,6 +250,40 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	// 打开已有会话,模型与工具集从会话记录恢复。
 	openSession: async (params, context: RpcContext): Promise<RequestResults["openSession"]> =>
 		await context.hub.openSession(params.sessionFile, params.cwd),
+
+	// 派生一个不落盘的内存会话：右栏的旁路问答用它。
+	//
+	// 源会话必须已经开在主机上——起步上下文取的是它此刻的活动分支，没打开的会话没有这份状态。
+	// 模型与档位缺省跟随源会话，端不必再传一遍；自动命名对临时会话没有意义，跳过它。
+	createSideSession: async (params, context: RpcContext): Promise<RequestResults["createSideSession"]> => {
+		const source = await context.hub.snapshot(params.fromSessionId);
+		const agent = context.hub.agent(params.fromSessionId);
+		const entries = cloneAgentBranchEntries(agent);
+		const leafId = agent.leafEntryId();
+		if (entries === undefined || leafId === null) {
+			throw new RequestError("rejected", `Session has no inheritable context: ${params.fromSessionId}`);
+		}
+		// 跟随源会话此刻的模型与档位：内存会话没有 model_change 条目可以回溯
+		const sourceModel = source.model;
+		const model =
+			params.model ??
+			(sourceModel === undefined ? undefined : { provider: sourceModel.provider, id: sourceModel.id });
+		const side = await context.factory.createInMemory({
+			cwd: source.cwd,
+			entries,
+			...(model === undefined ? {} : { model }),
+			thinkingLevel: params.thinkingLevel ?? source.thinkingLevel,
+			skipBuiltinExtensions: ["session-names"],
+			deferInitialization: true,
+		});
+		return context.hub.attachInherited(side, { sessionId: source.id, leafId });
+	},
+
+	// 只销毁会话、不动会话文件：内存会话靠它立即回收。
+	releaseSession: (params, context: RpcContext): RequestResults["releaseSession"] => {
+		context.hub.release(params.sessionId);
+		return {};
+	},
 
 	forkSession: async (params, context: RpcContext): Promise<RequestResults["forkSession"]> =>
 		await context.hub.forkSession({

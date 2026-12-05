@@ -233,6 +233,10 @@ export interface RequestResults {
 	createSession: SessionSnapshot;
 	openSession: SessionSnapshot;
 	forkSession: SessionSnapshot;
+	/** 派生一个不落盘的内存会话，右栏旁路问答用它 */
+	createSideSession: SessionSnapshot;
+	/** 只销毁会话、不动会话文件：内存会话靠它回收 */
+	releaseSession: Record<string, never>;
 	snapshot: SessionSnapshot;
 	contextDetails: ContextBreakdown;
 	entries: { entries: Entry[]; nextCursor: string | undefined };

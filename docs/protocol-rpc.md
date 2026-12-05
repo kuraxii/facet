@@ -19,7 +19,7 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 
 `src/schema/contracts.ts` 里有三张表：
 
-- `REQUEST_SCHEMAS`：73 个请求方法的参数 Schema 与权限档（含项目表、`gitBranches`、`gitCheckout` 与 worktree 管理）。`RequestParams` 由它推导，
+- `REQUEST_SCHEMAS`：75 个请求方法的参数 Schema 与权限档（含项目表、`gitBranches`、`gitCheckout`、worktree 管理与旁路问答的 `createSideSession` / `releaseSession`）。`RequestParams` 由它推导，
   `src/schema/parity.test.ts` 冻结了契约形状与生成产物的一致性。
 - `DISPATCH_SCHEMAS`：13 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
   客户端不能伪造 `sessions/*`、`chat/delta` 这类只由主机产生的动作。

@@ -28,6 +28,7 @@ import type {
 	ContextBreakdown,
 	ContextRef,
 	ImageBlock,
+	InheritedContext,
 	SessionActivity,
 	SessionSnapshot,
 	SessionStatus,
@@ -214,6 +215,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const row: SessionState<A> = {
 			sessionId,
 			file: key,
+			inheritFrom: undefined,
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -284,6 +286,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			lastUsedAt: Date.now(),
 			channels: new Map(),
 			projector: new ActionProjector(existingId),
+			inheritFrom: undefined,
 		};
 		row.opening = (async () => {
 			const agent = acpRuntime.open(locator, cwd) as unknown as A;
@@ -379,6 +382,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const row: SessionState<A> = {
 			sessionId,
 			file: agent.file === undefined ? undefined : normalizeFile(agent.file),
+			inheritFrom: undefined,
 			agent,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -414,6 +418,19 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		});
 		this.startInitialization(row);
 		this.syncIdlePhase(row);
+	}
+
+	/**
+	 * 登记一个由调用方建好的会话并读回快照。
+	 *
+	 * 内存会话走这条路：条目、模型与是否继承上下文都由调用方决定，登记表只负责行、通道与寿命。
+	 * `inheritFrom` 记在行上，重连后重取快照仍然带着它。
+	 */
+	attachInherited(agent: A, inheritFrom: InheritedContext): SessionSnapshot {
+		this.attach(agent);
+		const row = this.requireRow(agent.id);
+		row.inheritFrom = inheritFrom;
+		return this.snapshotRow(row);
 	}
 
 	has(sessionId: string): boolean {
@@ -1156,9 +1173,11 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			throw new SessionNotFoundError(row.sessionId);
 		}
 		const snap = row.agent.snapshot();
+		// 继承段不来自 agent 本身：它由派生方写在行上（见 attachInherited）
+		const withInherit = row.inheritFrom === undefined ? snap : { ...snap, inheritFrom: row.inheritFrom };
 		if (snap.cwd.length > 0 && !existsSync(snap.cwd)) {
-			return { ...snap, cwdExists: false };
+			return { ...withInherit, cwdExists: false };
 		}
-		return snap;
+		return withInherit;
 	}
 }

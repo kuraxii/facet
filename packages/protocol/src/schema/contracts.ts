@@ -247,6 +247,20 @@ export const REQUEST_SCHEMAS = {
 		}),
 		nonEmpty: ["sessionFile"],
 	},
+	createSideSession: {
+		auth: "write",
+		params: Type.Object({
+			fromSessionId: SessionId,
+			model: Type.Optional(ModelRef),
+			thinkingLevel: Type.Optional(ThinkingLevel),
+		}),
+		nonEmpty: ["fromSessionId"],
+	},
+	releaseSession: {
+		auth: "write",
+		params: Type.Object({ sessionId: SessionId }),
+		nonEmpty: ["sessionId"],
+	},
 	snapshot: {
 		auth: "public",
 		params: Type.Object({ sessionId: SessionId }),

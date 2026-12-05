@@ -125,6 +125,44 @@ function buildRequestForkSession(): (value: unknown) => boolean {
 const checkRequestForkSession = buildRequestForkSession();
 
 /**
+ * createSideSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestCreateSideSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("fromSessionId" in value && ((typeof value.fromSessionId === "string" && (value.model === undefined || (!("model" in value) || ((typeof value.model === "object" && value.model !== null && !(Array.isArray(value.model))) && (("provider" in value.model && "id" in value.model) && (typeof value.model.provider === "string" && typeof value.model.id === "string")))))) && (value.thinkingLevel === undefined || (!("thinkingLevel" in value) || (((((((typeof value.thinkingLevel === "string" && value.thinkingLevel === "off") || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "minimal")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "low")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "medium")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "high")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "xhigh")) || (typeof value.thinkingLevel === "string" && value.thinkingLevel === "max"))))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.fromSessionId === "string" && source.fromSessionId.length > 0
+		);
+	};
+}
+
+const checkRequestCreateSideSession = buildRequestCreateSideSession();
+
+/**
+ * releaseSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestReleaseSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionId" in value && typeof value.sessionId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionId === "string" && source.sessionId.length > 0
+		);
+	};
+}
+
+const checkRequestReleaseSession = buildRequestReleaseSession();
+
+/**
  * snapshot 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1448,6 +1486,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"createSession": { auth: "write", check: checkRequestCreateSession },
 	"openSession": { auth: "public", check: checkRequestOpenSession },
 	"forkSession": { auth: "write", check: checkRequestForkSession },
+	"createSideSession": { auth: "write", check: checkRequestCreateSideSession },
+	"releaseSession": { auth: "write", check: checkRequestReleaseSession },
 	"snapshot": { auth: "public", check: checkRequestSnapshot },
 	"contextDetails": { auth: "public", check: checkRequestContextDetails },
 	"entries": { auth: "public", check: checkRequestEntries },

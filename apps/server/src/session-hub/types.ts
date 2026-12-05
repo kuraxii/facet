@@ -17,6 +17,7 @@ import type {
 	Action,
 	ActionFrame,
 	Channel,
+	InheritedContext,
 	SessionSnapshot,
 	SessionStatus,
 	TurnResult,
@@ -106,6 +107,12 @@ export interface SessionState<A extends HubAgent> {
 	readonly sessionId: string;
 	/** 归一化后的会话定位符（本地文件或 acp://），新建 ACP 会话初始化完成前可能暂空 */
 	file: string | undefined;
+	/**
+	 * 内存会话从别的会话继承的上下文段。
+	 *
+	 * 记在行上而不是只随一次快照发出：重连后再取快照仍然带着它，界面的显示水位才不会丢。
+	 */
+	inheritFrom: InheritedContext | undefined;
 	agent: A | undefined;
 	unsubscribe: (() => void) | undefined;
 	/** 正在看这个会话的端 */

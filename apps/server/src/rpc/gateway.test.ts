@@ -461,8 +461,11 @@ describe("派发去重", () => {
 
 describe("契约表", () => {
 	it("每个方法的权限档只在生成物里声明一次", () => {
-		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(73);
+		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(75);
 		expect(REQUEST_CONTRACTS.contextDetails?.auth).toBe("public");
+		// 派生内存会话与释放会话都是写操作：前者建会话，后者立即回收
+		expect(REQUEST_CONTRACTS.createSideSession?.auth).toBe("write");
+		expect(REQUEST_CONTRACTS.releaseSession?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.listProjects?.auth).toBe("public");
 		expect(REQUEST_CONTRACTS.addProject?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.renameProject?.auth).toBe("write");

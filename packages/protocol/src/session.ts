@@ -327,6 +327,19 @@ export interface SessionListItem {
 	pinned: boolean;
 }
 
+/**
+ * 内存会话起步时继承的上下文段。
+ *
+ * 条目的 id 原样保留，所以客户端能用 `leafId` 在自己那份历史里定位继承段的末端，
+ * 把这一段挡在投影之外，只展示本次问答。
+ */
+export interface InheritedContext {
+	/** 来源会话标识 */
+	sessionId: string;
+	/** 来源会话活动分支的末条目 id；继承段到这个条目（含）为止 */
+	leafId: string;
+}
+
 /** 接入方一次拿到的完整会话状态，用于对齐界面。消息体与历史走条目读取。 */
 export interface SessionSnapshot {
 	id: string;
@@ -344,6 +357,8 @@ export interface SessionSnapshot {
 	extensionUi?: ExtensionUiState;
 	/** 会话文件路径，内存会话为空 */
 	file: string | undefined;
+	/** 从别的会话继承来的上下文段，只有内存会话带这个字段 */
+	inheritFrom?: InheritedContext;
 	/** 会话的工作目录 */
 	cwd: string;
 	/** 会话工作目录此刻是否在主机磁盘上存在；缺省按 true 处理 */

@@ -1165,3 +1165,32 @@ describe("归档写入拦截", () => {
 		guarded.dispose();
 	});
 });
+
+describe("内存会话登记", () => {
+	it("记下继承段，重取快照仍带着它", async () => {
+		const agent = new FakeAgent("side-1");
+		const snapshot = hub.attachInherited(agent, { sessionId: "s1", leafId: "e9" });
+		expect(snapshot.file).toBeUndefined();
+		expect(snapshot.inheritFrom).toEqual({ sessionId: "s1", leafId: "e9" });
+
+		// 重连之后端会再取一次快照：显示水位不能因此丢掉
+		expect((await hub.snapshot("side-1")).inheritFrom).toEqual({ sessionId: "s1", leafId: "e9" });
+	});
+
+	it("没有会话文件时不推清单，释放后行消失", async () => {
+		const notes: [string, string][] = [];
+		const local = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			onSessionChanged: (file, change) => notes.push([file, change]),
+		});
+		local.attachInherited(new FakeAgent("side-2"), { sessionId: "s1", leafId: "e9" });
+		expect(notes).toEqual([]);
+
+		local.release("side-2");
+		expect(local.has("side-2")).toBe(false);
+		expect(() => local.agent("side-2")).toThrow();
+		local.dispose();
+	});
+});

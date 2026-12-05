@@ -311,6 +311,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	});
 	const canUseTerminal = terminals.canOpenAny || terminals.entries.length > 0;
 	const canUseBrowser = bridge.embedBrowser === true;
+	/** 旁路问答要继承本地条目树，只有 Pi 会话有；ACP 会话下入口置灰 */
+	const canUseSideQuestion = sessionView === undefined || sessionView.state.agentId === PI_AGENT_ID;
 	/** mac 的主修饰键写成 ⌘，其它平台是 Ctrl；启动清单与 `+` 菜单的提示共用这一份 */
 	const isMac = bridge.platform === "darwin";
 	const tabItems = useMemo(
@@ -319,6 +321,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				{
 					canUseTerminal,
 					canUseBrowser,
+					canUseSideQuestion,
 				},
 				{
 					files: t("panel.files"),
@@ -326,10 +329,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					gitGraph: t("panel.gitGraph"),
 					terminal: t("panel.terminal"),
 					browser: t("panel.browser"),
+					sideQuestion: t("panel.sideQuestion"),
 				},
 				isMac,
 			),
-		[canUseBrowser, canUseTerminal, isMac, t],
+		[canUseBrowser, canUseSideQuestion, canUseTerminal, isMac, t],
 	);
 	/** 打开着的那一条在收起区时的样子：归档的会话装不进来，所以标题只查这两处 */
 	const activeSettled = useMemo(

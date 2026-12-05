@@ -19,12 +19,13 @@ function key(key: string, modifiers: { mod?: boolean; shift?: boolean; alt?: boo
 }
 
 describe("工作区快捷键", () => {
-	it("三件工具各自的键位都能认出来", () => {
+	it("每件工具的键位都能认出来", () => {
 		expect(workspaceShortcutOf(key("E", { mod: true, shift: true }))).toBe("files");
 		expect(workspaceShortcutOf(key("G", { mod: true, shift: true }))).toBe("changes");
 		expect(workspaceShortcutOf(key("`", { mod: true }))).toBe("terminal");
 		expect(workspaceShortcutOf(key("H", { mod: true, shift: true }))).toBe("git-graph");
 		expect(workspaceShortcutOf(key("B", { mod: true, shift: true }))).toBe("browser");
+		expect(workspaceShortcutOf(key("A", { mod: true, shift: true }))).toBe("side-question");
 	});
 
 	it("主键不区分大小写（按住 Shift 时浏览器给大写）", () => {
@@ -47,12 +48,14 @@ describe("工作区快捷键", () => {
 		expect(workspaceShortcutLabel("files", false)).toBe("Ctrl+Shift+E");
 		expect(workspaceShortcutLabel("terminal", true)).toBe("⌘`");
 		expect(workspaceShortcutLabel("browser", true)).toBe("⌘⇧B");
+		expect(workspaceShortcutLabel("side-question", false)).toBe("Ctrl+Shift+A");
 		expect(Object.keys(WORKSPACE_SHORTCUTS)).toEqual([
 			"files",
 			"changes",
 			"git-graph",
 			"terminal",
 			"browser",
+			"side-question",
 		]);
 	});
 });

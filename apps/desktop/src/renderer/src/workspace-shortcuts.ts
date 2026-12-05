@@ -21,6 +21,8 @@ export const WORKSPACE_SHORTCUTS: Readonly<Record<WorkspaceTabId, ShortcutChord>
 	terminal: { mod: true, key: "`" },
 	/** 浏览器：右栏内嵌网页与本地预览 */
 	browser: { mod: true, shift: true, key: "B" },
+	/** 旁路问答：`A` 取 ask，与主栏的 `Mod+K` 不冲 */
+	"side-question": { mod: true, shift: true, key: "A" },
 };
 
 /**

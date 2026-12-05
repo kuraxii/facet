@@ -5,9 +5,10 @@
  * 对应的标签组件。视图状态（文件树的开关与宽度、变更的钻取、图谱的分页与钻取、终端的焦点）
  * 都在各自的标签里，这个文件不再持有任何 `useState`。
  *
- * 四块内容都留在 DOM 里，只切换显隐：终端藏起来是不让它丢 PTY 会话与回滚，浏览器藏起来是
- * 不丢页面与登录态，其余两块是为了保住展开状态与滚动位置。关掉一个标签才是真的卸载——
- * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端）。
+ * 五块内容都留在 DOM 里，只切换显隐：终端藏起来是不让它丢 PTY 会话与回滚，浏览器藏起来是
+ * 不丢页面与登录态，其余三块是为了保住展开状态与滚动位置。关掉一个标签才是真的卸载——
+ * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端），旁路问答的内存会话同样在那
+ * 一下释放。
  */
 import type { ContextRef } from "@facet/protocol";
 import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
@@ -19,6 +20,7 @@ import { BrowserTab, type BrowserTabCapturedImage } from "./workspace/browser-ta
 import { ChangesTab } from "./workspace/changes-tab.tsx";
 import { FilesTab } from "./workspace/files-tab.tsx";
 import { GitGraphTab } from "./workspace/git-graph-tab.tsx";
+import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { TerminalTab } from "./workspace/terminal-tab.tsx";
 
 /** 工作区正文的参数。 */
@@ -112,6 +114,12 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						canIncludeScreenshot={canIncludeBrowserScreenshot}
 						onAddPickedRef={onAddPickedRef}
 					/>
+				</TabView>
+			) : null}
+			{/* 旁路问答同样保活：切走只是藏起来，会话、历史与草稿都还在；关标签才卸载并释放 */}
+			{openTabs.includes("side-question") ? (
+				<TabView isActive={activeTab === "side-question"}>
+					<SideQuestionTab />
 				</TabView>
 			) : null}
 		</div>

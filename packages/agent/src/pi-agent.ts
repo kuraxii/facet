@@ -133,22 +133,25 @@ export const FACET_COMMANDS: readonly SlashCommand[] = [
 ];
 
 /** 包内会话引用表：供工厂克隆活动分支条目而不把 SDK 类型挂到 `PiAgent` 公共方法上。 */
-const AGENT_SESSIONS = new WeakMap<PiAgent, AgentSession>();
+const AGENT_SESSIONS = new WeakMap<object, AgentSession>();
 
 /**
  * 深拷贝一份会话的活动分支条目，用作另一份会话的起步上下文。
  *
  * 取的是 `buildContextEntries()` 而不是整条分支：压缩之前的历史不该跟着继承，否则临时会话
  * 一开始就超上下文。条目 id 原样保留，调用方据此定位继承段的边界。
+ *
+ * 只有 Pi 会话在引用表里；其他后端（ACP）没有本地条目树，返回 `undefined` 由调用方决定
+ * 怎么拒绝。
  */
 export function cloneContextEntries(sessionManager: SessionManager): SessionEntry[] {
 	return structuredClone(sessionManager.buildContextEntries());
 }
 
 /** 包内桥接：深拷贝 PiAgent 当前活动分支的底层条目，用于无盘派生临时会话。 */
-export function cloneAgentBranchEntries(agent: PiAgent): SessionEntry[] {
+export function cloneAgentBranchEntries(agent: object): SessionEntry[] | undefined {
 	const session = AGENT_SESSIONS.get(agent);
-	return session === undefined ? [] : cloneContextEntries(session.sessionManager);
+	return session === undefined ? undefined : cloneContextEntries(session.sessionManager);
 }
 
 export class PiAgent {

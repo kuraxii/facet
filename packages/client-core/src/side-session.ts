@@ -36,7 +36,7 @@ function isUnknownSession(error: unknown): boolean {
 /** 旁路客户端参数。 */
 export interface SideSessionClientOptions {
 	transport: SessionTransport;
-	/** 返回当前连接的端标识，供 `chat/inputHandled` 与 `chat/queueReclaimed` 精确核销 */
+	/** 返回当前连接的端标识，供 `chat/queueReclaimed` 精确核销 */
 	getClientId?: () => string | undefined;
 	/** 服务端已丢失此临时会话（如主机重启）时的回调 */
 	onLost?: () => void;
@@ -534,15 +534,6 @@ export class SideSessionClient implements ChatSessionHandle {
 
 	private confirmSend(frame: ActionFrame, opened: OpenedSession): void {
 		if (this.pending.size === 0) {
-			return;
-		}
-		if (frame.action.type === "chat/inputHandled") {
-			const origin = frame.origin;
-			const localClientId = this.getClientId?.();
-			if (origin === undefined || (localClientId !== undefined && origin.clientId !== localClientId)) {
-				return;
-			}
-			this.settle(origin.clientSeq);
 			return;
 		}
 		if (frame.channel === opened.chatChannel && frame.action.type === "chat/messageAppended") {

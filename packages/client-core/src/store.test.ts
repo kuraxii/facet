@@ -320,8 +320,7 @@ describe("SessionStore", () => {
 			frame(chatChannel, 1, { type: "chat/messageAppended", messageId: "m1", message: assistant("一") }),
 		);
 		expect(store.getVersion()).toBe(1);
-		// 回执、轮次起止与重复的收尾都不改视图
-		store.apply(frame(chatChannel, 2, { type: "chat/inputHandled" }));
+		// 轮次起止与重复的收尾都不改视图
 		store.apply(frame(chatChannel, 3, { type: "chat/turnStarted", text: "hi" }));
 		store.apply(frame(chatChannel, 4, { type: "chat/turnFinished", aborted: false }));
 		store.apply(frame(chatChannel, 5, { type: "chat/turnCancelled" }));

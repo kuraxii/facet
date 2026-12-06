@@ -213,9 +213,8 @@ describe("扩展交互生命周期", () => {
 });
 
 describe("无变化的动作保持引用", () => {
-	it("回执与轮次起止不换视图", () => {
+	it("轮次起止不换视图", () => {
 		const base = chat();
-		expect(reduceChat(base, { type: "chat/inputHandled" })).toBe(base);
 		expect(reduceChat(base, { type: "chat/turnStarted", text: "hi" })).toBe(base);
 		expect(reduceChat(base, { type: "chat/turnCancelled" })).toBe(base);
 		expect(reduceChat(base, { type: "chat/unknownFuture" } as never)).toBe(base);

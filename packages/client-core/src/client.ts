@@ -1459,14 +1459,6 @@ export class SessionClient {
 			return;
 		}
 		const opened = runtime.opened;
-		const origin = frame.origin;
-		if (frame.action.type === "chat/inputHandled") {
-			if (origin === undefined || origin.clientId !== this.handshake?.clientId) {
-				return;
-			}
-			this.settlePendingSend(runtime, origin.clientSeq);
-			return;
-		}
 		const fallbackSeq =
 			frame.channel === opened.chatChannel && frame.action.type === "chat/messageAppended"
 				? frame.action.message.role === "user"

@@ -233,7 +233,7 @@ describe("订阅与历史", () => {
 });
 
 describe("发送与端确认", () => {
-	it("派发起一轮，只认自己 clientId 的确认并回调文本", async () => {
+	it("派发起一轮，只认自己 clientId 的 dispatch_ack(handled: true) 核销并回调文本", async () => {
 		const transport = new FakeTransport([]);
 		const client = new SideSessionClient({ transport, getClientId: () => transport.clientId });
 		await client.open({ ...sessionSnapshot(), id: SIDE, file: undefined });
@@ -249,45 +249,14 @@ describe("发送与端确认", () => {
 		]);
 
 		// 其它端的回执不能提前解锁本端
-		transport.push(
-			CHAT,
-			{ type: "chat/inputHandled" },
-			{
-				clientId: "other-client",
-				clientSeq: 99,
-			},
-		);
+		transport.dispatchAck(CHAT, "chat/turnStarted", 99, { handled: true, clientId: "other-client" });
 		expect(client.sessionView()?.state.hasPendingSend).toBe(true);
 		expect(sent).toEqual([]);
 
-		transport.push(
-			CHAT,
-			{ type: "chat/inputHandled" },
-			{
-				clientId: "c",
-				clientSeq: seq,
-			},
-		);
-		expect(client.sessionView()?.state.hasPendingSend).toBe(false);
-		expect(sent).toEqual(["顺便问一句"]);
-	});
-
-	it("顶层 dispatch_ack(handled: true) 精确核销旁路在途发送", async () => {
-		const transport = new FakeTransport([]);
-		const client = new SideSessionClient({ transport, getClientId: () => transport.clientId });
-		await client.open({ ...sessionSnapshot(), id: SIDE, file: undefined });
-
-		const sent: string[] = [];
-		client.onSent((text) => sent.push(text));
-		const seq = client.send("顶层回执");
-		expect(client.hasPendingSend()).toBe(true);
-
-		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { clientId: "other" });
-		expect(client.hasPendingSend()).toBe(true);
-
 		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
 		expect(client.hasPendingSend()).toBe(false);
-		expect(sent).toEqual(["顶层回执"]);
+		expect(client.sessionView()?.state.hasPendingSend).toBe(false);
+		expect(sent).toEqual(["顺便问一句"]);
 	});
 
 	it("被拒时清理在途并按动作类型挂提示", async () => {

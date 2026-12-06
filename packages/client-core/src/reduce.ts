@@ -144,7 +144,6 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "session/steeringDemoted":
 		case "session/compact":
 			return view;
-		case "chat/inputHandled":
 		case "chat/queueReclaimed":
 		case "chat/messageAppended":
 		case "chat/messageUpdated":
@@ -343,7 +342,6 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "chat/branchMoved":
 			return view;
 		// 发出消息与中止请求都由主机回过来,这里不需要改视图
-		case "chat/inputHandled":
 		case "chat/turnStarted":
 		case "chat/turnCancelled":
 		case "chat/queueReclaimed":

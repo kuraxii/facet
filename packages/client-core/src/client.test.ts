@@ -248,16 +248,6 @@ class FakeTransport implements SessionTransport {
 		});
 	}
 
-	handled(clientSeq: number, clientId = "c"): void {
-		this.listener?.({
-			type: "action",
-			channel: CHAT,
-			action: { type: "chat/inputHandled" },
-			serverSeq: this.lastSeq.get(CHAT) ?? 0,
-			origin: { clientId, clientSeq },
-		});
-	}
-
 	/** 按通道推动作,序号自动递增。 */
 	emit(channel: Channel, action: Action, seq?: number): void {
 		const previous = this.lastSeq.get(channel) ?? 0;
@@ -407,19 +397,19 @@ describe("SessionClient", () => {
 		const second = client.send("第二条");
 		expect([first, second]).toEqual([1, 2]);
 
-		transport.handled(first);
+		transport.dispatchAck(CHAT, "chat/turnStarted", first, { handled: true });
 		expect(sent).toEqual(["第一条"]);
 		// 第二条还挂着，重复的旧回执不再触发通知
-		transport.handled(first);
+		transport.dispatchAck(CHAT, "chat/turnStarted", first, { handled: true });
 		expect(sent).toEqual(["第一条"]);
 
-		transport.handled(second);
+		transport.dispatchAck(CHAT, "chat/turnStarted", second, { handled: true });
 		expect(sent).toEqual(["第一条", "第二条"]);
 	});
 
 	it("发送之后切走会话，确认仍然记回原来那个会话", async () => {
 		const { transport, client } = createClient(2);
-		// 用 s1：假传输的 handled() 固定在 chat:/s1 上推送
+		// 用 s1：假传输的 dispatchAck 固定在 chat:/s1 上推送
 		await client.openSession("/tmp/s1.jsonl");
 		const sent: string[] = [];
 		client.onSent((text) => sent.push(text));
@@ -427,7 +417,7 @@ describe("SessionClient", () => {
 		await client.switchSession("/tmp/b.jsonl");
 		expect(client.chatView()?.channel).toBe("chat:/b");
 
-		transport.handled(clientSeq);
+		transport.dispatchAck(CHAT, "chat/turnStarted", clientSeq, { handled: true });
 		expect(sent).toEqual(["发给 a 的"]);
 	});
 
@@ -439,7 +429,7 @@ describe("SessionClient", () => {
 		const clientSeq = client.send("断线前发的");
 		await client.resume();
 		// 旧连接的回执迟到也不再生效
-		transport.handled(clientSeq);
+		transport.dispatchAck(CHAT, "chat/turnStarted", clientSeq, { handled: true });
 		expect(sent).toEqual([]);
 	});
 
@@ -454,7 +444,7 @@ describe("SessionClient", () => {
 		expect(client.hasPendingSend()).toBe(true);
 		expect(client.sessionView()?.state.hasPendingSend).toBe(true);
 
-		transport.handled(clientSeq);
+		transport.dispatchAck(CHAT, "chat/turnStarted", clientSeq, { handled: true });
 		expect(client.hasPendingSend()).toBe(false);
 		expect(client.sessionView()?.state.hasPendingSend).toBe(false);
 	});
@@ -1406,11 +1396,11 @@ describe("扩展交互状态", () => {
 			text: "/ask",
 			streamingBehavior: "steer",
 		});
-		transport.handled(seq, "other");
-		transport.handled(seq + 1);
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true, clientId: "other" });
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq + 1, { handled: true });
 		expect(sent).not.toHaveBeenCalled();
-		transport.handled(seq);
-		transport.handled(seq);
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
 		expect(sent).toHaveBeenCalledExactlyOnceWith("/ask");
 		expect(client.chatView()?.items).toEqual([]);
 	});

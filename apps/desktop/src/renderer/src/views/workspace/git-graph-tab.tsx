@@ -13,16 +13,8 @@
  * - **退回**：顶栏左端一枚箭头回到图谱列表，退回时恢复列表原来的滚动位置；`Esc` 同一条路，
  *   一次退到图谱，不会顺手关掉整个右抽屉。
  */
-import type { FileCommentRef, GitCommit, GitStatus } from "@facet/protocol";
-import {
-	ChangesDocument,
-	GitGraphList,
-	ICON_SIZE,
-	IconButton,
-	type QuoteSelectionInput,
-	useHoverTip,
-	useI18n,
-} from "@facet/ui";
+import type { FileCommentRef, FileRef, GitCommit, GitStatus } from "@facet/protocol";
+import { ChangesDocument, GitGraphList, ICON_SIZE, IconButton, useHoverTip, useI18n } from "@facet/ui";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
@@ -39,8 +31,8 @@ export interface GitGraphTabProps {
 	isActive: boolean;
 	/** 复制选中补丁文本回调 */
 	copyText?: ((text: string) => void) | undefined;
-	/** 把补丁选区转为结构化文件引文 */
-	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 把补丁选区转为结构化文件引用（文件名与起止行号） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 在补丁行添加结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }

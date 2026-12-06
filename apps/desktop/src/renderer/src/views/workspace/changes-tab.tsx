@@ -2,12 +2,11 @@
  * 变更标签：支持切换「未提交」与「自 origin 主分支以来」两种比较范围，并在顶栏右侧提供
  * Commit（弹窗输入提交说明）、Amend 与 Push 操作。
  */
-import type { FileCommentRef, GitFileChange } from "@facet/protocol";
+import type { FileCommentRef, FileRef, GitFileChange } from "@facet/protocol";
 import {
 	ChangesDocument,
 	CommitDialog,
 	type GitWriteAction,
-	type QuoteSelectionInput,
 	resolveGitToolbarState,
 	useI18n,
 } from "@facet/ui";
@@ -26,8 +25,8 @@ export interface ChangesTabProps {
 	canWrite?: boolean;
 	/** 复制选中补丁文本回调 */
 	copyText?: ((text: string) => void) | undefined;
-	/** 把补丁选区转为结构化文件引文 */
-	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 把补丁选区转为结构化文件引用（文件名与起止行号） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 在补丁行添加结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }

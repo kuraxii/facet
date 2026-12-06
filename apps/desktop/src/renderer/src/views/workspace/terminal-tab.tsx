@@ -97,7 +97,6 @@ export function TerminalTab({
 										}
 									}}
 									terminalId={entry.info.id}
-									label={terminalShortName(entry.info)}
 									client={runtime.terminalClient}
 									appearance={terminals.appearance}
 									onExit={(code) => terminals.markExited(entry.key, code)}

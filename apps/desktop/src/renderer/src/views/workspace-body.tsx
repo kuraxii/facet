@@ -10,7 +10,7 @@
  * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端），旁路问答的内存会话同样在那
  * 一下释放。
  */
-import type { FileCommentRef } from "@facet/protocol";
+import type { FileCommentRef, FileRef } from "@facet/protocol";
 import {
 	type QuoteSelectionInput,
 	WorkspaceLauncher,
@@ -53,8 +53,10 @@ export interface WorkspaceBodyProps {
 	sideQuestion?: ReactNode;
 	/** 复制选中文本回调 */
 	copyText?: ((text: string) => void) | undefined;
-	/** 把右侧工具选区转为结构化引文 */
+	/** 把终端选区转为结构化引文 */
 	onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从右侧代码或补丁引用选区为结构化文件引用 */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 在右侧代码或补丁中添加结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
@@ -80,6 +82,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		sideQuestion,
 		copyText,
 		onQuoteSelection,
+		onQuoteFile,
 		onAddFileComment,
 	} = props;
 	if (activeTab === null) {
@@ -94,7 +97,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						sessionCwd={sessionCwd}
 						storage={storage}
 						copyText={copyText}
-						onQuoteFile={onQuoteSelection}
+						onQuoteFile={onQuoteFile}
 						onAddFileComment={onAddFileComment}
 					/>
 				</TabView>
@@ -106,7 +109,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						sessionCwd={sessionCwd}
 						canWrite={canWriteGit !== false}
 						copyText={copyText}
-						onQuoteFile={onQuoteSelection}
+						onQuoteFile={onQuoteFile}
 						onAddFileComment={onAddFileComment}
 					/>
 				</TabView>
@@ -118,7 +121,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						sessionCwd={sessionCwd}
 						isActive={activeTab === "git-graph"}
 						copyText={copyText}
-						onQuoteFile={onQuoteSelection}
+						onQuoteFile={onQuoteFile}
 						onAddFileComment={onAddFileComment}
 					/>
 				</TabView>

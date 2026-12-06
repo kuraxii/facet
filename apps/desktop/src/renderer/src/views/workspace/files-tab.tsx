@@ -7,7 +7,7 @@
  *
  * 这一层持有自己的视图状态（树开关、树宽、容器宽），外壳不再替它记账。
  */
-import type { FileCommentRef } from "@facet/protocol";
+import type { FileCommentRef, FileRef } from "@facet/protocol";
 import {
 	baseName,
 	clampFileTreeWidth,
@@ -18,7 +18,6 @@ import {
 	IconButton,
 	isScratchCwd,
 	PaneResizer,
-	type QuoteSelectionInput,
 	readFileTreeOpen,
 	readFileTreeWidth,
 	readFileWordWrap,
@@ -45,8 +44,8 @@ export interface FilesTabProps {
 	storage?: ScopedStorage;
 	/** 复制选中代码文本回调 */
 	copyText?: ((text: string) => void) | undefined;
-	/** 把代码/预览选区转为结构化文件引文 */
-	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 把代码选区转为结构化文件引用（文件名与起止行号） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 在编辑器里添加结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }

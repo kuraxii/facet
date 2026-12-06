@@ -239,6 +239,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			canCompact={activity === "idle" && capabilities.canCompact}
 			onCompact={capabilities.canCompact ? () => client.compact() : undefined}
 			mentionFiles={mentionFiles}
+			cwd={sessionCwd}
 			draftKey={composer.draftKey}
 			sentHistory={sentHistory}
 			onOpenMentionFile={onOpenMentionFile}
@@ -314,6 +315,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 							scrollElement={transcript.scrollElement}
 							reclaim={reclaim}
 							mentionFiles={mentionFiles}
+							cwd={sessionCwd}
 							onOpenMentionFile={onOpenMentionFile}
 						/>
 						<SteeringMessages steering={queued.steering} onDemoteSteering={composer.demoteSteering} />

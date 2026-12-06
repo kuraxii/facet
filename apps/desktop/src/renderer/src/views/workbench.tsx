@@ -18,6 +18,7 @@ import {
 	type AgentCapabilities,
 	type AppearanceSettings,
 	type FileCommentRef,
+	type FileRef,
 	type GitBranchesResult,
 	type InputSettings,
 	type ModelInfo,
@@ -180,8 +181,10 @@ export interface WorkbenchProps {
 	draftEndpoint: string;
 	/** 切换新建会话引导页目标主机端点 */
 	onDraftEndpointChange: (endpoint: string) => void;
-	/** 从右侧工具选区生成结构化引文（投递到主输入区） */
+	/** 从右侧终端选区生成结构化引文（投递到主输入区） */
 	onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从右侧代码或补丁引用选区为结构化文件引用（投递到主输入区） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 从右侧代码或补丁生成结构化行内评论（投递到主输入区） */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 	/** 注册旁路问答容器内文本引用的投递处理函数 */
@@ -246,6 +249,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		draftEndpoint,
 		onDraftEndpointChange,
 		onQuoteSelection,
+		onQuoteFile,
 		onAddFileComment,
 		onRegisterSideQuote,
 	} = props;
@@ -1386,6 +1390,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								canWriteGit={host.host?.role !== "viewer"}
 								copyText={copyText}
 								onQuoteSelection={onQuoteSelection}
+								onQuoteFile={onQuoteFile}
 								onAddFileComment={onAddFileComment}
 								sideQuestion={
 									canUseSideQuestion ? (

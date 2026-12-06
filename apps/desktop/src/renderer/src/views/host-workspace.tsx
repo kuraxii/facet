@@ -11,7 +11,7 @@ import { chatActivity } from "@facet/client-core";
 import type { LanguageSetting } from "@facet/i18n";
 import {
 	type AppearanceSettings,
-	type FileCommentRef,
+	type ContextRef,
 	type InputSettings,
 	type NotificationSettings,
 	PI_AGENT_ID,
@@ -306,9 +306,9 @@ export function HostWorkspace({
 		[quoteSelectionIntoMain],
 	);
 
-	/** 从文件编辑器或补丁行提交结构化行内评论 `FileCommentRef` 到主输入区并聚焦。 */
-	const addFileCommentIntoMain = useCallback(
-		(ref: FileCommentRef): void => {
+	/** 从文件编辑器或补丁区提交结构化引用（`FileRef` / `FileCommentRef`）到主输入区并聚焦。 */
+	const addRefIntoMain = useCallback(
+		(ref: ContextRef): void => {
 			composer.addRef(ref);
 			composerInput.current?.focus();
 		},
@@ -381,7 +381,8 @@ export function HostWorkspace({
 				draftEndpoint={draftEndpoint}
 				onDraftEndpointChange={onDraftEndpointChange}
 				onQuoteSelection={quoteSelectionIntoMain}
-				onAddFileComment={addFileCommentIntoMain}
+				onQuoteFile={addRefIntoMain}
+				onAddFileComment={addRefIntoMain}
 				onRegisterSideQuote={registerSideQuote}
 			/>
 			{/* 整棵工作区只挂一份：可选中文本处给复制，支持结构化引用的容器另加「引用」 */}

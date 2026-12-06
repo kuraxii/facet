@@ -231,7 +231,7 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 | M0 | 协议：结构化引用、`ImageBlock.id/name`、三条路径同形状、入站守卫与用例 | `packages/protocol` | 完成 |
 | M1 | 编译层纯函数 + 用例（转义、截断、未知 kind、预算） | `apps/server/src/turn-context.ts` | 完成 |
 | M2 | 守卫收口与编译下沉；排队与 `reclaimQueue` 透传 `refs`；Pi(`context` 钩子) / ACP 分离注入并剥离 `ImageBlock.id/name` | `packages/protocol`、`packages/agent`、`apps/server`、`packages/client-core` | 完成 |
-| M3 | 拆分超长输入区模块；图片 `id/name` 保真、引用芯片、`EmptyState` 首轮带 `refs`、中止/回退还原（已移除右栏浏览器拾取及 `element`/`browser-comment`），补齐对话/终端/文件/Diff 的结构化 `quote` 与文件/Diff 行内 `file-comment` 入口 | `apps/desktop`、`packages/ui`、`packages/ui-editor`、`packages/ui-terminal` | 完成 |
+| M3 | 拆分超长输入区模块；图片 `id/name` 保真、引用芯片、`EmptyState` 首轮带 `refs`、中止/回退还原（已移除右栏浏览器拾取及 `element`/`browser-comment`），补齐对话/终端/预览的结构化 `quote`、代码/Diff 选区引用 `file`（仅带路径与 `#L` 行段）与行内 `file-comment` 入口 | `apps/desktop`、`packages/ui`、`packages/ui-editor`、`packages/ui-terminal` | 完成 |
 | M4 | 真机验证与定型：真模型跑一轮（含斜杠命令、多轮、排队中止与 ACP）；确认 `ImageContent` 与正文未落入标识/XML；补文档再合 `main` | 全仓 | 未开始 |
 
 M2 的几处必改明细：

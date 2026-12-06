@@ -22,13 +22,8 @@ import { languages } from "@codemirror/language-data";
 import { searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
-import type { FileCommentRef } from "@facet/protocol";
-import {
-	FileSelectionOverlays,
-	type FileSelectionSpan,
-	type QuoteSelectionInput,
-	useElementContextMenu,
-} from "@facet/ui/selection";
+import type { FileCommentRef, FileRef } from "@facet/protocol";
+import { FileSelectionOverlays, type FileSelectionSpan, useElementContextMenu } from "@facet/ui/selection";
 import { tags } from "@lezer/highlight";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { resolveEditorSelectionRange } from "./editor-selection.ts";
@@ -128,8 +123,8 @@ export interface CodeSurfaceProps {
 	onSaveShortcut?: () => void;
 	/** 复制选中代码回调 */
 	onCopy?: ((text: string) => void) | undefined;
-	/** 从选区生成结构化文件引文 */
-	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从选区生成结构化文件引用（路径与起止行号） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 从选区或光标行提交结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }

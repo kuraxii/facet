@@ -10,10 +10,17 @@
  */
 
 import type { TerminalClient } from "@facet/client-core";
+import { useI18n } from "@facet/ui/i18n";
+import {
+	type FloatingActionItem,
+	FloatingActionMenu,
+	type QuoteSelectionInput,
+	useElementContextMenu,
+} from "@facet/ui/selection";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { type ITheme, Terminal } from "@xterm/xterm";
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import {
 	areTerminalFontsLoaded,
 	ensureCanvasFontLeadingSpaceCompat,
@@ -87,10 +94,16 @@ export interface TerminalViewProps {
 	client: TerminalClient;
 	/** 外观 */
 	appearance: TerminalAppearance;
+	/** 展示用终端名，供结构化引文携带来源标签 */
+	label?: string | undefined;
 	/** 进程结束后要不要留在面板里；由宿主决定收起还是提示 */
 	onExit?: (code: number) => void;
 	/** 终端被别的端关掉 */
 	onClosed?: () => void;
+	/** 右键复制终端选区文本 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 右键把终端选区转为结构化引文 */
+	onQuote?: ((quote: QuoteSelectionInput) => void) | undefined;
 	/** 上层拿这个 ref 把焦点要回去：点已经选中的标签时用 */
 	ref?: React.Ref<TerminalViewHandle>;
 }
@@ -105,16 +118,23 @@ export function TerminalView({
 	terminalId,
 	client,
 	appearance,
+	label,
 	onExit,
 	onClosed,
+	onCopy,
+	onQuote,
 	ref,
 }: TerminalViewProps): React.JSX.Element {
+	const { t } = useI18n();
 	const containerRef = useRef<HTMLDivElement | null>(null);
 	const termRef = useRef<Terminal | null>(null);
 	const fitRef = useRef<FitAddon | null>(null);
 	const webglRef = useRef<WebglAddon | null>(null);
 	const resizeGuardRef = useRef<TerminalResizeGuard>(new TerminalResizeGuard());
 	const appearanceRef = useRef(appearance);
+	const [contextMenu, setContextMenu] = useState<
+		{ readonly x: number; readonly y: number; readonly text: string } | undefined
+	>(undefined);
 	const syncDisplayRef = useRef<
 		((options?: { clearAtlas?: boolean; notifyServer?: boolean }) => void) | null
 	>(null);
@@ -436,5 +456,64 @@ export function TerminalView({
 		return () => window.removeEventListener("facet:zoom-changed", onZoom);
 	}, []);
 
-	return <div className="term-surface" ref={containerRef} />;
+	const closeContextMenu = useCallback((): void => setContextMenu(undefined), []);
+
+	const handleContextMenu = useCallback(
+		(event: MouseEvent): void => {
+			const terminal = termRef.current;
+			if (terminal === null || !terminal.hasSelection() || (onCopy === undefined && onQuote === undefined)) {
+				return;
+			}
+			const text = terminal.getSelection();
+			if (text.trim().length === 0) {
+				return;
+			}
+			event.preventDefault();
+			setContextMenu({ x: event.clientX, y: event.clientY, text });
+		},
+		[onCopy, onQuote],
+	);
+
+	useElementContextMenu(containerRef, handleContextMenu);
+
+	const menuItems = useMemo<FloatingActionItem[]>(() => {
+		if (contextMenu === undefined) {
+			return [];
+		}
+		const list: FloatingActionItem[] = [];
+		if (onCopy !== undefined) {
+			list.push({
+				id: "copy",
+				label: t("textMenu.copy"),
+				onSelect: () => onCopy(contextMenu.text),
+			});
+		}
+		if (onQuote !== undefined) {
+			list.push({
+				id: "quote",
+				label: t("textMenu.quote"),
+				onSelect: () =>
+					onQuote({
+						text: contextMenu.text,
+						source: "terminal",
+						ref: terminalId,
+						label: label?.trim() || "terminal",
+					}),
+			});
+		}
+		return list;
+	}, [contextMenu, label, onCopy, onQuote, t, terminalId]);
+
+	return (
+		<>
+			<div className="term-surface" ref={containerRef} />
+			<FloatingActionMenu
+				open={contextMenu !== undefined}
+				x={contextMenu?.x ?? 0}
+				y={contextMenu?.y ?? 0}
+				items={menuItems}
+				onClose={closeContextMenu}
+			/>
+		</>
+	);
 }

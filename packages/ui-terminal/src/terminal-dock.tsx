@@ -7,6 +7,7 @@
 import type { TerminalClient } from "@facet/client-core";
 import type { TerminalInfo } from "@facet/protocol";
 import { useI18n } from "@facet/ui/i18n";
+import type { QuoteSelectionInput } from "@facet/ui/selection";
 import { useHoverTip } from "@facet/ui/tip";
 import { ICON_SIZE } from "@facet/ui/visual-contract";
 import { Plus, SquareTerminal, X } from "lucide-react";
@@ -36,6 +37,8 @@ export interface TerminalDockProps {
 	onCreate: () => void;
 	onKill: (id: string) => void;
 	onClose: () => void;
+	onCopy?: ((text: string) => void) | undefined;
+	onQuote?: ((quote: QuoteSelectionInput) => void) | undefined;
 }
 
 /** 标签上的名字：取启动目录的最后一段，同一台机器上开多个 shell 时好分辨。 */
@@ -63,6 +66,8 @@ export function TerminalDock({
 	onCreate,
 	onKill,
 	onClose,
+	onCopy,
+	onQuote,
 }: TerminalDockProps): React.JSX.Element | null {
 	const { t } = useI18n();
 	// 标签的 shell 与目录、新建按钮的目标目录都走这份提示
@@ -180,8 +185,11 @@ export function TerminalDock({
 						key={active.id}
 						ref={viewRef}
 						terminalId={active.id}
+						label={tabLabel(active)}
 						client={client}
 						appearance={appearance}
+						onCopy={onCopy}
+						onQuote={onQuote}
 					/>
 				)}
 			</div>

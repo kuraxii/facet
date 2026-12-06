@@ -3,7 +3,7 @@
  */
 import type { ModelInfo, ThinkingLevel } from "@facet/protocol";
 import { Brain } from "lucide-react";
-import { type ReactNode, type RefObject, useMemo } from "react";
+import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import type { HoverTip } from "../tip.tsx";
@@ -64,6 +64,32 @@ export function ComposerModelBar({
 	const levels =
 		thinkingLevels === undefined || thinkingLevels.length === 0 ? (["off"] as const) : thinkingLevels;
 	const canPickLevel = onThinkingLevelChange !== undefined;
+	const labelText = modelLabel(model, t("composer.noModel"));
+	const labelRef = useRef<HTMLSpanElement | null>(null);
+	const popRef = useRef<HTMLDivElement | null>(null);
+	const [isTruncated, setIsTruncated] = useState(false);
+	const [popShift, setPopShift] = useState(0);
+
+	// 窄容器下仅在文字确实溢出时开启右缘渐隐，避免短模型名无故被遮罩发虚
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 模型名切换时文字长度变化，需同步重测溢出
+	useLayoutEffect(() => {
+		const element = labelRef.current;
+		if (element === null) {
+			setIsTruncated(false);
+			return;
+		}
+		const measure = (): void => {
+			const next = element.scrollWidth > element.clientWidth + 1;
+			setIsTruncated((prev) => (prev === next ? prev : next));
+		};
+		measure();
+		if (typeof ResizeObserver === "undefined") {
+			return;
+		}
+		const observer = new ResizeObserver(measure);
+		observer.observe(element);
+		return () => observer.disconnect();
+	}, [labelText]);
 
 	const grouped = useMemo(() => {
 		const groups = new Map<string, ModelInfo[]>();
@@ -78,23 +104,65 @@ export function ComposerModelBar({
 		return [...groups.entries()];
 	}, [models]);
 
+	// 窄栏（如右栏旁路问答）靠右时，若自然展开会冲出视口右缘，就向左挪进视口内保证完整可见
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 菜单开合或模型分组变化时弹窗自然宽度可能改变，需重新对齐右缘
+	useLayoutEffect(() => {
+		if (openMenu !== "model") {
+			setPopShift(0);
+			return;
+		}
+		const updateShift = (): void => {
+			const element = popRef.current;
+			if (element === null) {
+				return;
+			}
+			const rect = element.getBoundingClientRect();
+			const margin = 12;
+			const viewportWidth = document.documentElement.clientWidth;
+			setPopShift((current) => {
+				const naturalLeft = rect.left - current;
+				const naturalRight = rect.right - current;
+				const overflowRight = naturalRight - (viewportWidth - margin);
+				if (overflowRight <= 0) {
+					return 0;
+				}
+				return -Math.min(overflowRight, Math.max(0, naturalLeft - margin));
+			});
+		};
+		updateShift();
+		window.addEventListener("resize", updateShift);
+		return () => window.removeEventListener("resize", updateShift);
+	}, [openMenu, grouped]);
+
 	return (
 		<>
-			<div className="chip-wrap" ref={modelRef}>
+			<div className="chip-wrap composer-model-wrap" ref={modelRef}>
 				<button
 					type="button"
-					className="chip"
+					className="chip composer-model-chip"
 					onClick={() => onToggleMenu(openMenu === "model" ? undefined : "model")}
 					disabled={!canPickModel}
 					aria-expanded={openMenu === "model"}
 					{...tip.handlers(canPickModel ? t("composer.switchModel") : t("composer.currentModel"))}
 				>
-					{modelLabel(model, t("composer.noModel"))}
+					<span
+						ref={labelRef}
+						className="composer-model-label"
+						data-truncated={isTruncated ? "true" : undefined}
+					>
+						{labelText}
+					</span>
 					{canPickModel ? <ChevronIcon isOpen={openMenu === "model"} /> : null}
 				</button>
 				{openMenu === "model" ? (
 					// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
-					<div className="chip-pop" role="group" aria-label={t("composer.chooseModel")}>
+					<div
+						ref={popRef}
+						className="chip-pop is-model"
+						style={popShift === 0 ? undefined : { left: `${popShift}px` }}
+						role="group"
+						aria-label={t("composer.chooseModel")}
+					>
 						{grouped.map(([provider, items]) => (
 							<div key={provider} className="chip-pop-group">
 								<p className="chip-pop-head">
@@ -117,8 +185,7 @@ export function ComposerModelBar({
 												onToggleMenu(undefined);
 											}}
 										>
-											<span className="ell">{item.name}</span>
-											<span className="chip-pop-meta mono">{item.id}</span>
+											<span className="ell">{modelLabel(item, item.id)}</span>
 										</button>
 									);
 								})}

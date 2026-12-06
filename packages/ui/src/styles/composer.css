@@ -499,6 +499,7 @@ button.composer-mention.is-clickable {
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
+	min-width: 0;
 	margin-top: 4px;
 }
 
@@ -537,6 +538,7 @@ button.composer-mention.is-clickable {
 
 .composer-row .chip {
 	margin-left: 2px;
+	white-space: nowrap;
 }
 
 .composer-row .chip:hover:not(:disabled),
@@ -549,6 +551,7 @@ button.composer-mention.is-clickable {
 
 .composer-send {
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: var(--space-4);
 	margin-left: auto;
@@ -990,6 +993,43 @@ button.composer-mention.is-clickable {
 .chip-wrap {
 	position: relative;
 	display: inline-flex;
+	min-width: 0;
+}
+
+.composer-row .chip-wrap {
+	flex: none;
+}
+
+/* 模型名优先让位压缩：外围按钮与发送区保持完整，模型名按左侧栏同款单行渐隐收起 */
+.composer-row .composer-model-wrap {
+	flex: 0 1 auto;
+	max-width: 100%;
+}
+
+.composer-model-chip {
+	max-width: 100%;
+	min-width: 0;
+}
+
+.composer-model-chip svg {
+	flex: none;
+}
+
+.composer-model-label {
+	flex: 0 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: clip;
+	white-space: nowrap;
+}
+
+.composer-model-label[data-truncated="true"] {
+	mask-image: linear-gradient(
+		to right,
+		var(--fg-default) 0,
+		var(--fg-default) calc(100% - var(--sb-title-fade)),
+		transparent 100%
+	);
 }
 
 .chip-pop {
@@ -1003,8 +1043,8 @@ button.composer-mention.is-clickable {
 	min-width: 240px;
 	max-height: 320px;
 	overflow-y: auto;
-	/* 超过这个高度才滚动，滚动条出现时每行宽度不变 */
-	scrollbar-gutter: stable;
+	/* 短菜单不预留空白滚动条槽，保证列表项左右到弹窗边缘的间距对称 */
+	scrollbar-gutter: auto;
 	padding: var(--space-3);
 	border-radius: var(--radius-lg);
 	background: var(--bg-elevated);
@@ -1020,6 +1060,14 @@ button.composer-mention.is-clickable {
 /* 添加菜单只有两项，收窄一点，左图标右文字 */
 .chip-pop.is-attach {
 	min-width: 168px;
+}
+
+/* 模型选择弹窗按最长模型名自然展开；收紧最小宽度适配无 ID 的单行项，并保持左右留白对称 */
+.chip-pop.is-model {
+	width: max-content;
+	min-width: 168px;
+	max-width: calc(100vw - var(--space-8));
+	overflow-x: hidden;
 }
 
 .chip-pop-item.is-row {
@@ -1219,6 +1267,12 @@ button.composer-mention.is-clickable {
 
 .chip-pop-row-actions.is-visible {
 	display: flex;
+}
+
+.chip-pop.is-model .chip-pop-item {
+	min-width: 0;
+	overflow: hidden;
+	white-space: nowrap;
 }
 
 /* 窄档：输入区下沿收一档 */

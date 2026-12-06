@@ -1742,3 +1742,124 @@ describe("结构化上下文引用胶囊", () => {
 		unmount();
 	});
 });
+
+describe("模型芯片溢出渐隐", () => {
+	it("模型名宽度溢出时打上 data-truncated，恢复足够宽度后清除", async () => {
+		const originalResizeObserver = globalThis.ResizeObserver;
+		let notifyResize: (() => void) | undefined;
+		globalThis.ResizeObserver = class {
+			private readonly cb: ResizeObserverCallback;
+			constructor(cb: ResizeObserverCallback) {
+				this.cb = cb;
+			}
+			observe(): void {
+				notifyResize = () => this.cb([], this as unknown as ResizeObserver);
+			}
+			unobserve(): void {}
+			disconnect(): void {
+				notifyResize = undefined;
+			}
+		} as typeof ResizeObserver;
+
+		try {
+			const model: ModelInfo = {
+				id: "deepseek-v4.1-flash-1017",
+				name: "DeepSeek V4.1 Flash 1017",
+				api: "openai-completions",
+				provider: "deepseek",
+				reasoning: true,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+				contextWindow: 128000,
+				maxTokens: 8192,
+			};
+			const { container, unmount } = await renderComposer({
+				model,
+				models: [model],
+				onModelChange: () => {},
+			});
+			const label = container.querySelector<HTMLSpanElement>(".composer-model-label");
+			expect(label).not.toBeNull();
+			expect(label?.textContent).toBe("DeepSeek V4.1 Flash 1017");
+			expect(label?.dataset.truncated).toBeUndefined();
+
+			let width = 80;
+			Object.defineProperty(label, "scrollWidth", { configurable: true, get: () => 180 });
+			Object.defineProperty(label, "clientWidth", { configurable: true, get: () => width });
+
+			await act(async () => {
+				notifyResize?.();
+			});
+			expect(label?.dataset.truncated).toBe("true");
+
+			width = 200;
+			await act(async () => {
+				notifyResize?.();
+			});
+			expect(label?.dataset.truncated).toBeUndefined();
+			unmount();
+		} finally {
+			globalThis.ResizeObserver = originalResizeObserver;
+		}
+	});
+
+	it("模型选择弹窗带 is-model 类并在靠近视口右缘时左移以完整展示", async () => {
+		const originalClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, "clientWidth");
+		Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, get: () => 800 });
+		const originalRect = HTMLElement.prototype.getBoundingClientRect;
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+			if (this.classList.contains("is-model")) {
+				return {
+					left: 500,
+					right: 920,
+					top: 100,
+					bottom: 300,
+					width: 420,
+					height: 200,
+					x: 500,
+					y: 100,
+					toJSON: () => ({}),
+				} as DOMRect;
+			}
+			return originalRect.call(this);
+		});
+
+		try {
+			const model: ModelInfo = {
+				id: "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+				name: "DeepSeek V4.1 Flash 1017",
+				api: "openai-completions",
+				provider: "linx",
+				reasoning: true,
+				input: ["text"],
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+				contextWindow: 128000,
+				maxTokens: 8192,
+			};
+			const { container, unmount } = await renderComposer({
+				model,
+				models: [model],
+				onModelChange: () => {},
+			});
+			const trigger = container.querySelector<HTMLButtonElement>(".composer-model-chip");
+			await act(async () => {
+				trigger?.click();
+			});
+			const pop = container.querySelector<HTMLElement>(".chip-pop.is-model");
+			expect(pop).not.toBeNull();
+			expect(pop?.querySelector(".chip-pop-meta")).toBeNull();
+			expect(pop?.textContent).toContain("DeepSeek V4.1 Flash 1017");
+			expect(pop?.textContent).not.toContain("deepseek-ai/DeepSeek-V4.1-Flash-1017");
+			// right=920 超出 clientWidth(800)-12=788 共 132px，应向左平移 -132px
+			expect(pop?.style.left).toBe("-132px");
+			unmount();
+		} finally {
+			vi.restoreAllMocks();
+			if (originalClientWidth !== undefined) {
+				Object.defineProperty(document.documentElement, "clientWidth", originalClientWidth);
+			} else {
+				delete (document.documentElement as { clientWidth?: number }).clientWidth;
+			}
+		}
+	});
+});

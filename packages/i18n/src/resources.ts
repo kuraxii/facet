@@ -311,10 +311,6 @@ export const en = {
 		stop: "Stop",
 		urlPlaceholder: "Enter URL or localhost port…",
 		openExternal: "Open in system browser",
-		pickElement: "Select page element",
-		cancelPick: "Cancel selection",
-		commentPlaceholder: "Add note (optional)",
-		addToComposer: "Add",
 	},
 	web: {
 		onlyCurrentHost: "The web client can only connect to the current host",
@@ -980,10 +976,6 @@ export const zhCN = {
 		stop: "停止",
 		urlPlaceholder: "输入网址或 localhost 端口…",
 		openExternal: "在系统浏览器中打开",
-		pickElement: "选择页面元素",
-		cancelPick: "取消选择",
-		commentPlaceholder: "写一条说明（可选）",
-		addToComposer: "添加",
 	},
 	web: {
 		onlyCurrentHost: "Web 端只能连接当前主机",

@@ -22,11 +22,14 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 - `REQUEST_SCHEMAS`：75 个请求方法的参数 Schema 与权限档（含项目表、`gitBranches`、`gitCheckout`、worktree 管理与旁路问答的 `createSideSession` / `releaseSession`）。`RequestParams` 由它推导，
   `src/schema/parity.test.ts` 冻结了契约形状与生成产物的一致性。
 - `DISPATCH_SCHEMAS`：13 个客户端可派发动作。`DispatchActionMap` / `DispatchAction` 由它直接推导，`parity.test.ts` 断言它与 `Action` 的派发子集完全等价；表里没有的 `type` 一律按主机内部事件回发 `RejectedActionFrame`。
-- `SERVER_FRAME_SCHEMAS`：覆盖 `hello`、`response`、`dispatchAck`、`actionFrame`、`rejected`、`authRejected` 六类下行信封，传输层 `TransportCore` 入口据此校验，不再写 `as` 硬转。
+- `SERVER_FRAME_SCHEMAS`：覆盖 `hello`、`response`、`dispatchAck`、`actionFrame`、`rejected`、`authRejected`、`pong` 七类下行信封，传输层 `TransportCore` 入口据此校验，不再写 `as` 硬转。
+- `snapshots/v3.json`：`src/schema/v3-compatibility.test.ts` 将当前 `REQUEST_SCHEMAS`、`DISPATCH_SCHEMAS`、`SERVER_FRAME_SCHEMAS` 与 TypeChecker 推导的 `RequestParams` / `RequestResults` / `DispatchActionMap` / `OutboundFrame` / `Action` 与固化的 v3 基线逐项比对，拦截删方法/字段、改类型、收窄范围、可选变必填、出站新增必填以及封闭联合扩成员（开放联合白名单：`Action` / `Capability` / `ErrorCode`）等破坏性变更；兼容增量加法须运行 `npm run gen:snapshot -w @facet/protocol` 同步固化到快照。
 
-## 握手协商与断连语义
+## 握手协商、超时保活与断连语义
 
 - `AuthFrame` 可选携带 `minProtocolVersion` / `maxProtocolVersion`（缺省兼容版本 `3`）；主机取与 `[MIN_PROTOCOL_VERSION, MAX_PROTOCOL_VERSION]`（当前 `[3, 3]`）的交集上限写入 `HelloFrame.protocolVersion`。
+- 服务端 `makeConnection` 为未认证连接起 `10s` `authTimer`（`.unref()` 并在认证通过或清理时撤回），超时回发 `AuthRejectedFrame(auth_required)` 并关闭连接；对 WebSocket 连接另起 `20s` 原生 `ws.ping()` 定时探测（`.unref()` 并在 `cleanup` 与 `endpoint.close()` 清理），未回 `pong` 的僵尸连接由 `ws.terminate()` 清理。
+- 主机 `HelloFrame.capabilities` 声明 `"heartbeat"` 能力时，客户端 `TransportCore` 在 `ready` 状态启动两阶段空闲心跳：任意合法入站帧只更新 `lastInboundAt`，`20s` 定时器到期时若近期有入站则惰性延后，否则发出 `{ type: "ping", ts }` 并起 `10s` watchdog；超时未收到 `pong` 或其他合法入站帧时主动断开底层连接交由 `ConnectionLink` 重连。主机未声明 `"heartbeat"` 能力时不发 `ping`。
 - 客户端 `TransportCore.acceptHello` 对 `hello.protocolVersion` 同样做区间校验；版本不兼容或鉴权失败时主机先回 `AuthRejectedFrame` 再关闭连接（WebSocket 用 `4002` / `1008`）。
 - `incompatible_protocol` 错误从 `StreamTransport` / `WsTransport` / `web-bridge.ts` 原样透传到 `ConnectionLink`，直接停止指数退避重连，避免触发重连风暴。
 

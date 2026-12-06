@@ -21,9 +21,9 @@
 ## 改到什么跑什么
 
 - **只改文档**（`docs/`、`README.md`、`AGENTS.md`）：不用跑任何一条，扫一眼渲染即可。
-- **改 `packages/protocol`**：`mock:check` + `typecheck`。改了 `schema/contracts.ts` 或
-  `wire.ts` 之后要先 `npm run gen:checks -w @facet/protocol` 重新生成守卫，`parity.test.ts`
-  会核对生成物与契约是否一致。
+- **改 `packages/protocol`**：`mock:check` + `typecheck` + `test`。改了 `schema/contracts.ts` 或
+  `wire.ts` 之后要先 `npm run gen:checks -w @facet/protocol` 重新生成守卫（以及做兼容增量扩张时运行 `npm run gen:snapshot -w @facet/protocol` 刷新 `snapshots/v3.json`），`parity.test.ts` 与 `v3-compatibility.test.ts`
+  会核对生成物及 v3 基线兼容性是否一致。
 - **改界面或交互**（`packages/ui*`、`apps/desktop/src/renderer`）：`typecheck` + `lint` +
   `test`，必要时 `npm run dev` 手动看效果。
 - **改会话记录（`session.db`）或清单来源**：`npm run test -w @facet/server` 里

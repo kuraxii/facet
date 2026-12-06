@@ -253,6 +253,7 @@ export const REQUEST_SCHEMAS = {
 			fromSessionId: SessionId,
 			model: Type.Optional(ModelRef),
 			thinkingLevel: Type.Optional(ThinkingLevel),
+			forceNew: Type.Optional(Type.Boolean()),
 		}),
 		nonEmpty: ["fromSessionId"],
 	},

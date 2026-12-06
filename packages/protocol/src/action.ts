@@ -111,6 +111,8 @@ export type SessionAction =
 	  }
 	/** 主机侧:ACP 会话模式或动态配置项变化 */
 	| { type: "session/acpStateChanged"; mode?: AcpModeState; configOptions?: AcpConfigOption[] }
+	/** 主机侧:名下活跃旁路会话变更（新建或被回收），用于多端同步 */
+	| { type: "session/sideSessionChanged"; sideSessionId: string | undefined }
 	/** 客户端可派发:切换 ACP 会话模式 */
 	| { type: "session/acpModeSet"; modeId: string }
 	/** 客户端可派发:修改 ACP 动态配置项 */

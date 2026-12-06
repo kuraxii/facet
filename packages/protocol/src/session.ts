@@ -359,6 +359,8 @@ export interface SessionSnapshot {
 	file: string | undefined;
 	/** 从别的会话继承来的上下文段，只有内存会话带这个字段 */
 	inheritFrom?: InheritedContext;
+	/** 当前挂在这条主会话名下的活跃旁路内存会话标识 */
+	sideSessionId?: string;
 	/** 会话的工作目录 */
 	cwd: string;
 	/** 会话工作目录此刻是否在主机磁盘上存在；缺省按 true 处理 */

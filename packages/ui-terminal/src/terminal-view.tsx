@@ -94,8 +94,6 @@ export interface TerminalViewProps {
 	client: TerminalClient;
 	/** 外观 */
 	appearance: TerminalAppearance;
-	/** 展示用终端名，供结构化引文携带来源标签 */
-	label?: string | undefined;
 	/** 进程结束后要不要留在面板里；由宿主决定收起还是提示 */
 	onExit?: (code: number) => void;
 	/** 终端被别的端关掉 */
@@ -118,7 +116,6 @@ export function TerminalView({
 	terminalId,
 	client,
 	appearance,
-	label,
 	onExit,
 	onClosed,
 	onCopy,
@@ -497,12 +494,11 @@ export function TerminalView({
 						text: contextMenu.text,
 						source: "terminal",
 						ref: terminalId,
-						label: label?.trim() || "terminal",
 					}),
 			});
 		}
 		return list;
-	}, [contextMenu, label, onCopy, onQuote, t, terminalId]);
+	}, [contextMenu, onCopy, onQuote, t, terminalId]);
 
 	return (
 		<>

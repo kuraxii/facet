@@ -185,7 +185,6 @@ export function TerminalDock({
 						key={active.id}
 						ref={viewRef}
 						terminalId={active.id}
-						label={tabLabel(active)}
 						client={client}
 						appearance={appearance}
 						onCopy={onCopy}

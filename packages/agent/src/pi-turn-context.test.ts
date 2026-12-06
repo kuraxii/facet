@@ -12,10 +12,10 @@ import {
 } from "./pi-turn-context.ts";
 
 const REF: ContextRef = {
-	kind: "browser-comment",
-	pageUrl: "https://example.com",
-	selector: "button.save",
-	imageId: "img_1",
+	kind: "file-comment",
+	path: "src/save.tsx",
+	start: 12,
+	end: 20,
 	body: "这个保存按钮点不了",
 };
 
@@ -93,7 +93,7 @@ describe("pi-turn-context", () => {
 		expect((enrichedEntry.message as Extract<Message, { role: "user" }>).refs).toEqual([REF]);
 	});
 
-	it("injectTurnContextMessages 仅修改返回副本中的模型文本，不改原始消息，且支持无视觉降级", () => {
+	it("injectTurnContextMessages 仅修改返回副本中的模型文本，不改原始消息与图片块", () => {
 		const m1 = userMsg("修这个", 1000, true);
 		const branch = [
 			{
@@ -117,19 +117,17 @@ describe("pi-turn-context", () => {
 			},
 		] as unknown as SessionEntry[];
 
-		const withVision = injectTurnContextMessages({
+		const injected = injectTurnContextMessages({
 			messages: [m1],
 			branch,
-			supportsImages: true,
 		});
-		expect(withVision).toBeDefined();
-		const textWithVision =
-			(withVision?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
-				?.text ?? "";
-		expect(textWithVision).not.toContain("<image ");
-		expect(textWithVision).not.toContain("image-id=");
-		expect(textWithVision).not.toContain('image-status="missing"');
-		expect(textWithVision.endsWith("修这个")).toBe(true);
+		expect(injected).toBeDefined();
+		const injectedText =
+			(injected?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]?.text ??
+			"";
+		expect(injectedText).toContain("<file-comment ");
+		expect(injectedText).not.toContain("<image ");
+		expect(injectedText.endsWith("修这个")).toBe(true);
 		// 原消息与图片块都不被篡改
 		expect((m1 as { content: Array<{ type: string; text?: string; id?: string }> }).content[0]?.text).toBe(
 			"修这个",
@@ -137,18 +135,6 @@ describe("pi-turn-context", () => {
 		expect(
 			(m1 as { content: Array<{ type: string; text?: string; id?: string }> }).content[1]?.id,
 		).toBeUndefined();
-
-		// 切到不支持视觉的模型时，imageId 自动变成 image-status="missing"
-		const withoutVision = injectTurnContextMessages({
-			messages: [m1],
-			branch,
-			supportsImages: false,
-		});
-		const textWithoutVision =
-			(withoutVision?.[0] as { content: Array<{ type: string; text?: string }> } | undefined)?.content[0]
-				?.text ?? "";
-		expect(textWithoutVision).toContain('image-status="missing"');
-		expect(textWithoutVision).not.toContain('image-id="img_1"');
 	});
 
 	it("空正文 + refs 在注入模型上下文时变为非空信封，支持运行期 inFlight 映射", () => {
@@ -158,7 +144,6 @@ describe("pi-turn-context", () => {
 		const injected = injectTurnContextMessages({
 			messages: [m1],
 			branch: [],
-			supportsImages: true,
 			inFlightByMessage: inFlight,
 		});
 		expect(injected).toBeDefined();
@@ -210,7 +195,6 @@ describe("pi-turn-context", () => {
 		const injected = injectTurnContextMessages({
 			messages: [msg],
 			branch,
-			supportsImages: true,
 			fileStats: new Map([["src/app.ts", { lines: 42, bytes: 900 }]]),
 		});
 		const compiledText =

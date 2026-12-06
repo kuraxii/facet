@@ -345,12 +345,10 @@ function matchBranchContextsForMessages(
  * 为送往 LLM 的 `messages` 动态注入 `<facet_context>` 信封。
  *
  * 只返回浅拷贝过的新消息列表，绝不修改 `event.messages` 里的原对象，因此不会污染会话文件。
- * 若当前模型不支持图片输入，会把对应引用自动投影成 `image-status="missing"`。
  */
 export function injectTurnContextMessages(input: {
 	messages: readonly AgentMessage[];
 	branch: readonly SessionEntry[];
-	supportsImages: boolean;
 	fileStats?: ReadonlyMap<string, FileLineMeta>;
 	inFlightByMessage?: WeakMap<object, TurnContextPayload>;
 	inFlightEntries?: readonly InFlightTurnContextEntry[];
@@ -375,13 +373,10 @@ export function injectTurnContextMessages(input: {
 		}
 		const rawText = rawUserTextOf(message.content);
 		const imageBlocks = rawImageBlocksOf(message.content);
-		const effectiveImages =
-			input.supportsImages && payload.images !== undefined ? payload.images.slice(0, imageBlocks.length) : [];
 		const compiled = compileTurnContext({
 			text: rawText,
 			refs: payload.refs,
 			mentions: payload.mentions,
-			images: effectiveImages,
 			fileStats: input.fileStats,
 		});
 		if (compiled.text === rawText) {
@@ -442,7 +437,6 @@ export function createTurnContextObserver(): TurnContextObserver {
 			replaceable: false,
 			factory(pi) {
 				pi.on("context", async (event, ctx) => {
-					const supportsImages = ctx.model?.input.includes("image") ?? true;
 					const branch = ctx.sessionManager.getBranch();
 					const byEntryId = readTurnContextByEntryId(branch);
 					const matched = matchBranchContextsForMessages(
@@ -464,7 +458,6 @@ export function createTurnContextObserver(): TurnContextObserver {
 					const injected = injectTurnContextMessages({
 						messages: event.messages,
 						branch,
-						supportsImages,
 						...(fileStats === undefined ? {} : { fileStats }),
 						inFlightByMessage,
 						inFlightEntries,

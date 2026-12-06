@@ -43,28 +43,10 @@ describe("上下文信封的编译", () => {
 		expect(entries(text)).toEqual(['<file path="src/login.tsx" start="40" end="58" />']);
 	});
 
-	it("六种引用都能投影，顺序与入参一致", () => {
+	it("四种引用都能投影，顺序与入参一致", () => {
 		const refs: ContextRef[] = [
 			{ kind: "file", path: "a.ts", start: 1 },
 			{ kind: "file-comment", path: "a.ts", start: 2, end: 3, body: "这里要防 null" },
-			{
-				kind: "element",
-				pageUrl: "https://example.com/login",
-				pageTitle: "登录",
-				selector: "button.submit",
-				role: "button",
-				name: "提交",
-				source: "app/login.tsx:42",
-				html: '<button class="submit">提交</button>',
-			},
-			{
-				kind: "browser-comment",
-				pageUrl: "https://example.com/login",
-				selector: "button.submit",
-				imageId: "img_1",
-				region: [12, 40, 120, 32],
-				body: "这个按钮太小了",
-			},
 			{
 				kind: "quote",
 				id: "q_1",
@@ -78,15 +60,12 @@ describe("上下文信封的编译", () => {
 		const { text, omitted } = compileTurnContext({
 			text: "",
 			refs,
-			images: [{ id: "img_1", name: "shot.png" }],
 		});
 
 		expect(omitted).toBe(0);
 		expect(entries(text)).toEqual([
 			'<file path="a.ts" start="1" />',
 			'<file-comment path="a.ts" start="2" end="3">这里要防 null</file-comment>',
-			'<element page-url="https://example.com/login" page-title="登录" selector="button.submit" role="button" name="提交" source="app/login.tsx:42"><button class="submit">提交</button></element>',
-			'<browser-comment page-url="https://example.com/login" selector="button.submit" region="12,40,120,32">这个按钮太小了</browser-comment>',
 			'<quote id="q_1" source="terminal" label="build">error TS2322</quote>',
 			'<quote-comment quote="q_1">这是哪来的</quote-comment>',
 			'<note origin="host" label="本机" subject="当前连着的这台主机" href="host:local" />',
@@ -118,26 +97,6 @@ describe("上下文信封的编译", () => {
 		expect(omitted).toBe(1);
 		expect(text).toContain('<omitted entries="1" />');
 		expect(text).not.toContain("thread");
-	});
-
-	it("引用指向的图不在本轮图片里时写成 image-status 而不是静默省略", () => {
-		const ref: ContextRef = {
-			kind: "browser-comment",
-			pageUrl: "https://example.com",
-			imageId: "img_9",
-			body: "这里",
-		};
-		const { text } = compileTurnContext({ text: "", refs: [ref], images: [{ id: "img_1", name: "a.png" }] });
-		expect(entries(text)[0]).toBe(
-			'<browser-comment page-url="https://example.com" image-status="missing">这里</browser-comment>',
-		);
-	});
-
-	it("仅附带图片且无 refs 时不生成信封", () => {
-		expect(compileTurnContext({ text: "", images: [{ name: "无标识.png" }] }).text).toBe("");
-		expect(compileTurnContext({ text: "看图", images: [{ id: "img_1", name: "shot.png" }] }).text).toBe(
-			"看图",
-		);
 	});
 
 	it("按类别截断，尾巴带标记", () => {
@@ -234,26 +193,26 @@ describe("stripTurnContextEnvelope", () => {
 });
 
 describe("句内 <facet-ref> 投影、代码安全与去重编译", () => {
-	it("按 mentions 精确偏移投影为 <facet-ref>，区分同名元素与含空格标签，且自带 id/path/label", () => {
-		const text = "把 提交登录 改成 提交登录，报错是 build error";
-		const firstStart = text.indexOf("提交登录");
-		const secondStart = text.lastIndexOf("提交登录");
+	it("按 mentions 精确偏移投影为 <facet-ref>，区分同名标签与含空格标签，且自带 id/path/label", () => {
+		const text = "把 主机笔记 改成 主机笔记，报错是 build error";
+		const firstStart = text.indexOf("主机笔记");
+		const secondStart = text.lastIndexOf("主机笔记");
 		const buildStart = text.indexOf("build error");
 
 		const refs: ContextRef[] = [
 			{
 				id: "r1",
-				kind: "element",
-				pageUrl: "https://example.com/a",
-				selector: "#primary-submit",
-				name: "提交登录",
+				kind: "note",
+				origin: "host",
+				label: "主机笔记",
+				subject: "第一条笔记",
 			},
 			{
 				id: "r2",
-				kind: "element",
-				pageUrl: "https://example.com/b",
-				selector: "#secondary-submit",
-				name: "提交登录",
+				kind: "note",
+				origin: "panel",
+				label: "主机笔记",
+				subject: "第二条笔记",
 			},
 			{
 				id: "r3",
@@ -275,18 +234,14 @@ describe("句内 <facet-ref> 投影、代码安全与去重编译", () => {
 			],
 		});
 
-		expect(compiled.text).toContain(
-			'<element id="r1" page-url="https://example.com/a" selector="#primary-submit" name="提交登录" />',
-		);
-		expect(compiled.text).toContain(
-			'<element id="r2" page-url="https://example.com/b" selector="#secondary-submit" name="提交登录" />',
-		);
+		expect(compiled.text).toContain('<note id="r1" origin="host" label="主机笔记" subject="第一条笔记" />');
+		expect(compiled.text).toContain('<note id="r2" origin="panel" label="主机笔记" subject="第二条笔记" />');
 		expect(compiled.text).toContain(
 			'<quote id="r3" source="terminal" label="build error">Vec&lt;u8&gt; parse failed</quote>',
 		);
 		expect(
 			compiled.text.endsWith(
-				'把 <facet-ref kind="element" id="r1" label="提交登录" /> 改成 <facet-ref kind="element" id="r2" label="提交登录" />，报错是 <facet-ref kind="quote" id="r3" label="build error" />',
+				'把 <facet-ref kind="note" id="r1" label="主机笔记" /> 改成 <facet-ref kind="note" id="r2" label="主机笔记" />，报错是 <facet-ref kind="quote" id="r3" label="build error" />',
 			),
 		).toBe(true);
 	});
@@ -366,30 +321,25 @@ describe("句内 <facet-ref> 投影、代码安全与去重编译", () => {
 		).toBe(true);
 	});
 
-	it("精简信封：未在正文引用的条目标签不输出 id，element-html 保留可读 HTML 且保留 URL 中的 &", () => {
+	it("精简信封：未在正文引用的条目标签不输出 id，且保留属性 URL 中的 &", () => {
 		const { text } = compileTurnContext({
 			text: "看看",
 			refs: [
 				{
 					id: "r_3",
-					kind: "browser-comment",
-					pageUrl: "https://www.google.com/search?q=google&sei=123",
-					selector: "#logo",
-					name: "Google",
-					imageId: "img_1",
-					html: '<h3 class="title">Google</h3></element-html></facet_context>',
-					body: "test",
+					kind: "note",
+					origin: "host",
+					label: "Search",
+					subject: "参考链接",
+					href: "https://www.google.com/search?q=google&sei=123",
+					body: "test</facet_context>",
 				},
 			],
-			images: [{ id: "img_1", name: "Google.png" }],
 		});
 
-		expect(text).toContain('page-url="https://www.google.com/search?q=google&sei=123"');
+		expect(text).toContain('href="https://www.google.com/search?q=google&sei=123"');
 		expect(text).not.toContain('id="r_3"');
-		expect(text).not.toContain("image-id=");
-		expect(text).toContain(
-			'<element-html><h3 class="title">Google</h3>&lt;/element-html>&lt;/facet_context></element-html>',
-		);
+		expect(text).toContain("test&lt;/facet_context&gt;");
 		expect(text.split("</facet_context>")).toHaveLength(2);
 	});
 });

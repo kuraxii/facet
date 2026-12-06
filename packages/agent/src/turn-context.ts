@@ -29,8 +29,6 @@ import type { FileLineMeta } from "./file-stat.ts";
 export interface TurnContextBudget {
 	/** 信封正文（含所有条目与首尾声明）的总字符上限，超出的条目组从尾部丢弃 */
 	maxChars: number;
-	/** 单个元素外层 HTML 的字符上限 */
-	elementHtmlChars: number;
 	/** 单条引文原文的字符上限 */
 	quoteChars: number;
 	/** 单条用户评论的字符上限 */
@@ -40,16 +38,12 @@ export interface TurnContextBudget {
 /** 缺省预算。按字符而不是 token 计：这里只需要一个粗粒度上限，精确预算归模型侧。 */
 export const DEFAULT_TURN_CONTEXT_BUDGET: TurnContextBudget = {
 	maxChars: 8000,
-	elementHtmlChars: 1200,
 	quoteChars: 1500,
 	commentChars: 1500,
 };
 
 /**
  * 图片块里参与投影与回退还原的身份字段。
- *
- * 字节不进投影：模型拿到的图片在 `images` 数组里，这里只用标识与文件名建一张「哪块图叫什么」
- * 的对照表。
  */
 export type ImageIdentity = Pick<ImageBlock, "id" | "name">;
 
@@ -61,8 +55,6 @@ export interface CompileTurnInput {
 	refs?: readonly ContextRef[] | undefined;
 	/** 正文中与 `refs` 通过 `refId` 绑定的 UTF-16 偏移区间 */
 	mentions?: readonly TextMention[] | undefined;
-	/** 这一轮会随消息发出的图片，顺序与 `images` 数组一致 */
-	images?: readonly ImageIdentity[] | undefined;
 	/** 文件路径到行数/体积探测结果的映射（由外部边界按需异步采集） */
 	fileStats?: ReadonlyMap<string, FileLineMeta> | undefined;
 	/** 缺省用 {@link DEFAULT_TURN_CONTEXT_BUDGET} */
@@ -95,11 +87,6 @@ function escapeAttribute(value: string): string {
 /** 转义文本节点（信封内非 HTML 文本）。 */
 function escapeText(value: string): string {
 	return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-/** 保留 HTML 片段可读性，仅中和可能提前闭合外层容器或信封的结束标签。 */
-function neutralizeClosingTags(tagName: string, value: string): string {
-	return value.replace(new RegExp(`<(\\/(?:${tagName}|facet_context)\\b)`, "gi"), "&lt;$1");
 }
 
 /**
@@ -167,24 +154,11 @@ function withContent(name: string, attributes: Attributes, content: string): str
 	return `<${name}${formatAttributes(attributes)}>${escapeText(content)}</${name}>`;
 }
 
-/** 带原始 HTML 片段的条目：不做全量 `&lt;` 转义，仅中和闭合标签。 */
-function withHtmlContent(name: string, attributes: Attributes, html: string): string {
-	return `<${name}${formatAttributes(attributes)}>${neutralizeClosingTags(name, html)}</${name}>`;
-}
-
 /** 按字符上限截断，截断过的尾巴带标记。 */
 function truncate(value: string, maxChars: number): string {
 	const trimmed = value.trim();
 	if (trimmed.length <= maxChars) return trimmed;
 	return `${trimmed.slice(0, maxChars)}${TRUNCATED}`;
-}
-
-/** 标注框转属性值：`x,y,width,height`，非 4 元组忽略。 */
-function formatRegion(region: readonly number[]): string | undefined {
-	if (region.length !== 4) {
-		return undefined;
-	}
-	return region.join(",");
 }
 
 interface ResolvedContextEntry {
@@ -340,9 +314,6 @@ function collectReferencedTargets(
 
 function refInlineLabel(ref: ContextRef, fallbackText: string): string {
 	switch (ref.kind) {
-		case "element":
-		case "browser-comment":
-			return ref.name ?? ref.selector ?? ref.pageTitle ?? fallbackText;
 		case "quote":
 			return ref.label ?? fallbackText;
 		case "note":
@@ -362,8 +333,6 @@ function renderInlineFacetRef(entry: ResolvedContextEntry, rawSlice: string): st
 				id: anchorId,
 				path: ref.path,
 			});
-		case "element":
-		case "browser-comment":
 		case "quote":
 		case "note":
 			return selfClosing("facet-ref", {
@@ -408,7 +377,7 @@ function compileUserBody(
 }
 
 /**
- * 把一条引用投成信封里的一组原子行（例如 `quote` + `quote-comment`、`browser-comment` + `element-html`）。
+ * 把一条引用投成信封里的一组原子行（例如 `quote` + `quote-comment`）。
  *
  * 返回 `undefined` 表示这一条投不出去（不认识的种类），由调用方计入 `omitted`。
  * 以整条引用为单位分组，避免预算裁剪时留下引文原文却把用户评论单独丢掉。
@@ -416,7 +385,6 @@ function compileUserBody(
 function renderRef(
 	entry: ResolvedContextEntry,
 	referencedTargets: ReadonlySet<string>,
-	imageIds: ReadonlySet<string>,
 	budget: TurnContextBudget,
 	fileStats: ReadonlyMap<string, FileLineMeta> | undefined,
 ): readonly string[] | undefined {
@@ -448,43 +416,6 @@ function renderRef(
 				truncate(ref.body, budget.commentChars),
 			);
 			return [line];
-		}
-		case "element": {
-			const attributes: Attributes = {
-				id: visibleId,
-				"page-url": ref.pageUrl,
-				"page-title": ref.pageTitle,
-				selector: ref.selector,
-				role: ref.role,
-				name: ref.name,
-				source: ref.source,
-			};
-			return [
-				ref.html === undefined
-					? selfClosing("element", attributes)
-					: withHtmlContent("element", attributes, truncate(ref.html, budget.elementHtmlChars)),
-			];
-		}
-		case "browser-comment": {
-			const imageId = ref.imageId !== undefined && ref.imageId.length > 0 ? ref.imageId : undefined;
-			const hasImage = imageId !== undefined && imageIds.has(imageId);
-			const attributes: Attributes = {
-				id: visibleId,
-				"page-url": ref.pageUrl,
-				"page-title": ref.pageTitle,
-				selector: ref.selector,
-				role: ref.role,
-				name: ref.name,
-				source: ref.source,
-				// 截图随本轮图片块发出时不再重复输出无意义的 image-id；仅在预期截图缺失时给出状态提示
-				"image-status": imageId !== undefined && !hasImage ? "missing" : undefined,
-				region: ref.region === undefined ? undefined : formatRegion(ref.region),
-			};
-			const lines = [withContent("browser-comment", attributes, truncate(ref.body, budget.commentChars))];
-			if (ref.html !== undefined) {
-				lines.push(withHtmlContent("element-html", {}, truncate(ref.html, budget.elementHtmlChars)));
-			}
-			return lines;
 		}
 		case "quote": {
 			const hasComment = ref.body !== undefined && ref.body.trim().length > 0;
@@ -552,15 +483,11 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 		activeRefs,
 		trimmed.mentions,
 	);
-	const images = (input.images ?? []).filter(
-		(image): image is ImageIdentity & { id: string } => image.id !== undefined && image.id.length > 0,
-	);
-	const imageIds = new Set(images.map((image) => image.id));
 
 	const groups: string[][] = [];
 	let omitted = 0;
 	for (const entry of entries) {
-		const rendered = renderRef(entry, referencedTargets, imageIds, budget, input.fileStats);
+		const rendered = renderRef(entry, referencedTargets, budget, input.fileStats);
 		if (rendered === undefined) {
 			omitted += 1;
 			continue;
@@ -573,7 +500,7 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn {
 		return { text: body, omitted: 0 };
 	}
 
-	// 预算不够就从尾部按整组丢弃：派生行（如 quote-comment / element-html）与主条目共进退
+	// 预算不够就从尾部按整组丢弃：派生行（如 quote-comment）与主条目共进退
 	while (groups.length > 0 && measureEnvelopeLength(groups, omitted) > budget.maxChars) {
 		groups.pop();
 		omitted += 1;

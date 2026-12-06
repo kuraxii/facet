@@ -212,10 +212,10 @@ describe("AcpAgent 进程内契约验证", () => {
 		await acpAgent.initialize();
 
 		const ref = {
-			kind: "browser-comment" as const,
-			pageUrl: "https://example.com",
-			selector: "button.ok",
-			imageId: "img_1",
+			kind: "file-comment" as const,
+			path: "src/ok.tsx",
+			start: 4,
+			end: 8,
 			body: "点不了",
 		};
 		await acpAgent.prompt("修这个按钮", {
@@ -229,7 +229,7 @@ describe("AcpAgent 进程内契约验证", () => {
 		expect(String(sent[0]?.text)).toContain("<facet_context>");
 		expect(String(sent[0]?.text)).not.toContain("<image ");
 		expect(String(sent[0]?.text)).not.toContain("image-id=");
-		expect(String(sent[0]?.text)).toContain("<browser-comment ");
+		expect(String(sent[0]?.text)).toContain("<file-comment ");
 		expect(String(sent[0]?.text).endsWith("修这个按钮")).toBe(true);
 		expect(sent[1]).toEqual({ type: "image", data: "AAAA", mimeType: "image/png" });
 

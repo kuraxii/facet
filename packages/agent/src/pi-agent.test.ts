@@ -467,10 +467,10 @@ describe("PiAgent 历史分页缓存", () => {
 
 describe("PiAgent 结构化上下文分离与排队", () => {
 	const REF: ContextRef = {
-		kind: "browser-comment",
-		pageUrl: "https://example.com",
-		selector: "button.submit",
-		imageId: "img_1",
+		kind: "file-comment",
+		path: "src/submit.tsx",
+		start: 10,
+		end: 20,
 		body: "这个提交按钮没反应",
 	};
 

@@ -616,7 +616,6 @@ export class AcpAgent implements ManagedAgent {
 					text,
 					refs: options.refs,
 					mentions: options.mentions,
-					images: this.caps.supportsImages ? options.images : [],
 					...(fileStats === undefined ? {} : { fileStats }),
 				});
 				const blocks = toAcpPromptBlocks(

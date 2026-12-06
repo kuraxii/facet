@@ -22,8 +22,16 @@ import { languages } from "@codemirror/language-data";
 import { searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, keymap, lineNumbers } from "@codemirror/view";
+import type { FileCommentRef } from "@facet/protocol";
+import {
+	FileSelectionOverlays,
+	type FileSelectionSpan,
+	type QuoteSelectionInput,
+	useElementContextMenu,
+} from "@facet/ui/selection";
 import { tags } from "@lezer/highlight";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { resolveEditorSelectionRange } from "./editor-selection.ts";
 import { editorTheme, readEditorPalette } from "./editor-theme.ts";
 import { isMarkdownPath } from "./markdown-file.ts";
 import { wordRangeAt } from "./word.ts";
@@ -118,6 +126,12 @@ export interface CodeSurfaceProps {
 	onReady?: (view: EditorView) => void;
 	/** Mod+S 保存，编辑态给 */
 	onSaveShortcut?: () => void;
+	/** 复制选中代码回调 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 从选区生成结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从选区或光标行提交结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 按文件名找语言，找不到时按纯文本。 */
@@ -136,9 +150,16 @@ export function CodeSurface({
 	onChange,
 	onReady,
 	onSaveShortcut,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
 }: CodeSurfaceProps) {
 	const host = useRef<HTMLDivElement>(null);
 	const view = useRef<EditorView | undefined>(undefined);
+	const [activeSelection, setActiveSelection] = useState<FileSelectionSpan | undefined>(undefined);
+	const openContextMenuRef = useRef<
+		((x: number, y: number, context: { text: string; start?: number; end?: number }) => boolean) | null
+	>(null);
 	/** 语言、只读、主题与换行各占一个隔间，换内容时不重建视图 */
 	const languageSlot = useRef(new Compartment());
 	const readOnlySlot = useRef(new Compartment());
@@ -198,6 +219,33 @@ export function CodeSurface({
 					EditorView.updateListener.of((update) => {
 						if (update.docChanged) {
 							changeHandler.current?.(update.state.doc.toString());
+						}
+						if (update.selectionSet || update.docChanged) {
+							const picked = resolveEditorSelectionRange(update.state);
+							if (picked === undefined) {
+								setActiveSelection(undefined);
+								return;
+							}
+							const main = update.state.selection.main;
+							const fromRect = created.coordsAtPos(main.from);
+							const toRect = created.coordsAtPos(main.to);
+							const fallbackRect = element.getBoundingClientRect();
+							const anchor =
+								fromRect !== null && toRect !== null
+									? {
+											x: (fromRect.left + toRect.right) / 2,
+											y: Math.min(fromRect.top, toRect.top),
+										}
+									: {
+											x: fallbackRect.left + fallbackRect.width / 2,
+											y: fallbackRect.top,
+										};
+							setActiveSelection({
+								text: picked.text,
+								start: picked.start,
+								end: picked.end,
+								anchor,
+							});
 						}
 					}),
 				],
@@ -271,5 +319,48 @@ export function CodeSurface({
 		});
 	}, [wordWrap]);
 
-	return <div className="code-surface" ref={host} />;
+	useElementContextMenu(
+		host,
+		useCallback((event: MouseEvent): void => {
+			const current = view.current;
+			const openContextMenu = openContextMenuRef.current;
+			if (current === undefined || openContextMenu === null) {
+				return;
+			}
+			const picked = resolveEditorSelectionRange(current.state);
+			let contextStart = picked?.start;
+			let contextEnd = picked?.end;
+			if (contextStart === undefined) {
+				const pos = current.posAtCoords({ x: event.clientX, y: event.clientY });
+				if (pos !== null) {
+					const lineNumber = current.state.doc.lineAt(pos).number;
+					contextStart = lineNumber;
+					contextEnd = lineNumber;
+				}
+			}
+			const opened = openContextMenu(event.clientX, event.clientY, {
+				text: picked?.text ?? "",
+				start: contextStart,
+				end: contextEnd,
+			});
+			if (opened) {
+				event.preventDefault();
+			}
+		}, []),
+	);
+
+	return (
+		<FileSelectionOverlays
+			path={path}
+			selection={activeSelection}
+			onCopy={onCopy}
+			onQuoteFile={onQuoteFile}
+			onAddFileComment={onAddFileComment}
+		>
+			{({ openContextMenu }) => {
+				openContextMenuRef.current = openContextMenu;
+				return <div className="code-surface" ref={host} />;
+			}}
+		</FileSelectionOverlays>
+	);
 }

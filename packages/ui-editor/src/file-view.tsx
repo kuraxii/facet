@@ -7,9 +7,10 @@
  *
  * Markdown 多一个「渲染 / 源码」的呈现切换——那是呈现方式，不是权限：切到源码就能改。
  */
-import type { FileContent } from "@facet/protocol";
+import type { FileCommentRef, FileContent } from "@facet/protocol";
 import { useI18n } from "@facet/ui/i18n";
 import { Markdown } from "@facet/ui/markdown";
+import type { QuoteSelectionInput } from "@facet/ui/selection";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CodeSurface } from "./code-surface.tsx";
 import { FileHeaderBar } from "./file-header.tsx";
@@ -88,6 +89,12 @@ export interface FileViewProps {
 	 * 工作区用它放「展开文件树」：树收起之后预览占满，这个入口跟着标题行走，位置固定。
 	 */
 	headerTrailing?: ReactNode;
+	/** 复制选中代码回调 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 从选区生成结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从选区或光标行提交结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** `FileEditorBody` 的参数。 */
@@ -100,6 +107,17 @@ export interface FileEditorBodyProps {
 	wordWrap?: boolean;
 	/** `useFileDocument` 返回的文档状态 */
 	doc: FileDocumentState;
+	/** 复制选中代码回调 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 从选区生成结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从选区或光标行提交结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
+}
+
+function fileBasename(path: string): string {
+	const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+	return cut < 0 ? path : path.slice(cut + 1);
 }
 
 /** 保存失败时用来判断是不是冲突。 */
@@ -243,7 +261,15 @@ export function useFileDocument({
 }
 
 /** 文件正文内容区：冲突提示、保存失败提示与源码/预览切换主体。 */
-export function FileEditorBody({ path, content, wordWrap = false, doc }: FileEditorBodyProps): ReactNode {
+export function FileEditorBody({
+	path,
+	content,
+	wordWrap = false,
+	doc,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
+}: FileEditorBodyProps): ReactNode {
 	const { t } = useI18n();
 	return (
 		<>
@@ -260,7 +286,12 @@ export function FileEditorBody({ path, content, wordWrap = false, doc }: FileEdi
 			) : null}
 			{doc.saveError === undefined ? null : <p className="chg-note is-error">{doc.saveError}</p>}
 			{doc.isText && doc.isPreviewing ? (
-				<div className="file-preview scroll-both">
+				<div
+					className="file-preview scroll-both"
+					data-quote-source="file"
+					data-quote-ref={path}
+					data-quote-label={fileBasename(path) || path}
+				>
 					<Markdown text={doc.draft} isStreaming={false} indexKey={path} />
 				</div>
 			) : doc.isText ? (
@@ -271,6 +302,9 @@ export function FileEditorBody({ path, content, wordWrap = false, doc }: FileEdi
 					wordWrap={wordWrap}
 					onChange={doc.setDraft}
 					onSaveShortcut={() => void doc.save()}
+					onCopy={onCopy}
+					onQuoteFile={onQuoteFile}
+					onAddFileComment={onAddFileComment}
 				/>
 			) : (
 				<p className="chg-note">
@@ -291,6 +325,9 @@ export function FileView({
 	onReload,
 	onToggleWordWrap,
 	headerTrailing,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
 }: FileViewProps): ReactNode {
 	const doc = useFileDocument({ path, content, onSave, onReload });
 	return (
@@ -311,7 +348,15 @@ export function FileView({
 				onToggleWordWrap={onToggleWordWrap}
 				trailing={headerTrailing}
 			/>
-			<FileEditorBody path={path} content={content} wordWrap={wordWrap} doc={doc} />
+			<FileEditorBody
+				path={path}
+				content={content}
+				wordWrap={wordWrap}
+				doc={doc}
+				onCopy={onCopy}
+				onQuoteFile={onQuoteFile}
+				onAddFileComment={onAddFileComment}
+			/>
 		</div>
 	);
 }

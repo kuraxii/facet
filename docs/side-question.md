@@ -57,11 +57,11 @@
 | --- | --- | --- |
 | Agent | `packages/agent/src/runtime.ts` | `PiAgentFactory.createInMemory({ cwd, entries, model, thinkingLevel, skipBuiltinExtensions })`，复用现有 `launch()`；`PiAgentLaunchOptions` 加按名字跳过内置扩展的选项 |
 | Agent | `packages/agent/src/pi-agent.ts` | `cloneContextEntries(sessionManager)` 取 `buildContextEntries()` 的深拷贝，`cloneAgentBranchEntries(agent)` 作为包内桥接；**不过滤条目**（§5.2） |
-| 协议 | `packages/protocol/src/schema/contracts.ts`、`wire.ts` | 新增 `createSideSession`（`fromSessionId` + 可选模型与档位）与 `releaseSession`；`SessionSnapshot` 加 `inheritFrom`（§4）。改完跑 `npm run gen:checks -w @facet/protocol` |
-| 服务端 | `apps/server/src/session-hub.ts` + `session-hub/types.ts` | `hub.sideSession()`：源行必须在登记表里（未打开的先 `openSession`）、取种子、`attachInherited`、返回带 `inheritFrom` 的快照；`hub.releaseInMemory()` 仅允许按 `sessionId` 回收内存会话（拒绝持久化会话）；`AgentFactory` 加 `createInMemory` 一个方法 |
+| 协议 | `packages/protocol/src/schema/contracts.ts`、`wire.ts`、`session.ts`、`action.ts` | 新增 `createSideSession`（`fromSessionId`、可选模型/档位与 `forceNew`）与 `releaseSession`；`SessionSnapshot` 加 `inheritFrom` 与 `sideSessionId`；`SessionAction` 新增 `session/sideSessionChanged`。改完跑 `npm run gen:checks -w @facet/protocol` |
+| 服务端 | `apps/server/src/session-hub.ts`、`session-archive.ts`、`index.ts` | `hub.ensureSideSession()` 维护 `sideByParent` 与 `openingSide` 并发锁，按主会话幂等复用或重开并往主会话通道推 `session/sideSessionChanged`；`deleteSession` 与 `archiveEvict` 级联清理旁路；`releaseInMemory()` 拒绝误释放持久化会话 |
 | 服务端 | `apps/server/src/rpc/handlers/session-handlers.ts` | 两个入口；`createSideSession` **不复用** `createSession`——后者耦合项目登记与 worktree 创建；`releaseSession` 经 `releaseInMemory` 守卫 |
-| 客户端 | `packages/client-core/src/session-handle.ts`、`side-session.ts` | `ChatSessionHandle` 抽象主栏与旁路共同契约；`SideSessionClient` 只订自身两条通道、走 `entriesAfter` 从继承边界之后拉取新条目（§4），并支持断线 `resume()` 与在途取消清理 |
-| 界面 | `packages/ui/src/panel/panel-state.ts`、`apps/desktop/.../workspace-tabs.ts`、`workspace-shortcuts.ts`、`side-sessions.ts`、`host-runtime.ts`、`workbench.tsx`、`workspace-body.tsx` | `RightPanelTab` 加 `"side-question"`；`SideSessionPool` 挂在 `HostRuntime` 按主会话键保活；欢迎屏与 ACP 会话禁开并拦快捷键 |
+| 客户端 | `packages/client-core/src/session-handle.ts`、`side-session.ts`、`state.ts`、`reduce.ts` | `ChatSessionHandle` 抽象主栏与旁路共同契约；`reduceSession` 同步主会话 `sideSessionId`；`SideSessionClient` 走 `entriesAfter` 拉取新条目，分离只退订的 `detach()` 与主动销毁 `dispose()` |
+| 界面 | `packages/ui/src/panel/panel-state.ts`、`apps/desktop/.../workspace-tabs.ts`、`workspace-shortcuts.ts`、`side-sessions.ts`、`host-runtime.ts`、`workbench.tsx`、`workspace-body.tsx` | `RightPanelTab` 加 `"side-question"`；`SideSessionPool` 按主会话 `openedSessionId` 缓存本地订阅并与服务端 `sideSessionId` 对齐；欢迎屏与 ACP 会话禁开并拦快捷键 |
 | 界面 | `apps/desktop/src/renderer/src/views/workspace/side-question-tab.tsx` + `chat-area.tsx` | **直接复用 `useTranscript`、`useComposer`、`useNoticeBridge` 与 `ChatArea`**（关掉 `canFork` / `showOutline` / `canRetry` 与 `/name`，草稿走隔离内存存储，其余交互与主聊天区一致） |
 
 不动的部分（已核对，靠 `file === undefined` 早退覆盖）：`session-hub.ts` 的 `noteSessions`、
@@ -126,17 +126,17 @@ ACP 会话（`file` 是 `acp://`）与尚未创建/打开会话的欢迎屏（`s
 `createSideSession` 对 ACP 会话报错，界面在欢迎屏与 ACP 会话下同时禁用该入口并拦截对应快捷键
 （靠控件状态表达，不写说明文字）。
 
-### 5.7 回收路径
+### 5.7 生命周期与多端回收路径
 
-- 关标签 → 工作台调用 `runtime.sideSessions.close(sessionFile)` → `SideSessionClient.dispose()` →
-  `releaseSession` → `hub.releaseInMemory`，立即回收（若 `createSideSession` 还在途，响应回来后立即补发 `releaseSession`）；
-- **在主会话 A 与 B 之间切换不销毁 A 的旁路会话**：旁路实例池归属 `HostRuntime`（按 `sessionFile` 键索引），
-  切走主会话或折叠右栏时 A 的旁路会话继续保持订阅与接收动作帧，切回 A 原样延续固定继承快照时的对话；
-- 主栏会话被服务端释放（`onSessionReleased`）、删除（`onSessionRemoved`）或整台主机断开（`HostRuntime.dispose()`）→
-  连带调用 `sideSessions.close` / `disposeAll` 回收；
-- 兜底是 `SessionHub` 的 `idleCloseMs`（缺省 5 分钟）与 `enforceLimits`：只要右栏保持订阅
-  （订阅是 holder），两者都不会碰它；`releaseSession` RPC 仅允许释放无落盘文件的内存会话；
-- 主栏正常运行**不受影响**：旁路问答不持有主栏的 row，也不进主栏的串行队列。
+- **服务端权威归属**：`SessionHub` 维护 `sideByParent`（`mainSessionId → sideSessionId`）与 `openingSide`
+  并发锁；Pi 主会话 `sessionId` 来自 `.jsonl` 文件头且跨空闲重载稳定，因此主会话即便被 `idleCloseMs`
+  卸载后再重开，依然带着原 `sideSessionId`。
+- **多端复用与显式关闭**：
+  - 任意一端打开旁路时，服务端 `ensureSideSession` 幂等返回既有旁路并订阅同一对通道；
+  - 切走主会话（A ↔ B）、折叠右栏、页面刷新或 `HostRuntime.dispose()` 只调用 `SideSessionClient.detach()`（退订但不销毁服务端）；
+  - 用户显式点击关闭标签（`×`）时，工作台调用 `SideSessionPool.destroy()` → `SideSessionClient.dispose()` → `releaseSession` → `hub.releaseInMemory` 立即回收，并通过主会话通道的 `session/sideSessionChanged(undefined)` 同步通知其它端收起标签。
+- **级联清理边界**：主会话空闲卸载（`release()`）与旁路各自按 `holders` / `isBusy` 独立走 `idleCloseMs`；只有主会话被显式删除（`deleteSession`）或归档（`archiveEvict`）时才由服务端级联销毁挂在名下的旁路。
+- **兜底与不阻塞主栏**：全端断连且不忙后由 `idleCloseMs`（缺省 5 分钟）与 `enforceLimits` 兜底回收；旁路与主栏在 `SessionHub` 中各自独立串行执行，互不阻塞。
 
 ## 6. 客户端双实现与 `ChatSessionHandle`
 
@@ -147,7 +147,7 @@ ACP 会话（`file` 是 `acp://`）与尚未创建/打开会话的欢迎屏（`s
 
 侧栏客户端**不**复用主栏的 `activeId`、`exclusive` 队列或全局清单订阅，
 而是由 `SideSessionClient` 按单实例只订阅它自己的 `session:<id>` 与 `chat:<id>` 两条通道，
-由 `HostRuntime.sideSessions`（`SideSessionPool`）托管，互不顶掉主机级通道。
+由 `HostRuntime.sideSessions`（`SideSessionPool`）按服务端返回的 `sideSessionId` 作为本地缓存接入，互不顶掉主机级通道。
 
 ## 7. 实施顺序与自检
 

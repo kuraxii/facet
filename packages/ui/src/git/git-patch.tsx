@@ -101,6 +101,11 @@ export function GitPatch({
 	/** 拖选跨过的行，钉住不卸载 */
 	const [pin, setPin] = useState<PinnedSpan | null>(null);
 	const empty = lines.length === 0;
+	const lineHeightRef = useRef(lineHeight);
+	lineHeightRef.current = lineHeight;
+	const prevMeasuredLineHeightRef = useRef(0);
+	const lastReportedHeightRef = useRef(0);
+	const lastMeasuredWidthRef = useRef(-1);
 
 	// 外层没给滚动元素时按最近的 `.scroll-y` 祖先找；提交详情等单文件场景也就不用再传
 	useLayoutEffect(() => {
@@ -111,15 +116,9 @@ export function GitPatch({
 		setScroller(hostRef.current?.closest<HTMLElement>(".scroll-y") ?? null);
 	}, [scrollElement]);
 
-	/*
-	 * 量一次行高与最长行宽。
-	 *
-	 * 行高从样式里读（不写死魔数）：界面缩放、`--leading-code-block` 调档之后都跟着变。最长
-	 * 行不用逐行 `measureText`，先按视觉列宽挑几个候选再实测——五千行全量量一遍要几万次调用。
-	 */
-	useLayoutEffect(() => {
+	const measureMetrics = useCallback(() => {
 		const body = bodyRef.current;
-		if (body === null || empty) {
+		if (body === null || empty || body.getClientRects().length === 0) {
 			return;
 		}
 		const style = getComputedStyle(body);
@@ -140,14 +139,18 @@ export function GitPatch({
 			setLineHeight((current) => (current === measured ? current : measured));
 		}
 		const gutter =
-			Number.parseFloat(style.getPropertyValue("--diff-gutter-old")) +
-			Number.parseFloat(style.getPropertyValue("--diff-gutter-new")) +
-			Number.parseFloat(style.getPropertyValue("--diff-gutter-sign"));
+			(Number.parseFloat(style.getPropertyValue("--diff-gutter-old")) || 0) +
+			(Number.parseFloat(style.getPropertyValue("--diff-gutter-new")) || 0) +
+			(Number.parseFloat(style.getPropertyValue("--diff-gutter-sign")) || 0);
 		const tabSize = Number.parseFloat(style.tabSize) || 4;
+		const font =
+			style.font.length > 0
+				? style.font
+				: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`.trim();
 		const candidates = widestLineTexts(lines, 3, tabSize);
 		let widest = 0;
 		for (const text of candidates) {
-			widest = Math.max(widest, textWidth(text, style.font));
+			widest = Math.max(widest, textWidth(text, font));
 		}
 		// 右侧那一格留白由 `.lineText` 的内边距给，量正文时补回来，长行滚到头才不贴边
 		const padding = Number.parseFloat(style.getPropertyValue("--space-5")) || 0;
@@ -155,31 +158,66 @@ export function GitPatch({
 		setCanvasWidth((current) => (current === next ? current : next));
 	}, [empty, lines]);
 
-	/*
-	 * 刷新顶部偏移与滚动元素。
-	 *
-	 * 只在挂载、`layoutVersion` 变化时量一次：滚动期间一帧都不碰 DOM，否则每帧一次
-	 * `getBoundingClientRect` 足够把滚轮拖进 longtask。
-	 */
-	useLayoutEffect(() => {
-		void layoutVersion;
+	const measureScrollMargin = useCallback(() => {
 		const body = bodyRef.current;
-		if (body === null || scroller === null) {
+		if (
+			body === null ||
+			scroller === null ||
+			body.getClientRects().length === 0 ||
+			scroller.getClientRects().length === 0
+		) {
 			return;
 		}
 		const next = body.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
 		setScrollMargin((current) => (current === next ? current : next));
-	}, [layoutVersion, scroller]);
+	}, [scroller]);
 
-	// 补丁懒加载完成时告诉外层：下面的文件偏移都变了
-	const loaded = useRef(false);
+	/*
+	 * 量一次行高与最长行宽。
+	 *
+	 * 行高从样式里读（不写死魔数）：界面缩放、`--leading-code-block` 调档之后都跟着变。最长
+	 * 行不用逐行 `measureText`，先按视觉列宽挑几个候选再实测——五千行全量量一遍要几万次调用。
+	 */
 	useLayoutEffect(() => {
-		if (empty || loaded.current) {
+		measureMetrics();
+	}, [measureMetrics]);
+
+	/*
+	 * 刷新顶部偏移与滚动元素。
+	 *
+	 * 只在挂载、`layoutVersion`、行数或行高变化时量一次：滚动期间一帧都不碰 DOM，否则每帧一次
+	 * `getBoundingClientRect` 足够把滚轮拖进 longtask。
+	 */
+	useLayoutEffect(() => {
+		void layoutVersion;
+		void lines.length;
+		void lineHeight;
+		measureScrollMargin();
+	}, [layoutVersion, lines.length, lineHeight, measureScrollMargin]);
+
+	// 宿主从隐藏态（display: none）恢复或发生宽度/缩放变化时补测一次行高、行宽与顶部偏移
+	useLayoutEffect(() => {
+		const host = hostRef.current;
+		if (host === null || typeof ResizeObserver === "undefined") {
 			return;
 		}
-		loaded.current = true;
-		onLayoutChange?.();
-	}, [empty, onLayoutChange]);
+		const observer = new ResizeObserver(() => {
+			if (host.getClientRects().length === 0) {
+				return;
+			}
+			const width = host.getBoundingClientRect().width;
+			if (width <= 0) {
+				return;
+			}
+			if (lineHeightRef.current === 0 || Math.abs(width - lastMeasuredWidthRef.current) > 0.5) {
+				lastMeasuredWidthRef.current = width;
+				measureMetrics();
+				measureScrollMargin();
+			}
+		});
+		observer.observe(host);
+		return () => observer.disconnect();
+	}, [measureMetrics, measureScrollMargin]);
 
 	/*
 	 * 拖选钉行。
@@ -233,9 +271,30 @@ export function GitPatch({
 		// 正文不折行，行高恒定：不绑 measureElement，也就没有逐行的 ResizeObserver
 		rangeExtractor,
 	});
+	const virtualizerRef = useRef(virtualizer);
+	virtualizerRef.current = virtualizer;
+
+	// @tanstack/virtual-core 的 getMeasurements 不把 estimateSize 放进依赖，行高变化后必须显式重算
+	useLayoutEffect(() => {
+		if (lineHeight <= 0 || prevMeasuredLineHeightRef.current === lineHeight) {
+			return;
+		}
+		prevMeasuredLineHeightRef.current = lineHeight;
+		virtualizerRef.current.measure();
+	}, [lineHeight]);
 
 	const items = virtualizer.getVirtualItems();
-	const total = Math.max(0, virtualizer.getTotalSize() - scrollMargin);
+	// getTotalSize() 内部已经扣除了 scrollMargin，不能再重复相减
+	const total = virtualizer.getTotalSize();
+
+	// 本补丁实际高度发生变化（首次量出行高、补丁更新）时通知外层刷新下方文件的 scrollMargin
+	useLayoutEffect(() => {
+		if (lastReportedHeightRef.current === total) {
+			return;
+		}
+		lastReportedHeightRef.current = total;
+		onLayoutChange?.();
+	}, [onLayoutChange, total]);
 
 	if (diff.binary) {
 		return <p className={styles.note}>{t("panel.binaryDiff")}</p>;

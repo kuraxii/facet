@@ -7,7 +7,7 @@
 
 import type { GitDiff, GitDiffScope, GitFileChange, GitStatus } from "@facet/protocol";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
 import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
@@ -148,7 +148,7 @@ function ChangesFileSection({
 
 	useEffect(() => {
 		const node = sectionRef.current;
-		if (node === null) {
+		if (isVisible || node === null) {
 			return;
 		}
 		const observer = new IntersectionObserver(
@@ -158,11 +158,11 @@ function ChangesFileSection({
 					observer.disconnect();
 				}
 			},
-			{ rootMargin: "400px 0px" },
+			{ root: scrollElement, rootMargin: "400px 0px" },
 		);
 		observer.observe(node);
 		return () => observer.disconnect();
-	}, []);
+	}, [isVisible, scrollElement]);
 
 	// 补丁只在文件展开且接近视口时请求；文件折叠后保留已经取到的结果。
 	// 请求序号防止换文件或重试后旧结果覆盖新结果；清理函数只负责标记组件已经卸载。
@@ -191,40 +191,62 @@ function ChangesFileSection({
 	}, [file, isCollapsed, isVisible, state.kind]);
 
 	/*
-	 * 聚焦文件时把它的文件头滚到文档顶部；如果原先折叠，外层已先展开它。
+	 * 聚焦文件时把它的文件头钉到滚动容器顶部；如果原先折叠，外层已先展开它。
 	 *
-	 * 一次 `scrollIntoView` 不够：上面的文件补丁是懒加载的，段高会在随后几帧里一截截胀开，
-	 * 把已经对准的文件头顶下去（单栏刚切过来时尤其明显——那些段还没量过高）。所以在滚动区
-	 * 的内容高度稳定下来之前逐帧补滚，高度不再变就停；另给一个帧上限，滚不动的地方（比如
-	 * 最后几个文件）不会一直空转。
+	 * 上方的文件补丁是异步懒加载的，往往要等几十毫秒才回结果并引起 `layoutVersion` 递增；
+	 * 因此在聚焦后的短时间窗口内随 `layoutVersion` 持续重对齐，一旦用户自己滚动/点击即刻退出，
+	 * 且只改外层 `.docScroll` 的 `scrollTop` 避免顺带滚偏外围容器。
 	 */
+	const alignActiveRef = useRef(false);
+	const lastFocusKeyRef = useRef<string | undefined>(undefined);
 	useEffect(() => {
 		void focusRequestId;
-		void isCollapsed;
 		if (!isFocused) {
+			alignActiveRef.current = false;
 			return;
 		}
-		let frame = 0;
-		let lastHeight = -1;
-		let handle = 0;
-		const align = (): void => {
-			const node = sectionRef.current;
-			const scroller = node?.parentElement ?? null;
-			if (node === null || scroller === null) {
-				return;
-			}
-			const height = scroller.scrollHeight;
-			node.scrollIntoView({ block: "start" });
-			frame += 1;
-			if (height === lastHeight || frame >= 60) {
-				return;
-			}
-			lastHeight = height;
-			handle = window.requestAnimationFrame(align);
+		const timer = window.setTimeout(() => {
+			alignActiveRef.current = false;
+		}, 1500);
+		if (scrollElement === null) {
+			return () => window.clearTimeout(timer);
+		}
+		const release = (): void => {
+			alignActiveRef.current = false;
 		};
-		handle = window.requestAnimationFrame(align);
-		return () => window.cancelAnimationFrame(handle);
-	}, [focusRequestId, isCollapsed, isFocused]);
+		scrollElement.addEventListener("wheel", release, { passive: true });
+		scrollElement.addEventListener("pointerdown", release, { passive: true });
+		scrollElement.addEventListener("touchstart", release, { passive: true });
+		scrollElement.addEventListener("keydown", release);
+		return () => {
+			window.clearTimeout(timer);
+			scrollElement.removeEventListener("wheel", release);
+			scrollElement.removeEventListener("pointerdown", release);
+			scrollElement.removeEventListener("touchstart", release);
+			scrollElement.removeEventListener("keydown", release);
+		};
+	}, [focusRequestId, isFocused, scrollElement]);
+
+	useLayoutEffect(() => {
+		const focusKey = isFocused ? `${file.path}:${focusRequestId ?? 0}` : undefined;
+		if (focusKey !== lastFocusKeyRef.current) {
+			lastFocusKeyRef.current = focusKey;
+			alignActiveRef.current = isFocused;
+		}
+		void isCollapsed;
+		void layoutVersion;
+		if (!isFocused || !alignActiveRef.current) {
+			return;
+		}
+		const node = sectionRef.current;
+		if (node === null || scrollElement === null || scrollElement.getClientRects().length === 0) {
+			return;
+		}
+		const delta = node.getBoundingClientRect().top - scrollElement.getBoundingClientRect().top;
+		if (Math.abs(delta) > 0.5) {
+			scrollElement.scrollTop += delta;
+		}
+	}, [file.path, focusRequestId, isCollapsed, isFocused, layoutVersion, scrollElement]);
 
 	const toggle = useCallback(() => onToggle(file.path), [file.path, onToggle]);
 
@@ -315,7 +337,24 @@ export function ChangesDocument({
 	 */
 	const [layoutVersion, setLayoutVersion] = useState(0);
 	const bumpLayout = useCallback(() => setLayoutVersion((current) => current + 1), []);
+	const listRef = useRef<HTMLDivElement | null>(null);
 	const signature = useMemo(() => statusSignature(status), [status]);
+
+	// 滚动容器尺寸、内容区总高变化或标签从 display: none 恢复时刷新全列表顶部偏移
+	useEffect(() => {
+		const list = listRef.current;
+		if (scrollElement === null || list === null || typeof ResizeObserver === "undefined") {
+			return;
+		}
+		const observer = new ResizeObserver(() => {
+			if (scrollElement.getClientRects().length > 0) {
+				bumpLayout();
+			}
+		});
+		observer.observe(scrollElement);
+		observer.observe(list);
+		return () => observer.disconnect();
+	}, [bumpLayout, scrollElement]);
 	const lastSignature = useRef(signature);
 	const files = status?.files ?? [];
 	const totalAdded = files.reduce((sum, file) => sum + file.added, 0);
@@ -495,20 +534,22 @@ export function ChangesDocument({
 		<div className={styles.document}>
 			{header}
 			<div className={`scroll-y ${styles.docScroll}`} ref={setScrollElement}>
-				{files.map((file) => (
-					<ChangesFileSection
-						key={`${file.path}:${revision}`}
-						file={file}
-						isCollapsed={collapsedPaths.has(file.path)}
-						isFocused={focusPath === file.path}
-						focusRequestId={focusRequestId}
-						loadDiff={loadDiff}
-						onToggle={toggleFile}
-						scrollElement={scrollElement}
-						layoutVersion={layoutVersion}
-						onLayoutChange={bumpLayout}
-					/>
-				))}
+				<div ref={listRef}>
+					{files.map((file) => (
+						<ChangesFileSection
+							key={`${file.path}:${revision}`}
+							file={file}
+							isCollapsed={collapsedPaths.has(file.path)}
+							isFocused={focusPath === file.path}
+							focusRequestId={focusRequestId}
+							loadDiff={loadDiff}
+							onToggle={toggleFile}
+							scrollElement={scrollElement}
+							layoutVersion={layoutVersion}
+							onLayoutChange={bumpLayout}
+						/>
+					))}
+				</div>
 			</div>
 		</div>
 	);

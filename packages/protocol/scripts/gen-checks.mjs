@@ -80,13 +80,22 @@ function emitBlock({ comment, fnName, body, entry, nonEmpty, extraGuard }) {
 		.map((line) => (line.length === 0 ? line : `\t${line}`))
 		.join("\n");
 	const guards = (nonEmpty ?? []).map(
-		(field) => `\t\t\ttypeof source.${field} === "string" && source.${field}.length > 0`,
+		(field) => `typeof source.${field} === "string" && source.${field}.length > 0`,
 	);
 	let tail = `\treturn ${entry};`;
-	if (guards.length > 0) {
-		tail = `\treturn (value: unknown): boolean => {\n\t\tif (!${entry}(value)) return false;\n\t\tconst source = value as Record<string, unknown>;\n\t\treturn (\n${guards.join(" &&\n")}\n\t\t);\n\t};`;
-	} else if (extraGuard !== undefined) {
-		tail = `\treturn (value: unknown): boolean => ${entry}(value) && ${extraGuard}(value as never);`;
+	if (guards.length > 0 || extraGuard !== undefined) {
+		const checks = [`${entry}(value)`];
+		if (guards.length > 0) {
+			checks.push(...guards);
+		}
+		if (extraGuard !== undefined) {
+			checks.push(`${extraGuard}(value as never)`);
+		}
+		const sourceDecl = guards.length > 0 ? "\n\t\tconst source = value as Record<string, unknown>;" : "";
+		tail = `\treturn (value: unknown): boolean => {\n\t\tif (!${entry}(value)) return false;${sourceDecl}\n\t\treturn (\n${checks
+			.slice(1)
+			.map((item) => `\t\t\t${item}`)
+			.join(" &&\n")}\n\t\t);\n\t};`;
 	}
 	return [
 		"/**",
@@ -140,21 +149,35 @@ for (const [type, entry] of Object.entries(DISPATCH_SCHEMAS)) {
 			fnName,
 			body: compiled.body,
 			entry: compiled.entry,
+			nonEmpty: entry.nonEmpty,
 			extraGuard: entry.extraGuard,
 		}),
 	);
 	dispatchLines.push(`\t"${type}": { auth: "${entry.auth}", check: check${fnName} },`);
 }
 
+const FRAME_WIRE_TYPES = {
+	hello: "HelloFrame",
+	response: "ResponseFrame",
+	dispatchAck: "DispatchAckFrame",
+	actionFrame: "ActionFrame",
+	rejected: "RejectedActionFrame",
+	authRejected: "AuthRejectedFrame",
+};
+
 const frameLines = [];
 for (const [name, schema] of Object.entries(SERVER_FRAME_SCHEMAS)) {
+	const wireType = FRAME_WIRE_TYPES[name];
+	if (wireType === undefined) {
+		throw new Error(`frame:${name}: 缺少对应的 wire 类型映射`);
+	}
 	const fnName = `Frame${name[0].toUpperCase()}${name.slice(1)}`;
 	const compiled = compileEntry(`frame:${name}`, schema);
 	assertRuns(`frame:${name}`, compiled.body, compiled.entry, []);
 	blocks.push(
 		emitBlock({ comment: `${name} 的信封判断。`, fnName, body: compiled.body, entry: compiled.entry }),
 	);
-	frameLines.push(`	${name}: check${fnName} as (value: unknown) => value is ActionFrame,`);
+	frameLines.push(`	${name}: check${fnName} as (value: unknown) => value is ${wireType},`);
 }
 
 const extraGuardImport =
@@ -167,7 +190,14 @@ const header = `/**
  * \`npm run gen:checks -w @facet/protocol\`。生成物不引用 typebox，也不做任何运行时编译。
  */${extraGuardImport}
 import type { DispatchContract, RequestContract } from "../contract.ts";
-import type { ActionFrame } from "../wire.ts";`;
+import type {
+	ActionFrame,
+	AuthRejectedFrame,
+	DispatchAckFrame,
+	HelloFrame,
+	RejectedActionFrame,
+	ResponseFrame,
+} from "../wire.ts";`;
 
 const tables = [
 	"/** 方法名到契约的表。查不到就是未知方法。 */",

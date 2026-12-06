@@ -5,11 +5,22 @@
  * 声明（一字未改），逐个方法断言两者的类型完全相同；任何一个方法漂了，这里编译不过。
  */
 import { describe, expect, it } from "vitest";
+import type { Action } from "../action.ts";
 import type { Channel } from "../channel.ts";
 import type { UiResponse } from "../extension-ui.ts";
+import { DISPATCH_CONTRACTS, REQUEST_CONTRACTS, SERVER_FRAME_CONTRACTS } from "../generated/checks.ts";
 import type { CustomProviderInput, ModelRef, ThinkingLevel } from "../model.ts";
 import type { FacetSettings } from "../settings.ts";
-import type { RequestParams } from "../wire.ts";
+import {
+	type DispatchAction,
+	type DispatchActionMap,
+	isProtocolVersionSupported,
+	MAX_PROTOCOL_VERSION,
+	MIN_PROTOCOL_VERSION,
+	negotiateProtocolVersion,
+	PROTOCOL_VERSION,
+	type RequestParams,
+} from "../wire.ts";
 
 /** 两个类型完全一致时为 true，比 `extends` 更严格：可选性与成员顺序都参与比较。 */
 type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -248,5 +259,166 @@ describe("参数类型与重构前一致", () => {
 		// 51 减去已撤掉的 setProviderBaseUrl、listProjects、addProject、renameProject、removeProject、
 		// projectTrust、setProjectTrust、revealProject；新增的方法不进这份「重构前参数表」
 		expect(Object.keys(proofs)).toHaveLength(43);
+	});
+
+	it("DISPATCH_SCHEMAS 推导类型与 Action 派发子集完全一致", () => {
+		type ActionDispatchSubset = Extract<Action, { type: keyof DispatchActionMap }>;
+		const equal: Equals<DispatchAction, ActionDispatchSubset> = true;
+		expect(equal).toBe(true);
+		expect(Object.keys(DISPATCH_CONTRACTS)).toHaveLength(13);
+	});
+
+	it("REQUEST_CONTRACTS 与 DISPATCH_CONTRACTS 补齐了非空及尺寸约束", () => {
+		expect(REQUEST_CONTRACTS.gitCommit?.check({ cwd: "", sha: "abc" })).toBe(false);
+		expect(REQUEST_CONTRACTS.gitCommit?.check({ cwd: "/repo", sha: "" })).toBe(false);
+		expect(REQUEST_CONTRACTS.gitCommit?.check({ cwd: "/repo", sha: "abc" })).toBe(true);
+		expect(REQUEST_CONTRACTS.killTerminal?.check({ id: "" })).toBe(false);
+		expect(REQUEST_CONTRACTS.serializeTerminal?.check({ id: "" })).toBe(false);
+		expect(REQUEST_CONTRACTS.createTerminal?.check({ cwd: "", cols: 0, rows: 24 })).toBe(false);
+		expect(REQUEST_CONTRACTS.createTerminal?.check({ cwd: "", cols: 80, rows: 0 })).toBe(false);
+		expect(REQUEST_CONTRACTS.createTerminal?.check({ cwd: "", cols: 80, rows: 24 })).toBe(true);
+		expect(DISPATCH_CONTRACTS["chat/revertTo"]?.check({ type: "chat/revertTo", entryId: "" })).toBe(false);
+		expect(DISPATCH_CONTRACTS["session/acpModeSet"]?.check({ type: "session/acpModeSet", modeId: "" })).toBe(
+			false,
+		);
+		expect(
+			DISPATCH_CONTRACTS["session/acpConfigOptionSet"]?.check({
+				type: "session/acpConfigOptionSet",
+				configId: "",
+				value: "v",
+			}),
+		).toBe(false);
+	});
+
+	it("SERVER_FRAME_CONTRACTS 覆盖 hello / response / dispatchAck / actionFrame / rejected / authRejected", () => {
+		expect(
+			SERVER_FRAME_CONTRACTS.hello({
+				type: "hello",
+				protocolVersion: PROTOCOL_VERSION,
+				hostId: "h",
+				hostName: "主机",
+				clientId: "c1",
+				role: "admin",
+				canManage: true,
+				agentDir: "/tmp",
+				capabilities: ["dispatch"],
+			}),
+		).toBe(true);
+		expect(SERVER_FRAME_CONTRACTS.hello({ type: "hello", protocolVersion: 3 })).toBe(false);
+		expect(SERVER_FRAME_CONTRACTS.response({ type: "response", id: "r1", ok: true, data: {} })).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.response({
+				type: "response",
+				id: "r1",
+				ok: false,
+				error: { code: "bad_params", message: "bad" },
+			}),
+		).toBe(true);
+		expect(SERVER_FRAME_CONTRACTS.response({ type: "response", id: "r1", ok: false })).toBe(false);
+		expect(
+			SERVER_FRAME_CONTRACTS.dispatchAck({
+				type: "dispatch_ack",
+				channel: "chat:/s1",
+				actionType: "chat/turnStarted",
+				origin: { clientId: "c1", clientSeq: 1 },
+				handled: true,
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.rejected({
+				type: "action",
+				channel: "chat:/s1",
+				action: { type: "session/compact" },
+				serverSeq: 0,
+				origin: { clientId: "c1", clientSeq: 2 },
+				rejectionReason: "busy",
+				rejectionCode: "rejected",
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.authRejected({
+				type: "auth_rejected",
+				code: "incompatible_protocol",
+				message: "mismatch",
+			}),
+		).toBe(true);
+		// 前向兼容：v3.x 在六类信封上新增可选字段时，老校验器必须放行
+		expect(
+			SERVER_FRAME_CONTRACTS.hello({
+				type: "hello",
+				protocolVersion: PROTOCOL_VERSION,
+				hostId: "h",
+				hostName: "主机",
+				clientId: "c1",
+				role: "admin",
+				canManage: true,
+				agentDir: "/tmp",
+				capabilities: ["dispatch", "futureCap"],
+				extraFutureField: true,
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.response({
+				type: "response",
+				id: "r1",
+				ok: true,
+				data: {},
+				extraFutureField: 1,
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.dispatchAck({
+				type: "dispatch_ack",
+				channel: "chat:/s1",
+				actionType: "chat/turnStarted",
+				origin: { clientId: "c1", clientSeq: 1 },
+				handled: true,
+				extraFutureField: "ok",
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.actionFrame({
+				type: "action",
+				channel: "chat:/s1",
+				action: { type: "chat/future", extra: 1 },
+				serverSeq: 1,
+				extraFutureField: "ok",
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.rejected({
+				type: "action",
+				channel: "chat:/s1",
+				action: { type: "session/compact" },
+				serverSeq: 0,
+				origin: { clientId: "c1", clientSeq: 2 },
+				rejectionReason: "busy",
+				rejectionCode: "rejected",
+				extraFutureField: "ok",
+			}),
+		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.authRejected({
+				type: "auth_rejected",
+				code: "incompatible_protocol",
+				message: "mismatch",
+				extraFutureField: "ok",
+			}),
+		).toBe(true);
+	});
+
+	it("协议版本区间协商与校验符合预期", () => {
+		expect(MIN_PROTOCOL_VERSION).toBe(3);
+		expect(MAX_PROTOCOL_VERSION).toBe(3);
+		expect(negotiateProtocolVersion()).toBe(3);
+		expect(negotiateProtocolVersion(3, 3)).toBe(3);
+		expect(negotiateProtocolVersion(2, 4)).toBe(3);
+		expect(negotiateProtocolVersion(1, 2)).toBeUndefined();
+		expect(negotiateProtocolVersion(4, 5)).toBeUndefined();
+		expect(negotiateProtocolVersion(4, 3)).toBeUndefined();
+		expect(negotiateProtocolVersion(0, 3)).toBeUndefined();
+		expect(isProtocolVersionSupported(3)).toBe(true);
+		expect(isProtocolVersionSupported(2)).toBe(false);
+		expect(isProtocolVersionSupported(4)).toBe(false);
 	});
 });

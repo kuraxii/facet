@@ -72,6 +72,9 @@ describe("结构化上下文引用的入站守卫", () => {
 		expect(checkTurn({ text: "", refs: [{ kind: "file", path: "" }] })).toBe(false);
 		expect(checkTurn({ text: "", refs: [{ kind: "file-comment", path: "", body: "x" }] })).toBe(false);
 		expect(checkTurn({ text: "", refs: [{ ...REFS[2], id: "" }] })).toBe(false);
+		expect(checkTurn({ text: "", refs: [{ ...REFS[3], origin: "" }] })).toBe(false);
+		expect(checkTurn({ text: "", refs: [{ ...REFS[3], label: "" }] })).toBe(false);
+		expect(checkTurn({ text: "", refs: [{ ...REFS[3], subject: "" }] })).toBe(false);
 		expect(
 			checkTurn({
 				text: "",

@@ -152,6 +152,9 @@ export function hasValidContextIdentities(value: {
 				case "quote":
 					if (ref.id.length === 0) return false;
 					break;
+				case "note":
+					if (ref.origin.length === 0 || ref.label.length === 0 || ref.subject.length === 0) return false;
+					break;
 			}
 		}
 	}

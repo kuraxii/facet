@@ -36,6 +36,8 @@ export interface DispatchSchemaEntry {
 	readonly auth: AuthTier;
 	/** 整条动作的 Schema，含 `type` 字段 */
 	readonly action: TSchema;
+	/** 这些顶层字段必须是非空字符串 */
+	readonly nonEmpty?: readonly string[];
 	/** TypeBox 校验之后追加的具名守卫（从 `../context.ts` 导入） */
 	readonly extraGuard?: string;
 }
@@ -345,7 +347,7 @@ export const REQUEST_SCHEMAS = {
 		}),
 		nonEmpty: ["cwd"],
 	},
-	gitCommit: { auth: "public", params: Type.Object({ cwd: Cwd, sha: Id }) },
+	gitCommit: { auth: "public", params: Type.Object({ cwd: Cwd, sha: Id }), nonEmpty: ["cwd", "sha"] },
 	gitCommitDiff: {
 		auth: "public",
 		params: Type.Object({ cwd: Cwd, sha: Id, path: Path, oldPath: Type.Optional(Path) }),
@@ -558,8 +560,8 @@ export const REQUEST_SCHEMAS = {
 		auth: "write",
 		params: Type.Object({
 			cwd: Cwd,
-			cols: Type.Number(),
-			rows: Type.Number(),
+			cols: Type.Number({ minimum: 1 }),
+			rows: Type.Number({ minimum: 1 }),
 			shell: Type.Optional(Type.String()),
 		}),
 	},
@@ -570,34 +572,88 @@ export const REQUEST_SCHEMAS = {
 	},
 	resizeTerminal: {
 		auth: "write",
-		params: Type.Object({ id: Id, cols: Type.Number(), rows: Type.Number() }),
+		params: Type.Object({ id: Id, cols: Type.Number({ minimum: 1 }), rows: Type.Number({ minimum: 1 }) }),
 		nonEmpty: ["id"],
 	},
-	killTerminal: { auth: "write", params: Type.Object({ id: Id }) },
+	killTerminal: { auth: "write", params: Type.Object({ id: Id }), nonEmpty: ["id"] },
 	ackTerminal: {
 		auth: "public",
 		params: Type.Object({ id: Id, seq: Type.Number() }),
 		nonEmpty: ["id"],
 	},
-	serializeTerminal: { auth: "public", params: Type.Object({ id: Id }) },
+	serializeTerminal: { auth: "public", params: Type.Object({ id: Id }), nonEmpty: ["id"] },
 } satisfies Readonly<Record<string, RequestSchemaEntry | undefined>>;
 
+/** 动作来源，兼容旧端 null / 缺省。 */
+const ActionOriginOptionalSchema = Type.Optional(
+	Type.Union([Type.Object({ clientId: Type.String(), clientSeq: Type.Number() }), Type.Null()]),
+);
+
 /**
- * 主机推给端点的动作帧。
+ * 主机推给端点的帧信封契约。
  *
- * 只校验信封：`action` 的具体形状由各动作自己的类型定义，端点的 store 按 `type` 分支处理。
- * 补这一层是为了让传输层不再用 `as unknown as ActionFrame` 硬转。
+ * 覆盖 `hello` / `response` / `dispatch_ack` / `action` / `rejected` / `auth_rejected`，
+ * 让传输层无需在入站边界写任何 `as HelloFrame` / `as ResponseFrame` / `as ActionFrame` 硬转。
  */
 export const SERVER_FRAME_SCHEMAS = {
+	hello: Type.Object({
+		type: Type.Literal("hello"),
+		protocolVersion: Type.Number(),
+		hostId: Type.String(),
+		hostName: Type.String(),
+		clientId: Type.String(),
+		role: Type.Union([Type.Literal("admin"), Type.Literal("operator"), Type.Literal("viewer")]),
+		canManage: Type.Boolean(),
+		agentDir: Type.String(),
+		capabilities: Type.Array(Type.String()),
+	}),
+	response: Type.Union([
+		Type.Object({
+			type: Type.Literal("response"),
+			id: Type.String(),
+			ok: Type.Literal(true),
+			data: Type.Unknown(),
+		}),
+		Type.Object({
+			type: Type.Literal("response"),
+			id: Type.String(),
+			ok: Type.Literal(false),
+			error: Type.Object({ code: Type.String(), message: Type.String() }),
+		}),
+	]),
+	dispatchAck: Type.Object({
+		type: Type.Literal("dispatch_ack"),
+		channel: Type.String(),
+		actionType: Type.String(),
+		origin: Type.Object({ clientId: Type.String(), clientSeq: Type.Number() }),
+		handled: Type.Optional(Type.Boolean()),
+	}),
 	actionFrame: Type.Object({
 		type: Type.Literal("action"),
 		channel: Type.String(),
 		action: Type.Object({ type: Type.String() }),
 		serverSeq: Type.Number(),
-		origin: Type.Optional(
-			Type.Union([Type.Object({ clientId: Type.String(), clientSeq: Type.Number() }), Type.Null()]),
-		),
+		origin: ActionOriginOptionalSchema,
 		rejectionReason: Type.Optional(Type.String()),
+		rejectionCode: Type.Optional(Type.String()),
+	}),
+	rejected: Type.Object({
+		type: Type.Literal("action"),
+		channel: Type.String(),
+		action: Type.Object({ type: Type.String() }),
+		serverSeq: Type.Number(),
+		origin: ActionOriginOptionalSchema,
+		rejectionReason: Type.String(),
+		rejectionCode: Type.Optional(Type.String()),
+	}),
+	authRejected: Type.Object({
+		type: Type.Literal("auth_rejected"),
+		code: Type.Union([
+			Type.Literal("incompatible_protocol"),
+			Type.Literal("auth_required"),
+			Type.Literal("token_mismatch"),
+		]),
+		message: Type.String(),
 	}),
 } satisfies Readonly<Record<string, TSchema>>;
 
@@ -632,6 +688,7 @@ export const DISPATCH_SCHEMAS = {
 	"chat/revertTo": {
 		auth: "write",
 		action: Type.Object({ type: Type.Literal("chat/revertTo"), entryId: Id }),
+		nonEmpty: ["entryId"],
 	},
 	"session/titleChanged": {
 		auth: "write",
@@ -678,6 +735,7 @@ export const DISPATCH_SCHEMAS = {
 	"session/acpModeSet": {
 		auth: "write",
 		action: Type.Object({ type: Type.Literal("session/acpModeSet"), modeId: Id }),
+		nonEmpty: ["modeId"],
 	},
 	"session/acpConfigOptionSet": {
 		auth: "write",
@@ -686,5 +744,6 @@ export const DISPATCH_SCHEMAS = {
 			configId: Id,
 			value: Type.String(),
 		}),
+		nonEmpty: ["configId"],
 	},
 } satisfies Readonly<Record<string, DispatchSchemaEntry | undefined>>;

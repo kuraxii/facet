@@ -15,13 +15,46 @@ import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
-import type { REQUEST_SCHEMAS } from "./schema/contracts.ts";
+import type { DISPATCH_SCHEMAS, REQUEST_SCHEMAS } from "./schema/contracts.ts";
 import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "./session.ts";
 import type { FacetSettings } from "./settings.ts";
 import type { TerminalInfo, TerminalProfileInfo } from "./terminal.ts";
 
-/** 线格式版本。不兼容的改动递增此值,端点据此拒绝握手。 */
+/** 线格式版本。不兼容的改动递增此值，端点据此协商或拒绝握手。 */
 export const PROTOCOL_VERSION = 3;
+
+/** 当前实现支持的最低线格式版本（含）。 */
+export const MIN_PROTOCOL_VERSION = 3;
+
+/** 当前实现支持的最高线格式版本（含）。 */
+export const MAX_PROTOCOL_VERSION = 3;
+
+/**
+ * 校验客户端声明的版本区间并算出双方共同支持的最高版本。
+ *
+ * 缺省字段按旧端兼容口径（仅支持版本 `3`）处理；区间不合法（非正整数或下界高于上界）或与
+ * 主机区间 `[MIN_PROTOCOL_VERSION, MAX_PROTOCOL_VERSION]` 无交集时返回 `undefined`。
+ */
+export function negotiateProtocolVersion(min?: number, max?: number): number | undefined {
+	const clientMin = min === undefined ? 3 : min;
+	const clientMax = max === undefined ? (min === undefined ? 3 : clientMin) : max;
+	if (
+		!Number.isInteger(clientMin) ||
+		!Number.isInteger(clientMax) ||
+		clientMin <= 0 ||
+		clientMin > clientMax
+	) {
+		return undefined;
+	}
+	const low = Math.max(clientMin, MIN_PROTOCOL_VERSION);
+	const high = Math.min(clientMax, MAX_PROTOCOL_VERSION);
+	return low <= high ? high : undefined;
+}
+
+/** 端侧校验主机 `hello.protocolVersion` 是否落在当前支持区间内。 */
+export function isProtocolVersionSupported(version: number): boolean {
+	return Number.isInteger(version) && version >= MIN_PROTOCOL_VERSION && version <= MAX_PROTOCOL_VERSION;
+}
 
 /** 主机上报的能力标记,端点据此隐藏不可用的入口。 */
 export type Capability = "dispatch" | "tools" | "compaction" | "terminal" | "extensionUi";
@@ -71,6 +104,8 @@ export type ErrorCode =
 	| "file_conflict"
 	/** Worktree 存在未提交改动或未合入提交，需显式强制确认才能删除 */
 	| "worktree_dirty"
+	/** 握手阶段协议版本区间无交集，客户端不得重连 */
+	| "incompatible_protocol"
 	/** 主机侧内部错误 */
 	| "internal";
 
@@ -121,6 +156,19 @@ export interface AuthFrame {
 	 * 浏览器里那套界面自己声明 web；桌面主进程与它的 SSH 通道不声明。
 	 */
 	entry?: ClientEntry;
+	/** 端侧支持的最低协议版本；缺省与 `maxProtocolVersion` 一起按仅支持 3 处理 */
+	minProtocolVersion?: number;
+	/** 端侧支持的最高协议版本；缺省按 3 处理 */
+	maxProtocolVersion?: number;
+}
+
+/** 认证或协议版本协商失败时主机关闭连接前发出的拒绝帧。 */
+export interface AuthRejectedFrame {
+	type: "auth_rejected";
+	/** 失败分类，端侧据此决定是否停止自动重连 */
+	code: "incompatible_protocol" | "auth_required" | "token_mismatch";
+	/** 展示与日志用说明 */
+	message: string;
 }
 
 /** 端点发出的请求。id 由端点生成,响应原样带回。 */
@@ -161,10 +209,25 @@ export interface ActionFrame {
 	origin: ActionOrigin | undefined;
 	/** 主机拒绝该动作时的说明;出现即表示该动作未被应用 */
 	rejectionReason?: string;
+	/** 主机拒绝该动作时的机器可读错误码 */
+	rejectionCode?: ErrorCode;
+}
+
+/** 主机对一条客户端派发的统一受理回执。不进 ActionFrame，也不占通道 serverSeq。 */
+export interface DispatchAckFrame {
+	type: "dispatch_ack";
+	/** 原样回发发起方 `DispatchFrame` 的 `channel` */
+	channel: Channel;
+	/** 被受理的动作种类，例如 `"chat/turnStarted"` 或 `"session/compact"` */
+	actionType: string;
+	/** 动作来源（`clientId` + `clientSeq`），与 `RejectedActionFrame` 对称 */
+	origin: ActionOrigin;
+	/** 动作是否已被会话消费为一条用户输入；为真时发起端据此收起草稿 */
+	handled?: boolean;
 }
 
 /** 主机发往端点的帧。 */
-export type ServerFrame = HelloFrame | ResponseFrame | ActionFrame;
+export type ServerFrame = HelloFrame | ResponseFrame | ActionFrame | DispatchAckFrame | AuthRejectedFrame;
 
 /**
  * 被拒动作的回显。
@@ -189,6 +252,8 @@ export interface RejectedActionFrame {
 	origin: ActionOrigin | undefined;
 	/** 拒绝原因 */
 	rejectionReason: string;
+	/** 机器可读拒绝分类 */
+	rejectionCode?: ErrorCode;
 }
 
 /** 一条动作帧：正常动作，或被拒时回显动作的那一种。 */
@@ -213,6 +278,9 @@ export interface SubscribeResult {
 /** 一条参数 Schema 推导出来的静态类型。 */
 type ParamsOf<Entry> = Entry extends { params: infer Schema extends TSchema } ? Static<Schema> : never;
 
+/** 一条动作 Schema 推导出来的静态类型。 */
+type ActionOf<Entry> = Entry extends { action: infer Schema extends TSchema } ? Static<Schema> : never;
+
 /**
  * 每条请求的参数。
  *
@@ -222,6 +290,18 @@ type ParamsOf<Entry> = Entry extends { params: infer Schema extends TSchema } ? 
 export type RequestParams = {
 	[K in keyof typeof REQUEST_SCHEMAS]: ParamsOf<(typeof REQUEST_SCHEMAS)[K]>;
 };
+
+/**
+ * 客户端可派发动作按 `type` 映射的形状，直接由 `DISPATCH_SCHEMAS` 推导。
+ *
+ * 网关与动作处理器共享这份类型，避免在服务端再手写一份平行联合。
+ */
+export type DispatchActionMap = {
+	[K in keyof typeof DISPATCH_SCHEMAS]: ActionOf<(typeof DISPATCH_SCHEMAS)[K]>;
+};
+
+/** 客户端可派发动作的联合类型。 */
+export type DispatchAction = DispatchActionMap[keyof DispatchActionMap];
 
 /** 每条请求的应答数据。 */
 export interface RequestResults {

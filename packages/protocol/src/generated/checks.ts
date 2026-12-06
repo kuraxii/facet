@@ -6,7 +6,14 @@
  */
 import { hasValidContextIdentities } from "../context.ts";
 import type { DispatchContract, RequestContract } from "../contract.ts";
-import type { ActionFrame } from "../wire.ts";
+import type {
+	ActionFrame,
+	AuthRejectedFrame,
+	DispatchAckFrame,
+	HelloFrame,
+	RejectedActionFrame,
+	ResponseFrame,
+} from "../wire.ts";
 
 /**
  * respondUi 的参数判断。
@@ -526,7 +533,14 @@ const checkRequestGitCommits = buildRequestGitCommits();
 function buildRequestGitCommit(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "sha" in value) && (typeof value.cwd === "string" && typeof value.sha === "string"))));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0 &&
+			typeof source.sha === "string" && source.sha.length > 0
+		);
+	};
 }
 
 const checkRequestGitCommit = buildRequestGitCommit();
@@ -1206,7 +1220,7 @@ const checkRequestListTerminalProfiles = buildRequestListTerminalProfiles();
  */
 function buildRequestCreateTerminal(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("cwd" in value && "cols" in value) && "rows" in value) && (((typeof value.cwd === "string" && Number.isFinite(value.cols)) && Number.isFinite(value.rows)) && (value.shell === undefined || (!("shell" in value) || typeof value.shell === "string"))))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("cwd" in value && "cols" in value) && "rows" in value) && (((typeof value.cwd === "string" && (Number.isFinite(value.cols) && value.cols >= 1)) && (Number.isFinite(value.rows) && value.rows >= 1)) && (value.shell === undefined || (!("shell" in value) || typeof value.shell === "string"))))));
 	return check_0;
 }
 
@@ -1238,7 +1252,7 @@ const checkRequestWriteTerminal = buildRequestWriteTerminal();
  */
 function buildRequestResizeTerminal(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("id" in value && "cols" in value) && "rows" in value) && ((typeof value.id === "string" && Number.isFinite(value.cols)) && Number.isFinite(value.rows)))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("id" in value && "cols" in value) && "rows" in value) && ((typeof value.id === "string" && (Number.isFinite(value.cols) && value.cols >= 1)) && (Number.isFinite(value.rows) && value.rows >= 1)))));
 	return (value: unknown): boolean => {
 		if (!check_0(value)) return false;
 		const source = value as Record<string, unknown>;
@@ -1258,7 +1272,13 @@ const checkRequestResizeTerminal = buildRequestResizeTerminal();
 function buildRequestKillTerminal(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.id === "string" && source.id.length > 0
+		);
+	};
 }
 
 const checkRequestKillTerminal = buildRequestKillTerminal();
@@ -1290,7 +1310,13 @@ const checkRequestAckTerminal = buildRequestAckTerminal();
 function buildRequestSerializeTerminal(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.id === "string" && source.id.length > 0
+		);
+	};
 }
 
 const checkRequestSerializeTerminal = buildRequestSerializeTerminal();
@@ -1303,7 +1329,12 @@ const checkRequestSerializeTerminal = buildRequestSerializeTerminal();
 function buildDispatchChatTurnStarted(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("type" in value && "text" in value) && ((((((typeof value.type === "string" && value.type === "chat/turnStarted") && typeof value.text === "string") && (value.images === undefined || (!("images" in value) || (Array.isArray(value.images) && value.images.every((element, index) => (((typeof element === "object" && element !== null && !(Array.isArray(element))) && ((("type" in element && "data" in element) && "mimeType" in element) && (((((typeof element.type === "string" && element.type === "image") && typeof element.data === "string") && typeof element.mimeType === "string") && (element.id === undefined || (!("id" in element) || typeof element.id === "string"))) && (element.name === undefined || (!("name" in element) || typeof element.name === "string"))))))))))) && (value.refs === undefined || (!("refs" in value) || (Array.isArray(value.refs) && (value.refs.every((element, index) => ((((((typeof element === "object" && element !== null && !(Array.isArray(element))) && (("kind" in element && "path" in element) && (((((((typeof element.kind === "string" && element.kind === "file") && (element.id === undefined || (!("id" in element) || typeof element.id === "string"))) && (element.placement === undefined || (!("placement" in element) || ((typeof element.placement === "string" && element.placement === "chip") || (typeof element.placement === "string" && element.placement === "inline"))))) && typeof element.path === "string") && (element.start === undefined || (!("start" in element) || Number.isFinite(element.start)))) && (element.end === undefined || (!("end" in element) || Number.isFinite(element.end)))) && (element.symbol === undefined || (!("symbol" in element) || typeof element.symbol === "string"))))) || ((typeof element === "object" && element !== null && !(Array.isArray(element))) && ((("kind" in element && "path" in element) && "body" in element) && (((((((typeof element.kind === "string" && element.kind === "file-comment") && (element.id === undefined || (!("id" in element) || typeof element.id === "string"))) && (element.placement === undefined || (!("placement" in element) || ((typeof element.placement === "string" && element.placement === "chip") || (typeof element.placement === "string" && element.placement === "inline"))))) && typeof element.path === "string") && (element.start === undefined || (!("start" in element) || Number.isFinite(element.start)))) && (element.end === undefined || (!("end" in element) || Number.isFinite(element.end)))) && typeof element.body === "string")))) || ((typeof element === "object" && element !== null && !(Array.isArray(element))) && (((("kind" in element && "id" in element) && "source" in element) && "text" in element) && ((((((((typeof element.kind === "string" && element.kind === "quote") && typeof element.id === "string") && (element.placement === undefined || (!("placement" in element) || ((typeof element.placement === "string" && element.placement === "chip") || (typeof element.placement === "string" && element.placement === "inline"))))) && ((((typeof element.source === "string" && element.source === "message") || (typeof element.source === "string" && element.source === "terminal")) || (typeof element.source === "string" && element.source === "file")) || (typeof element.source === "string" && element.source === "browser"))) && (element.ref === undefined || (!("ref" in element) || typeof element.ref === "string"))) && (element.label === undefined || (!("label" in element) || typeof element.label === "string"))) && typeof element.text === "string") && (element.body === undefined || (!("body" in element) || typeof element.body === "string")))))) || ((typeof element === "object" && element !== null && !(Array.isArray(element))) && (((("kind" in element && "origin" in element) && "label" in element) && "subject" in element) && ((((((((typeof element.kind === "string" && element.kind === "note") && (element.id === undefined || (!("id" in element) || typeof element.id === "string"))) && (element.placement === undefined || (!("placement" in element) || ((typeof element.placement === "string" && element.placement === "chip") || (typeof element.placement === "string" && element.placement === "inline"))))) && typeof element.origin === "string") && typeof element.label === "string") && typeof element.subject === "string") && (element.href === undefined || (!("href" in element) || typeof element.href === "string"))) && (element.body === undefined || (!("body" in element) || typeof element.body === "string")))))))) && value.refs.length <= 64))))) && (value.mentions === undefined || (!("mentions" in value) || (Array.isArray(value.mentions) && (value.mentions.every((element, index) => (((typeof element === "object" && element !== null && !(Array.isArray(element))) && ((("start" in element && "end" in element) && "refId" in element) && ((Number.isFinite(element.start) && Number.isFinite(element.end)) && typeof element.refId === "string"))))) && value.mentions.length <= 256))))) && (value.streamingBehavior === undefined || (!("streamingBehavior" in value) || ((typeof value.streamingBehavior === "string" && value.streamingBehavior === "steer") || (typeof value.streamingBehavior === "string" && value.streamingBehavior === "followUp"))))))));
-	return (value: unknown): boolean => check_0(value) && hasValidContextIdentities(value as never);
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		return (
+			hasValidContextIdentities(value as never)
+		);
+	};
 }
 
 const checkDispatchChatTurnStarted = buildDispatchChatTurnStarted();
@@ -1329,7 +1360,13 @@ const checkDispatchChatTurnCancelled = buildDispatchChatTurnCancelled();
 function buildDispatchChatRevertTo(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("type" in value && "entryId" in value) && ((typeof value.type === "string" && value.type === "chat/revertTo") && typeof value.entryId === "string"))));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.entryId === "string" && source.entryId.length > 0
+		);
+	};
 }
 
 const checkDispatchChatRevertTo = buildDispatchChatRevertTo();
@@ -1446,7 +1483,13 @@ const checkDispatchSessionConfigChanged = buildDispatchSessionConfigChanged();
 function buildDispatchSessionAcpModeSet(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("type" in value && "modeId" in value) && ((typeof value.type === "string" && value.type === "session/acpModeSet") && typeof value.modeId === "string"))));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.modeId === "string" && source.modeId.length > 0
+		);
+	};
 }
 
 const checkDispatchSessionAcpModeSet = buildDispatchSessionAcpModeSet();
@@ -1459,10 +1502,55 @@ const checkDispatchSessionAcpModeSet = buildDispatchSessionAcpModeSet();
 function buildDispatchSessionAcpConfigOptionSet(): (value: unknown) => boolean {
 	// @ts-ignore
 	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("type" in value && "configId" in value) && "value" in value) && (((typeof value.type === "string" && value.type === "session/acpConfigOptionSet") && typeof value.configId === "string") && typeof value.value === "string"))));
-	return check_0;
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.configId === "string" && source.configId.length > 0
+		);
+	};
 }
 
 const checkDispatchSessionAcpConfigOptionSet = buildDispatchSessionAcpConfigOptionSet();
+
+/**
+ * hello 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFrameHello(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((((((((("type" in value && "protocolVersion" in value) && "hostId" in value) && "hostName" in value) && "clientId" in value) && "role" in value) && "canManage" in value) && "agentDir" in value) && "capabilities" in value) && (((((((((typeof value.type === "string" && value.type === "hello") && Number.isFinite(value.protocolVersion)) && typeof value.hostId === "string") && typeof value.hostName === "string") && typeof value.clientId === "string") && (((typeof value.role === "string" && value.role === "admin") || (typeof value.role === "string" && value.role === "operator")) || (typeof value.role === "string" && value.role === "viewer"))) && typeof value.canManage === "boolean") && typeof value.agentDir === "string") && (Array.isArray(value.capabilities) && value.capabilities.every((element, index) => (typeof element === "string")))))));
+	return check_0;
+}
+
+const checkFrameHello = buildFrameHello();
+
+/**
+ * response 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFrameResponse(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => (((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((("type" in value && "id" in value) && "ok" in value) && "data" in value) && ((((typeof value.type === "string" && value.type === "response") && typeof value.id === "string") && (typeof value.ok === "boolean" && value.ok === true)) && true))) || ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((("type" in value && "id" in value) && "ok" in value) && "error" in value) && ((((typeof value.type === "string" && value.type === "response") && typeof value.id === "string") && (typeof value.ok === "boolean" && value.ok === false)) && ((typeof value.error === "object" && value.error !== null && !(Array.isArray(value.error))) && (("code" in value.error && "message" in value.error) && (typeof value.error.code === "string" && typeof value.error.message === "string"))))))));
+	return check_0;
+}
+
+const checkFrameResponse = buildFrameResponse();
+
+/**
+ * dispatchAck 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFrameDispatchAck(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((("type" in value && "channel" in value) && "actionType" in value) && "origin" in value) && (((((typeof value.type === "string" && value.type === "dispatch_ack") && typeof value.channel === "string") && typeof value.actionType === "string") && ((typeof value.origin === "object" && value.origin !== null && !(Array.isArray(value.origin))) && (("clientId" in value.origin && "clientSeq" in value.origin) && (typeof value.origin.clientId === "string" && Number.isFinite(value.origin.clientSeq))))) && (value.handled === undefined || (!("handled" in value) || typeof value.handled === "boolean"))))));
+	return check_0;
+}
+
+const checkFrameDispatchAck = buildFrameDispatchAck();
 
 /**
  * actionFrame 的信封判断。
@@ -1471,11 +1559,37 @@ const checkDispatchSessionAcpConfigOptionSet = buildDispatchSessionAcpConfigOpti
  */
 function buildFrameActionFrame(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((("type" in value && "channel" in value) && "action" in value) && "serverSeq" in value) && ((((((typeof value.type === "string" && value.type === "action") && typeof value.channel === "string") && ((typeof value.action === "object" && value.action !== null && !(Array.isArray(value.action))) && ("type" in value.action && typeof value.action.type === "string"))) && Number.isFinite(value.serverSeq)) && (value.origin === undefined || (!("origin" in value) || (((typeof value.origin === "object" && value.origin !== null && !(Array.isArray(value.origin))) && (("clientId" in value.origin && "clientSeq" in value.origin) && (typeof value.origin.clientId === "string" && Number.isFinite(value.origin.clientSeq)))) || value.origin === null)))) && (value.rejectionReason === undefined || (!("rejectionReason" in value) || typeof value.rejectionReason === "string"))))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (((("type" in value && "channel" in value) && "action" in value) && "serverSeq" in value) && (((((((typeof value.type === "string" && value.type === "action") && typeof value.channel === "string") && ((typeof value.action === "object" && value.action !== null && !(Array.isArray(value.action))) && ("type" in value.action && typeof value.action.type === "string"))) && Number.isFinite(value.serverSeq)) && (value.origin === undefined || (!("origin" in value) || (((typeof value.origin === "object" && value.origin !== null && !(Array.isArray(value.origin))) && (("clientId" in value.origin && "clientSeq" in value.origin) && (typeof value.origin.clientId === "string" && Number.isFinite(value.origin.clientSeq)))) || value.origin === null)))) && (value.rejectionReason === undefined || (!("rejectionReason" in value) || typeof value.rejectionReason === "string"))) && (value.rejectionCode === undefined || (!("rejectionCode" in value) || typeof value.rejectionCode === "string"))))));
 	return check_0;
 }
 
 const checkFrameActionFrame = buildFrameActionFrame();
+
+/**
+ * rejected 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFrameRejected(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((((("type" in value && "channel" in value) && "action" in value) && "serverSeq" in value) && "rejectionReason" in value) && (((((((typeof value.type === "string" && value.type === "action") && typeof value.channel === "string") && ((typeof value.action === "object" && value.action !== null && !(Array.isArray(value.action))) && ("type" in value.action && typeof value.action.type === "string"))) && Number.isFinite(value.serverSeq)) && (value.origin === undefined || (!("origin" in value) || (((typeof value.origin === "object" && value.origin !== null && !(Array.isArray(value.origin))) && (("clientId" in value.origin && "clientSeq" in value.origin) && (typeof value.origin.clientId === "string" && Number.isFinite(value.origin.clientSeq)))) || value.origin === null)))) && typeof value.rejectionReason === "string") && (value.rejectionCode === undefined || (!("rejectionCode" in value) || typeof value.rejectionCode === "string"))))));
+	return check_0;
+}
+
+const checkFrameRejected = buildFrameRejected();
+
+/**
+ * authRejected 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFrameAuthRejected(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("type" in value && "code" in value) && "message" in value) && (((typeof value.type === "string" && value.type === "auth_rejected") && (((typeof value.code === "string" && value.code === "incompatible_protocol") || (typeof value.code === "string" && value.code === "auth_required")) || (typeof value.code === "string" && value.code === "token_mismatch"))) && typeof value.message === "string"))));
+	return check_0;
+}
+
+const checkFrameAuthRejected = buildFrameAuthRejected();
 
 /** 方法名到契约的表。查不到就是未知方法。 */
 export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefined>> = {
@@ -1558,7 +1672,12 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 
 /** 主机推送的帧信封；生成物带类型谓词，调用方拿到的就是对应类型。 */
 export const SERVER_FRAME_CONTRACTS = {
+	hello: checkFrameHello as (value: unknown) => value is HelloFrame,
+	response: checkFrameResponse as (value: unknown) => value is ResponseFrame,
+	dispatchAck: checkFrameDispatchAck as (value: unknown) => value is DispatchAckFrame,
 	actionFrame: checkFrameActionFrame as (value: unknown) => value is ActionFrame,
+	rejected: checkFrameRejected as (value: unknown) => value is RejectedActionFrame,
+	authRejected: checkFrameAuthRejected as (value: unknown) => value is AuthRejectedFrame,
 } as const;
 
 /** 客户端可派发动作到契约的表。查不到就是主机内部事件，端点不得接受。 */

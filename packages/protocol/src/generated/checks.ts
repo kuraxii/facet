@@ -11,6 +11,7 @@ import type {
 	AuthRejectedFrame,
 	DispatchAckFrame,
 	HelloFrame,
+	PongFrame,
 	RejectedActionFrame,
 	ResponseFrame,
 } from "../wire.ts";
@@ -1591,6 +1592,19 @@ function buildFrameAuthRejected(): (value: unknown) => boolean {
 
 const checkFrameAuthRejected = buildFrameAuthRejected();
 
+/**
+ * pong 的信封判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildFramePong(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("type" in value && ((typeof value.type === "string" && value.type === "pong") && (value.ts === undefined || (!("ts" in value) || Number.isFinite(value.ts)))))));
+	return check_0;
+}
+
+const checkFramePong = buildFramePong();
+
 /** 方法名到契约的表。查不到就是未知方法。 */
 export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefined>> = {
 	"respondUi": { auth: "write", check: checkRequestRespondUi },
@@ -1678,6 +1692,7 @@ export const SERVER_FRAME_CONTRACTS = {
 	actionFrame: checkFrameActionFrame as (value: unknown) => value is ActionFrame,
 	rejected: checkFrameRejected as (value: unknown) => value is RejectedActionFrame,
 	authRejected: checkFrameAuthRejected as (value: unknown) => value is AuthRejectedFrame,
+	pong: checkFramePong as (value: unknown) => value is PongFrame,
 } as const;
 
 /** 客户端可派发动作到契约的表。查不到就是主机内部事件，端点不得接受。 */

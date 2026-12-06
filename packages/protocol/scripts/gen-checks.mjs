@@ -163,6 +163,7 @@ const FRAME_WIRE_TYPES = {
 	actionFrame: "ActionFrame",
 	rejected: "RejectedActionFrame",
 	authRejected: "AuthRejectedFrame",
+	pong: "PongFrame",
 };
 
 const frameLines = [];
@@ -195,6 +196,7 @@ import type {
 	AuthRejectedFrame,
 	DispatchAckFrame,
 	HelloFrame,
+	PongFrame,
 	RejectedActionFrame,
 	ResponseFrame,
 } from "../wire.ts";`;

@@ -405,6 +405,15 @@ describe("参数类型与重构前一致", () => {
 				extraFutureField: "ok",
 			}),
 		).toBe(true);
+		expect(
+			SERVER_FRAME_CONTRACTS.pong({
+				type: "pong",
+				ts: 123456,
+				extraFutureField: "ok",
+			}),
+		).toBe(true);
+		expect(SERVER_FRAME_CONTRACTS.pong({ type: "pong" })).toBe(true);
+		expect(SERVER_FRAME_CONTRACTS.pong({ type: "pong", ts: "bad" })).toBe(false);
 	});
 
 	it("协议版本区间协商与校验符合预期", () => {

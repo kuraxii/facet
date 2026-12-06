@@ -120,8 +120,6 @@ export type SessionAction =
 
 /** 对话动作。 */
 export type ChatAction =
-	/** 发起端收到的输入消费回执；origin 对应原始派发，不写入通道历史。 */
-	| { type: "chat/inputHandled" }
 	/** 主机侧:新消息开始,messageId 由主机分配并在该消息生命周期内稳定 */
 	| { type: "chat/messageAppended"; messageId: string; message: Message }
 	/** 主机侧:消息完成或追加新内容,沿用 messageAppended 的 messageId */

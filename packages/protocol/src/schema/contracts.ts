@@ -655,6 +655,10 @@ export const SERVER_FRAME_SCHEMAS = {
 		]),
 		message: Type.String(),
 	}),
+	pong: Type.Object({
+		type: Type.Literal("pong"),
+		ts: Type.Optional(Type.Number()),
+	}),
 } satisfies Readonly<Record<string, TSchema>>;
 
 /** 活动通道的 `type` 到动作 Schema 的表。 */

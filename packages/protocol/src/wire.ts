@@ -57,7 +57,7 @@ export function isProtocolVersionSupported(version: number): boolean {
 }
 
 /** 主机上报的能力标记,端点据此隐藏不可用的入口。 */
-export type Capability = "dispatch" | "tools" | "compaction" | "terminal" | "extensionUi";
+export type Capability = "dispatch" | "tools" | "compaction" | "terminal" | "extensionUi" | "heartbeat";
 
 /**
  * 这条连接的权限档。
@@ -226,8 +226,28 @@ export interface DispatchAckFrame {
 	handled?: boolean;
 }
 
+/** 端侧发往主机的应用层心跳探测。 */
+export interface PingFrame {
+	type: "ping";
+	/** 发起时间戳（毫秒），原样回显或用于观测，不参与协议语义 */
+	ts?: number;
+}
+
+/** 主机侧发往端点的应用层心跳应答。 */
+export interface PongFrame {
+	type: "pong";
+	/** 回显客户端携带的时间戳（毫秒） */
+	ts?: number;
+}
+
 /** 主机发往端点的帧。 */
-export type ServerFrame = HelloFrame | ResponseFrame | ActionFrame | DispatchAckFrame | AuthRejectedFrame;
+export type ServerFrame =
+	| HelloFrame
+	| ResponseFrame
+	| ActionFrame
+	| DispatchAckFrame
+	| AuthRejectedFrame
+	| PongFrame;
 
 /**
  * 被拒动作的回显。
@@ -263,7 +283,7 @@ export type ServerActionFrame = ActionFrame | RejectedActionFrame;
 export type OutboundFrame = ServerFrame | RejectedActionFrame;
 
 /** 端点发往主机的帧。 */
-export type ClientFrame = AuthFrame | RequestFrame | DispatchFrame;
+export type ClientFrame = AuthFrame | RequestFrame | DispatchFrame | PingFrame;
 
 /** 订阅结果。 */
 export interface SubscribeResult {

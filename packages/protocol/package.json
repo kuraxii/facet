@@ -10,6 +10,7 @@
 	},
 	"scripts": {
 		"gen:checks": "node scripts/gen-checks.mjs",
+		"gen:snapshot": "node scripts/gen-snapshot.mjs",
 		"pretypecheck": "node scripts/gen-checks.mjs --skip-tsc",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run --passWithNoTests"

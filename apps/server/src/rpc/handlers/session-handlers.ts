@@ -279,9 +279,11 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		return context.hub.attachInherited(side, { sessionId: source.id, leafId });
 	},
 
-	// 只销毁会话、不动会话文件：内存会话靠它立即回收。
+	// 只销毁内存会话、不动持久化主会话与会话文件：旁路临时会话靠它立即回收。
 	releaseSession: (params, context: RpcContext): RequestResults["releaseSession"] => {
-		context.hub.release(params.sessionId);
+		if (!context.hub.releaseInMemory(params.sessionId)) {
+			throw new RequestError("rejected", `Cannot release persisted session: ${params.sessionId}`);
+		}
 		return {};
 	},
 

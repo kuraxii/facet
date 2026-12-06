@@ -870,6 +870,22 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.drop(row);
 	}
 
+	/**
+	 * 只释放无文件的内存会话，避免 `releaseSession` RPC 误卸载持久化主会话。
+	 * 会话已不在登记表时按幂等成功返回 `true`；存在且带文件路径时返回 `false`。
+	 */
+	releaseInMemory(sessionId: string): boolean {
+		const row = this.table.get(sessionId);
+		if (!row) {
+			return true;
+		}
+		if (row.file !== undefined) {
+			return false;
+		}
+		this.release(sessionId);
+		return true;
+	}
+
 	/** 释放全部会话,可重复调用。持有不阻止清空,进程退出时要能立刻走完。 */
 	dispose(): void {
 		for (const row of [...this.table.values()]) {

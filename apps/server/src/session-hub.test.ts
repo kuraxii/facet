@@ -1193,4 +1193,17 @@ describe("内存会话登记", () => {
 		expect(() => local.agent("side-2")).toThrow();
 		local.dispose();
 	});
+
+	it("releaseInMemory 只释放无文件内存会话，拒绝释放持久化会话", async () => {
+		const side = new FakeAgent("side-3");
+		hub.attachInherited(side, { sessionId: "s1", leafId: "e9" });
+		expect(hub.releaseInMemory("side-3")).toBe(true);
+		expect(hub.has("side-3")).toBe(false);
+		// 幂等：不存在的会话返回 true
+		expect(hub.releaseInMemory("side-3")).toBe(true);
+
+		const created = await hub.createSession({ cwd: "/work/a" });
+		expect(hub.releaseInMemory(created.id)).toBe(false);
+		expect(hub.has(created.id)).toBe(true);
+	});
 });

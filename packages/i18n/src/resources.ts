@@ -19,6 +19,18 @@ export const en = {
 		label: "Selected text",
 		copy: "Copy",
 		quote: "Quote",
+		comment: "Add comment",
+	},
+	fileComment: {
+		label: "File comment",
+		placeholder: "Write a comment…",
+		submit: "Add",
+		cancel: "Cancel",
+	},
+	quote: {
+		user: "You",
+		assistant: "Assistant",
+		process: "Process",
 	},
 	panel: {
 		tabs: "Open tools",
@@ -688,6 +700,18 @@ export const zhCN = {
 		label: "选中的文字",
 		copy: "复制",
 		quote: "引用",
+		comment: "添加评论",
+	},
+	fileComment: {
+		label: "文件评论",
+		placeholder: "输入评论说明…",
+		submit: "添加",
+		cancel: "取消",
+	},
+	quote: {
+		user: "用户消息",
+		assistant: "助手回复",
+		process: "过程输出",
 	},
 	panel: {
 		tabs: "已打开的工具",

@@ -18,10 +18,10 @@ const SAMPLE_REFS: ContextRef[] = [
 	{
 		id: "r2",
 		placement: "chip",
-		kind: "element",
-		pageUrl: "https://example.com",
-		selector: "#btn",
-		name: "提交登录",
+		kind: "note",
+		origin: "host",
+		label: "提交登录",
+		subject: "登录模块说明",
 	},
 ];
 

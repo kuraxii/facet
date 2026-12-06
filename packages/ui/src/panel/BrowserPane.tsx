@@ -5,7 +5,7 @@
  * 桌面端是 Electron 的 `<webview>`，Web 端没有就留空。面板不再测量坐标，也不再向宿主
  * 推视口几何：页面是布局里的一块，跟着右栏宽度、窗口缩放与面板开合自己动。
  */
-import { ArrowLeft, ArrowRight, Crosshair, ExternalLink, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
@@ -44,14 +44,6 @@ export interface BrowserPaneProps {
 	onStop: () => void;
 	/** 在系统默认浏览器中打开 */
 	onOpenExternal: (url: string) => void;
-	/** 是否允许从当前页面拾取元素（非桌面环境或空白页/无视觉模型时置灰） */
-	canPickElement?: boolean;
-	/** 是否正处于元素拾取模式 */
-	isPicking?: boolean;
-	/** 切换元素拾取模式 */
-	onTogglePick?: (() => void) | undefined;
-	/** 叠加在页面视口上的浮层（例如拾取后的评论输入条） */
-	overlay?: ReactNode;
 	/** 页面的挂载位（桌面端是 `<webview>`）；不给时只剩地址栏 */
 	children?: ReactNode;
 }
@@ -64,10 +56,6 @@ export function BrowserPane({
 	onReload,
 	onStop,
 	onOpenExternal,
-	canPickElement = false,
-	isPicking = false,
-	onTogglePick,
-	overlay,
 	children,
 }: BrowserPaneProps): ReactNode {
 	const { t } = useI18n();
@@ -144,19 +132,6 @@ export function BrowserPane({
 						}
 					}}
 				/>
-				{onTogglePick === undefined ? null : (
-					<IconButton
-						variant={isPicking ? "primary" : "ghost"}
-						size="sm"
-						type="button"
-						aria-label={isPicking ? t("browser.cancelPick") : t("browser.pickElement")}
-						aria-pressed={isPicking}
-						disabled={!canPickElement}
-						onClick={onTogglePick}
-					>
-						<Crosshair size={ICON_SIZE.md} />
-					</IconButton>
-				)}
 				<IconButton
 					variant="ghost"
 					size="sm"
@@ -172,10 +147,7 @@ export function BrowserPane({
 				className={state.isLoading ? "browser-progress is-loading" : "browser-progress"}
 				aria-hidden="true"
 			/>
-			<div className="browser-viewport">
-				{children}
-				{overlay}
-			</div>
+			<div className="browser-viewport">{children}</div>
 		</div>
 	);
 }

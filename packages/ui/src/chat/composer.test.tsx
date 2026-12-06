@@ -1370,7 +1370,7 @@ describe("@文件胶囊的双向联动", () => {
 	it("正文打 @ 时可同时选择并插入已挂载在 ContextRefChips 里的结构化引用", async () => {
 		const refs = [
 			{ kind: "file" as const, path: "/home/zjzhu/Desktop/分析报告.pdf" },
-			{ kind: "element" as const, pageUrl: "https://example.com", selector: "#btn", name: "提交按钮" },
+			{ kind: "note" as const, origin: "host", label: "提交按钮", subject: "按钮说明" },
 		];
 		const rendered = await renderEditor("", false, { refs, mentionFiles: [] });
 		await focusEditor(rendered.editorElement);
@@ -1718,7 +1718,7 @@ describe("结构化上下文引用胶囊", () => {
 			onRemoveRef,
 			refs: [
 				{ kind: "file", path: "src/login.tsx", start: 10, end: 20 },
-				{ kind: "browser-comment", pageUrl: "https://example.com", selector: "button.ok", body: "太小了" },
+				{ kind: "file-comment", path: "src/login.tsx", start: 12, body: "太小了" },
 			],
 		});
 

@@ -5,7 +5,7 @@
  * 从编辑器提取出的当前触发匹配与选区信息，在选中后回调把原文片段替换成胶囊文本。
  */
 import type { SlashCommand } from "@facet/protocol";
-import { Globe, MessageSquareQuote, StickyNote } from "lucide-react";
+import { MessageSquareQuote, StickyNote } from "lucide-react";
 import {
 	type ReactNode,
 	type RefObject,
@@ -267,9 +267,6 @@ function mentionIcon(item: MentionCandidate): ReactNode {
 					className="cmd-file-icon"
 				/>
 			);
-		case "element":
-		case "browser-comment":
-			return <Globe size={ICON_SIZE.sm} className="cmd-file-icon" />;
 		case "quote":
 			return <MessageSquareQuote size={ICON_SIZE.sm} className="cmd-file-icon" />;
 		case "note":

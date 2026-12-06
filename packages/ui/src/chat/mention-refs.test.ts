@@ -8,25 +8,25 @@ import {
 } from "./mention-refs.ts";
 
 describe("mention-refs", () => {
-	it("合并已挂载 ContextRef 与工作区文件，不强制 @ 前缀，且区分同名元素各自 refId", () => {
+	it("合并已挂载 ContextRef 与工作区文件，不强制 @ 前缀，且区分同名引用的各自 refId", () => {
 		const refs: ContextRef[] = [
 			{ id: "r1", placement: "chip", kind: "file", path: "src/app.ts" },
 			{ id: "r2", placement: "chip", kind: "file", path: "/home/user/Desktop/分析报告.pdf" },
 			{
 				id: "r3",
 				placement: "chip",
-				kind: "element",
-				pageUrl: "https://example.com",
-				selector: "#a",
-				name: "提交按钮",
+				kind: "note",
+				origin: "host",
+				label: "工作区说明",
+				subject: "主目录提示",
 			},
 			{
 				id: "r4",
 				placement: "chip",
-				kind: "element",
-				pageUrl: "https://example.com",
-				selector: "#b",
-				name: "提交按钮",
+				kind: "note",
+				origin: "panel",
+				label: "工作区说明",
+				subject: "侧栏提示",
 			},
 		];
 		const candidates = buildMentionCandidates(refs, ["src/app.ts", "README.md"]);
@@ -36,8 +36,8 @@ describe("mention-refs", () => {
 		).toEqual([
 			["r1", "src/app.ts", "app.ts", "src/app.ts"],
 			["r2", "/home/user/Desktop/分析报告.pdf", "分析报告.pdf", null],
-			["r3", "提交按钮", "提交按钮", null],
-			["r4", "提交按钮", "提交按钮", null],
+			["r3", "工作区说明", "工作区说明", null],
+			["r4", "工作区说明", "工作区说明", null],
 			[null, "README.md", "README.md", "README.md"],
 		]);
 	});
@@ -47,17 +47,16 @@ describe("mention-refs", () => {
 			[
 				{
 					id: "r1",
-					kind: "browser-comment",
-					pageUrl: "https://example.com",
-					selector: "button.save",
-					body: "对齐",
-					name: "保存",
+					kind: "quote",
+					source: "terminal",
+					label: "构建日志",
+					text: "failed to save draft",
 				},
 			],
 			["src/save-dialog.ts", "README.md"],
 		);
 		const ranked = rankMentionCandidates(candidates, "save");
-		expect(ranked.map((item) => item.insertText)).toEqual(["src/save-dialog.ts", "保存"]);
+		expect(ranked.map((item) => item.insertText)).toEqual(["src/save-dialog.ts", "构建日志"]);
 	});
 
 	it("用户气泡严格按 mentions 偏移切片渲染胶囊，允许含空格、同类重名且放过纯文本 @", () => {
@@ -74,16 +73,16 @@ describe("mention-refs", () => {
 			{
 				id: "r3",
 				placement: "chip",
-				kind: "element",
-				pageUrl: "https://example.com",
-				selector: "#btn",
-				name: "提交按钮",
+				kind: "note",
+				origin: "host",
+				label: "构建主机",
+				subject: "Linux 构建机",
 			},
 		];
-		const text = "联系 @alice 看 src/app.ts、build error 与 提交按钮";
+		const text = "联系 @alice 看 src/app.ts、build error 与 构建主机";
 		const s1 = text.indexOf("src/app.ts");
 		const s2 = text.indexOf("build error");
-		const s3 = text.indexOf("提交按钮");
+		const s3 = text.indexOf("构建主机");
 
 		const segments = splitUserBubbleSegments(
 			text,
@@ -118,9 +117,9 @@ describe("mention-refs", () => {
 			{
 				kind: "mention",
 				refId: "r3",
-				label: "提交按钮",
-				title: "#btn\nhttps://example.com",
-				source: "element",
+				label: "构建主机",
+				title: "Linux 构建机",
+				source: "note",
 			},
 		]);
 	});

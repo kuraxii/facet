@@ -4,7 +4,7 @@
  * 输入区（可移除）与对话用户消息行（只读回放）共用同一套几何与外观，避免两边各自拼一套样式。
  */
 import type { ContextRef } from "@facet/protocol";
-import { FileCode2, Globe, MessageSquareQuote, StickyNote, X } from "lucide-react";
+import { FileCode2, MessageSquareQuote, StickyNote, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -25,9 +25,6 @@ function refIcon(kind: ContextRef["kind"]): ReactNode {
 		case "file":
 		case "file-comment":
 			return <FileCode2 size={ICON_SIZE.sm} />;
-		case "element":
-		case "browser-comment":
-			return <Globe size={ICON_SIZE.sm} />;
 		case "quote":
 			return <MessageSquareQuote size={ICON_SIZE.sm} />;
 		case "note":

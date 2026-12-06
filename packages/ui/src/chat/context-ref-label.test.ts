@@ -26,39 +26,6 @@ describe("formatContextRef", () => {
 		});
 	});
 
-	it("格式化浏览器元素与标注评论引用", () => {
-		expect(
-			formatContextRef({
-				kind: "element",
-				pageUrl: "https://example.com",
-				pageTitle: "登录",
-				selector: "button.submit",
-				role: "button",
-				name: "提交",
-			}),
-		).toEqual({
-			label: "提交",
-			detail: "登录",
-			title: "button.submit\nhttps://example.com",
-			iconKind: "element",
-		});
-
-		expect(
-			formatContextRef({
-				kind: "browser-comment",
-				pageUrl: "https://example.com",
-				selector: "button.submit",
-				imageId: "img_1",
-				body: "点击没有发请求",
-			}),
-		).toEqual({
-			label: "button.submit",
-			detail: "点击没有发请求",
-			title: "button.submit\n点击没有发请求",
-			iconKind: "browser-comment",
-		});
-	});
-
 	it("格式化引文与说明引用", () => {
 		expect(
 			formatContextRef({

@@ -106,9 +106,6 @@ export function readableTextForRef(ref: ContextRef): string {
 		case "file":
 		case "file-comment":
 			return ref.path;
-		case "element":
-		case "browser-comment":
-			return ref.name ?? ref.selector ?? ref.pageTitle ?? ref.pageUrl;
 		case "quote":
 			return ref.label ?? ref.ref ?? ref.source;
 		case "note":

@@ -1,8 +1,8 @@
 /**
  * 结构化上下文引用的界面展示投影。
  *
- * 纯函数，不依赖 React 与 DOM：把六种 `ContextRef` 转成胶囊上要显示的短标签、附带摘要与悬浮提示，
- * 遵守「只描述对象自身（文件名、选择器、摘要文本），不写系统状态字样」的约定。
+ * 纯函数，不依赖 React 与 DOM：把 `ContextRef` 转成胶囊上要显示的短标签、附带摘要与悬浮提示，
+ * 遵守「只描述对象自身（文件名、摘要文本），不写系统状态字样」的约定。
  */
 import type { ContextRef } from "@facet/protocol";
 
@@ -64,28 +64,6 @@ export function formatContextRef(ref: ContextRef): ContextRefLabel {
 				detail: body.length > 0 ? body : undefined,
 				title: `${ref.path}${range}\n${ref.body}`,
 				iconKind: "file-comment",
-			};
-		}
-		case "element": {
-			const primary = ref.name?.trim() || ref.role?.trim() || compactText(ref.selector, 32);
-			return {
-				label: primary,
-				detail: ref.pageTitle?.trim() || undefined,
-				title: `${ref.selector}\n${ref.pageUrl}`,
-				iconKind: "element",
-			};
-		}
-		case "browser-comment": {
-			const primary =
-				ref.name?.trim() ||
-				ref.role?.trim() ||
-				(ref.selector !== undefined ? compactText(ref.selector, 28) : ref.pageTitle?.trim() || ref.pageUrl);
-			const body = compactText(ref.body);
-			return {
-				label: primary,
-				detail: body.length > 0 ? body : undefined,
-				title: `${ref.selector ?? ref.pageUrl}\n${ref.body}`,
-				iconKind: "browser-comment",
 			};
 		}
 		case "quote": {

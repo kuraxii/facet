@@ -1206,4 +1206,90 @@ describe("内存会话登记", () => {
 		expect(hub.releaseInMemory(created.id)).toBe(false);
 		expect(hub.has(created.id)).toBe(true);
 	});
+
+	it("ensureSideSession 并发幂等复用、推送主会话变更并支持 forceNew 替换", async () => {
+		const parent = await hub.openSession(at("parent.jsonl"));
+		const frames: unknown[] = [];
+		await hub.subscribe(`session:/${parent.id}`, undefined, {
+			id: "parent-listener",
+			send: (frame) => frames.push(frame.action),
+		});
+
+		let createCount = 0;
+		let resolveCreate!: () => void;
+		const gate = new Promise<void>((resolve) => {
+			resolveCreate = resolve;
+		});
+		const p1 = hub.ensureSideSession({
+			fromSessionId: parent.id,
+			create: async () => {
+				createCount += 1;
+				await gate;
+				return { agent: new FakeAgent(`side-a-${createCount}`), leafId: "e5" };
+			},
+		});
+		const p2 = hub.ensureSideSession({
+			fromSessionId: parent.id,
+			create: async () => {
+				createCount += 1;
+				return { agent: new FakeAgent(`side-b-${createCount}`), leafId: "e5" };
+			},
+		});
+		resolveCreate();
+		const [s1, s2] = await Promise.all([p1, p2]);
+		expect(createCount).toBe(1);
+		expect(s1.id).toBe("side-a-1");
+		expect(s2.id).toBe("side-a-1");
+		expect((await hub.snapshot(parent.id)).sideSessionId).toBe("side-a-1");
+		expect(frames).toContainEqual({ type: "session/sideSessionChanged", sideSessionId: "side-a-1" });
+
+		// forceNew 会先回收旧旁路再新建并再次通知主会话
+		const s3 = await hub.ensureSideSession({
+			fromSessionId: parent.id,
+			forceNew: true,
+			create: async () => {
+				createCount += 1;
+				return { agent: new FakeAgent(`side-c-${createCount}`), leafId: "e8" };
+			},
+		});
+		expect(s3.id).toBe("side-c-2");
+		expect(hub.has("side-a-1")).toBe(false);
+		expect((await hub.snapshot(parent.id)).sideSessionId).toBe("side-c-2");
+	});
+
+	it("主会话空闲卸载不牵连旁路，归档或删除主会话才级联清理旁路", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "facet-side-cascade-"));
+		const file = join(dir, "cascade.jsonl");
+		await writeFile(file, `${JSON.stringify({ type: "session", id: "cascade", cwd: dir })}\n`);
+		try {
+			const parent = await hub.openSession(file);
+			const side = await hub.ensureSideSession({
+				fromSessionId: parent.id,
+				create: async () => ({ agent: new FakeAgent("side-keep"), leafId: "e1" }),
+			});
+
+			// 模拟主会话空闲卸载（release）：旁路保持存活；主会话重新打开时依然能读到 sideSessionId
+			hub.release(parent.id);
+			expect(hub.has(parent.id)).toBe(false);
+			expect(hub.has(side.id)).toBe(true);
+			const reopened = await hub.openSession(file);
+			expect(reopened.sideSessionId).toBe(side.id);
+
+			// 归档驱逐（即使主会话已先不在内存）会连带释放旁路
+			hub.release(parent.id);
+			hub.archiveEvict(file, parent.id);
+			expect(hub.has(side.id)).toBe(false);
+
+			// 再次建出旁路并在删除主会话文件时验证级联销毁
+			const reopened2 = await hub.openSession(file);
+			const side2 = await hub.ensureSideSession({
+				fromSessionId: reopened2.id,
+				create: async () => ({ agent: new FakeAgent("side-del"), leafId: "e2" }),
+			});
+			await hub.deleteSession(file);
+			expect(hub.has(side2.id)).toBe(false);
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
 });

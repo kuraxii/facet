@@ -97,12 +97,7 @@ async function resolveExistingProjectPath(context: RpcContext, rawPath: string):
 function archiveTargetsOf(context: RpcContext): ArchiveTargets {
 	return {
 		store: context.sessionStore,
-		evict: (path) => {
-			const sessionId = context.hub.sessionIdByFile(path);
-			if (sessionId !== undefined) {
-				context.hub.release(sessionId);
-			}
-		},
+		evict: (path, recordId) => context.hub.archiveEvict(path, recordId),
 		touched: context.touchSession,
 	};
 }
@@ -251,33 +246,38 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	openSession: async (params, context: RpcContext): Promise<RequestResults["openSession"]> =>
 		await context.hub.openSession(params.sessionFile, params.cwd),
 
-	// 派生一个不落盘的内存会话：右栏的旁路问答用它。
-	//
-	// 源会话必须已经开在主机上——起步上下文取的是它此刻的活动分支，没打开的会话没有这份状态。
-	// 模型与档位缺省跟随源会话，端不必再传一遍；自动命名对临时会话没有意义，跳过它。
-	createSideSession: async (params, context: RpcContext): Promise<RequestResults["createSideSession"]> => {
-		const source = await context.hub.snapshot(params.fromSessionId);
-		const agent = context.hub.agent(params.fromSessionId);
-		const entries = cloneAgentBranchEntries(agent);
-		const leafId = agent.leafEntryId();
-		if (entries === undefined || leafId === null) {
-			throw new RequestError("rejected", `Session has no inheritable context: ${params.fromSessionId}`);
-		}
-		// 跟随源会话此刻的模型与档位：内存会话没有 model_change 条目可以回溯
-		const sourceModel = source.model;
-		const model =
-			params.model ??
-			(sourceModel === undefined ? undefined : { provider: sourceModel.provider, id: sourceModel.id });
-		const side = await context.factory.createInMemory({
-			cwd: source.cwd,
-			entries,
-			...(model === undefined ? {} : { model }),
-			thinkingLevel: params.thinkingLevel ?? source.thinkingLevel,
-			skipBuiltinExtensions: ["session-names"],
-			deferInitialization: true,
-		});
-		return context.hub.attachInherited(side, { sessionId: source.id, leafId });
-	},
+	// 为主会话幂等获取或派生一条旁路内存会话：已有活跃旁路且未传 forceNew 时直接复用。
+	createSideSession: async (params, context: RpcContext): Promise<RequestResults["createSideSession"]> =>
+		await context.hub.ensureSideSession({
+			fromSessionId: params.fromSessionId,
+			forceNew: params.forceNew,
+			create: async () => {
+				const source = await context.hub.snapshot(params.fromSessionId);
+				const agent = context.hub.agent(params.fromSessionId);
+				const entries = cloneAgentBranchEntries(agent);
+				const leafId = agent.leafEntryId();
+				if (entries === undefined || leafId === null) {
+					throw new RequestError(
+						"rejected",
+						`Session has no inheritable context: ${params.fromSessionId}`,
+					);
+				}
+				// 跟随源会话此刻的模型与档位：内存会话没有 model_change 条目可以回溯
+				const sourceModel = source.model;
+				const model =
+					params.model ??
+					(sourceModel === undefined ? undefined : { provider: sourceModel.provider, id: sourceModel.id });
+				const side = await context.factory.createInMemory({
+					cwd: source.cwd,
+					entries,
+					...(model === undefined ? {} : { model }),
+					thinkingLevel: params.thinkingLevel ?? source.thinkingLevel,
+					skipBuiltinExtensions: ["session-names"],
+					deferInitialization: true,
+				});
+				return { agent: side, leafId };
+			},
+		}),
 
 	// 只销毁内存会话、不动持久化主会话与会话文件：旁路临时会话靠它立即回收。
 	releaseSession: (params, context: RpcContext): RequestResults["releaseSession"] => {

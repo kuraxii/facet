@@ -12,8 +12,8 @@ import type { SessionRecord, SessionStore } from "./session-store.ts";
 export interface ArchiveTargets {
 	/** 会话记录库 */
 	store: SessionStore;
-	/** 驱逐一条已装载的会话；没装载时无事发生 */
-	evict: (path: string) => void;
+	/** 驱逐一条已装载的会话（附带持久化 recordId 以连带清理关联旁路）；没装载时无事发生 */
+	evict: (path: string, recordId?: string) => void;
 	/** 让清单重读这一条 */
 	touched: (path: string) => void;
 }
@@ -27,6 +27,6 @@ export function archiveSessionRecord(targets: ArchiveTargets, record: SessionRec
 		settledOverride: undefined,
 		settledAt: undefined,
 	});
-	targets.evict(record.path);
+	targets.evict(record.path, record.id);
 	targets.touched(record.path);
 }

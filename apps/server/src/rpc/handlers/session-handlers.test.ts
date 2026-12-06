@@ -22,6 +22,7 @@ async function openStore() {
 function fakeHub(isRunning: boolean) {
 	return {
 		holdsOf: () => isRunning,
+		archiveEvict: () => {},
 		sessionIdByFile: () => undefined,
 		release: () => {},
 	} as never;
@@ -145,6 +146,7 @@ describe("ACP 会话的生命周期", () => {
 			sessionStore: store,
 			hub: {
 				holdsOf: () => false,
+				archiveEvict: () => {},
 				sessionIdByFile: () => undefined,
 				release: () => {},
 				statusOf: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),

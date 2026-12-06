@@ -173,12 +173,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			archiveSessionRecord(
 				{
 					store: sessionStore,
-					evict: (path) => {
-						const sessionId = hub.sessionIdByFile(path);
-						if (sessionId !== undefined) {
-							hub.release(sessionId);
-						}
-					},
+					evict: (path, recordId) => hub.archiveEvict(path, recordId),
 					touched: (path) => sessionIndex?.note(path),
 				},
 				record,

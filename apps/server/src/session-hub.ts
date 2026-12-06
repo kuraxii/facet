@@ -119,6 +119,13 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	/** 活动状态推导与推送 */
 	private readonly status: SessionStatusReporter;
 	private readonly table = new Map<string, SessionState<A>>();
+	/** 主会话 id -> 当前挂载的旁路内存会话 id */
+	private readonly sideByParent = new Map<string, string>();
+	/** 正在建连中的旁路请求：防止多端并发派生出孤儿旁路会话 */
+	private readonly openingSide = new Map<
+		string,
+		{ promise: Promise<SessionSnapshot>; cancelled: boolean }
+	>();
 
 	constructor(options: SessionHubOptions<A>) {
 		this.factory = options.factory;
@@ -424,13 +431,80 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 * 登记一个由调用方建好的会话并读回快照。
 	 *
 	 * 内存会话走这条路：条目、模型与是否继承上下文都由调用方决定，登记表只负责行、通道与寿命。
-	 * `inheritFrom` 记在行上，重连后重取快照仍然带着它。
+	 * `inheritFrom` 记在行上，重连后重取快照仍然带着它；同时建立父子索引并通知主会话频道。
 	 */
 	attachInherited(agent: A, inheritFrom: InheritedContext): SessionSnapshot {
 		this.attach(agent);
 		const row = this.requireRow(agent.id);
 		row.inheritFrom = inheritFrom;
+		this.sideByParent.set(inheritFrom.sessionId, agent.id);
+		this.notifyParentSideChanged(inheritFrom.sessionId, agent.id);
 		return this.snapshotRow(row);
+	}
+
+	/**
+	 * 按主会话幂等获取或派生一条旁路内存会话。
+	 *
+	 * 若主会话下已有活跃旁路且 `forceNew` 不为真，直接复用既有实例返回快照；
+	 * 多端同时触发时共用同一个在途 Promise，避免建出孤儿会话。
+	 */
+	async ensureSideSession(options: {
+		fromSessionId: string;
+		forceNew?: boolean;
+		create: () => Promise<{ agent: A; leafId: string }>;
+	}): Promise<SessionSnapshot> {
+		const { fromSessionId, forceNew = false, create } = options;
+		while (true) {
+			const inFlight = this.openingSide.get(fromSessionId);
+			if (inFlight !== undefined) {
+				if (!forceNew) {
+					return await inFlight.promise;
+				}
+				await inFlight.promise.catch(() => undefined);
+				continue;
+			}
+			if (!forceNew) {
+				const existingId = this.sideByParent.get(fromSessionId);
+				if (existingId !== undefined && this.table.has(existingId)) {
+					return await this.snapshot(existingId);
+				}
+			}
+			const slot = {
+				promise: undefined as unknown as Promise<SessionSnapshot>,
+				cancelled: false,
+			};
+			slot.promise = (async () => {
+				try {
+					if (forceNew) {
+						this.releaseSideForParent(fromSessionId, false);
+					}
+					const { agent, leafId } = await create();
+					if (slot.cancelled) {
+						agent.dispose();
+						throw new SessionNotFoundError(fromSessionId);
+					}
+					return this.attachInherited(agent, { sessionId: fromSessionId, leafId });
+				} finally {
+					if (this.openingSide.get(fromSessionId) === slot) {
+						this.openingSide.delete(fromSessionId);
+					}
+				}
+			})();
+			this.openingSide.set(fromSessionId, slot);
+			return await slot.promise;
+		}
+	}
+
+	/**
+	 * 归档主会话时的内存驱逐：卸载主会话自身（如仍在内存）并连带释放其挂着的旁路会话。
+	 */
+	archiveEvict(file: string, recordId?: string): void {
+		const sessionId = this.sessionIdByFile(file) ?? recordId;
+		if (sessionId === undefined) {
+			return;
+		}
+		this.release(sessionId);
+		this.releaseSideForParent(sessionId, true);
 	}
 
 	has(sessionId: string): boolean {
@@ -555,6 +629,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				row.pendingRelease = false;
 				this.drop(row);
 			}
+			if (sessionId !== undefined) {
+				this.releaseSideForParent(sessionId, true);
+			}
 			const removed = await this.acpRuntime.index.remove(file);
 			if (!removed && row === undefined) {
 				throw new SessionFileMissingError(file);
@@ -574,6 +651,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			row.pendingRelease = false;
 			this.drop(row);
 		}
+		this.releaseSideForParent(sessionId, true);
 		await rm(key, { force: true });
 		// 列表读记录表，不删这一行它会一直留在侧栏里
 		this.recordBridge.forget(sessionId);
@@ -888,6 +966,11 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 
 	/** 释放全部会话,可重复调用。持有不阻止清空,进程退出时要能立刻走完。 */
 	dispose(): void {
+		for (const slot of this.openingSide.values()) {
+			slot.cancelled = true;
+		}
+		this.openingSide.clear();
+		this.sideByParent.clear();
 		for (const row of [...this.table.values()]) {
 			row.pendingRelease = false;
 			this.drop(row);
@@ -901,6 +984,13 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			this.onStatusChanged?.(row.file, IDLE_STATUS);
 		}
 		this.table.delete(row.sessionId);
+		if (row.inheritFrom !== undefined) {
+			const parentId = row.inheritFrom.sessionId;
+			if (this.sideByParent.get(parentId) === row.sessionId) {
+				this.sideByParent.delete(parentId);
+				this.notifyParentSideChanged(parentId, undefined);
+			}
+		}
 		this.clearCloseTimer(row);
 		row.unsubscribe?.();
 		row.unsubscribe = undefined;
@@ -909,6 +999,31 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			channel.sinks.clear();
 		}
 		row.agent?.dispose();
+	}
+
+	private releaseSideForParent(parentSessionId: string, cancelInFlight: boolean): void {
+		if (cancelInFlight) {
+			const inFlight = this.openingSide.get(parentSessionId);
+			if (inFlight !== undefined) {
+				inFlight.cancelled = true;
+				this.openingSide.delete(parentSessionId);
+			}
+		}
+		const sideId = this.sideByParent.get(parentSessionId);
+		if (sideId !== undefined) {
+			this.releaseInMemory(sideId);
+		}
+	}
+
+	private notifyParentSideChanged(parentSessionId: string, sideSessionId: string | undefined): void {
+		const parentRow = this.table.get(parentSessionId);
+		if (parentRow === undefined) {
+			return;
+		}
+		this.publish(parentRow, makeChannel("session", parentSessionId), {
+			type: "session/sideSessionChanged",
+			sideSessionId,
+		});
 	}
 
 	/** 登记持有,期间这个会话不会被空闲回收。 */
@@ -1191,9 +1306,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const snap = row.agent.snapshot();
 		// 继承段不来自 agent 本身：它由派生方写在行上（见 attachInherited）
 		const withInherit = row.inheritFrom === undefined ? snap : { ...snap, inheritFrom: row.inheritFrom };
+		const rawSideId = this.sideByParent.get(row.sessionId);
+		const sideSessionId = rawSideId !== undefined && this.table.has(rawSideId) ? rawSideId : undefined;
+		const withSide = sideSessionId === undefined ? withInherit : { ...withInherit, sideSessionId };
 		if (snap.cwd.length > 0 && !existsSync(snap.cwd)) {
-			return { ...withInherit, cwdExists: false };
+			return { ...withSide, cwdExists: false };
 		}
-		return withInherit;
+		return withSide;
 	}
 }

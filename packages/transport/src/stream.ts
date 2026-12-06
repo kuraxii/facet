@@ -32,19 +32,27 @@ export interface StreamTransportOptions {
 	entry?: ClientEntry;
 	/** 握手超时，毫秒，缺省 10 秒 */
 	handshakeTimeoutMs?: number;
+	/** 空闲心跳探测间隔（毫秒），缺省 20 秒；`<= 0` 关闭 */
+	heartbeatIntervalMs?: number;
+	/** 心跳看门狗超时（毫秒），缺省 10 秒 */
+	heartbeatTimeoutMs?: number;
 }
 
 const DEFAULT_HANDSHAKE_TIMEOUT_MS = 10_000;
 
 export class StreamTransport implements Transport {
 	private readonly options: StreamTransportOptions;
-	private readonly core = new TransportCore();
+	private readonly core: TransportCore;
 	private readonly decoder = new FrameDecoder();
 	private stream: StreamLike | undefined;
 	private stops: (() => void)[] = [];
 
 	constructor(options: StreamTransportOptions) {
 		this.options = options;
+		this.core = new TransportCore({
+			heartbeatIntervalMs: options.heartbeatIntervalMs,
+			heartbeatTimeoutMs: options.heartbeatTimeoutMs,
+		});
 	}
 
 	get state(): ConnectionState {
@@ -142,6 +150,7 @@ export class StreamTransport implements Transport {
 				this.options.token,
 				this.options.role,
 				this.options.entry,
+				(reason) => this.dropStream(reason),
 			);
 		});
 	}
@@ -171,7 +180,7 @@ export class StreamTransport implements Transport {
 		this.dropStream();
 	}
 
-	private dropStream(): void {
+	private dropStream(reason = "Connection closed"): void {
 		for (const stop of this.stops) {
 			stop();
 		}
@@ -185,6 +194,6 @@ export class StreamTransport implements Transport {
 			// 已经关掉的流再关一次由实现抛错，这里忽略
 		}
 		// 主动断开：状态回到 closed，在途请求一律失败
-		this.core.handleClose("Connection closed", false);
+		this.core.handleClose(reason, false);
 	}
 }

@@ -35,6 +35,10 @@ export interface WsTransportOptions {
 	createSocket?: SocketFactory;
 	/** 握手超时，毫秒，缺省 10 秒 */
 	handshakeTimeoutMs?: number;
+	/** 空闲心跳探测间隔（毫秒），缺省 20 秒；`<= 0` 关闭 */
+	heartbeatIntervalMs?: number;
+	/** 心跳看门狗超时（毫秒），缺省 10 秒 */
+	heartbeatTimeoutMs?: number;
 }
 
 const DEFAULT_HANDSHAKE_TIMEOUT_MS = 10_000;
@@ -52,7 +56,7 @@ function defaultSocketFactory(url: string): SocketLike {
 export class WsTransport implements Transport {
 	private readonly options: WsTransportOptions;
 	private readonly createSocket: SocketFactory;
-	private readonly core = new TransportCore();
+	private readonly core: TransportCore;
 	private socket: SocketLike | null = null;
 	/** 去掉行尾再发：WebSocket 一条消息就是一帧 */
 	private readonly sendAsMessage = (text: string): void => this.sendFrame(text);
@@ -60,6 +64,10 @@ export class WsTransport implements Transport {
 	constructor(options: WsTransportOptions) {
 		this.options = options;
 		this.createSocket = options.createSocket ?? defaultSocketFactory;
+		this.core = new TransportCore({
+			heartbeatIntervalMs: options.heartbeatIntervalMs,
+			heartbeatTimeoutMs: options.heartbeatTimeoutMs,
+		});
 	}
 
 	get state(): ConnectionState {
@@ -102,7 +110,13 @@ export class WsTransport implements Transport {
 			}, this.options.handshakeTimeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS);
 
 			socket.onopen = () => {
-				this.core.markOpen(this.sendAsMessage, this.options.token, this.options.role, this.options.entry);
+				this.core.markOpen(
+					this.sendAsMessage,
+					this.options.token,
+					this.options.role,
+					this.options.entry,
+					(reason) => this.dropSocket(reason),
+				);
 			};
 			socket.onerror = () => {
 				if (!settled) {
@@ -197,7 +211,7 @@ export class WsTransport implements Transport {
 		socket.send(text.endsWith("\n") ? text.slice(0, -1) : text);
 	}
 
-	private dropSocket(): void {
+	private dropSocket(reason = "Connection closed"): void {
 		const socket = this.socket;
 		this.socket = null;
 		if (socket) {
@@ -206,12 +220,12 @@ export class WsTransport implements Transport {
 			socket.onclose = null;
 			socket.onerror = null;
 			try {
-				socket.close(1000, "client closing");
+				socket.close(1000, reason === "Heartbeat timed out" ? "heartbeat timeout" : "client closing");
 			} catch {
 				// 已关闭的 socket 再关一次由实现抛错，这里忽略
 			}
 		}
 		// 主动断开：状态回到 closed，在途请求一律失败
-		this.core.handleClose("Connection closed", false);
+		this.core.handleClose(reason, false);
 	}
 }

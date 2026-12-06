@@ -29,6 +29,20 @@ interface PendingRequest {
 	reject: (error: Error) => void;
 }
 
+/** 默认空闲探测间隔（毫秒）：仅在声明 `heartbeat` 能力后启用。 */
+const DEFAULT_HEARTBEAT_INTERVAL_MS = 20_000;
+
+/** 发出 `ping` 后等待任意合法入站帧（含 `pong`）的看门狗超时（毫秒）。 */
+const DEFAULT_HEARTBEAT_TIMEOUT_MS = 10_000;
+
+/** `TransportCore` 的心跳配置。 */
+export interface TransportCoreOptions {
+	/** 空闲多久未收到入站帧时发送应用层 `ping`（毫秒），缺省 20s；`<= 0` 关闭 */
+	heartbeatIntervalMs?: number;
+	/** 发出 `ping` 后等待入站帧响应的超时（毫秒），缺省 10s */
+	heartbeatTimeoutMs?: number;
+}
+
 /** 具体传输实现要提供的钩子。 */
 export interface TransportCoreHost {
 	/** 发出已编码的一帧；连接不可写时抛错。 */
@@ -44,6 +58,8 @@ export class TransportCore {
 	private readonly actionListeners = new Set<(frame: ActionFrame) => void>();
 	private readonly dispatchAckListeners = new Set<(frame: DispatchAckFrame) => void>();
 	private readonly stateListeners = new Set<(state: ConnectionState) => void>();
+	private readonly heartbeatIntervalMs: number;
+	private readonly heartbeatTimeoutMs: number;
 	private currentState: ConnectionState = "closed";
 	private currentHandshake: Handshake | undefined;
 	private requestCount = 0;
@@ -51,6 +67,19 @@ export class TransportCore {
 	private closedByCaller = false;
 	/** 当前连接的可写句柄，由具体传输在连上时设置 */
 	private sender: ((text: string) => void) | undefined;
+	/** 心跳超时等传输内部异常需要主动切断底层连接时调用 */
+	private abortHandler: ((reason: string) => void) | undefined;
+	/** 最近一次收到任意合法业务帧的时间戳（毫秒） */
+	private lastInboundAt = 0;
+	/** 当前探测周期发出 `ping` 的时间戳（毫秒） */
+	private pingSentAt = 0;
+	private idleTimer: ReturnType<typeof setTimeout> | undefined;
+	private watchdogTimer: ReturnType<typeof setTimeout> | undefined;
+
+	constructor(options: TransportCoreOptions = {}) {
+		this.heartbeatIntervalMs = options.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+		this.heartbeatTimeoutMs = options.heartbeatTimeoutMs ?? DEFAULT_HEARTBEAT_TIMEOUT_MS;
+	}
 
 	get state(): ConnectionState {
 		return this.currentState;
@@ -66,8 +95,11 @@ export class TransportCore {
 		token: string | undefined,
 		role?: "operator" | "viewer",
 		entry?: ClientEntry,
+		abort?: (reason: string) => void,
 	): void {
+		this.clearHeartbeatTimers();
 		this.sender = send;
+		this.abortHandler = abort;
 		this.setState("connecting");
 		// 令牌与支持的版本区间是连接里的第一帧，主机校验通过才回 hello；不给令牌时也发一帧空串
 		send(
@@ -110,16 +142,22 @@ export class TransportCore {
 				);
 			}
 			this.currentHandshake = this.acceptHello(frame);
+			this.lastInboundAt = Date.now();
 			this.setState("ready");
+			if (this.shouldRunHeartbeat()) {
+				this.scheduleIdleProbe(this.heartbeatIntervalMs);
+			}
 			return this.currentHandshake;
 		}
 		this.handleFrame(frame);
 		return undefined;
 	}
 
-	/** 连接断开：在途请求全部失败，状态回到 closed。 */
+	/** 连接断开：清理心跳与在途请求，状态回到 closed。 */
 	handleClose(reason: string, byCaller: boolean): void {
+		this.clearHeartbeatTimers();
 		this.sender = undefined;
+		this.abortHandler = undefined;
 		this.currentHandshake = undefined;
 		const failure = new TransportError(reason);
 		for (const pending of this.pending.values()) {
@@ -216,10 +254,18 @@ export class TransportCore {
 	}
 
 	private handleFrame(frame: { type?: unknown; rejectionReason?: unknown }): void {
+		if (frame.type === "pong") {
+			if (!SERVER_FRAME_CONTRACTS.pong(frame)) {
+				return;
+			}
+			this.noteInboundActivity();
+			return;
+		}
 		if (frame.type === "response") {
 			if (!SERVER_FRAME_CONTRACTS.response(frame)) {
 				return;
 			}
+			this.noteInboundActivity();
 			const pending = this.pending.get(frame.id);
 			if (!pending) {
 				return;
@@ -236,6 +282,7 @@ export class TransportCore {
 			if (!SERVER_FRAME_CONTRACTS.dispatchAck(frame)) {
 				return;
 			}
+			this.noteInboundActivity();
 			for (const listener of [...this.dispatchAckListeners]) {
 				listener(frame);
 			}
@@ -246,6 +293,7 @@ export class TransportCore {
 				if (!SERVER_FRAME_CONTRACTS.rejected(frame)) {
 					return;
 				}
+				this.noteInboundActivity();
 				for (const listener of [...this.actionListeners]) {
 					listener(frame as ActionFrame);
 				}
@@ -255,9 +303,97 @@ export class TransportCore {
 			if (!SERVER_FRAME_CONTRACTS.actionFrame(frame)) {
 				return;
 			}
+			this.noteInboundActivity();
 			for (const listener of [...this.actionListeners]) {
 				listener(frame);
 			}
+		}
+	}
+
+	private shouldRunHeartbeat(): boolean {
+		return (
+			this.currentState === "ready" &&
+			this.heartbeatIntervalMs > 0 &&
+			(this.currentHandshake?.capabilities.includes("heartbeat") ?? false)
+		);
+	}
+
+	/**
+	 * 入站只记时间戳，不频繁删改第一阶段空闲定时器；若正处于第二阶段看门狗等待，说明
+	 * 对端仍存活，立即撤回看门狗并切回下一轮空闲等待。
+	 */
+	private noteInboundActivity(): void {
+		this.lastInboundAt = Date.now();
+		if (this.watchdogTimer !== undefined && this.lastInboundAt >= this.pingSentAt) {
+			clearTimeout(this.watchdogTimer);
+			this.watchdogTimer = undefined;
+			if (this.shouldRunHeartbeat()) {
+				this.scheduleIdleProbe(this.heartbeatIntervalMs);
+			}
+		}
+	}
+
+	/** 第一阶段：空闲探测到期后惰性比对 `lastInboundAt`，确认真的安静够久才发 `ping`。 */
+	private scheduleIdleProbe(delayMs: number): void {
+		if (this.idleTimer !== undefined) {
+			clearTimeout(this.idleTimer);
+		}
+		this.idleTimer = setTimeout(() => {
+			this.idleTimer = undefined;
+			if (!this.shouldRunHeartbeat()) {
+				return;
+			}
+			const now = Date.now();
+			const elapsed = now - this.lastInboundAt;
+			if (elapsed < this.heartbeatIntervalMs) {
+				this.scheduleIdleProbe(this.heartbeatIntervalMs - elapsed);
+				return;
+			}
+			this.sendHeartbeatPing(now);
+		}, delayMs);
+	}
+
+	/** 第二阶段：发出 `ping` 并起看门狗，超时未见任意合法入站帧则判定断连并主动触发关断。 */
+	private sendHeartbeatPing(now: number): void {
+		this.pingSentAt = now;
+		try {
+			this.sendFrame({ type: "ping", ts: now });
+		} catch {
+			this.triggerHeartbeatAbort();
+			return;
+		}
+		this.watchdogTimer = setTimeout(() => {
+			this.watchdogTimer = undefined;
+			if (!this.shouldRunHeartbeat()) {
+				return;
+			}
+			if (this.lastInboundAt >= this.pingSentAt) {
+				const remaining = Math.max(0, this.heartbeatIntervalMs - (Date.now() - this.lastInboundAt));
+				this.scheduleIdleProbe(remaining);
+				return;
+			}
+			this.triggerHeartbeatAbort();
+		}, this.heartbeatTimeoutMs);
+	}
+
+	private triggerHeartbeatAbort(): void {
+		const abort = this.abortHandler;
+		this.clearHeartbeatTimers();
+		if (abort !== undefined) {
+			abort("Heartbeat timed out");
+		} else {
+			this.handleClose("Heartbeat timed out", false);
+		}
+	}
+
+	private clearHeartbeatTimers(): void {
+		if (this.idleTimer !== undefined) {
+			clearTimeout(this.idleTimer);
+			this.idleTimer = undefined;
+		}
+		if (this.watchdogTimer !== undefined) {
+			clearTimeout(this.watchdogTimer);
+			this.watchdogTimer = undefined;
 		}
 	}
 

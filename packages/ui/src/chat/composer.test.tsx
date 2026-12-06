@@ -1718,6 +1718,10 @@ describe("结构化上下文引用胶囊", () => {
 			});
 			const popTip = document.body.querySelector(".pop-tip");
 			expect(popTip?.textContent).toContain("太小了");
+			await act(async () => {
+				chips[1]?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: null }));
+			});
+			expect(document.body.querySelector(".pop-tip")).toBeNull();
 		} finally {
 			vi.useRealTimers();
 		}

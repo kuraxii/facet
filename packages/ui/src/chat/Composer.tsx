@@ -333,7 +333,6 @@ export function Composer({
 					canAddFiles={canAddFiles}
 					onPickFiles={onPickFiles}
 					onInsertFilePaths={insertFilePaths}
-					tip={tip}
 				/>
 
 				{caps.configStyle === "acp" ? (
@@ -358,7 +357,6 @@ export function Composer({
 						onToggleMenu={setOpenMenu}
 						modelRef={modelRef}
 						levelRef={levelRef}
-						tip={tip}
 					/>
 				)}
 
@@ -378,7 +376,6 @@ export function Composer({
 							isCompacting={isCompacting}
 							canCompact={canCompact}
 							onCompact={onCompact}
-							tip={tip}
 						/>
 					) : null}
 					{showsStop ? (

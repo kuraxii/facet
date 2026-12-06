@@ -6,7 +6,6 @@ import { Brain } from "lucide-react";
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import type { HoverTip } from "../tip.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 
 const LEVEL_LABELS: Record<ThinkingLevel, string> = {
@@ -42,7 +41,6 @@ export interface ComposerModelBarProps {
 	onToggleMenu: (menu: string | undefined) => void;
 	modelRef: RefObject<HTMLDivElement | null>;
 	levelRef: RefObject<HTMLDivElement | null>;
-	tip: HoverTip;
 }
 
 export function ComposerModelBar({
@@ -57,7 +55,6 @@ export function ComposerModelBar({
 	onToggleMenu,
 	modelRef,
 	levelRef,
-	tip,
 }: ComposerModelBarProps): ReactNode {
 	const { t } = useI18n();
 	const canPickModel = models !== undefined && onModelChange !== undefined;
@@ -143,7 +140,6 @@ export function ComposerModelBar({
 					onClick={() => onToggleMenu(openMenu === "model" ? undefined : "model")}
 					disabled={!canPickModel}
 					aria-expanded={openMenu === "model"}
-					{...tip.handlers(canPickModel ? t("composer.switchModel") : t("composer.currentModel"))}
 				>
 					<span
 						ref={labelRef}
@@ -203,7 +199,6 @@ export function ComposerModelBar({
 					onClick={() => onToggleMenu(openMenu === "level" ? undefined : "level")}
 					disabled={!canPickLevel}
 					aria-expanded={openMenu === "level"}
-					{...tip.handlers(canPickLevel ? t("composer.switchThinking") : t("composer.currentThinking"))}
 					aria-label={t("composer.thinkingLevel", {
 						level: thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel],
 					})}

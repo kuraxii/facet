@@ -356,9 +356,9 @@ button.composer-mention.is-clickable {
 	gap: var(--space-1);
 	max-width: 100%;
 	height: var(--control-xs);
-	padding: 0 var(--space-1);
+	padding: 0 var(--space-3);
 	border: 0;
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-pill);
 	background: transparent;
 	color: var(--accent-fg);
 	font-size: var(--text-ui);
@@ -381,9 +381,13 @@ button.composer-mention.is-clickable {
 	display: inline-flex;
 	align-items: baseline;
 	min-width: 0;
-	max-width: 280px;
+	max-width: 120px;
 	overflow: hidden;
 	white-space: nowrap;
+}
+
+.ref-chip:where([data-ref-kind="file"], [data-ref-kind="file-comment"]) .ref-chip-text {
+	max-width: none;
 }
 
 .ref-chip-label {
@@ -399,7 +403,7 @@ button.composer-mention.is-clickable {
 
 .ref-chip-detail {
 	min-width: 0;
-	max-width: 220px;
+	max-width: 120px;
 	overflow: hidden;
 	color: var(--fg-muted);
 	text-overflow: ellipsis;

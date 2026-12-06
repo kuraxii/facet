@@ -7,7 +7,6 @@ import type { ChatActivity } from "@facet/client-core";
 import type { ContextBreakdown, ContextUsage, Message, SessionStats } from "@facet/protocol";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import type { TipHandlers } from "../tip.tsx";
 import { ContextPopover } from "./ContextPopover.tsx";
 import { ContextRing, usageLabel, usagePercentShort } from "./ContextRing.tsx";
 import { SessionStatsChip } from "./SessionStatsPopover.tsx";
@@ -27,7 +26,6 @@ export interface ComposerStatusBarProps {
 	readonly isCompacting: boolean;
 	readonly canCompact: boolean;
 	readonly onCompact: (() => void) | undefined;
-	readonly tip: { handlers: (text: string | undefined) => TipHandlers };
 }
 
 export function ComposerStatusBar({
@@ -44,7 +42,6 @@ export function ComposerStatusBar({
 	isCompacting,
 	canCompact,
 	onCompact,
-	tip,
 }: ComposerStatusBarProps): ReactNode {
 	const { t } = useI18n();
 	const [contextBreakdownState, setContextBreakdownState] = useState<{
@@ -108,7 +105,6 @@ export function ComposerStatusBar({
 						onClick={() => onToggleMenu(openMenu === "context" ? undefined : "context")}
 						aria-expanded={openMenu === "context"}
 						aria-label={usageLabel(contextUsage, t)}
-						{...tip.handlers(usageLabel(contextUsage, t))}
 					>
 						<ContextRing usage={contextUsage} />
 						{shortPercent === null ? null : <span>{shortPercent}</span>}

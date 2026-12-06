@@ -53,8 +53,7 @@ function refIcon(ref: ContextRef): ReactNode {
 
 export function ContextRefChips({ refs, cwd, onRemove, align = "start" }: ContextRefChipsProps): ReactNode {
 	const { t } = useI18n();
-	// 使用项目统一的 `.pop-tip` 悬浮提示替代原生 title，长引文/评论可在浮层内滚动或选中复制
-	const tip = useHoverTip({ holdOnLeave: true });
+	const tip = useHoverTip();
 	const visibleRefs = refs
 		.map((ref, originalIndex) => ({ ref, originalIndex }))
 		.filter(({ ref }) => ref.placement !== "inline");

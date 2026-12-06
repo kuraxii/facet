@@ -26,7 +26,7 @@ export function UserBubbleText({
 	cwd,
 	onOpenMentionFile,
 }: UserBubbleTextProps): ReactNode {
-	const tip = useHoverTip({ holdOnLeave: true });
+	const tip = useHoverTip();
 	const segments = splitUserBubbleSegments(text, mentions, refs, workspaceFiles, cwd);
 	if (segments.length === 0) {
 		return text;

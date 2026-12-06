@@ -306,7 +306,9 @@ describe("旁路会话标识变化", () => {
 		const base = session();
 		const opened = reduceSession(base, { type: "session/sideSessionChanged", sideSessionId: "side-1" });
 		expect(opened.state.sideSessionId).toBe("side-1");
-		expect(reduceSession(opened, { type: "session/sideSessionChanged", sideSessionId: "side-1" })).toBe(opened);
+		expect(reduceSession(opened, { type: "session/sideSessionChanged", sideSessionId: "side-1" })).toBe(
+			opened,
+		);
 
 		const closed = reduceSession(opened, { type: "session/sideSessionChanged", sideSessionId: undefined });
 		expect(closed.state.sideSessionId).toBeUndefined();

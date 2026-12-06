@@ -5,7 +5,7 @@
  * 存活终端保留各自的 `TerminalView` 并仅切换显隐，切走标签、切换工作区工具或切换会话都不
  * 卸载实例、不丢 PTY 与回滚。只有点内层终端标签的 `×` 才真正终止对应终端进程。
  */
-import { TerminalTabBar, type TerminalTabItem, useI18n } from "@facet/ui";
+import { type QuoteSelectionInput, TerminalTabBar, type TerminalTabItem, useI18n } from "@facet/ui";
 import { TerminalView, type TerminalViewHandle } from "@facet/ui-terminal";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { GlobalTerminals } from "../../hooks/useGlobalTerminals.ts";
@@ -23,6 +23,10 @@ export interface TerminalTabProps {
 	readonly isActive: boolean;
 	/** 当前会话目录已从磁盘缺失时展示只读提示路径 */
 	readonly directoryMissingPath?: string;
+	/** 复制终端选中内容 */
+	readonly copyText?: ((text: string) => void) | undefined;
+	/** 把终端选区转为结构化引文 */
+	readonly onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
 }
 
 /** 全局多主机终端视图。 */
@@ -31,6 +35,8 @@ export function TerminalTab({
 	onCreateTerminal,
 	isActive,
 	directoryMissingPath,
+	copyText,
+	onQuoteSelection,
 }: TerminalTabProps): ReactNode {
 	const { t } = useI18n();
 	const hosts = useHostRegistry();
@@ -91,10 +97,13 @@ export function TerminalTab({
 										}
 									}}
 									terminalId={entry.info.id}
+									label={terminalShortName(entry.info)}
 									client={runtime.terminalClient}
 									appearance={terminals.appearance}
 									onExit={(code) => terminals.markExited(entry.key, code)}
 									onClosed={() => terminals.handleClosed(entry.key)}
+									onCopy={copyText}
+									onQuote={onQuoteSelection}
 								/>
 							</div>
 						);

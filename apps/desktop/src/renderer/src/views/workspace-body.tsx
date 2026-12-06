@@ -10,7 +10,13 @@
  * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端），旁路问答的内存会话同样在那
  * 一下释放。
  */
-import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
+import type { FileCommentRef } from "@facet/protocol";
+import {
+	type QuoteSelectionInput,
+	WorkspaceLauncher,
+	type WorkspaceTabId,
+	type WorkspaceTabItem,
+} from "@facet/ui";
 import type { ReactNode } from "react";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
@@ -45,6 +51,12 @@ export interface WorkspaceBodyProps {
 	canWriteGit?: boolean;
 	/** 旁路问答页内容，由工作台装配并与主会话解耦保活 */
 	sideQuestion?: ReactNode;
+	/** 复制选中文本回调 */
+	copyText?: ((text: string) => void) | undefined;
+	/** 把右侧工具选区转为结构化引文 */
+	onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 在右侧代码或补丁中添加结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 一个标签的外壳：显隐只靠类名，内容一直留在 DOM 里。 */
@@ -66,6 +78,9 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		storage,
 		canWriteGit,
 		sideQuestion,
+		copyText,
+		onQuoteSelection,
+		onAddFileComment,
 	} = props;
 	if (activeTab === null) {
 		return <WorkspaceLauncher items={items} onPick={onOpenTab} />;
@@ -74,17 +89,38 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		<div className="workspace-body">
 			{openTabs.includes("files") ? (
 				<TabView isActive={activeTab === "files"}>
-					<FilesTab docs={docs} sessionCwd={sessionCwd} storage={storage} />
+					<FilesTab
+						docs={docs}
+						sessionCwd={sessionCwd}
+						storage={storage}
+						copyText={copyText}
+						onQuoteFile={onQuoteSelection}
+						onAddFileComment={onAddFileComment}
+					/>
 				</TabView>
 			) : null}
 			{openTabs.includes("changes") ? (
 				<TabView isActive={activeTab === "changes"}>
-					<ChangesTab docs={docs} sessionCwd={sessionCwd} canWrite={canWriteGit !== false} />
+					<ChangesTab
+						docs={docs}
+						sessionCwd={sessionCwd}
+						canWrite={canWriteGit !== false}
+						copyText={copyText}
+						onQuoteFile={onQuoteSelection}
+						onAddFileComment={onAddFileComment}
+					/>
 				</TabView>
 			) : null}
 			{openTabs.includes("git-graph") ? (
 				<TabView isActive={activeTab === "git-graph"}>
-					<GitGraphTab docs={docs} sessionCwd={sessionCwd} isActive={activeTab === "git-graph"} />
+					<GitGraphTab
+						docs={docs}
+						sessionCwd={sessionCwd}
+						isActive={activeTab === "git-graph"}
+						copyText={copyText}
+						onQuoteFile={onQuoteSelection}
+						onAddFileComment={onAddFileComment}
+					/>
 				</TabView>
 			) : null}
 			{/* 终端只切显隐：卸载会丢掉 PTY 会话与回滚，切回来还要重取一遍历史 */}
@@ -95,6 +131,8 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						onCreateTerminal={onCreateTerminal}
 						isActive={activeTab === "terminal"}
 						directoryMissingPath={docs.isDirectoryMissing ? sessionCwd : undefined}
+						copyText={copyText}
+						onQuoteSelection={onQuoteSelection}
 					/>
 				</TabView>
 			) : null}

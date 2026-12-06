@@ -13,8 +13,16 @@
  * - **退回**：顶栏左端一枚箭头回到图谱列表，退回时恢复列表原来的滚动位置；`Esc` 同一条路，
  *   一次退到图谱，不会顺手关掉整个右抽屉。
  */
-import type { GitCommit, GitStatus } from "@facet/protocol";
-import { ChangesDocument, GitGraphList, ICON_SIZE, IconButton, useHoverTip, useI18n } from "@facet/ui";
+import type { FileCommentRef, GitCommit, GitStatus } from "@facet/protocol";
+import {
+	ChangesDocument,
+	GitGraphList,
+	ICON_SIZE,
+	IconButton,
+	type QuoteSelectionInput,
+	useHoverTip,
+	useI18n,
+} from "@facet/ui";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
@@ -29,10 +37,23 @@ export interface GitGraphTabProps {
 	sessionCwd: string | undefined;
 	/** 是不是当前激活的标签：`Esc` 退回图谱只在它激活时接管 */
 	isActive: boolean;
+	/** 复制选中补丁文本回调 */
+	copyText?: ((text: string) => void) | undefined;
+	/** 把补丁选区转为结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 在补丁行添加结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 提交图谱标签。 */
-export function GitGraphTab({ docs, sessionCwd, isActive }: GitGraphTabProps): ReactNode {
+export function GitGraphTab({
+	docs,
+	sessionCwd,
+	isActive,
+	copyText,
+	onQuoteFile,
+	onAddFileComment,
+}: GitGraphTabProps): ReactNode {
 	const { t } = useI18n();
 	const client = useHostClient();
 	/** 钻进去看的那条提交；为空时停在图谱列表 */
@@ -156,6 +177,9 @@ export function GitGraphTab({ docs, sessionCwd, isActive }: GitGraphTabProps): R
 						: client.gitCommitDiff(sessionCwd, selected.sha, file.path, file.oldPath)
 				}
 				onRefresh={reloadDetail}
+				onCopy={copyText}
+				onQuoteFile={onQuoteFile}
+				onAddFileComment={onAddFileComment}
 				toolbarLeading={<BackToGraphButton onBack={backToGraph} />}
 			/>
 		</div>

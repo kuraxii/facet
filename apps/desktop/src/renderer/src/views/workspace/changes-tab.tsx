@@ -2,11 +2,12 @@
  * 变更标签：支持切换「未提交」与「自 origin 主分支以来」两种比较范围，并在顶栏右侧提供
  * Commit（弹窗输入提交说明）、Amend 与 Push 操作。
  */
-import type { GitFileChange } from "@facet/protocol";
+import type { FileCommentRef, GitFileChange } from "@facet/protocol";
 import {
 	ChangesDocument,
 	CommitDialog,
 	type GitWriteAction,
+	type QuoteSelectionInput,
 	resolveGitToolbarState,
 	useI18n,
 } from "@facet/ui";
@@ -23,10 +24,23 @@ export interface ChangesTabProps {
 	sessionCwd: string | undefined;
 	/** 当前连接是否有写权限（只读 viewer 为 false） */
 	canWrite?: boolean;
+	/** 复制选中补丁文本回调 */
+	copyText?: ((text: string) => void) | undefined;
+	/** 把补丁选区转为结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 在补丁行添加结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 变更标签。 */
-export function ChangesTab({ docs, sessionCwd, canWrite = true }: ChangesTabProps): ReactNode {
+export function ChangesTab({
+	docs,
+	sessionCwd,
+	canWrite = true,
+	copyText,
+	onQuoteFile,
+	onAddFileComment,
+}: ChangesTabProps): ReactNode {
 	const { t } = useI18n();
 	const client = useHostClient();
 	const toast = useToast();
@@ -104,6 +118,9 @@ export function ChangesTab({ docs, sessionCwd, canWrite = true }: ChangesTabProp
 						: client.gitDiff(sessionCwd, file.path, file.status === "untracked", docs.changesScope)
 				}
 				onRefresh={() => void docs.refreshChanges({ force: true })}
+				onCopy={copyText}
+				onQuoteFile={onQuoteFile}
+				onAddFileComment={onAddFileComment}
 				gitControls={{
 					scope: docs.changesScope,
 					onScopeChange: docs.setChangesScope,

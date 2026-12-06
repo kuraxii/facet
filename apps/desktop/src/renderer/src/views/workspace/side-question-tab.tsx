@@ -12,8 +12,23 @@
  */
 import { chatActivity, type SideSessionClient } from "@facet/client-core";
 import type { InputSettings } from "@facet/protocol";
-import { Button, type ComposerHandle, capabilitiesOf, parseCommand, useI18n } from "@facet/ui";
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+	Button,
+	type ComposerHandle,
+	capabilitiesOf,
+	parseCommand,
+	type QuoteSelectionInput,
+	useI18n,
+} from "@facet/ui";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+	useSyncExternalStore,
+} from "react";
 import { isComposerBlocked } from "../../hooks/composer-commands.ts";
 import { useComposer } from "../../hooks/useComposer.ts";
 import type { HostConnection } from "../../hooks/useHostConnection.ts";
@@ -22,6 +37,7 @@ import type { SessionErrorNotice } from "../../hooks/useSessionLifecycle.ts";
 import { useTranscript } from "../../hooks/useTranscript.ts";
 import { useHostRuntime } from "../../host-context.tsx";
 import type { ScopedStorage } from "../../local-storage.ts";
+import { appendQuoteToComposer } from "../../selection-quote.ts";
 import { useToast } from "../../toast-provider.tsx";
 import { ChatArea } from "../chat-area.tsx";
 
@@ -74,6 +90,10 @@ export interface SideQuestionTabProps {
 	readonly onPickFiles: () => Promise<readonly string[]>;
 	/** 拖入本地文件时解析路径 */
 	readonly resolveDroppedFilePaths: ((files: readonly File[]) => readonly string[]) | undefined;
+	/** 注册旁路问答容器内文本引用的投递处理函数 */
+	readonly onRegisterSideQuote?:
+		| ((handler: ((quote: QuoteSelectionInput) => void) | undefined) => void)
+		| undefined;
 }
 
 interface SideQuestionReadyProps
@@ -97,6 +117,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		canAddFiles,
 		onPickFiles,
 		resolveDroppedFilePaths,
+		onRegisterSideQuote,
 	} = props;
 	const { t } = useI18n();
 	const toast = useToast();
@@ -141,8 +162,25 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		refreshSessions: async () => undefined,
 	});
 
+	const quoteIntoSide = useCallback(
+		(quote: QuoteSelectionInput): void => {
+			appendQuoteToComposer(composer, composerInput, quote);
+		},
+		[composer],
+	);
+
+	useEffect(() => {
+		if (onRegisterSideQuote === undefined) {
+			return;
+		}
+		onRegisterSideQuote(quoteIntoSide);
+		return () => {
+			onRegisterSideQuote(undefined);
+		};
+	}, [onRegisterSideQuote, quoteIntoSide]);
+
 	if (sessionView === undefined) {
-		return <div className="side-question" />;
+		return <div className="side-question" data-quote-composer="side" />;
 	}
 
 	const capabilities = capabilitiesOf(sessionView.state.capabilities);
@@ -172,7 +210,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		);
 
 	return (
-		<div className="side-question">
+		<div className="side-question" data-quote-composer="side">
 			<ChatArea
 				host={host}
 				client={sideClient}

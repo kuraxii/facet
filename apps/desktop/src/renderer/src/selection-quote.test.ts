@@ -1,73 +1,50 @@
-// @vitest-environment jsdom
-/**
- * 引用之后把光标放回输入框末尾。
- *
- * 两种输入框共用这一份约定：文本域用 `setSelectionRange`，富文本编辑器只能靠 `Range`
- * 把选区折叠到内容末尾，再让编辑器把这个 DOM 选区同步回自己的状态。
- */
-import { describe, expect, it } from "vitest";
-import { placeCaretAtEnd } from "./selection-quote.ts";
+import type { ContextRef } from "@facet/protocol";
+import { describe, expect, it, vi } from "vitest";
+import { appendQuoteToComposer } from "./selection-quote.ts";
 
-/** 等一帧：落光标安排在下一帧，等界面把新草稿提交完。 */
-function nextFrame(): Promise<void> {
-	return new Promise((resolve) => {
-		requestAnimationFrame(() => resolve());
-	});
-}
+describe("appendQuoteToComposer", () => {
+	it("将选区构建为 QuoteRef 芯片写入输入区并聚焦", () => {
+		const addRef = vi.fn();
+		const focus = vi.fn();
+		const pendingRefs: ContextRef[] = [{ id: "ref-1", kind: "quote", source: "message", text: "a" }];
 
-/** 把元素挂进文档，用完自己收掉。 */
-function mount(element: HTMLElement): void {
-	document.body.append(element);
-}
+		const inserted = appendQuoteToComposer(
+			{ pendingRefs, addRef },
+			{ current: { focus, placeCaretAtEnd: vi.fn(), insertMention: vi.fn() } },
+			{
+				text: "  hello world \r\n",
+				source: "terminal",
+				ref: "term-1",
+				label: "zsh",
+			},
+		);
 
-describe("引用之后落光标", () => {
-	it("富文本输入框：选区折叠在内容末尾", async () => {
-		const editor = document.createElement("div");
-		editor.setAttribute("contenteditable", "true");
-		const paragraph = document.createElement("p");
-		paragraph.textContent = "引用进来的一段";
-		editor.append(paragraph);
-		mount(editor);
-
-		placeCaretAtEnd(editor);
-		await nextFrame();
-
-		const selection = window.getSelection();
-		expect(selection?.isCollapsed).toBe(true);
-		expect(selection?.anchorNode?.textContent).toBe("引用进来的一段");
-		expect(selection?.anchorOffset).toBe("引用进来的一段".length);
-		editor.remove();
+		expect(inserted).toBe(true);
+		expect(addRef).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: "quote",
+				source: "terminal",
+				ref: "term-1",
+				label: "zsh",
+				text: "  hello world",
+			}),
+		);
+		expect(addRef.mock.calls[0]?.[0]?.id).not.toBe("ref-1");
+		expect(focus).toHaveBeenCalledTimes(1);
 	});
 
-	it("空段落里也能落光标", async () => {
-		const editor = document.createElement("div");
-		editor.setAttribute("contenteditable", "true");
-		editor.append(document.createElement("p"));
-		mount(editor);
+	it("空白选区不写入引用且不抢焦点", () => {
+		const addRef = vi.fn();
+		const focus = vi.fn();
 
-		placeCaretAtEnd(editor);
-		await nextFrame();
+		const inserted = appendQuoteToComposer(
+			{ pendingRefs: [], addRef },
+			{ current: { focus, placeCaretAtEnd: vi.fn(), insertMention: vi.fn() } },
+			{ text: "   \n  ", source: "file", ref: "a.ts" },
+		);
 
-		expect(window.getSelection()?.isCollapsed).toBe(true);
-		editor.remove();
-	});
-
-	it("文本域走选区接口", async () => {
-		const textarea = document.createElement("textarea");
-		textarea.value = "写了一半";
-		mount(textarea);
-
-		placeCaretAtEnd(textarea);
-		await nextFrame();
-
-		expect(textarea.selectionStart).toBe("写了一半".length);
-		expect(textarea.selectionEnd).toBe("写了一半".length);
-		textarea.remove();
-	});
-
-	it("没有输入框时什么都不做", async () => {
-		expect(() => {
-			placeCaretAtEnd(null);
-		}).not.toThrow();
+		expect(inserted).toBe(false);
+		expect(addRef).not.toHaveBeenCalled();
+		expect(focus).not.toHaveBeenCalled();
 	});
 });

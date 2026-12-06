@@ -11,12 +11,18 @@ import { chatActivity } from "@facet/client-core";
 import type { LanguageSetting } from "@facet/i18n";
 import {
 	type AppearanceSettings,
+	type FileCommentRef,
 	type InputSettings,
 	type NotificationSettings,
 	PI_AGENT_ID,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
-import { appendQuote, type ComposerHandle, TextMenu } from "@facet/ui";
+import {
+	type ComposerHandle,
+	type QuoteSelectionInput,
+	type QuoteTargetSelection,
+	TextMenu,
+} from "@facet/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { bridge } from "../bridge.ts";
 import { useComposer } from "../hooks/useComposer.ts";
@@ -32,7 +38,7 @@ import { useWorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import { useWorkspaceShell } from "../hooks/useWorkspaceShell.ts";
 import { useHostRegistry, useHostRuntime } from "../host-context.tsx";
 import { hasLocalAppearance, hasLocalInput, workspaceStorage } from "../local-storage.ts";
-import { QUOTE_SOURCE_SELECTOR } from "../selection-quote.ts";
+import { appendQuoteToComposer, QUOTE_SOURCE_SELECTOR } from "../selection-quote.ts";
 import type { ActiveTarget } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceShortcutOf } from "../workspace-shortcuts.ts";
@@ -268,22 +274,43 @@ export function HostWorkspace({
 		navigator.clipboard.writeText(text).catch(() => undefined);
 	}, []);
 
-	/** 输入区的命令式句柄：引用之后由编辑器自己插结构、落光标 */
+	/** 主聊天输入区的命令式句柄：引用或评论加入后由编辑器恢复焦点 */
 	const composerInput = useRef<ComposerHandle>(null);
-	/**
-	 * 把选中的文字做成引用块接进草稿。
-	 *
-	 * 输入区在的时候把动作交给编辑器：它直接插引用块节点，光标落进引用下方的新段落，
-	 * 撤销历史与选区都跟着走。没有句柄（编辑器还没挂上）时才退回字符串拼接。
-	 */
-	const quoteInto = useCallback(
-		(text: string): void => {
-			const handle = composerInput.current;
-			if (handle !== null) {
-				handle.appendQuote(text);
+	/** 旁路问答当前激活时注册的引文投递回调，确保旁路消息内的引用只进入旁路输入区 */
+	const sideQuoteHandlerRef = useRef<((quote: QuoteSelectionInput) => void) | undefined>(undefined);
+
+	const registerSideQuote = useCallback(
+		(handler: ((quote: QuoteSelectionInput) => void) | undefined): void => {
+			sideQuoteHandlerRef.current = handler;
+		},
+		[],
+	);
+
+	/** 把选区做成结构化 `QuoteRef` 芯片放进主聊天输入区并聚焦。 */
+	const quoteSelectionIntoMain = useCallback(
+		(quote: QuoteSelectionInput): void => {
+			appendQuoteToComposer(composer, composerInput, quote);
+		},
+		[composer],
+	);
+
+	/** 文档级右键「引用」根据来源容器路由到旁路问答或主聊天输入区。 */
+	const quoteIntoTarget = useCallback(
+		(quote: QuoteTargetSelection): void => {
+			if (quote.target === "side" && sideQuoteHandlerRef.current !== undefined) {
+				sideQuoteHandlerRef.current(quote);
 				return;
 			}
-			composer.updateDraft((current) => appendQuote(current, text));
+			quoteSelectionIntoMain(quote);
+		},
+		[quoteSelectionIntoMain],
+	);
+
+	/** 从文件编辑器或补丁行提交结构化行内评论 `FileCommentRef` 到主输入区并聚焦。 */
+	const addFileCommentIntoMain = useCallback(
+		(ref: FileCommentRef): void => {
+			composer.addRef(ref);
+			composerInput.current?.focus();
 		},
 		[composer],
 	);
@@ -353,9 +380,12 @@ export function HostWorkspace({
 				onActiveTargetChange={onActiveTargetChange}
 				draftEndpoint={draftEndpoint}
 				onDraftEndpointChange={onDraftEndpointChange}
+				onQuoteSelection={quoteSelectionIntoMain}
+				onAddFileComment={addFileCommentIntoMain}
+				onRegisterSideQuote={registerSideQuote}
 			/>
-			{/* 整棵工作区只挂一份：可选中文本处给复制，对话正文另加引用 */}
-			<TextMenu onCopy={copyText} onQuote={quoteInto} quoteScope={QUOTE_SOURCE_SELECTOR} />
+			{/* 整棵工作区只挂一份：可选中文本处给复制，支持结构化引用的容器另加「引用」 */}
+			<TextMenu onCopy={copyText} onQuote={quoteIntoTarget} quoteScope={QUOTE_SOURCE_SELECTOR} />
 		</>
 	);
 }

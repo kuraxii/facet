@@ -17,6 +17,7 @@ import {
 	type AcpModeState,
 	type AgentCapabilities,
 	type AppearanceSettings,
+	type FileCommentRef,
 	type GitBranchesResult,
 	type InputSettings,
 	type ModelInfo,
@@ -45,6 +46,7 @@ import {
 	normalizeEndpoint,
 	PanelToggle,
 	parseCommand,
+	type QuoteSelectionInput,
 	RightPanel,
 	readDraftContextStore,
 	readExternalOpenTarget,
@@ -178,6 +180,12 @@ export interface WorkbenchProps {
 	draftEndpoint: string;
 	/** 切换新建会话引导页目标主机端点 */
 	onDraftEndpointChange: (endpoint: string) => void;
+	/** 从右侧工具选区生成结构化引文（投递到主输入区） */
+	onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从右侧代码或补丁生成结构化行内评论（投递到主输入区） */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
+	/** 注册旁路问答容器内文本引用的投递处理函数 */
+	onRegisterSideQuote?: ((handler: ((quote: QuoteSelectionInput) => void) | undefined) => void) | undefined;
 }
 
 /** 选中或切回某会话时，把 worktree 工作目录映射回所属主项目根目录，避免引导页项目选择器落成 worktree 分支名。 */
@@ -237,6 +245,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onActiveTargetChange,
 		draftEndpoint,
 		onDraftEndpointChange,
+		onQuoteSelection,
+		onAddFileComment,
+		onRegisterSideQuote,
 	} = props;
 	const { t } = useI18n();
 	const toast = useToast();
@@ -1373,6 +1384,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								sessionCwd={sessionCwd}
 								storage={workspaceStorage}
 								canWriteGit={host.host?.role !== "viewer"}
+								copyText={copyText}
+								onQuoteSelection={onQuoteSelection}
+								onAddFileComment={onAddFileComment}
 								sideQuestion={
 									canUseSideQuestion ? (
 										<SideQuestionTab
@@ -1389,6 +1403,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 											canAddFiles={canAddFiles}
 											onPickFiles={handlePickFiles}
 											resolveDroppedFilePaths={resolveDroppedFilePaths}
+											onRegisterSideQuote={onRegisterSideQuote}
 										/>
 									) : undefined
 								}

@@ -7,6 +7,7 @@
  *
  * 这一层持有自己的视图状态（树开关、树宽、容器宽），外壳不再替它记账。
  */
+import type { FileCommentRef } from "@facet/protocol";
 import {
 	baseName,
 	clampFileTreeWidth,
@@ -17,6 +18,7 @@ import {
 	IconButton,
 	isScratchCwd,
 	PaneResizer,
+	type QuoteSelectionInput,
 	readFileTreeOpen,
 	readFileTreeWidth,
 	readFileWordWrap,
@@ -41,10 +43,23 @@ export interface FilesTabProps {
 	sessionCwd: string | undefined;
 	/** 按主机隔离的持久化存储，用于保存文件树宽度与开关 */
 	storage?: ScopedStorage;
+	/** 复制选中代码文本回调 */
+	copyText?: ((text: string) => void) | undefined;
+	/** 把代码/预览选区转为结构化文件引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 在编辑器里添加结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 文件标签。 */
-export function FilesTab({ docs, sessionCwd, storage }: FilesTabProps): ReactNode {
+export function FilesTab({
+	docs,
+	sessionCwd,
+	storage,
+	copyText,
+	onQuoteFile,
+	onAddFileComment,
+}: FilesTabProps): ReactNode {
 	const { t } = useI18n();
 	const client = useHostClient();
 	const backingStorage = storage ?? window.localStorage;
@@ -168,6 +183,9 @@ export function FilesTab({ docs, sessionCwd, storage }: FilesTabProps): ReactNod
 				content={fileContent}
 				wordWrap={wordWrap}
 				doc={doc}
+				onCopy={copyText}
+				onQuoteFile={onQuoteFile}
+				onAddFileComment={onAddFileComment}
 			/>
 		);
 	} else {

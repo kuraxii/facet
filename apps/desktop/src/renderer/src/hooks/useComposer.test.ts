@@ -46,6 +46,7 @@ function sessionView(file: string, hasPendingSend: boolean): SessionView {
 			file,
 			cwd: "/w",
 			cwdExists: true,
+			sideSessionId: undefined,
 			title: undefined,
 			model: undefined,
 			thinkingLevel: "off",

@@ -3,11 +3,12 @@
  *
  * 与主聊天区共享完整的会话交互栈（`useTranscript`、`useComposer`、`useNoticeBridge` 与
  * `ChatArea`）：支持流式排队/Steering、插件交互卡片（含 `ask_user_question`）、模型与凭证选择、
- * 附件与 `@` 引用、`/` 命令、快捷键与错误提示。唯一区别是底层绑定 `HostRuntime.sideSessions`
- * 托管的隔离内存 `SideSessionClient`，历史只从继承点之后加载（起始为空视图），草稿仅存内存。
+ * 附件与 `@` 引用、`/` 命令、快捷键与错误提示。
  *
- * 切到别的右栏标签、折叠右栏或在主会话 A/B 间切换都保留它；只有点击关闭该标签、主会话被回收或
- * 整台主机断开时才销毁并释放服务端会话（设计见 `docs/side-question.md`）。
+ * 生命周期由服务端 `SessionHub` 按主会话唯一托管：
+ * - 多端或刷新接入同一主会话时，通过服务端幂等返回并同步到同一个 `sideSessionId`；
+ * - 切走主会话、折叠右栏或本端退出只做本地 `detach`，不销毁服务端旁路；
+ * - 用户点击关闭标签、或主会话被删除/归档时由服务端销毁并经 `session/sideSessionChanged` 同步收起所有端。
  */
 import { chatActivity, type SideSessionClient } from "@facet/client-core";
 import type { InputSettings } from "@facet/protocol";
@@ -49,14 +50,16 @@ function memoryStorageFor(client: SideSessionClient): ScopedStorage {
 export interface SideQuestionTabProps {
 	/** 连接域 */
 	readonly host: HostConnection;
-	/** 当前激活主会话对应的池索引键（即 `session.activeFile`） */
-	readonly sessionKey: string | undefined;
 	/** 当前主会话服务端标识 */
 	readonly openedSessionId: string | undefined;
+	/** 服务端当前主会话挂着的活跃旁路会话标识 */
+	readonly serverSideSessionId: string | undefined;
 	/** 当前主会话工作目录 */
 	readonly sessionCwd: string | undefined;
 	/** 是否允许使用旁路问答（仅已打开的 Pi 会话允许） */
 	readonly canUseSideQuestion: boolean;
+	/** 当其它端或服务端已销毁该旁路会话时收起本地标签 */
+	readonly onServerClosed: () => void;
 	/** 复制文本到剪贴板 */
 	readonly copyText: (text: string) => void;
 	/** 可 `@` 引用的项目文件 */
@@ -74,7 +77,7 @@ export interface SideQuestionTabProps {
 }
 
 interface SideQuestionReadyProps
-	extends Omit<SideQuestionTabProps, "canUseSideQuestion" | "openedSessionId"> {
+	extends Omit<SideQuestionTabProps, "canUseSideQuestion" | "serverSideSessionId" | "onServerClosed"> {
 	readonly sideClient: SideSessionClient;
 }
 
@@ -85,7 +88,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 	const {
 		sideClient,
 		host,
-		sessionKey,
+		openedSessionId,
 		sessionCwd,
 		copyText,
 		mentionFiles,
@@ -105,10 +108,10 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 	const sessionView = sideClient.sessionView();
 	const chat = sideClient.chatView();
 	const sideSessionId = sideClient.current?.sessionId;
-	// 给每个旁路会话单独编一个逻辑键，既在内存中隔离各主会话草稿，也不与主栏滚动键撞车
+	// 按主会话 + 旁路会话生成内存草稿键，隔离不同会话也不碰撞主栏滚动持久化键
 	const sideFile =
-		sessionKey !== undefined && sideSessionId !== undefined
-			? `${sessionKey}#side:${sideSessionId}`
+		openedSessionId !== undefined && sideSessionId !== undefined
+			? `${openedSessionId}#side:${sideSessionId}`
 			: sideSessionId;
 	const storage = useMemo(() => memoryStorageFor(sideClient), [sideClient]);
 	const [sideError, setSideError] = useState<SessionErrorNotice | undefined>(undefined);
@@ -200,27 +203,51 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 	);
 }
 
-/** 旁路问答工作区页：从宿主旁路池认领并渲染对应主会话的旁路实例。 */
+/** 旁路问答工作区页：向服务端认领当前主会话关联的旁路实例并保持多端同步。 */
 export function SideQuestionTab(props: SideQuestionTabProps): ReactNode {
-	const { canUseSideQuestion, sessionKey, openedSessionId, ...rest } = props;
+	const { canUseSideQuestion, openedSessionId, serverSideSessionId, onServerClosed, ...rest } = props;
 	const { t } = useI18n();
 	const runtime = useHostRuntime();
 	useSyncExternalStore(
 		(listener) => runtime.sideSessions.subscribe(listener),
 		() => runtime.sideSessions.getVersion(),
 	);
-	const sideEntry = runtime.sideSessions.get(sessionKey);
+	const sideEntry = runtime.sideSessions.get(openedSessionId);
+	const prevRef = useRef<{ parentId: string | undefined; sideId: string | undefined }>({
+		parentId: openedSessionId,
+		sideId: serverSideSessionId,
+	});
 
 	useEffect(() => {
-		if (
-			canUseSideQuestion &&
-			sessionKey !== undefined &&
-			openedSessionId !== undefined &&
-			sideEntry === undefined
-		) {
-			runtime.sideSessions.ensure(sessionKey, openedSessionId);
+		const prev = prevRef.current;
+		prevRef.current = { parentId: openedSessionId, sideId: serverSideSessionId };
+		if (!canUseSideQuestion || openedSessionId === undefined) {
+			return;
 		}
-	}, [canUseSideQuestion, openedSessionId, runtime.sideSessions, sessionKey, sideEntry]);
+		// 其它端主动关掉、或后台切走期间服务端已清理/归档该旁路时，只本地退订并同步收起标签，避免误重建
+		const closedLive =
+			prev.parentId === openedSessionId && prev.sideId !== undefined && serverSideSessionId === undefined;
+		const closedWhileAway =
+			prev.parentId !== openedSessionId && sideEntry?.status === "ready" && serverSideSessionId === undefined;
+		if (closedLive || closedWhileAway) {
+			runtime.sideSessions.syncFromParent(openedSessionId, undefined);
+			onServerClosed();
+			return;
+		}
+		if (serverSideSessionId !== undefined && sideEntry?.status === "ready") {
+			runtime.sideSessions.syncFromParent(openedSessionId, serverSideSessionId);
+		}
+		if (sideEntry === undefined) {
+			runtime.sideSessions.ensure(openedSessionId, serverSideSessionId);
+		}
+	}, [
+		canUseSideQuestion,
+		onServerClosed,
+		openedSessionId,
+		runtime.sideSessions,
+		serverSideSessionId,
+		sideEntry,
+	]);
 
 	if (!canUseSideQuestion) {
 		return <div className="side-question" />;
@@ -231,11 +258,11 @@ export function SideQuestionTab(props: SideQuestionTabProps): ReactNode {
 				<div className="empty-wrap">
 					<div className="session-error">
 						<span className="session-error-text">{sideEntry.error}</span>
-						{sessionKey !== undefined && openedSessionId !== undefined ? (
+						{openedSessionId !== undefined ? (
 							<Button
 								variant="secondary"
 								size="md"
-								onClick={() => runtime.sideSessions.retry(sessionKey, openedSessionId)}
+								onClick={() => runtime.sideSessions.retry(openedSessionId)}
 							>
 								{t("common.retry")}
 							</Button>
@@ -248,5 +275,5 @@ export function SideQuestionTab(props: SideQuestionTabProps): ReactNode {
 	if (sideEntry?.status !== "ready" || sideEntry.client === undefined) {
 		return <div className="side-question" aria-busy="true" />;
 	}
-	return <SideQuestionReady {...rest} sessionKey={sessionKey} sideClient={sideEntry.client} />;
+	return <SideQuestionReady {...rest} openedSessionId={openedSessionId} sideClient={sideEntry.client} />;
 }

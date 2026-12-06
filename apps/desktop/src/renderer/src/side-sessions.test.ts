@@ -94,7 +94,7 @@ class FakePoolTransport implements SessionTransport {
 }
 
 describe("SideSessionPool", () => {
-	it("同一主会话重复 ensure 复用既有实例，切走再切回不销毁", async () => {
+	it("同一主会话重复 ensure 复用既有本地接入；显式 destroy 才释放服务端", async () => {
 		const transport = new FakePoolTransport();
 		let created = 0;
 		const pool = new SideSessionPool({
@@ -105,31 +105,30 @@ describe("SideSessionPool", () => {
 			},
 		});
 
-		pool.ensure("/tmp/a.jsonl", "main-a");
-		pool.ensure("/tmp/a.jsonl", "main-a");
+		pool.ensure("main-a");
+		pool.ensure("main-a");
 		await new Promise((resolve) => setTimeout(resolve, 0));
 
 		expect(created).toBe(1);
-		const entryA = pool.get("/tmp/a.jsonl");
+		const entryA = pool.get("main-a");
 		expect(entryA?.status).toBe("ready");
 		expect(entryA?.openedSessionId).toBe("side-1");
 
-		// 切到 B 建一个独立的旁路，A 仍然保留
-		pool.ensure("/tmp/b.jsonl", "main-b");
+		pool.ensure("main-b");
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(pool.get("/tmp/a.jsonl")).toBe(entryA);
-		expect(pool.get("/tmp/b.jsonl")?.openedSessionId).toBe("side-2");
+		expect(pool.get("main-a")).toBe(entryA);
+		expect(pool.get("main-b")?.openedSessionId).toBe("side-2");
 
-		// 关掉 B 不影响 A
-		await pool.close("/tmp/b.jsonl");
-		expect(pool.get("/tmp/b.jsonl")).toBeUndefined();
-		expect(pool.get("/tmp/a.jsonl")).toBe(entryA);
+		// 显式 destroy B 才发 releaseSession，A 原样保留
+		await pool.destroy("main-b");
+		expect(pool.get("main-b")).toBeUndefined();
+		expect(pool.get("main-a")).toBe(entryA);
 		expect(transport.calls.filter((c) => c.method === "releaseSession").map((c) => c.params)).toEqual([
 			{ sessionId: "side-2" },
 		]);
 	});
 
-	it("createSideSession 还在途时 close 会在返回后立即释放服务端会话", async () => {
+	it("createSideSession 还在途时 destroy 会回收，而 detach 只退订不杀服务端", async () => {
 		const transport = new FakePoolTransport();
 		let resolveCreate!: (snapshot: SessionSnapshot) => void;
 		const pool = new SideSessionPool({
@@ -140,22 +139,36 @@ describe("SideSessionPool", () => {
 				}),
 		});
 
-		pool.ensure("/tmp/a.jsonl", "main-a");
-		expect(pool.get("/tmp/a.jsonl")?.status).toBe("opening");
+		pool.ensure("main-a");
+		expect(pool.get("main-a")?.status).toBe("opening");
 
-		await pool.close("/tmp/a.jsonl");
-		expect(pool.get("/tmp/a.jsonl")).toBeUndefined();
+		await pool.destroy("main-a");
+		expect(pool.get("main-a")).toBeUndefined();
 
 		resolveCreate(fakeSnapshot("side-leaked"));
 		await new Promise((resolve) => setTimeout(resolve, 0));
-
 		expect(transport.calls.filter((c) => c.method === "releaseSession").map((c) => c.params)).toEqual([
 			{ sessionId: "side-leaked" },
 		]);
-		expect(pool.get("/tmp/a.jsonl")).toBeUndefined();
+
+		// detach 在途时不发 releaseSession
+		let resolveCreate2!: (snapshot: SessionSnapshot) => void;
+		const pool2 = new SideSessionPool({
+			transport: new FakePoolTransport(),
+			createSideSession: () =>
+				new Promise<SessionSnapshot>((resolve) => {
+					resolveCreate2 = resolve;
+				}),
+		});
+		const transport2 = (pool2 as unknown as { deps: { transport: FakePoolTransport } }).deps.transport;
+		pool2.ensure("main-b");
+		await pool2.detach("main-b");
+		resolveCreate2(fakeSnapshot("side-kept"));
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(transport2.calls.filter((c) => c.method === "releaseSession")).toEqual([]);
 	});
 
-	it("建连失败落到 error 状态，retry 后重新建立；disposeAll 销毁全部", async () => {
+	it("syncFromParent 在服务端清除或更换旁路时只做本地对齐；detachAll 不杀服务端会话", async () => {
 		const transport = new FakePoolTransport();
 		let attempt = 0;
 		const pool = new SideSessionPool({
@@ -165,28 +178,31 @@ describe("SideSessionPool", () => {
 				if (attempt === 1) {
 					throw new Error("boom");
 				}
-				return fakeSnapshot("side-recovered");
+				return fakeSnapshot(`side-${attempt}`);
 			},
 		});
 
-		pool.ensure("/tmp/a.jsonl", "main-a");
+		pool.ensure("main-a");
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(pool.get("/tmp/a.jsonl")?.status).toBe("error");
-		expect(pool.get("/tmp/a.jsonl")?.error).toBe("boom");
+		expect(pool.get("main-a")?.status).toBe("error");
 
-		// 重复 ensure 不自动重试，防止渲染循环
-		pool.ensure("/tmp/a.jsonl", "main-a");
-		expect(attempt).toBe(1);
-
-		pool.retry("/tmp/a.jsonl", "main-a");
+		pool.retry("main-a");
 		await new Promise((resolve) => setTimeout(resolve, 0));
-		expect(pool.get("/tmp/a.jsonl")?.status).toBe("ready");
-		expect(pool.get("/tmp/a.jsonl")?.openedSessionId).toBe("side-recovered");
+		expect(pool.get("main-a")?.openedSessionId).toBe("side-2");
 
-		await pool.disposeAll();
-		expect(pool.get("/tmp/a.jsonl")).toBeUndefined();
-		expect(transport.calls.filter((c) => c.method === "releaseSession").map((c) => c.params)).toEqual([
-			{ sessionId: "side-recovered" },
-		]);
+		// 另一端换了旁路 id：本地卸载旧句柄但不发 releaseSession
+		pool.syncFromParent("main-a", "side-other");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(pool.get("main-a")).toBeUndefined();
+		expect(transport.calls.filter((c) => c.method === "releaseSession")).toEqual([]);
+
+		pool.ensure("main-a", "side-other");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(pool.get("main-a")?.openedSessionId).toBe("side-3");
+
+		// detachAll 只退订，绝不发 releaseSession
+		await pool.detachAll();
+		expect(pool.get("main-a")).toBeUndefined();
+		expect(transport.calls.filter((c) => c.method === "releaseSession")).toEqual([]);
 	});
 });

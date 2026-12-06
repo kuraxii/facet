@@ -25,6 +25,7 @@ function createSessionView(cwd: string, cwdExists: boolean): SessionView {
 			file: `${cwd}/s1.jsonl`,
 			cwd,
 			cwdExists,
+			sideSessionId: undefined,
 			title: undefined,
 			model: undefined,
 			thinkingLevel: "off",

@@ -134,8 +134,11 @@ export class HostRuntime {
 		this.terminalClient = new TerminalClient({ transport: this.transport });
 		this.sideSessions = new SideSessionPool({
 			transport: this.transport,
-			createSideSession: (parentSessionId) =>
-				this.transport.request("createSideSession", { fromSessionId: parentSessionId }),
+			createSideSession: (parentSessionId, forceNew) =>
+				this.transport.request("createSideSession", {
+					fromSessionId: parentSessionId,
+					...(forceNew === true ? { forceNew: true } : {}),
+				}),
 			getClientId: () => this.state.handshake?.clientId,
 		});
 		this.connection = new ConnectionLink({
@@ -296,7 +299,7 @@ export class HostRuntime {
 		}
 		this.disposed = true;
 		this.stopLocalHost?.();
-		await this.sideSessions.disposeAll().catch(() => undefined);
+		await this.sideSessions.detachAll().catch(() => undefined);
 		await this.client.disposeHost().catch(() => undefined);
 		this.connection.dispose();
 		this.listeners.clear();

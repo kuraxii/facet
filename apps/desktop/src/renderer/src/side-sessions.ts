@@ -1,10 +1,11 @@
 /**
- * 旁路会话池：按主会话键管理右侧栏 `SideSessionClient` 的整个生命周期。
+ * 旁路会话池：服务端权威归属下的本地连接与订阅缓存。
  *
- * 与组件挂载解耦，归属 `HostRuntime`：
- * - 主会话在 A 与 B 之间切换或右侧栏折叠时，A 的旁路会话与固定继承点原样保留；
- * - 只有用户点掉旁路标签、主会话被服务端释放/删除，或整台主机断开时才真正销毁并回收服务端实例；
- * - 若关闭动作发生在 `createSideSession` 在途期间，响应回来后会立即发 `releaseSession`，不泄漏服务端行。
+ * 服务端 `SessionHub` 持有「主会话 id → 旁路会话 id」的权威映射，这里按 `parentSessionId`
+ * 缓存对应的 `SideSessionClient` 实例：
+ * - `ensure(parentSessionId)` 向服务端幂等获取/创建旁路（同主会话已有活跃旁路则直接复用，多端共享同一会话）；
+ * - `detach()` / `detachAll()` 只在本地退订、**不**销毁服务端实例，用于切页面、客户端断开、或被另一端/服务端回收后本地对齐；
+ * - `destroy()` 由用户显式点关闭标签触发，退订并发 `releaseSession` 通知服务端立即回收且广播给其它端。
  */
 import type { SessionTransport } from "@facet/client-core";
 import { SideSessionClient } from "@facet/client-core";
@@ -12,7 +13,7 @@ import type { SessionSnapshot } from "@facet/protocol";
 
 /** 单个主会话对应旁路标签的对外状态快照（引用稳定，供 React 订阅消费）。 */
 export interface SideSessionEntry {
-	/** 当前状态：正在创建/订阅、已就绪可对话，或打开失败 */
+	/** 当前状态：正在建连/订阅、已就绪可对话，或打开失败 */
 	readonly status: "opening" | "ready" | "error";
 	/** 就绪后的旁路会话客户端（仅 `status === "ready"` 时可用） */
 	readonly client: SideSessionClient | undefined;
@@ -26,23 +27,25 @@ export interface SideSessionEntry {
 export interface SideSessionPoolDeps {
 	/** 主机双向传输，用于订阅旁路通道与重连恢复 */
 	readonly transport: SessionTransport;
-	/** 向服务端为指定主会话建出一条隔离的内存旁路会话 */
-	readonly createSideSession: (parentSessionId: string) => Promise<SessionSnapshot>;
+	/** 向服务端按主会话 id 幂等获取或派生旁路内存会话 */
+	readonly createSideSession: (parentSessionId: string, forceNew?: boolean) => Promise<SessionSnapshot>;
 	/** 返回当前连接的端标识，供端内发送确认与队列取回核对 */
 	readonly getClientId?: () => string | undefined;
 }
 
 interface InternalSlot {
-	readonly sessionKey: string;
+	readonly parentSessionId: string;
 	readonly epoch: number;
 	status: "opening" | "ready" | "error";
 	client: SideSessionClient | undefined;
 	openedSessionId: string | undefined;
 	error: string | undefined;
+	/** 若关闭发生在 createSideSession 返回之前，决定响应回来后要不要发 releaseSession */
+	releaseRemoteOnCancel: boolean;
 }
 
 /**
- * 托管一台主机下全部主会话各自打开的旁路会话实例。
+ * 托管一台主机下当前端已订阅的旁路会话客户端。
  */
 export class SideSessionPool {
 	private readonly deps: SideSessionPoolDeps;
@@ -70,74 +73,135 @@ export class SideSessionPool {
 		return this.version;
 	}
 
-	/** 取某个主会话对应的旁路状态快照；尚未打开或已关闭时返回 `undefined`。 */
-	get(sessionKey: string | undefined): SideSessionEntry | undefined {
-		if (sessionKey === undefined) {
+	/** 取某个主会话对应的本地旁路状态快照；尚未接入或已关闭时返回 `undefined`。 */
+	get(parentSessionId: string | undefined): SideSessionEntry | undefined {
+		if (parentSessionId === undefined) {
 			return undefined;
 		}
-		return this.snapshots.get(sessionKey);
+		return this.snapshots.get(parentSessionId);
 	}
 
 	/**
-	 * 确保指定主会话名下有一条存活的旁路会话。
+	 * 确保本地已接上主会话对应的服务端旁路会话。
 	 *
-	 * 若已处于 `opening`、`ready` 或 `error` 则保持现状不重复创建；出错后需显式调用 `retry`。
+	 * 若服务端已经新建或换了新的 `expectedSideSessionId`，先本地 detach 旧客户端再接新的。
 	 */
-	ensure(sessionKey: string, parentSessionId: string): void {
-		if (this.disposed || this.slots.has(sessionKey)) {
-			return;
-		}
-		const epoch = ++this.nextEpoch;
-		const slot: InternalSlot = {
-			sessionKey,
-			epoch,
-			status: "opening",
-			client: undefined,
-			openedSessionId: undefined,
-			error: undefined,
-		};
-		this.slots.set(sessionKey, slot);
-		this.publish(sessionKey, slot);
-		void this.openSlot(slot, parentSessionId);
-	}
-
-	/** 仅当当前条目停在 `error` 时清掉失败记录并重新尝试打开。 */
-	retry(sessionKey: string, parentSessionId: string): void {
+	ensure(parentSessionId: string, expectedSideSessionId?: string): void {
 		if (this.disposed) {
 			return;
 		}
-		const existing = this.slots.get(sessionKey);
+		const existing = this.slots.get(parentSessionId);
+		if (existing !== undefined) {
+			if (
+				existing.status === "ready" &&
+				expectedSideSessionId !== undefined &&
+				existing.openedSessionId !== expectedSideSessionId
+			) {
+				void this.detach(parentSessionId);
+			} else {
+				return;
+			}
+		}
+		const epoch = ++this.nextEpoch;
+		const slot: InternalSlot = {
+			parentSessionId,
+			epoch,
+			status: "opening",
+			client: undefined,
+			openedSessionId: expectedSideSessionId,
+			error: undefined,
+			releaseRemoteOnCancel: false,
+		};
+		this.slots.set(parentSessionId, slot);
+		this.publish(parentSessionId, slot);
+		void this.openSlot(slot, false);
+	}
+
+	/** 仅当当前条目停在 `error` 时清掉失败记录并重新尝试接入。 */
+	retry(parentSessionId: string): void {
+		if (this.disposed) {
+			return;
+		}
+		const existing = this.slots.get(parentSessionId);
 		if (existing !== undefined && existing.status !== "error") {
 			return;
 		}
 		if (existing !== undefined) {
-			this.slots.delete(sessionKey);
-			this.snapshots.delete(sessionKey);
+			this.slots.delete(parentSessionId);
+			this.snapshots.delete(parentSessionId);
 		}
-		this.ensure(sessionKey, parentSessionId);
+		this.ensure(parentSessionId);
 	}
 
 	/**
-	 * 关闭并销毁指定主会话下的旁路会话。
-	 *
-	 * 若还在 `createSideSession` 等待中，先摘掉槽位标记作废，等建连响应返回后在异步链路里立刻回收。
+	 * 同步主会话快照告知的旁路 id：
+	 * - 服务端已变成 `undefined`（被另一端销毁/服务端回收）→ 仅本地退订丢弃，不再发 `releaseSession`；
+	 * - 服务端换成了新 id（如别端强开新旁路）→ 仅本地退订旧实例，留空让视图重新接入新实例。
 	 */
-	async close(sessionKey: string | undefined): Promise<void> {
-		if (sessionKey === undefined) {
+	syncFromParent(parentSessionId: string | undefined, serverSideSessionId: string | undefined): void {
+		if (parentSessionId === undefined) {
 			return;
 		}
-		const slot = this.slots.get(sessionKey);
+		const existing = this.slots.get(parentSessionId);
+		if (existing === undefined) {
+			return;
+		}
+		if (serverSideSessionId === undefined) {
+			if (existing.status === "ready") {
+				void this.detach(parentSessionId);
+			}
+			return;
+		}
+		if (existing.status === "ready" && existing.openedSessionId !== serverSideSessionId) {
+			void this.detach(parentSessionId);
+		}
+	}
+
+	/**
+	 * 仅在本地退订与移除缓存，不销毁服务端旁路实例。
+	 */
+	async detach(parentSessionId: string | undefined): Promise<void> {
+		if (parentSessionId === undefined) {
+			return;
+		}
+		const slot = this.slots.get(parentSessionId);
 		if (slot === undefined) {
 			return;
 		}
-		this.slots.delete(sessionKey);
-		this.snapshots.delete(sessionKey);
+		slot.releaseRemoteOnCancel = false;
+		this.slots.delete(parentSessionId);
+		this.snapshots.delete(parentSessionId);
 		this.notify();
-		await slot.client?.dispose();
+		await slot.client?.detach();
 	}
 
-	/** 断开主机时销毁池里所有旁路会话。 */
-	async disposeAll(): Promise<void> {
+	/**
+	 * 显式关闭并销毁指定主会话名下的旁路会话（向服务端发 `releaseSession`）。
+	 *
+	 * 若本地尚在 `createSideSession` 等待中，则标记响应回来后立即回收；若本地未接入但知晓服务端 id，也直接发送释放。
+	 */
+	async destroy(parentSessionId: string | undefined, knownSideSessionId?: string): Promise<void> {
+		if (parentSessionId === undefined) {
+			return;
+		}
+		const slot = this.slots.get(parentSessionId);
+		if (slot === undefined) {
+			if (knownSideSessionId !== undefined) {
+				await this.releaseRemote(knownSideSessionId);
+			}
+			return;
+		}
+		slot.releaseRemoteOnCancel = true;
+		this.slots.delete(parentSessionId);
+		this.snapshots.delete(parentSessionId);
+		this.notify();
+		if (slot.client !== undefined) {
+			await slot.client.dispose();
+		}
+	}
+
+	/** 断开主机连接或卸载窗口时只退订本地，全部服务端会话保持存活供重连与其它端继续使用。 */
+	async detachAll(): Promise<void> {
 		if (this.disposed) {
 			return;
 		}
@@ -148,53 +212,68 @@ export class SideSessionPool {
 		if (current.length > 0) {
 			this.notify();
 		}
-		await Promise.all(current.map((slot) => slot.client?.dispose().catch(() => undefined)));
+		await Promise.all(
+			current.map((slot) => {
+				slot.releaseRemoteOnCancel = false;
+				return slot.client?.detach().catch(() => undefined);
+			}),
+		);
 	}
 
-	private async openSlot(slot: InternalSlot, parentSessionId: string): Promise<void> {
+	private async openSlot(slot: InternalSlot, forceNew: boolean): Promise<void> {
 		let client: SideSessionClient | undefined;
 		try {
-			const snapshot = await this.deps.createSideSession(parentSessionId);
+			const snapshot = await this.deps.createSideSession(slot.parentSessionId, forceNew);
 			if (this.isStale(slot)) {
-				await this.releaseRemote(snapshot.id);
+				if (slot.releaseRemoteOnCancel) {
+					await this.releaseRemote(snapshot.id);
+				}
 				return;
 			}
 			client = new SideSessionClient({
 				transport: this.deps.transport,
 				getClientId: this.deps.getClientId,
 				onLost: () => {
-					if (this.slots.get(slot.sessionKey) !== slot) {
+					if (this.slots.get(slot.parentSessionId) !== slot) {
 						return;
 					}
-					this.slots.delete(slot.sessionKey);
-					this.snapshots.delete(slot.sessionKey);
+					this.slots.delete(slot.parentSessionId);
+					this.snapshots.delete(slot.parentSessionId);
 					this.notify();
 				},
 			});
 			slot.client = client;
 			const opened = await client.open(snapshot);
 			if (this.isStale(slot)) {
-				await client.dispose();
+				if (slot.releaseRemoteOnCancel) {
+					await client.dispose();
+				} else {
+					await client.detach();
+				}
 				return;
 			}
 			slot.status = "ready";
 			slot.openedSessionId = opened.sessionId;
 			slot.error = undefined;
-			this.publish(slot.sessionKey, slot);
+			this.publish(slot.parentSessionId, slot);
 		} catch (error) {
-			await client?.dispose().catch(() => undefined);
+			if (slot.releaseRemoteOnCancel) {
+				await client?.dispose().catch(() => undefined);
+			} else {
+				await client?.detach().catch(() => undefined);
+			}
 			if (this.isStale(slot)) {
 				return;
 			}
 			slot.client = undefined;
 			slot.status = "error";
 			slot.error = error instanceof Error ? error.message : String(error);
-			this.publish(slot.sessionKey, slot);
+			this.publish(slot.parentSessionId, slot);
 		}
 	}
 
 	private isStale(slot: InternalSlot): boolean {
-		return this.disposed || this.slots.get(slot.sessionKey) !== slot;
+		return this.disposed || this.slots.get(slot.parentSessionId) !== slot;
 	}
 
 	private async releaseRemote(sessionId: string): Promise<void> {
@@ -205,8 +284,8 @@ export class SideSessionPool {
 		}
 	}
 
-	private publish(sessionKey: string, slot: InternalSlot): void {
-		this.snapshots.set(sessionKey, {
+	private publish(parentSessionId: string, slot: InternalSlot): void {
+		this.snapshots.set(parentSessionId, {
 			status: slot.status,
 			client: slot.status === "ready" ? slot.client : undefined,
 			openedSessionId: slot.openedSessionId,

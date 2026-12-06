@@ -124,12 +124,11 @@ export function HostWorkspace({
 	const [workspaceRevision, setWorkspaceRevision] = useState(0);
 	const onSessionReleased = useCallback(
 		(file: string) => {
-			void runtime.sideSessions.close(file);
 			if (evictSessionWorkspaceState(runtime.workspace, file)) {
 				setWorkspaceRevision((n) => n + 1);
 			}
 		},
-		[runtime.sideSessions, runtime.workspace],
+		[runtime.workspace],
 	);
 
 	const session = useSessionLifecycle({
@@ -249,11 +248,10 @@ export function HostWorkspace({
 		refreshSessions: session.refreshSessions,
 	});
 
-	// 删掉会话时把它的滚动位置、未发草稿与旁路会话一起收掉
+	// 删掉会话时把它的滚动位置与未发草稿一起收掉（旁路由服务端随 deleteSession 级联释放）
 	forgetSession.current = (path: string) => {
 		transcript.forgetScroll(path);
 		composer.forgetDraft(path);
-		void runtime.sideSessions.close(path);
 	};
 
 	useReadMarker({

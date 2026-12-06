@@ -677,14 +677,18 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	 * 终端已升级为全局多主机终端池：关掉外层工作区标签只切走或收起面板，不杀后台进程；
 	 * 终止单个终端由内层终端标签栏自己的 `×` 触发。
 	 */
+	const serverSideSessionId = sessionView?.state.sideSessionId;
+	const closeSideQuestionOnServer = useCallback(() => {
+		shell.closePanelTab("side-question");
+	}, [shell]);
 	const closeWorkspaceTab = useCallback(
 		(id: WorkspaceTabId): void => {
 			if (id === "side-question") {
-				void runtime.sideSessions.close(targetSessionFile);
+				void runtime.sideSessions.destroy(openedSessionId, serverSideSessionId);
 			}
 			shell.closePanelTab(id);
 		},
-		[runtime.sideSessions, shell, targetSessionFile],
+		[openedSessionId, runtime.sideSessions, serverSideSessionId, shell],
 	);
 
 	const handleSelectDraftHost = useCallback(
@@ -1374,10 +1378,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 									canUseSideQuestion ? (
 										<SideQuestionTab
 											host={host}
-											sessionKey={targetSessionFile}
 											openedSessionId={openedSessionId}
+											serverSideSessionId={serverSideSessionId}
 											sessionCwd={sessionCwd}
 											canUseSideQuestion={canUseSideQuestion}
+											onServerClosed={closeSideQuestionOnServer}
 											copyText={copyText}
 											mentionFiles={mentionFiles}
 											onOpenMentionFile={openMentionFile}

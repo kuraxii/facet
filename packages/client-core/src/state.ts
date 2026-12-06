@@ -104,6 +104,8 @@ export interface SessionState {
 	readonly cwd: string;
 	/** 会话工作目录在主机磁盘上是否存在（缺失时进入只读降级） */
 	readonly cwdExists: boolean;
+	/** 当前挂在主会话名下的活跃旁路内存会话标识 */
+	readonly sideSessionId: string | undefined;
 	readonly title: string | undefined;
 	readonly model: ModelInfo | undefined;
 	readonly thinkingLevel: ThinkingLevel;
@@ -191,6 +193,7 @@ export function createSessionView(channel: Channel, snapshot?: SessionSnapshot):
 			file: snapshot?.file,
 			cwd: snapshot?.cwd ?? "",
 			cwdExists: snapshot?.cwdExists !== false,
+			sideSessionId: snapshot?.sideSessionId,
 			title: snapshot?.name,
 			model: snapshot?.model,
 			thinkingLevel: snapshot?.thinkingLevel ?? "off",

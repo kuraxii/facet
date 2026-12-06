@@ -76,6 +76,7 @@ export class SideSessionClient implements ChatSessionHandle {
 	private reloadChain: Promise<void> = Promise.resolve();
 	private historyEpoch = 0;
 	private disposed = false;
+	private releaseRemoteOnDispose = true;
 
 	constructor(options: SideSessionClientOptions) {
 		this.transport = options.transport;
@@ -109,7 +110,9 @@ export class SideSessionClient implements ChatSessionHandle {
 	 */
 	async open(snapshot: SessionSnapshot): Promise<OpenedSession> {
 		if (this.disposed) {
-			await this.tryReleaseRemote(snapshot.id);
+			if (this.releaseRemoteOnDispose) {
+				await this.tryReleaseRemote(snapshot.id);
+			}
 			throw new Error("Side session was disposed before opening");
 		}
 		const channels = SessionStore.channelsFor(snapshot.id);
@@ -378,11 +381,22 @@ export class SideSessionClient implements ChatSessionHandle {
 		}
 	}
 
+	/** 仅退订并丢掉本地视图，不通知服务端销毁旁路会话（断连、切页或其它端仍在使用时走它）。 */
+	async detach(): Promise<void> {
+		if (this.disposed) {
+			return;
+		}
+		this.releaseRemoteOnDispose = false;
+		this.disposed = true;
+		await this.disposeLocalOnly();
+	}
+
 	/** 退订、让主机回收、丢掉视图。可重复调用。 */
 	async dispose(): Promise<void> {
 		if (this.disposed) {
 			return;
 		}
+		this.releaseRemoteOnDispose = true;
 		this.disposed = true;
 		const opened = await this.disposeLocalOnly();
 		if (opened !== undefined) {
@@ -433,7 +447,9 @@ export class SideSessionClient implements ChatSessionHandle {
 			}
 			this.state.drop(channel);
 		}
-		await this.tryReleaseRemote(sessionId);
+		if (this.releaseRemoteOnDispose) {
+			await this.tryReleaseRemote(sessionId);
+		}
 	}
 
 	private async tryReleaseRemote(sessionId: string): Promise<void> {

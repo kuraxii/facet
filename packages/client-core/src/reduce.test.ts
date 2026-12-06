@@ -300,3 +300,15 @@ describe("会话模型变化", () => {
 		expect(view.state.availableThinkingLevels).toEqual(["off", "high"]);
 	});
 });
+
+describe("旁路会话标识变化", () => {
+	it("记录并清除挂在主会话名下的 sideSessionId", () => {
+		const base = session();
+		const opened = reduceSession(base, { type: "session/sideSessionChanged", sideSessionId: "side-1" });
+		expect(opened.state.sideSessionId).toBe("side-1");
+		expect(reduceSession(opened, { type: "session/sideSessionChanged", sideSessionId: "side-1" })).toBe(opened);
+
+		const closed = reduceSession(opened, { type: "session/sideSessionChanged", sideSessionId: undefined });
+		expect(closed.state.sideSessionId).toBeUndefined();
+	});
+});

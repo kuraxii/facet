@@ -350,4 +350,31 @@ describe("重连与生命周期", () => {
 		expect(transport.calls.find((c) => c.method === "releaseSession")?.params).toEqual({ sessionId: SIDE });
 		expect(client.sessionView()).toBeUndefined();
 	});
+
+	it("detach 只退订与清理本地视图，不发 releaseSession（含 open 在途并发）", async () => {
+		const transport = new FakeTransport([]);
+		const client = new SideSessionClient({ transport });
+		await client.open({ ...sessionSnapshot(), id: SIDE, file: undefined });
+
+		await client.detach();
+		expect(transport.calls.filter((c) => c.method === "unsubscribe")).toHaveLength(2);
+		expect(transport.calls.filter((c) => c.method === "releaseSession")).toHaveLength(0);
+		expect(client.sessionView()).toBeUndefined();
+
+		const transport2 = new FakeTransport([]);
+		let releaseSub!: () => void;
+		transport2.holdSubscribe = () =>
+			new Promise<void>((resolve) => {
+				releaseSub = resolve;
+			});
+		const client2 = new SideSessionClient({ transport: transport2 });
+		const openPromise = client2.open({ ...sessionSnapshot(), id: SIDE, file: undefined });
+		await Promise.resolve();
+
+		const detachPromise = client2.detach();
+		releaseSub();
+		await expect(openPromise).rejects.toThrow(/disposed/i);
+		await detachPromise;
+		expect(transport2.calls.filter((c) => c.method === "releaseSession")).toHaveLength(0);
+	});
 });

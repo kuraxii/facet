@@ -122,10 +122,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	/** 主会话 id -> 当前挂载的旁路内存会话 id */
 	private readonly sideByParent = new Map<string, string>();
 	/** 正在建连中的旁路请求：防止多端并发派生出孤儿旁路会话 */
-	private readonly openingSide = new Map<
-		string,
-		{ promise: Promise<SessionSnapshot>; cancelled: boolean }
-	>();
+	private readonly openingSide = new Map<string, { promise: Promise<SessionSnapshot>; cancelled: boolean }>();
 
 	constructor(options: SessionHubOptions<A>) {
 		this.factory = options.factory;

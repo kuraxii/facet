@@ -257,10 +257,7 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 				const entries = cloneAgentBranchEntries(agent);
 				const leafId = agent.leafEntryId();
 				if (entries === undefined || leafId === null) {
-					throw new RequestError(
-						"rejected",
-						`Session has no inheritable context: ${params.fromSessionId}`,
-					);
+					throw new RequestError("rejected", `Session has no inheritable context: ${params.fromSessionId}`);
 				}
 				// 跟随源会话此刻的模型与档位：内存会话没有 model_change 条目可以回溯
 				const sourceModel = source.model;

@@ -4,7 +4,7 @@
  * 将命令分发规则与接口定义放在独立模块，便于 `useComposer` 聚焦草稿编排、发送闸门
  * 与状态回收。
  */
-import type { HostHandshake, MessageImage, SessionClient, SessionView } from "@facet/client-core";
+import type { ChatSessionHandle, HostHandshake, MessageImage, SessionView } from "@facet/client-core";
 import type { ContextRef, ImageBlock, SlashCommand, TextMention, ThinkingLevel } from "@facet/protocol";
 import type { useI18n } from "@facet/ui";
 import type { ScopedStorage } from "../local-storage.ts";
@@ -13,7 +13,7 @@ import type { SessionErrorNotice } from "./useSessionLifecycle.ts";
 
 export interface ComposerOptions {
 	/** 会话客户端 */
-	client: SessionClient;
+	client: ChatSessionHandle;
 	/** 当前会话视图 */
 	session: SessionView | undefined;
 	/** 当前会话标识，取命令清单用 */
@@ -88,7 +88,7 @@ export interface Composer {
 export interface ExecuteFacetCommandInput {
 	readonly name: string;
 	readonly args: string;
-	readonly client: SessionClient;
+	readonly client: ChatSessionHandle;
 	readonly activeFile: string | undefined;
 	readonly availableThinkingLevels: readonly ThinkingLevel[];
 	readonly setSessionError: (notice: SessionErrorNotice | undefined) => void;
@@ -129,6 +129,9 @@ export function executeFacetCommand(input: ExecuteFacetCommandInput): boolean {
 		return true;
 	}
 	if (name === "name") {
+		if (client.renameSession === undefined) {
+			return false;
+		}
 		if (args.length === 0) {
 			setSessionError({ message: t("app.usageName"), retry: () => {} });
 			return true;
@@ -140,4 +143,44 @@ export function executeFacetCommand(input: ExecuteFacetCommandInput): boolean {
 		return true;
 	}
 	return false;
+}
+
+/** 计算输入区是否因连接、权限、初始化、阻塞弹窗或凭证缺失而被禁止发送的输入参数。 */
+export interface ComposerBlockedInput {
+	readonly isOnline: boolean;
+	readonly isViewer: boolean;
+	readonly activity: "idle" | "running" | "compacting" | "stopping";
+	readonly isDirectoryMissing: boolean;
+	readonly sessionView: SessionView | undefined;
+	readonly providerAuth: Readonly<Record<string, boolean>>;
+	readonly configStyle: "pi" | "acp";
+	readonly isExtensionCommand: boolean;
+}
+
+/**
+ * 判断输入区此刻是否应当阻断新发送（主聊天区与旁路问答共用同一套闸门规则）。
+ */
+export function isComposerBlocked(input: ComposerBlockedInput): boolean {
+	const {
+		isOnline,
+		isViewer,
+		activity,
+		isDirectoryMissing,
+		sessionView,
+		providerAuth,
+		configStyle,
+		isExtensionCommand,
+	} = input;
+	return (
+		!isOnline ||
+		isViewer ||
+		activity === "compacting" ||
+		activity === "stopping" ||
+		isDirectoryMissing ||
+		(sessionView !== undefined && sessionView.state.initialization.kind !== "ready") ||
+		(sessionView?.state.extensionUi.prompts.length ?? 0) > 0 ||
+		(configStyle === "pi" &&
+			!isExtensionCommand &&
+			(sessionView?.state.model === undefined || providerAuth[sessionView.state.model.provider] === false))
+	);
 }

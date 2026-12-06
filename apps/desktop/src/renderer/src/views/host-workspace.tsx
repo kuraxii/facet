@@ -9,11 +9,12 @@
  */
 import { chatActivity } from "@facet/client-core";
 import type { LanguageSetting } from "@facet/i18n";
-import type {
-	AppearanceSettings,
-	InputSettings,
-	NotificationSettings,
-	TerminalLocalSettings,
+import {
+	type AppearanceSettings,
+	type InputSettings,
+	type NotificationSettings,
+	PI_AGENT_ID,
+	type TerminalLocalSettings,
 } from "@facet/protocol";
 import { appendQuote, type ComposerHandle, TextMenu } from "@facet/ui";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -123,11 +124,12 @@ export function HostWorkspace({
 	const [workspaceRevision, setWorkspaceRevision] = useState(0);
 	const onSessionReleased = useCallback(
 		(file: string) => {
+			void runtime.sideSessions.close(file);
 			if (evictSessionWorkspaceState(runtime.workspace, file)) {
 				setWorkspaceRevision((n) => n + 1);
 			}
 		},
-		[runtime.workspace],
+		[runtime.sideSessions, runtime.workspace],
 	);
 
 	const session = useSessionLifecycle({
@@ -247,10 +249,11 @@ export function HostWorkspace({
 		refreshSessions: session.refreshSessions,
 	});
 
-	// 删掉会话时把它的滚动位置与未发草稿一起收掉
+	// 删掉会话时把它的滚动位置、未发草稿与旁路会话一起收掉
 	forgetSession.current = (path: string) => {
 		transcript.forgetScroll(path);
 		composer.forgetDraft(path);
+		void runtime.sideSessions.close(path);
 	};
 
 	useReadMarker({
@@ -298,6 +301,7 @@ export function HostWorkspace({
 	 * 自动按当前主机新建一个。
 	 */
 	const setPanelTab = shell.setPanelTab;
+	const sessionAgentId = sessionView?.state.agentId;
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
 			const tab = workspaceShortcutOf(event);
@@ -307,12 +311,15 @@ export function HostWorkspace({
 			if (tab === "browser" && bridge.embedBrowser !== true) {
 				return;
 			}
+			if (tab === "side-question" && sessionAgentId !== PI_AGENT_ID) {
+				return;
+			}
 			event.preventDefault();
 			setPanelTab(tab);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [setPanelTab]);
+	}, [sessionAgentId, setPanelTab]);
 
 	return (
 		<>

@@ -4,7 +4,7 @@
  * 上面是投影后的会话内容，下面是提示、排队条与输入区；滚动位置与向上补历史都在对话
  * 状态那一层。
  */
-import type { ChatView, SessionView, TextPart, TranscriptItem } from "@facet/client-core";
+import type { ChatSessionHandle, ChatView, SessionView, TextPart, TranscriptItem } from "@facet/client-core";
 import type { InputSettings, Message, QueuedInput } from "@facet/protocol";
 import {
 	ArrowDownIcon,
@@ -33,8 +33,10 @@ import { useHostClient } from "../host-context.tsx";
 export interface ChatAreaProps {
 	/** 连接域 */
 	host: HostConnection;
-	/** 会话域 */
-	session: SessionLifecycle;
+	/** 会话域（支持分叉时传入） */
+	session?: SessionLifecycle;
+	/** 覆盖默认会话客户端（旁路等独立会话使用） */
+	client?: ChatSessionHandle;
 	/** 输入区 */
 	composer: ComposerState;
 	/** 对话状态 */
@@ -51,6 +53,12 @@ export interface ChatAreaProps {
 	sessionCwd: string | undefined;
 	/** 能否分叉与回退 */
 	canFork: boolean;
+	/** 是否显示右侧定位导航轨（默认开启） */
+	showOutline?: boolean;
+	/** 错误行是否提供重试按钮（默认开启） */
+	canRetry?: boolean;
+	/** 空状态标题覆盖（不传时按主会话工作区展示默认标题） */
+	emptyTitle?: string;
 	/** 现在不能发送 */
 	isBlocked: boolean;
 	/** 排队内容 */
@@ -98,6 +106,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	const {
 		host,
 		session,
+		client: clientProp,
 		composer,
 		transcript,
 		sessionView,
@@ -106,6 +115,9 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		activity,
 		sessionCwd,
 		canFork,
+		showOutline = true,
+		canRetry = true,
+		emptyTitle,
 		isBlocked,
 		queued,
 		errorBar,
@@ -119,7 +131,8 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		resolveDroppedFilePaths,
 	} = props;
 	const { t } = useI18n();
-	const client = useHostClient();
+	const defaultClient = useHostClient();
+	const client = clientProp ?? defaultClient;
 	const providerAuth = host.catalog.auth;
 	const capabilities = capabilitiesOf(sessionView.state.capabilities);
 	/** 已发消息按条记忆：流式期间每帧只有末尾那条换新，回溯用的列表不必重算 */
@@ -144,8 +157,8 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	 * 消息列与输入区共用同一个标记，两者的左右边缘因此始终对齐。
 	 */
 	const outlineActive = useMemo(
-		() => outlineIsActive(outlinePrompts(transcript.items, () => "")),
-		[transcript.items],
+		() => showOutline && outlineIsActive(outlinePrompts(transcript.items, () => "")),
+		[showOutline, transcript.items],
 	);
 	const outlineAttr = outlineActive ? "true" : "false";
 	/*
@@ -253,9 +266,10 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				) : null}
 				<div className="empty-main">
 					<h1 className="empty-title">
-						{projectName === undefined
-							? t("empty.title")
-							: t("empty.titleInProject", { project: projectName })}
+						{emptyTitle ??
+							(projectName === undefined
+								? t("empty.title")
+								: t("empty.titleInProject", { project: projectName }))}
 					</h1>
 					{composerElement}
 				</div>
@@ -264,12 +278,14 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	}
 	return (
 		<>
-			<ChatOutline
-				items={transcript.items}
-				container={transcript.scrollElement}
-				canLoadOlder={transcript.hasMore}
-				onLoadOlder={transcript.loadOlderNow}
-			/>
+			{showOutline ? (
+				<ChatOutline
+					items={transcript.items}
+					container={transcript.scrollElement}
+					canLoadOlder={transcript.hasMore}
+					onLoadOlder={transcript.loadOlderNow}
+				/>
+			) : null}
 			<div
 				className="chat-viewport"
 				data-can-scroll-top={transcript.edges.top ? "true" : "false"}
@@ -281,15 +297,18 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 					<div className="column chat-grid" data-quote-source>
 						<ChatTranscript
 							items={transcript.items}
-							canFork={canFork && capabilities.canFork}
+							canFork={canFork && capabilities.canFork && session !== undefined && client.fork !== undefined}
 							onFork={(beforeEntryId) => {
-								void session.runSessionAction(async () => (await client.fork(beforeEntryId)).file);
+								const fork = client.fork;
+								if (session !== undefined && fork !== undefined) {
+									void session.runSessionAction(async () => (await fork.call(client, beforeEntryId)).file);
+								}
 							}}
 							canRevert={canFork && capabilities.canRevert}
 							onRevert={composer.revertTo}
 							maintenance={sessionView.state.maintenance}
 							isRunning={activity !== "idle"}
-							onRetryTurn={composer.retryTurn}
+							onRetryTurn={canRetry ? composer.retryTurn : undefined}
 							onCopyDetails={copyText}
 							onCopyText={copyText}
 							scrollElement={transcript.scrollElement}

@@ -79,6 +79,7 @@ import {
 } from "react";
 import { AppFrame } from "../app-frame.tsx";
 import { bridge } from "../bridge.ts";
+import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import type { Composer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
@@ -100,6 +101,7 @@ import { type ActiveTarget, toSessionKey } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
+import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
 
@@ -311,8 +313,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	});
 	const canUseTerminal = terminals.canOpenAny || terminals.entries.length > 0;
 	const canUseBrowser = bridge.embedBrowser === true;
-	/** 旁路问答要继承本地条目树，只有 Pi 会话有；ACP 会话下入口置灰 */
-	const canUseSideQuestion = sessionView === undefined || sessionView.state.agentId === PI_AGENT_ID;
+	/** 旁路问答要继承本地条目树，只有已打开的 Pi 会话可用；欢迎屏与 ACP 会话下入口置灰 */
+	const canUseSideQuestion = sessionView !== undefined && sessionView.state.agentId === PI_AGENT_ID;
 	/** mac 的主修饰键写成 ⌘，其它平台是 Ctrl；启动清单与 `+` 菜单的提示共用这一份 */
 	const isMac = bridge.platform === "darwin";
 	const tabItems = useMemo(
@@ -496,17 +498,16 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const isExtensionCommand =
 		draftCommand !== undefined &&
 		composer.commands.some((item) => item.source === "extension" && item.name === draftCommand.name);
-	const isBlocked =
-		!host.isOnline ||
-		host.host?.role === "viewer" ||
-		activity === "compacting" ||
-		activity === "stopping" ||
-		docs.isDirectoryMissing ||
-		(sessionView !== undefined && sessionView.state.initialization.kind !== "ready") ||
-		(sessionView?.state.extensionUi.prompts.length ?? 0) > 0 ||
-		(capabilities.configStyle === "pi" &&
-			!isExtensionCommand &&
-			(sessionView?.state.model === undefined || providerAuth[sessionView.state.model.provider] === false));
+	const isBlocked = isComposerBlocked({
+		isOnline: host.isOnline,
+		isViewer: host.host?.role === "viewer",
+		activity,
+		isDirectoryMissing: docs.isDirectoryMissing,
+		sessionView,
+		providerAuth,
+		configStyle: capabilities.configStyle,
+		isExtensionCommand,
+	});
 	const queued = sessionView?.state.queued ?? { steering: [], followUp: [] };
 	const canFork =
 		activity === "idle" &&
@@ -678,9 +679,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	 */
 	const closeWorkspaceTab = useCallback(
 		(id: WorkspaceTabId): void => {
+			if (id === "side-question") {
+				void runtime.sideSessions.close(targetSessionFile);
+			}
 			shell.closePanelTab(id);
 		},
-		[shell],
+		[runtime.sideSessions, shell, targetSessionFile],
 	);
 
 	const handleSelectDraftHost = useCallback(
@@ -1162,13 +1166,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		/>
 	);
 
-	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器与全局终端在无项目时也可用 */
+	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器、全局终端与旁路问答在无项目时也可用 */
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
 	const hasSessionWorkspace = sessionCwd !== undefined && !docs.isDirectoryMissing;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
 	const hasTerminalTab = canUseTerminal && shell.panel.openTabs.includes("terminal");
-	const hasPanelColumn =
-		!loadState.isLoading && shell.panelVisible && (hasWorkspaceCwd || hasBrowserTab || hasTerminalTab);
+	const hasSideQuestionTab = canUseSideQuestion && shell.panel.openTabs.includes("side-question");
+	const hasWorkspaceTab = hasWorkspaceCwd || hasBrowserTab || hasTerminalTab || hasSideQuestionTab;
+	const hasPanelColumn = !loadState.isLoading && shell.panelVisible && hasWorkspaceTab;
 	const overviewItems = useMemo(
 		() =>
 			hasSessionWorkspace
@@ -1248,7 +1253,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 									isPanelOpen={shell.panelVisible}
 									activeTab={shell.panel.activeTab}
 									reviewStats={reviewStats}
-									canTogglePanel={hasWorkspaceCwd || hasBrowserTab || hasTerminalTab}
+									canTogglePanel={hasWorkspaceTab}
 									onOpenTab={selectWorkspaceTab}
 									onOpenOverview={hasSessionWorkspace ? refreshOverviewChanges : undefined}
 									onRefreshReview={hasSessionWorkspace ? refreshOverviewChanges : undefined}
@@ -1278,7 +1283,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								onToggle={shell.toggleSidebar}
 							/>
 						</div>
-						{hasWorkspaceCwd || hasBrowserTab || hasTerminalTab ? (
+						{hasWorkspaceTab ? (
 							<PanelToggle isOpen={shell.panelVisible} onToggle={shell.togglePanel} />
 						) : null}
 					</>
@@ -1365,6 +1370,24 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								storage={workspaceStorage}
 								canWriteGit={host.host?.role !== "viewer"}
 								canPickBrowserElement={host.host?.role !== "viewer"}
+								sideQuestion={
+									canUseSideQuestion ? (
+										<SideQuestionTab
+											host={host}
+											sessionKey={targetSessionFile}
+											openedSessionId={openedSessionId}
+											sessionCwd={sessionCwd}
+											canUseSideQuestion={canUseSideQuestion}
+											copyText={copyText}
+											mentionFiles={mentionFiles}
+											onOpenMentionFile={openMentionFile}
+											localInput={localInput}
+											canAddFiles={canAddFiles}
+											onPickFiles={handlePickFiles}
+											resolveDroppedFilePaths={resolveDroppedFilePaths}
+										/>
+									) : undefined
+								}
 								canIncludeBrowserScreenshot={
 									sessionView === undefined
 										? session.selectedAgentId === PI_AGENT_ID

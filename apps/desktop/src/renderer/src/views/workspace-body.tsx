@@ -20,7 +20,6 @@ import { BrowserTab, type BrowserTabCapturedImage } from "./workspace/browser-ta
 import { ChangesTab } from "./workspace/changes-tab.tsx";
 import { FilesTab } from "./workspace/files-tab.tsx";
 import { GitGraphTab } from "./workspace/git-graph-tab.tsx";
-import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { TerminalTab } from "./workspace/terminal-tab.tsx";
 
 /** 工作区正文的参数。 */
@@ -51,6 +50,8 @@ export interface WorkspaceBodyProps {
 	canIncludeBrowserScreenshot?: boolean;
 	/** 把拾取到的浏览器引用（与可选截图）写入当前输入区 */
 	onAddPickedRef?: (ref: ContextRef, capturedImage?: BrowserTabCapturedImage) => void;
+	/** 旁路问答页内容，由工作台装配并与主会话解耦保活 */
+	sideQuestion?: ReactNode;
 }
 
 /** 一个标签的外壳：显隐只靠类名，内容一直留在 DOM 里。 */
@@ -74,6 +75,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		canPickBrowserElement,
 		canIncludeBrowserScreenshot,
 		onAddPickedRef,
+		sideQuestion,
 	} = props;
 	if (activeTab === null) {
 		return <WorkspaceLauncher items={items} onPick={onOpenTab} />;
@@ -116,11 +118,9 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 					/>
 				</TabView>
 			) : null}
-			{/* 旁路问答同样保活：切走只是藏起来，会话、历史与草稿都还在；关标签才卸载并释放 */}
-			{openTabs.includes("side-question") ? (
-				<TabView isActive={activeTab === "side-question"}>
-					<SideQuestionTab />
-				</TabView>
+			{/* 旁路问答同样保活：切走只是藏起来，会话与草稿都在池里保留；关标签才销毁 */}
+			{openTabs.includes("side-question") && sideQuestion !== undefined ? (
+				<TabView isActive={activeTab === "side-question"}>{sideQuestion}</TabView>
 			) : null}
 		</div>
 	);

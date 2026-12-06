@@ -4,7 +4,7 @@
  * 屏幕上的对话由主区域的投影得到；这一层管它周围的东西：提示条、滚动位置、向上补历史
  * 与已读标记。只读会话客户端，不推动任何动作以外的东西。
  */
-import type { SessionClient } from "@facet/client-core";
+import type { ChatSessionHandle, SessionClient } from "@facet/client-core";
 import { createTranscriptCache, toTranscript } from "@facet/client-core";
 import type { ScrollEdges, ScrollRestore } from "@facet/ui";
 import { useStickToBottom } from "@facet/ui";
@@ -12,9 +12,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export interface TranscriptOptions {
 	/** 会话客户端 */
-	client: SessionClient;
+	client: ChatSessionHandle;
 	/** 当前对话视图 */
-	chat: ReturnType<SessionClient["chatView"]>;
+	chat: ReturnType<ChatSessionHandle["chatView"]>;
 	/** 当前会话文件，滚动位置按它保存 */
 	activeFile: string | undefined;
 	/** 当前会话标识，换会话时重置补历史的闸门 */

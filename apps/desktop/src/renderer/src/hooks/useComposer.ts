@@ -120,7 +120,10 @@ export function useComposer(options: ComposerOptions): Composer {
 		void client.listCommands().then(
 			(list) => {
 				if (!cancelled) {
-					setCommands(list);
+					// 不支持改名的临时会话过滤 `/name`，避免下拉候选列出却无反应
+					setCommands(
+						client.renameSession === undefined ? list.filter((item) => item.name !== "name") : list,
+					);
 				}
 			},
 			() => {
@@ -325,8 +328,12 @@ export function useComposer(options: ComposerOptions): Composer {
 			refs?: readonly ContextRef[],
 			mentions?: readonly TextMention[],
 		) => {
+			const fork = client.fork;
+			if (fork === undefined) {
+				return;
+			}
 			runSessionAction(
-				async () => (await client.fork(entryId)).file,
+				async () => (await fork.call(client, entryId)).file,
 				() => {
 					const trimmed = trimTextWithMentions(text, mentions);
 					const cleanRefs = refs === undefined ? undefined : pruneOrphanInlineRefs(refs, trimmed.mentions);

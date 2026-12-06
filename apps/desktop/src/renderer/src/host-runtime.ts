@@ -18,6 +18,7 @@ import {
 } from "@facet/client-core";
 import { DEFAULT_SETTINGS, type FacetSettings, type ModelInfo } from "@facet/protocol";
 import { type HostChannelBridge, makeTransport } from "./host-connection.ts";
+import { SideSessionPool } from "./side-sessions.ts";
 import { createWorkspaceSnapshot, type HostWorkspaceSnapshot } from "./workspace-state.ts";
 
 /** 连接屏显示哪一屏。ready 表示这台主机已经可以收发。 */
@@ -111,6 +112,8 @@ export class HostRuntime {
 	readonly handlers: HostRuntimeHandlers = {};
 	/** 这台主机的工作区快照：切走时留着，切回来接着用 */
 	readonly workspace: HostWorkspaceSnapshot = createWorkspaceSnapshot();
+	/** 这台主机名下各主会话的旁路问答客户端池（按主会话键保存，关掉旁路标签才释放） */
+	readonly sideSessions: SideSessionPool;
 
 	private state: HostRuntimeState;
 	private readonly listeners = new Set<(state: HostRuntimeState) => void>();
@@ -129,6 +132,12 @@ export class HostRuntime {
 		this.transport = makeTransport(options.bridge, options.endpoint, () => this.password);
 		this.client = new SessionClient({ transport: this.transport, pageSize: 200, initialPages: 2 });
 		this.terminalClient = new TerminalClient({ transport: this.transport });
+		this.sideSessions = new SideSessionPool({
+			transport: this.transport,
+			createSideSession: (parentSessionId) =>
+				this.transport.request("createSideSession", { fromSessionId: parentSessionId }),
+			getClientId: () => this.state.handshake?.clientId,
+		});
 		this.connection = new ConnectionLink({
 			transport: this.transport,
 			session: this.client,
@@ -287,6 +296,7 @@ export class HostRuntime {
 		}
 		this.disposed = true;
 		this.stopLocalHost?.();
+		await this.sideSessions.disposeAll().catch(() => undefined);
 		await this.client.disposeHost().catch(() => undefined);
 		this.connection.dispose();
 		this.listeners.clear();

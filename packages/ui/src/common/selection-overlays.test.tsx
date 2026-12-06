@@ -130,7 +130,7 @@ describe("FileCommentPopover", () => {
 		});
 
 		expect(document.body.textContent).toContain("src/app.ts");
-		expect(document.body.textContent).toContain(":10-12");
+		expect(document.body.textContent).toContain("#L10-12");
 
 		const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
 			(btn) => btn.textContent === "Add",

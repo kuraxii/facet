@@ -7,6 +7,7 @@
  * 3. 正文底层字符串保存可读纯文本（文件存路径，元素/引用存短名），复制退化干净可读。
  */
 import type { ContextRef, TextMention } from "@facet/protocol";
+import { resolveComposerFilePath } from "../common/file-drag.ts";
 import { formatContextRef } from "./context-ref-label.ts";
 import { fileBasename, fileDirname, MAX_MENTION_OPTIONS } from "./rich-editor/composer-triggers.ts";
 
@@ -114,13 +115,17 @@ export function readableTextForRef(ref: ContextRef): string {
 }
 
 /** 按单条 `ContextRef` 生成编辑器胶囊与消息气泡共用的展示元数据。 */
-export function displayMetaForRef(ref: ContextRef, workspaceFiles?: ReadonlySet<string>): MentionDisplayMeta {
-	const formatted = formatContextRef(ref);
+export function displayMetaForRef(
+	ref: ContextRef,
+	workspaceFiles?: ReadonlySet<string>,
+	cwd?: string,
+): MentionDisplayMeta {
+	const formatted = formatContextRef(ref, cwd);
 	const insertText = readableTextForRef(ref);
+	const resolvedPath =
+		ref.kind === "file" || ref.kind === "file-comment" ? resolveComposerFilePath(ref.path, cwd) : undefined;
 	const openablePath =
-		(ref.kind === "file" || ref.kind === "file-comment") && workspaceFiles?.has(ref.path)
-			? ref.path
-			: undefined;
+		resolvedPath !== undefined && workspaceFiles?.has(resolvedPath) ? resolvedPath : undefined;
 	return {
 		...(ref.id === undefined ? {} : { refId: ref.id }),
 		insertText,
@@ -235,6 +240,7 @@ export function splitUserBubbleSegments(
 	mentions: readonly TextMention[],
 	refs: readonly ContextRef[],
 	workspaceFiles?: ReadonlySet<string>,
+	cwd?: string,
 ): UserBubbleSegment[] {
 	if (text.length === 0) {
 		return [];
@@ -262,7 +268,7 @@ export function splitUserBubbleSegments(
 		if (mention.start > cursor) {
 			segments.push({ kind: "text", text: text.slice(cursor, mention.start) });
 		}
-		const meta = displayMetaForRef(ref, workspaceFiles);
+		const meta = displayMetaForRef(ref, workspaceFiles, cwd);
 		segments.push({
 			kind: "mention",
 			refId: mention.refId,

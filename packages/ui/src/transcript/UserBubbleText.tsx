@@ -7,12 +7,14 @@
 import type { ContextRef, TextMention } from "@facet/protocol";
 import { Fragment, type ReactNode } from "react";
 import { splitUserBubbleSegments } from "../chat/mention-refs.ts";
+import { useHoverTip } from "../tip.tsx";
 
 export interface UserBubbleTextProps {
 	readonly text: string;
 	readonly mentions?: readonly TextMention[];
 	readonly refs: readonly ContextRef[];
 	readonly workspaceFiles?: ReadonlySet<string>;
+	readonly cwd?: string | undefined;
 	readonly onOpenMentionFile?: ((filePath: string) => void) | undefined;
 }
 
@@ -21,38 +23,51 @@ export function UserBubbleText({
 	mentions = [],
 	refs,
 	workspaceFiles,
+	cwd,
 	onOpenMentionFile,
 }: UserBubbleTextProps): ReactNode {
-	const segments = splitUserBubbleSegments(text, mentions, refs, workspaceFiles);
+	const tip = useHoverTip({ holdOnLeave: true });
+	const segments = splitUserBubbleSegments(text, mentions, refs, workspaceFiles, cwd);
 	if (segments.length === 0) {
 		return text;
 	}
 
-	return segments.map((segment, index) => {
-		const key = `${index}:${segment.kind === "text" ? segment.text.length : segment.refId}`;
-		if (segment.kind === "text") {
-			return <Fragment key={key}>{segment.text}</Fragment>;
-		}
-		if (segment.openablePath !== undefined && onOpenMentionFile !== undefined) {
-			const targetPath = segment.openablePath;
-			return (
-				<button
-					key={key}
-					type="button"
-					className="composer-mention is-clickable"
-					data-ref-id={segment.refId}
-					data-file-path={targetPath}
-					title={segment.title}
-					onClick={() => onOpenMentionFile(targetPath)}
-				>
-					@{segment.label}
-				</button>
-			);
-		}
-		return (
-			<span key={key} className="composer-mention" data-ref-id={segment.refId} title={segment.title}>
-				@{segment.label}
-			</span>
-		);
-	});
+	return (
+		<>
+			{segments.map((segment, index) => {
+				const key = `${index}:${segment.kind === "text" ? segment.text.length : segment.refId}`;
+				if (segment.kind === "text") {
+					return <Fragment key={key}>{segment.text}</Fragment>;
+				}
+				const tipContent = segment.title.length > 0 ? <pre>{segment.title}</pre> : undefined;
+				if (segment.openablePath !== undefined && onOpenMentionFile !== undefined) {
+					const targetPath = segment.openablePath;
+					return (
+						<button
+							key={key}
+							type="button"
+							className="composer-mention is-clickable"
+							data-ref-id={segment.refId}
+							data-file-path={targetPath}
+							{...tip.handlers(tipContent)}
+							onClick={() => onOpenMentionFile(targetPath)}
+						>
+							@{segment.label}
+						</button>
+					);
+				}
+				return (
+					<span
+						key={key}
+						className="composer-mention"
+						data-ref-id={segment.refId}
+						{...tip.handlers(tipContent)}
+					>
+						@{segment.label}
+					</span>
+				);
+			})}
+			{tip.render()}
+		</>
+	);
 }

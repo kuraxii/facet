@@ -17,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
+import { useHoverTip } from "../tip.tsx";
 import { Button } from "./Button.tsx";
 import { FileSymbolIcon } from "./FileSymbolIcon.tsx";
 import { useClampedPopupPosition, useFloatingLayer } from "./floating-position.ts";
@@ -51,14 +52,15 @@ function formatLineLabel(start?: number, end?: number): string {
 		return "";
 	}
 	if (end === undefined || end === start) {
-		return `:${start}`;
+		return `#L${start}`;
 	}
-	return `:${start}-${end}`;
+	return `#L${start}-${end}`;
 }
 
 /** 贴近选区或光标弹出的文件行内评论浮层。 */
 export function FileCommentPopover({ target, onSubmit, onClose }: FileCommentPopoverProps): ReactNode {
 	const { t } = useI18n();
+	const tip = useHoverTip();
 	const popoverRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const [body, setBody] = useState("");
@@ -120,42 +122,47 @@ export function FileCommentPopover({ target, onSubmit, onClose }: FileCommentPop
 		}
 	};
 
-	return createPortal(
-		<div
-			ref={popoverRef}
-			className="file-comment-pop"
-			role="dialog"
-			aria-label={t("fileComment.label")}
-			style={{ left: placed?.left ?? target.x, top: placed?.top ?? target.y }}
-		>
-			<div className="file-comment-head">
-				<div className="file-comment-target" title={`${target.path}${lineLabel}`}>
-					<FileSymbolIcon name={target.path} size={ICON_SIZE.sm} />
-					<span className="file-comment-path">{target.path}</span>
-					{lineLabel.length > 0 ? <span className="file-comment-lines">{lineLabel}</span> : null}
-				</div>
-			</div>
-			<form onSubmit={onFormSubmit} className="file-comment-form">
-				<Input
-					ref={inputRef}
-					size="md"
-					className="file-comment-input"
-					value={body}
-					placeholder={t("fileComment.placeholder")}
+	return (
+		<>
+			{createPortal(
+				<div
+					ref={popoverRef}
+					className="file-comment-pop"
+					role="dialog"
 					aria-label={t("fileComment.label")}
-					onChange={(event) => setBody(event.target.value)}
-					onKeyDown={onInputKeyDown}
-				/>
-			</form>
-			<div className="file-comment-actions">
-				<Button variant="ghost" size="sm" onClick={onClose}>
-					{t("fileComment.cancel")}
-				</Button>
-				<Button variant="primary" size="sm" disabled={trimmed.length === 0} onClick={submitComment}>
-					{t("fileComment.submit")}
-				</Button>
-			</div>
-		</div>,
-		document.body,
+					style={{ left: placed?.left ?? target.x, top: placed?.top ?? target.y }}
+				>
+					<div className="file-comment-head">
+						<div className="file-comment-target" {...tip.handlers(target.path)}>
+							<FileSymbolIcon name={target.path} size={ICON_SIZE.sm} />
+							<span className="file-comment-path">{target.path}</span>
+							{lineLabel.length > 0 ? <span className="file-comment-lines">{lineLabel}</span> : null}
+						</div>
+					</div>
+					<form onSubmit={onFormSubmit} className="file-comment-form">
+						<Input
+							ref={inputRef}
+							size="md"
+							className="file-comment-input"
+							value={body}
+							placeholder={t("fileComment.placeholder")}
+							aria-label={t("fileComment.label")}
+							onChange={(event) => setBody(event.target.value)}
+							onKeyDown={onInputKeyDown}
+						/>
+					</form>
+					<div className="file-comment-actions">
+						<Button variant="ghost" size="sm" onClick={onClose}>
+							{t("fileComment.cancel")}
+						</Button>
+						<Button variant="primary" size="sm" disabled={trimmed.length === 0} onClick={submitComment}>
+							{t("fileComment.submit")}
+						</Button>
+					</div>
+				</div>,
+				document.body,
+			)}
+			{tip.render()}
+		</>
 	);
 }

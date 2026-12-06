@@ -16,10 +16,9 @@
  *   不再随子行变宽，画布得自己给出宽度。
  */
 
-import type { FileCommentRef, GitDiff } from "@facet/protocol";
+import type { FileCommentRef, FileRef, GitDiff } from "@facet/protocol";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { QuoteSelectionInput } from "../chat/quote.ts";
 import { FileSelectionOverlays, type FileSelectionSpan } from "../common/FileSelectionOverlays.tsx";
 import { useElementContextMenu } from "../common/floating-position.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -47,8 +46,8 @@ export interface GitPatchProps {
 	onLayoutChange?: () => void;
 	/** 复制选中补丁文本回调 */
 	onCopy?: ((text: string) => void) | undefined;
-	/** 从补丁选区创建结构化引文 */
-	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从补丁选区创建结构化文件引用（路径与起止行号） */
+	onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 从补丁行创建结构化行内评论 */
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }

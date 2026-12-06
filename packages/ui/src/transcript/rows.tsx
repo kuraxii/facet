@@ -66,6 +66,8 @@ export interface ChatTranscriptProps {
 	reclaim?: TranscriptReclaimOptions | undefined;
 	/** 当前工作区可 `@` 引用的文件，用于把用户消息气泡里的 `@path` 渲染为胶囊 */
 	mentionFiles?: readonly string[];
+	/** 当前工作区根目录，用于将文件引用的展示路径折算为项目相对路径 */
+	cwd?: string | undefined;
 	/** 点用户消息气泡里 `@path` 胶囊时打开对应文件 */
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
 }
@@ -95,6 +97,7 @@ export function ChatTranscript({
 	scrollElement = null,
 	reclaim,
 	mentionFiles,
+	cwd,
 	onOpenMentionFile,
 }: ChatTranscriptProps) {
 	const { t } = useI18n();
@@ -342,6 +345,7 @@ export function ChatTranscript({
 					onCopyDetails={onCopyDetails}
 					onCopyText={onCopyText}
 					workspaceFiles={row.kind === "user" ? workspaceFiles : undefined}
+					cwd={row.kind === "user" ? cwd : undefined}
 					onOpenMentionFile={row.kind === "user" ? onOpenMentionFile : undefined}
 				/>
 			))}

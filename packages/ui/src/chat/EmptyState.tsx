@@ -290,6 +290,7 @@ export function EmptyState({
 
 				<Composer
 					showStatusChips={false}
+					cwd={cwd}
 					value={draft}
 					mentions={draftMentions}
 					onChange={setDraft}

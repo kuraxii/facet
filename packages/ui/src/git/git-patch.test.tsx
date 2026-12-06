@@ -244,7 +244,7 @@ describe("GitPatch 虚拟化与偏移测量", () => {
 		expect(host.querySelectorAll("[data-patch-index]")).toHaveLength(7);
 	});
 
-	it("右键补丁行可提交结构化 FileCommentRef，选中文本可生成 QuoteSelectionInput", () => {
+	it("右键补丁行可提交结构化 FileCommentRef 与仅含路径行号的 FileRef", () => {
 		const env = setupDomGeometry({ lineHeight: 20, scrollMargin: 0 });
 		host = document.createElement("div");
 		env.scroller.append(host);
@@ -273,6 +273,29 @@ describe("GitPatch 虚拟化与偏移测量", () => {
 		if (lineNode === null) {
 			return;
 		}
+
+		act(() => {
+			lineNode.dispatchEvent(
+				new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 60, clientY: 90 }),
+			);
+		});
+
+		const quoteItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
+			el.textContent?.includes("Quote"),
+		);
+		expect(quoteItem).toBeTruthy();
+		if (quoteItem instanceof HTMLElement) {
+			act(() => {
+				quoteItem.click();
+			});
+		}
+
+		expect(onQuoteFile).toHaveBeenCalledWith({
+			kind: "file",
+			path: "src/a.ts",
+			start: 11,
+			end: 11,
+		});
 
 		act(() => {
 			lineNode.dispatchEvent(

@@ -73,6 +73,8 @@ export interface RowViewProps {
 	onCopyText?: ((text: string) => void) | undefined;
 	/** 工作区可引用文件集合，用于判断用户气泡内文件胶囊是否支持点击打开 */
 	workspaceFiles?: ReadonlySet<string>;
+	/** 当前工作区根目录，用于将绝对路径折算为项目相对路径 */
+	cwd?: string | undefined;
 	/** 点用户气泡内工作区文件胶囊时打开文件 */
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
 }
@@ -130,6 +132,7 @@ export const RowView = memo(function RowView({
 	onCopyDetails,
 	onCopyText,
 	workspaceFiles,
+	cwd,
 	onOpenMentionFile,
 }: RowViewProps): ReactNode {
 	const { t } = useI18n();
@@ -241,21 +244,17 @@ export const RowView = memo(function RowView({
 		return (
 			<Shell className="is-user" outlineKey={entryId ?? row.id}>
 				<MessageImages id={row.id} items={row.items} />
-				<ContextRefChips refs={refs} align="end" />
+				<ContextRefChips refs={refs} cwd={cwd} align="end" />
 				{/* 只有图片/引用没有文字时不出空气泡 */}
 				{text.length === 0 ? null : (
 					<div className="user-line">
-						<div
-							className="bub"
-							data-quote-source="message"
-							data-quote-ref={entryId ?? row.id}
-							data-quote-label={t("quote.user")}
-						>
+						<div className="bub" data-quote-source="message" data-quote-ref={entryId ?? row.id}>
 							<UserBubbleText
 								text={text}
 								mentions={mentions}
 								refs={refs}
 								workspaceFiles={workspaceFiles}
+								cwd={cwd}
 								onOpenMentionFile={onOpenMentionFile}
 							/>
 						</div>
@@ -308,12 +307,7 @@ export const RowView = memo(function RowView({
 						</span>
 					</button>
 					<Fold isOpen={!isCollapsed} className="group-fold">
-						<div
-							className="group-body"
-							data-quote-source="message"
-							data-quote-ref={row.id}
-							data-quote-label={groupLabel(row, t) || t("quote.process")}
-						>
+						<div className="group-body" data-quote-source="message" data-quote-ref={row.id}>
 							{row.items.flatMap((item) =>
 								item.parts.map((part) => (
 									<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />
@@ -334,7 +328,6 @@ export const RowView = memo(function RowView({
 				className="assistant-body"
 				data-quote-source="message"
 				data-quote-ref={row.items[0]?.entryId ?? row.id}
-				data-quote-label={t("quote.assistant")}
 			>
 				{bodyOf(row)}
 				{isAborted(row) ? <StoppedNote /> : null}

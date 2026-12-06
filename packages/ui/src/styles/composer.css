@@ -336,7 +336,7 @@ button.composer-mention.is-clickable {
 	overflow-wrap: anywhere;
 }
 
-/* 结构化上下文引用胶囊条：输入区靠左，用户消息上方靠右，共用同一套几何 */
+/* 结构化上下文引用胶囊条：输入区靠左，用户消息上方靠右，共用同一套轻量无框蓝字行内排布 */
 .ref-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -353,32 +353,48 @@ button.composer-mention.is-clickable {
 .ref-chip {
 	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-1);
 	max-width: 100%;
 	height: var(--control-xs);
-	padding: 0 var(--space-3);
-	border: 1px solid var(--border-subtle);
+	padding: 0 var(--space-1);
+	border: 0;
 	border-radius: var(--radius-md);
-	background: var(--bg-elevated);
-	color: var(--fg-default);
-	font-size: var(--text-xs);
+	background: transparent;
+	color: var(--accent-fg);
+	font-size: var(--text-ui);
 	line-height: var(--leading-tight);
+	transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.ref-chip:hover {
+	background: var(--bg-hover);
 }
 
 .ref-chip-icon {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	color: var(--fg-muted);
+	color: var(--accent-fg);
+}
+
+.ref-chip-text {
+	display: inline-flex;
+	align-items: baseline;
+	min-width: 0;
+	max-width: 280px;
+	overflow: hidden;
+	white-space: nowrap;
 }
 
 .ref-chip-label {
-	flex: none;
-	max-width: 160px;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-	font-weight: 500;
+}
+
+.ref-chip-suffix {
+	flex: none;
+	color: color-mix(in srgb, var(--accent-fg) 62%, var(--fg-muted));
 }
 
 .ref-chip-detail {
@@ -401,7 +417,15 @@ button.composer-mention.is-clickable {
 	background: transparent;
 	color: var(--fg-subtle);
 	cursor: pointer;
-	transition: color var(--dur-fast) var(--ease-standard);
+	opacity: 0;
+	transition:
+		opacity var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
+}
+
+.ref-chip:hover .ref-chip-x,
+.ref-chip-x:focus-visible {
+	opacity: 1;
 }
 
 .ref-chip-x:hover {

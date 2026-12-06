@@ -1704,8 +1704,23 @@ describe("结构化上下文引用胶囊", () => {
 
 		const chips = container.querySelectorAll(".ref-chip");
 		expect(chips).toHaveLength(2);
-		expect(chips[0]?.textContent).toContain("login.tsx:10-20");
-		expect(chips[1]?.textContent).toContain("太小了");
+		expect(chips[0]?.textContent).toContain("login.tsx#L10-20");
+		expect(chips[1]?.textContent).toContain("login.tsx#L12");
+		expect(chips[1]?.getAttribute("title")).toBeNull();
+
+		vi.useFakeTimers();
+		try {
+			await act(async () => {
+				chips[1]?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+			});
+			await act(async () => {
+				vi.advanceTimersByTime(500);
+			});
+			const popTip = document.body.querySelector(".pop-tip");
+			expect(popTip?.textContent).toContain("太小了");
+		} finally {
+			vi.useRealTimers();
+		}
 
 		const sendBtn = container.querySelector<HTMLButtonElement>('button[aria-label="发送"]');
 		expect(sendBtn?.disabled).toBe(false);

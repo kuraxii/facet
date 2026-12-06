@@ -138,6 +138,8 @@ export interface ComposerProps {
 	ref?: Ref<ComposerHandle>;
 	/** 可 `@` 引用的文件：项目根下的相对路径。空列表时 `@` 不弹菜单 */
 	mentionFiles?: readonly string[];
+	/** 当前工作区根目录，用于将文件引用展示路径折算为项目相对路径 */
+	cwd?: string | undefined;
 	/** 当前草稿的键（会话文件）：撤销栈按它分开 */
 	draftKey?: string;
 	/** 点 `@文件` 胶囊要打开的文件；给了它胶囊才带可点的样子 */
@@ -203,6 +205,7 @@ export function Composer({
 	onRunCommand,
 	ref,
 	mentionFiles,
+	cwd,
 	draftKey,
 	onOpenMentionFile,
 	sentHistory,
@@ -293,7 +296,7 @@ export function Composer({
 				notice={attachmentNotice}
 				onDismissNotice={onDismissAttachmentNotice}
 			/>
-			<ContextRefChips refs={refs} onRemove={onRemoveRef} />
+			<ContextRefChips refs={refs} cwd={cwd} onRemove={onRemoveRef} />
 			<div className="composer-input">
 				<ComposerEditor
 					handleRef={handleRef}

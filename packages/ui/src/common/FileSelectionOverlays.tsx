@@ -4,9 +4,8 @@
  * 供 `GitPatch` 与 `CodeSurface` 复用：把「选中即出现 Comment/Quote 动作条、右键弹出
  * Copy/Quote/Comment 菜单、点击后打开评论输入框并产成 `FileCommentRef`」收成一份状态流。
  */
-import type { FileCommentRef } from "@facet/protocol";
+import type { FileCommentRef, FileRef } from "@facet/protocol";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
-import type { QuoteSelectionInput } from "../chat/quote.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { FileCommentPopover, type FileCommentTarget } from "./FileCommentPopover.tsx";
 import { type FloatingActionItem, FloatingActionMenu } from "./FloatingActionMenu.tsx";
@@ -43,8 +42,8 @@ export interface FileSelectionOverlaysProps {
 	readonly selection: FileSelectionSpan | undefined;
 	/** 复制选中文本回调 */
 	readonly onCopy?: ((text: string) => void) | undefined;
-	/** 引用选中内容为结构化 `QuoteRef` 回调 */
-	readonly onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从选区生成结构化文件引用（仅带文件路径与起止行号） */
+	readonly onQuoteFile?: ((ref: FileRef) => void) | undefined;
 	/** 提交结构化行内评论 `FileCommentRef` 回调 */
 	readonly onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 	/** 对外暴露控制与渲染状态的子渲染或结合组件 */
@@ -61,11 +60,6 @@ interface MenuState {
 	readonly x: number;
 	readonly y: number;
 	readonly context: FileMenuContext;
-}
-
-function fileBasename(path: string): string {
-	const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-	return cut < 0 ? path : path.slice(cut + 1);
 }
 
 /**
@@ -102,16 +96,15 @@ export function FileSelectionOverlays({
 	);
 
 	const emitQuote = useCallback(
-		(text: string): void => {
-			if (path === undefined || onQuoteFile === undefined || text.trim().length === 0) {
+		(start?: number, end?: number): void => {
+			if (path === undefined || onQuoteFile === undefined) {
 				return;
 			}
-			const base = fileBasename(path);
 			onQuoteFile({
-				text,
-				source: "file",
-				ref: path,
-				label: base.length > 0 ? base : path,
+				kind: "file",
+				path,
+				...(start !== undefined ? { start } : {}),
+				...(end !== undefined ? { end } : {}),
 			});
 		},
 		[onQuoteFile, path],
@@ -120,7 +113,10 @@ export function FileSelectionOverlays({
 	const openContextMenu = useCallback(
 		(x: number, y: number, context: FileMenuContext): boolean => {
 			const canCopy = onCopy !== undefined && context.text.length > 0;
-			const canQuote = path !== undefined && onQuoteFile !== undefined && context.text.trim().length > 0;
+			const canQuote =
+				path !== undefined &&
+				onQuoteFile !== undefined &&
+				(context.text.trim().length > 0 || context.start !== undefined);
 			const canComment = path !== undefined && onAddFileComment !== undefined && context.start !== undefined;
 			if (!canCopy && !canQuote && !canComment) {
 				return false;
@@ -144,11 +140,11 @@ export function FileSelectionOverlays({
 				onSelect: () => onCopy(text),
 			});
 		}
-		if (path !== undefined && onQuoteFile !== undefined && text.trim().length > 0) {
+		if (path !== undefined && onQuoteFile !== undefined && (text.trim().length > 0 || start !== undefined)) {
 			list.push({
 				id: "quote",
 				label: t("textMenu.quote"),
-				onSelect: () => emitQuote(text),
+				onSelect: () => emitQuote(start, end),
 			});
 		}
 		if (path !== undefined && onAddFileComment !== undefined && start !== undefined) {
@@ -176,13 +172,13 @@ export function FileSelectionOverlays({
 				},
 			});
 		}
-		if (onQuoteFile !== undefined && selection.text.trim().length > 0) {
+		if (onQuoteFile !== undefined && (selection.text.trim().length > 0 || selection.start !== undefined)) {
 			list.push({
 				id: "quote",
 				label: t("textMenu.quote"),
 				onSelect: () => {
 					setDismissedSelection(selection);
-					emitQuote(selection.text);
+					emitQuote(selection.start, selection.end);
 				},
 			});
 		}

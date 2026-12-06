@@ -1,7 +1,7 @@
 /**
  * 输入区草稿、引用快照与图片标识的纯逻辑。
  *
- * 不依赖 React：草稿文本读写、跨重启清理悬空 `imageId`、图片标识生成都收敛在这里，便于单测。
+ * 不依赖 React：草稿文本读写、偏移合并与图片标识生成都收敛在这里，便于单测。
  */
 import type { ContextRef, TextMention } from "@facet/protocol";
 import type { ScopedStorage } from "../local-storage.ts";
@@ -65,22 +65,6 @@ export function writeDrafts(storage: ScopedStorage | undefined, drafts: Record<s
 	writer.setItem(DRAFTS_KEY, JSON.stringify(drafts));
 }
 
-/**
- * 清理不能随纯文本持久化跨重启复原的图片绑定字段。
- *
- * 待发图片字节不进 localStorage；重启后旧 `imageId` 对应的图已经不存在，这里去掉 `imageId`
- * 与相对截图坐标 `region`，避免用户重启应用发出去时冒出无意义的 `image-status="missing"`。
- */
-export function stripUnpersistedImageRefs(refs: readonly ContextRef[]): ContextRef[] {
-	return refs.map((ref) => {
-		if (ref.kind !== "browser-comment" || ref.imageId === undefined) {
-			return ref;
-		}
-		const { imageId: _droppedImage, region: _droppedRegion, ...rest } = ref;
-		return rest;
-	});
-}
-
 /** 读出各会话跨重启保留的结构化引用。 */
 export function readPersistedDraftRefs(
 	storage: ScopedStorage | undefined,
@@ -101,7 +85,7 @@ export function readPersistedDraftRefs(
 					typeof item === "object" && item !== null && typeof (item as { kind?: unknown }).kind === "string",
 			);
 			if (valid.length > 0) {
-				result.set(key, stripUnpersistedImageRefs(valid));
+				result.set(key, valid);
 			}
 		}
 		return result;
@@ -110,7 +94,7 @@ export function readPersistedDraftRefs(
 	}
 }
 
-/** 将结构化引用写回持久化存储（自动剥掉不能持久化的 `imageId`）。 */
+/** 将结构化引用写回持久化存储。 */
 export function writePersistedDraftRefs(
 	storage: ScopedStorage | undefined,
 	refsByKey: ReadonlyMap<string, readonly ContextRef[]>,
@@ -119,12 +103,12 @@ export function writePersistedDraftRefs(
 	if (writer === undefined) {
 		return;
 	}
-	const serializable: Record<string, ContextRef[]> = {};
+	const serializable: Record<string, readonly ContextRef[]> = {};
 	for (const [key, refs] of refsByKey.entries()) {
 		if (refs.length === 0) {
 			continue;
 		}
-		serializable[key] = stripUnpersistedImageRefs(refs);
+		serializable[key] = refs;
 	}
 	if (Object.keys(serializable).length === 0) {
 		writer.removeItem(DRAFT_REFS_KEY);

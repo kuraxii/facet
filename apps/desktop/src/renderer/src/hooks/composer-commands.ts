@@ -57,7 +57,6 @@ export interface Composer {
 	setAcpMode: (modeId: string) => void;
 	setAcpConfigOption: (configId: string, value: string) => void;
 	addImages: (files: readonly File[]) => void;
-	addCapturedImage: (input: { id: string; name: string; mimeType: string; data: string }) => void;
 	pickImages: () => void;
 	removeImage: (id: string) => void;
 	addRef: (ref: ContextRef) => void;

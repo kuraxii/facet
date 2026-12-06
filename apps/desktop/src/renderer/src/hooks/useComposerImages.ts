@@ -16,7 +16,7 @@ import { draftImageId, restoredImageName } from "./composer-drafts.ts";
 export interface DraftImage {
 	/** 本次输入内的稳定标识 */
 	readonly id: string;
-	/** 文件名，来自选择窗口、粘贴、拖拽或元素截图 */
+	/** 文件名，来自选择窗口、粘贴或拖拽 */
 	readonly name: string;
 	/** 媒体类型，发送时原样写进图片块 */
 	readonly mimeType: string;
@@ -36,7 +36,6 @@ export interface UseComposerImagesResult {
 	imageNotice: string | undefined;
 	dismissImageNotice: (key?: string) => void;
 	addImages: (files: readonly File[]) => void;
-	addEncodedImage: (input: { id: string; name: string; mimeType: string; data: string }) => void;
 	pickImages: () => void;
 	removeImage: (id: string) => void;
 	clearImages: (key: string, sentIds?: ReadonlySet<string>) => void;
@@ -115,23 +114,6 @@ export function useComposerImages(draftKey: string): UseComposerImagesResult {
 			appendForKey(draftKey, accepted);
 		},
 		[appendForKey, dismissImageNotice, draftKey, t],
-	);
-
-	const addEncodedImage = useCallback(
-		(input: { id: string; name: string; mimeType: string; data: string }) => {
-			const blob = blobFromBase64(input.data, input.mimeType);
-			appendForKey(draftKey, [
-				{
-					id: input.id,
-					name: input.name,
-					mimeType: input.mimeType,
-					blob,
-					previewUrl: URL.createObjectURL(blob),
-				},
-			]);
-			dismissImageNotice(draftKey);
-		},
-		[appendForKey, dismissImageNotice, draftKey],
 	);
 
 	const pickImages = useCallback(() => {
@@ -247,7 +229,6 @@ export function useComposerImages(draftKey: string): UseComposerImagesResult {
 		imageNotice,
 		dismissImageNotice,
 		addImages,
-		addEncodedImage,
 		pickImages,
 		removeImage,
 		clearImages,

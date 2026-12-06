@@ -187,11 +187,6 @@ const api = {
 	},
 	/** 这个运行时能不能内嵌浏览器视图：右栏用它决定要不要给出浏览器标签 */
 	embedBrowser: true,
-	/** 右栏浏览器的元素拾取与截图 */
-	browserPick: {
-		start: () => ipcRenderer.invoke("facet:browser-pick-start"),
-		cancel: (): Promise<void> => ipcRenderer.invoke("facet:browser-pick-cancel") as Promise<void>,
-	},
 	/** 在系统默认浏览器里打开一个地址；右栏内嵌浏览器的外链按钮用它 */
 	openUrl: (url: string): Promise<void> => ipcRenderer.invoke("facet:open-url", url) as Promise<void>,
 	/** 外部打开本地文件或目录（VS Code / 系统文件管理器） */

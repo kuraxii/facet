@@ -26,25 +26,6 @@ export interface PickedImageFile {
 	readonly byteSize: number;
 }
 
-/** 右栏浏览器拾取一次元素的结果。 */
-export type BrowserPickResult =
-	| { readonly kind: "cancelled" }
-	| {
-			readonly kind: "picked";
-			readonly pageUrl: string;
-			readonly pageTitle: string;
-			readonly selector: string;
-			readonly role?: string;
-			readonly name?: string;
-			readonly html?: string;
-			readonly screenshot?: {
-				readonly data: string;
-				readonly mimeType: string;
-				readonly width: number;
-				readonly height: number;
-			};
-	  };
-
 /** 预加载脚本注入的启动参数 */
 export interface FacetBridge extends HostChannelBridge {
 	projectDir: string;
@@ -95,11 +76,6 @@ export interface FacetBridge extends HostChannelBridge {
 	onNotifyClick?: (listener: (file: string) => void) => () => void;
 	/** 这个运行时能不能内嵌浏览器视图；Web 端没有 */
 	embedBrowser?: boolean;
-	/** 右栏内嵌浏览器的元素拾取；Web 端没有 */
-	browserPick?: {
-		start: () => Promise<BrowserPickResult>;
-		cancel: () => Promise<void>;
-	};
 	/** 在系统默认浏览器里打开一个地址；Web 端没有 */
 	openUrl?: (url: string) => Promise<void>;
 	/** 桌面端外部编辑器与文件管理器打开通道；Web 端没有 */

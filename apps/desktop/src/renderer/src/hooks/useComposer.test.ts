@@ -410,9 +410,10 @@ describe("输入区的发送闸门", () => {
 		});
 
 		const firstRef: ContextRef = {
-			kind: "element",
-			pageUrl: "https://example.com",
-			selector: "#submit",
+			kind: "note",
+			origin: "host",
+			label: "本机",
+			subject: "当前主机说明",
 		};
 		const lateRef: ContextRef = {
 			kind: "file",
@@ -465,11 +466,11 @@ describe("输入区的发送闸门", () => {
 		});
 
 		const commentRef: ContextRef = {
-			kind: "browser-comment",
-			pageUrl: "https://example.com",
-			selector: "button.save",
+			kind: "file-comment",
+			path: "src/save.tsx",
+			start: 10,
+			end: 20,
 			body: "对齐左边距",
-			imageId: "shot-1",
 		};
 		await act(async () => {
 			fake.emitReclaimed([
@@ -617,10 +618,10 @@ describe("输入区的发送闸门", () => {
 			activeInlineId = current.ensureInlineFileRef("src/active.ts").id ?? "";
 			current.addRef({
 				id: "chip_quoted",
-				kind: "element",
-				pageUrl: "https://example.com",
-				selector: "#ok",
-				name: "提交",
+				kind: "note",
+				origin: "host",
+				label: "提交",
+				subject: "提交说明",
 			});
 			// 正文引用了 src/active.ts 和 #ok，同时包含首尾空格（验证发送时对齐偏移）
 			const body = "  看 src/active.ts 和 提交  ";

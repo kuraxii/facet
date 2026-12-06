@@ -1373,7 +1373,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								sessionCwd={sessionCwd}
 								storage={workspaceStorage}
 								canWriteGit={host.host?.role !== "viewer"}
-								canPickBrowserElement={host.host?.role !== "viewer"}
 								sideQuestion={
 									canUseSideQuestion ? (
 										<SideQuestionTab
@@ -1393,21 +1392,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 										/>
 									) : undefined
 								}
-								canIncludeBrowserScreenshot={
-									sessionView === undefined
-										? session.selectedAgentId === PI_AGENT_ID
-											? (draftModel?.input.includes("image") ?? true)
-											: ACP_DRAFT_CAPABILITIES.supportsImages
-										: capabilities.configStyle === "acp"
-											? capabilities.supportsImages
-											: (sessionView.state.model?.input.includes("image") ?? false)
-								}
-								onAddPickedRef={(ref, capturedImage) => {
-									if (capturedImage !== undefined) {
-										composer.addCapturedImage(capturedImage);
-									}
-									composer.addRef(ref);
-								}}
 							/>
 						</RightPanel>
 					) : null}

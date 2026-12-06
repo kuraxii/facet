@@ -10,13 +10,12 @@
  * 终端的 PTY 也就在那一下结束（外壳在关终端标签时同时关掉终端），旁路问答的内存会话同样在那
  * 一下释放。
  */
-import type { ContextRef } from "@facet/protocol";
 import { WorkspaceLauncher, type WorkspaceTabId, type WorkspaceTabItem } from "@facet/ui";
 import type { ReactNode } from "react";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import type { ScopedStorage } from "../local-storage.ts";
-import { BrowserTab, type BrowserTabCapturedImage } from "./workspace/browser-tab.tsx";
+import { BrowserTab } from "./workspace/browser-tab.tsx";
 import { ChangesTab } from "./workspace/changes-tab.tsx";
 import { FilesTab } from "./workspace/files-tab.tsx";
 import { GitGraphTab } from "./workspace/git-graph-tab.tsx";
@@ -44,12 +43,6 @@ export interface WorkspaceBodyProps {
 	storage?: ScopedStorage;
 	/** 是否允许在变更页执行 Git 写操作（Commit / Amend / Push） */
 	canWriteGit?: boolean;
-	/** 是否允许从内嵌浏览器拾取元素 */
-	canPickBrowserElement?: boolean;
-	/** 拾取元素时是否允许附带截图 */
-	canIncludeBrowserScreenshot?: boolean;
-	/** 把拾取到的浏览器引用（与可选截图）写入当前输入区 */
-	onAddPickedRef?: (ref: ContextRef, capturedImage?: BrowserTabCapturedImage) => void;
 	/** 旁路问答页内容，由工作台装配并与主会话解耦保活 */
 	sideQuestion?: ReactNode;
 }
@@ -72,9 +65,6 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 		sessionCwd,
 		storage,
 		canWriteGit,
-		canPickBrowserElement,
-		canIncludeBrowserScreenshot,
-		onAddPickedRef,
 		sideQuestion,
 	} = props;
 	if (activeTab === null) {
@@ -111,11 +101,7 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 			{/* 浏览器同样保活：切到别处只是藏起来，页面与登录态都留在 DOM 里 */}
 			{openTabs.includes("browser") ? (
 				<TabView isActive={activeTab === "browser"}>
-					<BrowserTab
-						canPickElement={canPickBrowserElement}
-						canIncludeScreenshot={canIncludeBrowserScreenshot}
-						onAddPickedRef={onAddPickedRef}
-					/>
+					<BrowserTab />
 				</TabView>
 			) : null}
 			{/* 旁路问答同样保活：切走只是藏起来，会话与草稿都在池里保留；关标签才销毁 */}

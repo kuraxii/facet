@@ -1,6 +1,8 @@
 import { createServer, type Server } from "node:http";
+import { PROTOCOL_VERSION } from "@facet/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { WebSocketServer, WebSocket as WsSocket } from "ws";
+import { StreamTransport } from "./stream.ts";
 import { WsTransport } from "./ws.ts";
 
 interface Harness {
@@ -14,24 +16,32 @@ interface Harness {
 
 let harness: Harness | undefined;
 let transport: WsTransport | undefined;
+let nextHelloOverride: ((socket: WsSocket) => void) | undefined;
 
 async function startHarness(): Promise<Harness> {
 	const received: string[] = [];
 	const server = createServer();
 	const wss = new WebSocketServer({ server, path: "/endpoint" });
 	wss.on("connection", (socket) => {
-		socket.send(
-			JSON.stringify({
-				type: "hello",
-				protocolVersion: 1,
-				hostId: "host-1",
-				hostName: "测试主机",
-				clientId: "client-1",
-				role: "admin",
-				canManage: true,
-				capabilities: ["dispatch", "approval"],
-			}),
-		);
+		if (nextHelloOverride !== undefined) {
+			const override = nextHelloOverride;
+			nextHelloOverride = undefined;
+			override(socket);
+		} else {
+			socket.send(
+				JSON.stringify({
+					type: "hello",
+					protocolVersion: PROTOCOL_VERSION,
+					hostId: "host-1",
+					hostName: "测试主机",
+					clientId: "client-1",
+					role: "admin",
+					canManage: true,
+					agentDir: "/tmp/agent",
+					capabilities: ["dispatch", "approval"],
+				}),
+			);
+		}
 		socket.on("message", (raw) => {
 			received.push(raw.toString());
 			const frame = JSON.parse(raw.toString()) as { type: string; id: string; method: string };
@@ -102,12 +112,13 @@ describe("WsTransport", () => {
 		connection.onStateChange((state) => states.push(state));
 		const handshake = await connection.connect();
 		expect(handshake).toEqual({
-			protocolVersion: 1,
+			protocolVersion: PROTOCOL_VERSION,
 			hostId: "host-1",
 			hostName: "测试主机",
 			clientId: "client-1",
 			role: "admin",
 			canManage: true,
+			agentDir: "/tmp/agent",
 			capabilities: ["dispatch", "approval"],
 		});
 		expect(connection.state).toBe("ready");
@@ -139,9 +150,19 @@ describe("WsTransport", () => {
 		expect([first, second]).toEqual([1, 2]);
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		const frames =
-			harness?.received.map((raw) => JSON.parse(raw) as { type: string; clientSeq: number }) ?? [];
-		// 首帧是令牌，之后才是派发的动作
+			harness?.received.map(
+				(raw) =>
+					JSON.parse(raw) as {
+						type: string;
+						clientSeq: number;
+						minProtocolVersion?: number;
+						maxProtocolVersion?: number;
+					},
+			) ?? [];
+		// 首帧是令牌与版本区间，之后才是派发的动作
 		expect(frames.map((frame) => frame.type)).toEqual(["auth", "dispatch", "dispatch"]);
+		expect(frames[0]?.minProtocolVersion).toBe(PROTOCOL_VERSION);
+		expect(frames[0]?.maxProtocolVersion).toBe(PROTOCOL_VERSION);
 		expect(frames.slice(1).map((frame) => frame.clientSeq)).toEqual([1, 2]);
 	});
 
@@ -160,6 +181,98 @@ describe("WsTransport", () => {
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect(seen).toEqual([7]);
 		stop();
+	});
+
+	it("收到 dispatch_ack 帧时通知订阅者", async () => {
+		const connection = open();
+		await connection.connect();
+		const acks: unknown[] = [];
+		const stop = connection.onDispatchAck((frame) => acks.push(frame));
+		harness?.push({
+			type: "dispatch_ack",
+			channel: "chat:/s1",
+			actionType: "chat/turnStarted",
+			origin: { clientId: "client-1", clientSeq: 3 },
+			handled: true,
+		});
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(acks).toEqual([
+			{
+				type: "dispatch_ack",
+				channel: "chat:/s1",
+				actionType: "chat/turnStarted",
+				origin: { clientId: "client-1", clientSeq: 3 },
+				handled: true,
+			},
+		]);
+		stop();
+	});
+
+	it("hello 协议版本不在支持区间时以 incompatible_protocol 拒绝握手", async () => {
+		nextHelloOverride = (socket) => {
+			socket.send(
+				JSON.stringify({
+					type: "hello",
+					protocolVersion: 99,
+					hostId: "host-1",
+					hostName: "测试主机",
+					clientId: "client-1",
+					role: "admin",
+					canManage: true,
+					agentDir: "/tmp/agent",
+					capabilities: ["dispatch"],
+				}),
+			);
+		};
+		const connection = open();
+		await expect(connection.connect()).rejects.toMatchObject({
+			name: "TransportError",
+			code: "incompatible_protocol",
+		});
+		expect(connection.state).toBe("closed");
+	});
+
+	it("收到 auth_rejected(incompatible_protocol) 时保留错误码拒绝握手", async () => {
+		nextHelloOverride = (socket) => {
+			socket.send(
+				JSON.stringify({
+					type: "auth_rejected",
+					code: "incompatible_protocol",
+					message: "Host does not support protocol version 3",
+				}),
+			);
+			socket.close(4002, "Incompatible protocol version");
+		};
+		const connection = open();
+		await expect(connection.connect()).rejects.toMatchObject({
+			name: "TransportError",
+			code: "incompatible_protocol",
+		});
+	});
+
+	it("StreamTransport 收到 auth_rejected 或 incompatible_protocol 关闭原因时透传错误码", async () => {
+		let closeListener: ((reason: string) => void) | undefined;
+		const stream = new StreamTransport({
+			createStream: async () => ({
+				write: () => {},
+				onData: () => () => {},
+				onClose: (listener) => {
+					closeListener = listener;
+					return () => {
+						closeListener = undefined;
+					};
+				},
+				close: () => {},
+			}),
+		});
+		const pending = stream.connect();
+		await Promise.resolve();
+		closeListener?.("incompatible_protocol: version mismatch");
+		await expect(pending).rejects.toMatchObject({
+			name: "TransportError",
+			code: "incompatible_protocol",
+			message: "version mismatch",
+		});
 	});
 
 	it("连接关闭后请求被拒绝且状态变为关闭", async () => {

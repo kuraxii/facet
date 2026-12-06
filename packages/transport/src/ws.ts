@@ -10,6 +10,7 @@ import type {
 	ActionFrame,
 	Channel,
 	ClientEntry,
+	DispatchAckFrame,
 	RequestMethod,
 	RequestParams,
 	RequestResults,
@@ -116,7 +117,13 @@ export class WsTransport implements Transport {
 				if (!settled) {
 					settled = true;
 					clearTimeout(timeout);
-					reject(new TransportError(`Connection closed: ${event.reason || event.code}`));
+					if (event.code === 4002) {
+						reject(
+							new TransportError(event.reason || "Incompatible protocol version", "incompatible_protocol"),
+						);
+					} else {
+						reject(new TransportError(`Connection closed: ${event.reason || event.code}`));
+					}
 				}
 			};
 			socket.onmessage = (event) => {
@@ -135,7 +142,19 @@ export class WsTransport implements Transport {
 				} catch {
 					return;
 				}
-				const handshake = this.core.receive(parsed);
+				let handshake: Handshake | undefined;
+				try {
+					handshake = this.core.receive(parsed);
+				} catch (error) {
+					const failure = error instanceof TransportError ? error : new TransportError(String(error));
+					this.dropSocket();
+					if (!settled) {
+						settled = true;
+						clearTimeout(timeout);
+						reject(failure);
+					}
+					return;
+				}
 				if (handshake !== undefined && !settled) {
 					settled = true;
 					clearTimeout(timeout);
@@ -155,6 +174,10 @@ export class WsTransport implements Transport {
 
 	onAction(listener: (frame: ActionFrame) => void): () => void {
 		return this.core.onAction(listener);
+	}
+
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void {
+		return this.core.onDispatchAck(listener);
 	}
 
 	onStateChange(listener: (state: ConnectionState) => void): () => void {

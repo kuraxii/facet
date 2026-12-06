@@ -10,6 +10,7 @@ import type {
 	ActionFrame,
 	Channel,
 	ClientEntry,
+	DispatchAckFrame,
 	RequestMethod,
 	RequestParams,
 	RequestResults,
@@ -99,7 +100,19 @@ export class StreamTransport implements Transport {
 						} catch {
 							continue;
 						}
-						const handshake = this.core.receive(parsed);
+						let handshake: Handshake | undefined;
+						try {
+							handshake = this.core.receive(parsed);
+						} catch (error) {
+							const failure = error instanceof TransportError ? error : new TransportError(String(error));
+							this.dropStream();
+							if (!settled) {
+								settled = true;
+								clearTimeout(timeout);
+								reject(failure);
+							}
+							return;
+						}
 						if (handshake !== undefined && !settled) {
 							settled = true;
 							clearTimeout(timeout);
@@ -115,7 +128,12 @@ export class StreamTransport implements Transport {
 					if (!settled) {
 						settled = true;
 						clearTimeout(timeout);
-						reject(new TransportError(`Connection closed: ${reason}`));
+						if (reason.startsWith("incompatible_protocol:")) {
+							const detail = reason.slice("incompatible_protocol:".length).trim();
+							reject(new TransportError(detail || "Incompatible protocol version", "incompatible_protocol"));
+						} else {
+							reject(new TransportError(`Connection closed: ${reason}`));
+						}
 					}
 				}),
 			);
@@ -138,6 +156,10 @@ export class StreamTransport implements Transport {
 
 	onAction(listener: (frame: ActionFrame) => void): () => void {
 		return this.core.onAction(listener);
+	}
+
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void {
+		return this.core.onDispatchAck(listener);
 	}
 
 	onStateChange(listener: (state: ConnectionState) => void): () => void {

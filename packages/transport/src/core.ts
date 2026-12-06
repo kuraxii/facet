@@ -8,9 +8,14 @@
 import {
 	type Action,
 	type ActionFrame,
+	type Capability,
 	type Channel,
 	type ClientEntry,
+	type DispatchAckFrame,
 	type HelloFrame,
+	isProtocolVersionSupported,
+	MAX_PROTOCOL_VERSION,
+	MIN_PROTOCOL_VERSION,
 	type RequestMethod,
 	type RequestParams,
 	type RequestResults,
@@ -37,6 +42,7 @@ export interface TransportCoreHost {
 export class TransportCore {
 	private readonly pending = new Map<string, PendingRequest>();
 	private readonly actionListeners = new Set<(frame: ActionFrame) => void>();
+	private readonly dispatchAckListeners = new Set<(frame: DispatchAckFrame) => void>();
 	private readonly stateListeners = new Set<(state: ConnectionState) => void>();
 	private currentState: ConnectionState = "closed";
 	private currentHandshake: Handshake | undefined;
@@ -54,7 +60,7 @@ export class TransportCore {
 		return this.currentHandshake;
 	}
 
-	/** 连上之后由具体传输调用，把令牌与请求的权限档交出去并等 hello。 */
+	/** 连上之后由具体传输调用，把令牌、权限档、入口与版本区间交出去并等 hello。 */
 	markOpen(
 		send: (text: string) => void,
 		token: string | undefined,
@@ -63,29 +69,51 @@ export class TransportCore {
 	): void {
 		this.sender = send;
 		this.setState("connecting");
-		// 令牌是连接里的第一帧，主机校验通过才回 hello；不给令牌时也发一帧空串
+		// 令牌与支持的版本区间是连接里的第一帧，主机校验通过才回 hello；不给令牌时也发一帧空串
 		send(
 			`${JSON.stringify({
 				type: "auth",
 				token: token ?? "",
 				...(role === undefined ? {} : { role }),
 				...(entry === undefined ? {} : { entry }),
+				minProtocolVersion: MIN_PROTOCOL_VERSION,
+				maxProtocolVersion: MAX_PROTOCOL_VERSION,
 			})}\n`,
 		);
 	}
 
-	/** 收到一帧解析后的内容。 */
+	/**
+	 * 收到一帧解析后的内容。
+	 *
+	 * 握手被拒绝或收到不兼容的协议版本时会抛出带分类码的 `TransportError`，由具体传输拒绝握手
+	 * 并立即断开连接，避免重试不兼容主机。
+	 */
 	receive(frame: unknown): Handshake | undefined {
-		if (typeof frame !== "object" || frame === null) {
+		if (typeof frame !== "object" || frame === null || Array.isArray(frame)) {
 			return undefined;
 		}
 		const typed = frame as { type?: unknown };
+		if (typed.type === "auth_rejected") {
+			if (!SERVER_FRAME_CONTRACTS.authRejected(frame)) {
+				throw new TransportError("Authentication rejected", "auth_required");
+			}
+			throw new TransportError(frame.message, frame.code);
+		}
 		if (typed.type === "hello") {
-			this.currentHandshake = this.acceptHello(frame as HelloFrame);
+			if (!SERVER_FRAME_CONTRACTS.hello(frame)) {
+				throw new TransportError("Invalid hello frame", "incompatible_protocol");
+			}
+			if (!isProtocolVersionSupported(frame.protocolVersion)) {
+				throw new TransportError(
+					`Incompatible protocol version: ${frame.protocolVersion} (supported ${MIN_PROTOCOL_VERSION}..${MAX_PROTOCOL_VERSION})`,
+					"incompatible_protocol",
+				);
+			}
+			this.currentHandshake = this.acceptHello(frame);
 			this.setState("ready");
 			return this.currentHandshake;
 		}
-		this.handleFrame(frame as Parameters<TransportCore["handleFrame"]>[0]);
+		this.handleFrame(frame);
 		return undefined;
 	}
 
@@ -151,6 +179,13 @@ export class TransportCore {
 		};
 	}
 
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void {
+		this.dispatchAckListeners.add(listener);
+		return () => {
+			this.dispatchAckListeners.delete(listener);
+		};
+	}
+
 	onStateChange(listener: (state: ConnectionState) => void): () => void {
 		this.stateListeners.add(listener);
 		return () => {
@@ -174,41 +209,54 @@ export class TransportCore {
 			hostName: frame.hostName,
 			clientId: frame.clientId,
 			role: frame.role,
-			canManage: frame.canManage === true,
-			capabilities: frame.capabilities,
+			canManage: frame.canManage,
+			capabilities: frame.capabilities as Capability[],
 			agentDir: frame.agentDir,
 		};
 	}
 
-	private handleFrame(frame: {
-		type: string;
-		id?: string;
-		ok?: boolean;
-		data?: unknown;
-		error?: { message: string; code: string };
-		[key: string]: unknown;
-	}): void {
+	private handleFrame(frame: { type?: unknown; rejectionReason?: unknown }): void {
 		if (frame.type === "response") {
-			const pending = frame.id === undefined ? undefined : this.pending.get(frame.id);
+			if (!SERVER_FRAME_CONTRACTS.response(frame)) {
+				return;
+			}
+			const pending = this.pending.get(frame.id);
 			if (!pending) {
 				return;
 			}
-			this.pending.delete(frame.id as string);
-			if (frame.ok === true) {
+			this.pending.delete(frame.id);
+			if (frame.ok) {
 				pending.resolve(frame.data);
 			} else {
-				pending.reject(new TransportError(frame.error?.message ?? "Request failed", frame.error?.code));
+				pending.reject(new TransportError(frame.error.message, frame.error.code));
+			}
+			return;
+		}
+		if (frame.type === "dispatch_ack") {
+			if (!SERVER_FRAME_CONTRACTS.dispatchAck(frame)) {
+				return;
+			}
+			for (const listener of [...this.dispatchAckListeners]) {
+				listener(frame);
 			}
 			return;
 		}
 		if (frame.type === "action") {
+			if (frame.rejectionReason !== undefined) {
+				if (!SERVER_FRAME_CONTRACTS.rejected(frame)) {
+					return;
+				}
+				for (const listener of [...this.actionListeners]) {
+					listener(frame as ActionFrame);
+				}
+				return;
+			}
 			// 上来先过一遍信封契约：形状不对的帧不该进 store，也不该让监听方各自再判一次
 			if (!SERVER_FRAME_CONTRACTS.actionFrame(frame)) {
 				return;
 			}
-			const actionFrame: ActionFrame = frame;
 			for (const listener of [...this.actionListeners]) {
-				listener(actionFrame);
+				listener(frame);
 			}
 		}
 	}

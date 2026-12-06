@@ -10,6 +10,7 @@ import type {
 	Capability,
 	Channel,
 	ClientRole,
+	DispatchAckFrame,
 	RequestMethod,
 	RequestParams,
 	RequestResults,
@@ -90,6 +91,8 @@ export interface Transport {
 	dispatch(channel: Channel, action: Action): number;
 	/** 订阅主机推送的动作帧。 */
 	onAction(listener: (frame: ActionFrame) => void): () => void;
+	/** 订阅主机推送的派发受理回执帧。 */
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void;
 	/** 订阅连接状态变化。 */
 	onStateChange(listener: (state: ConnectionState) => void): () => void;
 	/** 主动关闭连接,不再重连。 */

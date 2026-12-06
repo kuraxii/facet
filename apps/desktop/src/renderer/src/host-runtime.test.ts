@@ -4,7 +4,7 @@
  * 这里只验两件事：同一台主机拿到的永远是同一套运行时；两台主机之间状态、通道与释放
  * 互不影响。协议本身用一条假字节流跑：收到 auth 就回 hello，之后按方法名回一个最小应答。
  */
-import { DEFAULT_SETTINGS } from "@facet/protocol";
+import { DEFAULT_SETTINGS, PROTOCOL_VERSION } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import type { HostChannelBridge } from "./host-connection.ts";
 import { HostRuntimeRegistry } from "./host-runtime.ts";
@@ -71,7 +71,7 @@ function makeBridge(): HostChannelBridge & { readonly opened: string[] } {
 /** hello 帧里与协议版本有关的那几项。 */
 function hello() {
 	return {
-		protocolVersion: 1,
+		protocolVersion: PROTOCOL_VERSION,
 		hostName: "主机",
 		clientId: "c1",
 		role: "operator" as const,
@@ -148,5 +148,50 @@ describe("HostRuntimeRegistry", () => {
 		await first.connect();
 		expect(first.getSnapshot().phase).toBe("ready");
 		expect(first.client.host).toBeUndefined();
+	});
+
+	it("协议版本不兼容时直接落到 failed，停止指数退避重试", async () => {
+		let attempts = 0;
+		const bridge: HostChannelBridge = {
+			getLocalHost: async () => ({ target: "local", address: "/tmp/facet.sock", token: "t" }),
+			onLocalHostChanged: () => () => undefined,
+			openHostChannel: async (_target, handlers) => {
+				attempts += 1;
+				return {
+					ok: true,
+					id: attempts,
+					token: "t",
+					role: "operator" as const,
+					entry: "desktop" as const,
+					write: (text: string) => {
+						if (text.includes('"type":"auth"')) {
+							handlers.onData(
+								`${JSON.stringify({
+									type: "auth_rejected",
+									code: "incompatible_protocol",
+									message: "Incompatible protocol version",
+								})}\n`,
+							);
+						}
+					},
+					close: () => undefined,
+				};
+			},
+		};
+		const registry = new HostRuntimeRegistry();
+		const runtime = registry.ensure({ bridge, endpoint: "local", isLocal: true });
+		await runtime.connect();
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().failure?.code).toBe("incompatible_protocol");
+		expect(runtime.getSnapshot().link.status).toBe("disconnected");
+		expect(attempts).toBe(1);
+
+		// 即使手动触发 reconnectNow 命中不兼容，也停在 disconnected 不排队退避
+		runtime.reconnectNow();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().link.status).toBe("disconnected");
+		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
+		expect(attempts).toBe(2);
 	});
 });

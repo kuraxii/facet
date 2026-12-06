@@ -9,11 +9,28 @@ import type { FacetSettings } from "@facet/protocol";
 import type { HostListState } from "@facet/ui";
 import { useI18n } from "@facet/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
-import type { HostRuntime, HostRuntimeState, ProviderCatalog, SshAuthPrompt } from "../host-runtime.ts";
+import type {
+	HostFailure,
+	HostRuntime,
+	HostRuntimeState,
+	ProviderCatalog,
+	SshAuthPrompt,
+} from "../host-runtime.ts";
 import type { Hosts } from "./useHosts.ts";
 
 /** 连接屏显示哪一屏。ready 表示主机已经可以收发。 */
 export type Phase = "connecting" | "ready" | "failed";
+
+/** 把主机连接失败分类翻成给界面展示的事实文案。 */
+export function formatHostFailure(failure: HostFailure, t: ReturnType<typeof useI18n>["t"]): string {
+	if (failure.code === "need_password") {
+		return t("app.passwordRequired");
+	}
+	if (failure.code === "incompatible_protocol") {
+		return t("app.incompatibleProtocol");
+	}
+	return failure.message;
+}
 
 /** 当前目标主机的连接域，给界面用的形状。 */
 export interface HostConnection {
@@ -23,6 +40,8 @@ export interface HostConnection {
 	endpoint: string;
 	/** 连不上时的说明 */
 	failure: string | undefined;
+	/** 连不上时的机器可读分类码 */
+	failureCode: string | undefined;
 	/** 握手结果，连上之前为空 */
 	host: HostHandshake | undefined;
 	/** 主机清单 */
@@ -90,18 +109,15 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 	const subscribe = useCallback((listener: () => void) => runtime.subscribe(listener), [runtime]);
 	const state = useSyncExternalStore(subscribe, () => runtime.getSnapshot());
 
-	const failure =
-		state.failure === undefined
-			? undefined
-			: state.failure.code === "need_password"
-				? t("app.passwordRequired")
-				: state.failure.message;
+	const failure = state.failure === undefined ? undefined : formatHostFailure(state.failure, t);
+	const failureCode = state.failure?.code;
 
 	return useMemo(
 		() => ({
 			phase: state.phase,
 			endpoint: runtime.endpoint,
 			failure,
+			failureCode,
 			host: state.handshake,
 			hostList: hosts.hostList,
 			hostStates: hosts.hostStates,
@@ -131,6 +147,6 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 			applySettings: (next: FacetSettings) => runtime.applySettings(next),
 			refreshCatalog: () => runtime.refreshCatalog(),
 		}),
-		[failure, hosts, runtime, state],
+		[failure, failureCode, hosts, runtime, state],
 	);
 }

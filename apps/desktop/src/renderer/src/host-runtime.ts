@@ -145,8 +145,11 @@ export class HostRuntime {
 			transport: this.transport,
 			session: this.client,
 			hooks: this.linkHooks,
-			// 缺密码时重试没有意义，停下来让界面问一次
-			retryable: (error) => (error as { code?: unknown } | undefined)?.code !== "need_password",
+			// 缺密码或协议版本不兼容时重试没有意义，停下来让界面展示错误或问密码
+			retryable: (error) => {
+				const code = (error as { code?: unknown } | undefined)?.code;
+				return code !== "need_password" && code !== "incompatible_protocol";
+			},
 		});
 		this.state = {
 			phase: "connecting",

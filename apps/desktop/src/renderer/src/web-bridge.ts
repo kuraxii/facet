@@ -151,10 +151,27 @@ export function installWebBridge(): void {
 				socket.onopen = () => resolve();
 				socket.onerror = () => reject(new Error(t("web.connectFailed", { address: location.host })));
 			});
+			let closed = false;
+			const finishClose = (reason: string): void => {
+				if (closed) {
+					return;
+				}
+				closed = true;
+				handlers.onClose(reason);
+			};
 			socket.onmessage = (event) => {
 				handlers.onData(typeof event.data === "string" ? event.data : "");
 			};
-			socket.onclose = () => handlers.onClose("closed");
+			socket.onerror = () => {
+				finishClose("error");
+			};
+			socket.onclose = (event) => {
+				if (event.code === 4002) {
+					finishClose(`incompatible_protocol:${event.reason || "Incompatible protocol version"}`);
+					return;
+				}
+				finishClose(event.reason || (event.code === 1000 ? "closed" : `code ${event.code}`));
+			};
 			return {
 				ok: true as const,
 				id: 1,

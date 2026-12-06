@@ -54,9 +54,11 @@ export function BootScreen({ host }: BootScreenProps): ReactNode {
 							</button>
 						))}
 					</div>
-					<button type="button" className="boot-retry" onClick={host.reconnectNow}>
-						{t("common.retry")}
-					</button>
+					{host.failureCode === "incompatible_protocol" ? null : (
+						<button type="button" className="boot-retry" onClick={host.reconnectNow}>
+							{t("common.retry")}
+						</button>
+					)}
 				</main>
 				{passwordDialog}
 			</AppFrame>

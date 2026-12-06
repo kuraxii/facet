@@ -85,7 +85,7 @@ import { bridge } from "../bridge.ts";
 import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import type { Composer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
-import type { HostConnection } from "../hooks/useHostConnection.ts";
+import { formatHostFailure, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
@@ -378,7 +378,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				phase: state.sshAuthPrompt !== undefined ? "auth" : state.phase,
 				isOnline: state.link.status === "ready",
 				isReconnecting: state.link.status === "reconnecting",
-				failure: state.failure?.message,
+				failure: state.failure === undefined ? undefined : formatHostFailure(state.failure, t),
 				sshAuthPrompt:
 					state.sshAuthPrompt === undefined
 						? undefined
@@ -386,7 +386,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			});
 		}
 		return map as ReadonlyMap<string, HostNodeState>;
-	}, [host.hostStates]);
+	}, [host.hostStates, t]);
 
 	const targetHosts = useMemo(() => {
 		const localReady = hosts.hostStates.get(LOCAL_TARGET)?.link.status === "ready";
@@ -1015,14 +1015,22 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[client, externalOpenCwd, runtime.isLocal],
 	);
 
+	const activeHostFailure =
+		activeTarget === undefined ? undefined : host.hostStates.get(activeTarget.endpoint)?.failure;
 	const offlineTargetBanner =
 		isRemoteActive && !host.isOnline && session.sessionError === undefined ? (
 			<div className="session-error">
-				<span className="session-error-text">{activeHostLabel}</span>
-				<Button variant="secondary" size="md" onClick={() => hosts.reconnectHost(activeTarget.endpoint)}>
-					<RotateCw size={ICON_SIZE.sm} />
-					{t("common.retry")}
-				</Button>
+				<span className="session-error-text">
+					{activeHostFailure === undefined
+						? activeHostLabel
+						: `${activeHostLabel}: ${formatHostFailure(activeHostFailure, t)}`}
+				</span>
+				{activeHostFailure?.code === "incompatible_protocol" ? null : (
+					<Button variant="secondary" size="md" onClick={() => hosts.reconnectHost(activeTarget.endpoint)}>
+						<RotateCw size={ICON_SIZE.sm} />
+						{t("common.retry")}
+					</Button>
+				)}
 			</div>
 		) : null;
 	const directoryMissingBanner =

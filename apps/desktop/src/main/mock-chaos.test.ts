@@ -10,7 +10,7 @@ import net from "node:net";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { SessionClient } from "@facet/client-core";
-import type { ActionFrame, Channel } from "@facet/protocol";
+import type { ActionFrame, Channel, DispatchAckFrame } from "@facet/protocol";
 import { StreamTransport } from "@facet/transport";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -30,6 +30,8 @@ interface Peer {
 	readonly requested: string[];
 	/** 主机推来的动作帧，按到达顺序 */
 	readonly actions: ActionFrame[];
+	/** 主机回发的派发受理回执，按到达顺序 */
+	readonly acks: DispatchAckFrame[];
 	close(): void;
 }
 
@@ -119,12 +121,16 @@ async function connect(host: MockHost): Promise<Peer> {
 		return original(method, params);
 	};
 	const actions: ActionFrame[] = [];
+	const acks: DispatchAckFrame[] = [];
 	const stopActions = transport.onAction((frame) => actions.push(frame));
+	const stopAcks = transport.onDispatchAck((frame) => acks.push(frame));
 	const peer = {
 		client,
 		requested,
 		actions,
+		acks,
 		close: () => {
+			stopAcks();
 			stopActions();
 			client.dispose();
 		},
@@ -197,7 +203,7 @@ describe("假主机上的混沌时序", () => {
 
 	it("同一条回执投递两次只确认一次", async () => {
 		const host = await startMock();
-		const { client, actions } = await connect(host);
+		const { client, acks } = await connect(host);
 		const sessions = await client.listSessions();
 		const file = sessions[0]?.summary.path;
 		expect(file).toBeDefined();
@@ -211,7 +217,9 @@ describe("假主机上的混沌时序", () => {
 		await armFault(host, { kind: "dup-receipt" });
 		client.send("只确认一次");
 		// 故障真的生效：同一条 clientSeq 的回执到过两次
-		await until(() => actions.filter((frame) => frame.action.type === "chat/inputHandled").length === 2);
+		await until(
+			() => acks.filter((frame) => frame.actionType === "chat/turnStarted" && frame.handled).length === 2,
+		);
 		// 但只确认一次：第二条到了也不该再通知一遍
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		expect(sent).toEqual(["只确认一次"]);

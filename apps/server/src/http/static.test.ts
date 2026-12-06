@@ -135,7 +135,7 @@ describe("WebSocket 接入", () => {
 			replayLimit: 32,
 		});
 		endpoint = await startEndpoint({
-			config: config(dir, 0, root),
+			config: config(dir, 0, join(dir, "web")),
 			factory: { listSessions: async () => [], agentDir: dir, sessionDir: dir } as never,
 			hub: hub as never,
 			sessionStore: testSessionStore(),
@@ -221,5 +221,87 @@ describe("WebSocket 接入", () => {
 		const response = frames.find((frame) => frame.type === "response");
 		expect(response).toMatchObject({ ok: false, error: { message: "This connection is read-only" } });
 		ws.close();
+	});
+
+	it("建连后长期不发 auth 首帧时按 authTimeoutMs 拒绝并关闭", async () => {
+		await endpoint.close();
+		endpoint = await startEndpoint({
+			config: config(dir, 0, join(dir, "web")),
+			factory: { listSessions: async () => [], agentDir: dir, sessionDir: dir } as never,
+			hub: new SessionHub({
+				factory: { listSessions: async () => [], agentDir: dir, sessionDir: dir } as never,
+				replayLimit: 32,
+			}) as never,
+			sessionStore: testSessionStore(),
+			tiers: testSessionTiers(),
+			settingsStore: await SettingsStore.open({ file: join(dir, "settings-timeout.json") }),
+			hostId: "h",
+			sessions: new SessionsChannel(32),
+			modelLog: new ModelsChannel(32),
+			audit: new AuditLog(join(dir, "audit-timeout.log")),
+			authTimeoutMs: 50,
+			wsHeartbeatIntervalMs: 0,
+		});
+		const ws = new WebSocket(`ws://127.0.0.1:${endpoint.webPort as number}/endpoint`);
+		opened.push(ws);
+		const frames: Record<string, unknown>[] = [];
+		ws.on("message", (raw) => {
+			for (const line of raw.toString().split("\n")) {
+				if (line.trim().length > 0) frames.push(JSON.parse(line) as Record<string, unknown>);
+			}
+		});
+		const closed = new Promise<number>((resolve) => {
+			ws.once("close", (code) => resolve(code));
+		});
+		const code = await closed;
+		expect(code).toBe(1008);
+		expect(frames).toEqual([
+			{ type: "auth_rejected", code: "auth_required", message: "Authentication timed out" },
+		]);
+	});
+
+	it("WebSocket 原生 ping 定时探测，未回 pong 时清理僵尸连接且 close 时停掉定时器", async () => {
+		await endpoint.close();
+		endpoint = await startEndpoint({
+			config: config(dir, 0, join(dir, "web")),
+			factory: { listSessions: async () => [], agentDir: dir, sessionDir: dir } as never,
+			hub: new SessionHub({
+				factory: { listSessions: async () => [], agentDir: dir, sessionDir: dir } as never,
+				replayLimit: 32,
+			}) as never,
+			sessionStore: testSessionStore(),
+			tiers: testSessionTiers(),
+			settingsStore: await SettingsStore.open({ file: join(dir, "settings-ws-hb.json") }),
+			hostId: "h",
+			sessions: new SessionsChannel(32),
+			modelLog: new ModelsChannel(32),
+			audit: new AuditLog(join(dir, "audit-ws-hb.log")),
+			authTimeoutMs: 0,
+			wsHeartbeatIntervalMs: 40,
+		});
+		const ws = new WebSocket(`ws://127.0.0.1:${endpoint.webPort as number}/endpoint`);
+		opened.push(ws);
+		let pings = 0;
+		const sawPing = new Promise<void>((resolve) => {
+			ws.on("ping", () => {
+				pings += 1;
+				resolve();
+			});
+		});
+		await new Promise<void>((resolve, reject) => {
+			ws.once("open", () => resolve());
+			ws.once("error", reject);
+		});
+		ws.send(encodeFrame({ type: "auth", token: "令牌" }));
+		await sawPing;
+		expect(pings).toBeGreaterThanOrEqual(1);
+
+		// 抑制客户端自动回 pong，下两轮检测应终结该僵尸连接
+		const closed = new Promise<number>((resolve) => {
+			ws.once("close", (code) => resolve(code));
+		});
+		(ws as unknown as { pong: () => void }).pong = () => {};
+		expect(await closed).toBe(1006);
+		await endpoint.close();
 	});
 });

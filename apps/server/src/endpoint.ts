@@ -25,6 +25,7 @@ import {
 	MIN_PROTOCOL_VERSION,
 	negotiateProtocolVersion,
 	type OutboundFrame,
+	type PongFrame,
 } from "@facet/protocol";
 import { WebSocket, WebSocketServer } from "ws";
 import { AuditLog } from "./audit.ts";
@@ -50,7 +51,24 @@ import { WorkspaceService } from "./workspaces.ts";
 const ENDPOINT_PATH = "/endpoint";
 
 /** 当前主机已实现的能力。未列入的入口由端点隐藏。 */
-const BASE_CAPABILITIES = ["dispatch", "tools", "compaction", "extensionUi"] as const;
+const BASE_CAPABILITIES = ["dispatch", "tools", "compaction", "extensionUi", "heartbeat"] as const;
+
+/** 未认证连接等待首帧 `auth` 的默认超时（毫秒）。 */
+const DEFAULT_AUTH_TIMEOUT_MS = 10_000;
+
+/** WebSocket 原生 `ping` 保活的默认间隔（毫秒）。 */
+const DEFAULT_WS_HEARTBEAT_INTERVAL_MS = 20_000;
+
+/** 挂在连接上的未认证超时器，认证通过或连接清理时一并撤销。 */
+const authTimers = new WeakMap<Connection, ReturnType<typeof setTimeout>>();
+
+function clearAuthTimer(connection: Connection): void {
+	const timer = authTimers.get(connection);
+	if (timer !== undefined) {
+		clearTimeout(timer);
+		authTimers.delete(connection);
+	}
+}
 
 /**
  * 本次连接能用的能力。
@@ -109,6 +127,7 @@ interface RawFrame {
 	channel?: unknown;
 	action?: unknown;
 	clientSeq?: unknown;
+	ts?: unknown;
 }
 
 /** 认证或协议协商失败时先发结构化拒绝帧，再关闭底层连接。 */
@@ -178,6 +197,7 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 			return;
 		}
 		connection.authenticated = true;
+		clearAuthTimer(connection);
 		connection.role = grantedRole(context, frame.role, connection.role);
 		// 只有明确声明 web 才算浏览器入口，缺省按桌面算
 		connection.entry = frame.entry === "web" ? "web" : "desktop";
@@ -192,6 +212,14 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 			capabilities: capabilitiesFor(context),
 			agentDir: context.factory.agentDir,
 		} satisfies HelloFrame);
+		return;
+	}
+	if (frame.type === "ping") {
+		const ts = typeof frame.ts === "number" && Number.isFinite(frame.ts) ? frame.ts : undefined;
+		connection.send({
+			type: "pong",
+			...(ts === undefined ? {} : { ts }),
+		} satisfies PongFrame);
 		return;
 	}
 	if (frame.type === "dispatch") {
@@ -245,7 +273,14 @@ export async function startEndpoint(options: {
 	gitRefresh?: GitRefreshService;
 	/** 远程操作审计，缺省写到数据目录的 audit.log */
 	audit?: AuditLog;
+	/** 未认证连接等待首帧 auth 的超时（毫秒），缺省 10000；<= 0 时不启用 */
+	authTimeoutMs?: number;
+	/** WebSocket 原生 ping 探测间隔（毫秒），缺省 20000；<= 0 时不启用 */
+	wsHeartbeatIntervalMs?: number;
 }): Promise<EndpointHandle> {
+	const authTimeoutMs = options.authTimeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
+	const wsHeartbeatIntervalMs = options.wsHeartbeatIntervalMs ?? DEFAULT_WS_HEARTBEAT_INTERVAL_MS;
+	const wsPingTimers = new Map<Connection, ReturnType<typeof setInterval>>();
 	const context: RpcContext = {
 		config: options.config,
 		factory: options.factory,
@@ -269,8 +304,14 @@ export async function startEndpoint(options: {
 		audit: options.audit ?? new AuditLog(join(options.config.dataDir, "audit.log")),
 	};
 
-	/** 连接关闭时的清理：退掉订阅、从表里摘掉。 */
+	/** 连接关闭时的清理：退掉订阅、从表里摘掉，并释放认证/保活定时器。 */
 	const cleanup = (connection: Connection): void => {
+		clearAuthTimer(connection);
+		const wsTimer = wsPingTimers.get(connection);
+		if (wsTimer !== undefined) {
+			clearInterval(wsTimer);
+			wsPingTimers.delete(connection);
+		}
 		if (!context.connections.delete(connection)) {
 			return;
 		}
@@ -306,6 +347,15 @@ export async function startEndpoint(options: {
 			},
 		};
 		context.connections.add(connection);
+		if (authTimeoutMs > 0) {
+			const timer = setTimeout(() => {
+				if (!connection.authenticated && context.connections.has(connection)) {
+					rejectAuth(connection, "auth_required", 1008, "Authentication timed out");
+				}
+			}, authTimeoutMs);
+			timer.unref();
+			authTimers.set(connection, timer);
+		}
 		return connection;
 	};
 
@@ -419,9 +469,34 @@ export async function startEndpoint(options: {
 				// Web 端是远程入口，没声明档位时按只读
 				"viewer",
 			);
+			let alive = true;
+			ws.on("pong", () => {
+				alive = true;
+			});
 			ws.on("message", (raw) => {
+				alive = true;
 				void handleFrame(context, connection, raw.toString());
 			});
+			if (wsHeartbeatIntervalMs > 0) {
+				const timer = setInterval(() => {
+					if (!context.connections.has(connection)) {
+						clearInterval(timer);
+						wsPingTimers.delete(connection);
+						return;
+					}
+					if (!alive) {
+						cleanup(connection);
+						ws.terminate();
+						return;
+					}
+					alive = false;
+					if (ws.readyState === WebSocket.OPEN) {
+						ws.ping();
+					}
+				}, wsHeartbeatIntervalMs);
+				timer.unref();
+				wsPingTimers.set(connection, timer);
+			}
 			ws.on("close", () => cleanup(connection));
 			ws.on("error", () => cleanup(connection));
 		});
@@ -456,6 +531,10 @@ export async function startEndpoint(options: {
 			for (const connection of [...context.connections]) {
 				connection.close(1001, "host shutting down");
 			}
+			for (const timer of wsPingTimers.values()) {
+				clearInterval(timer);
+			}
+			wsPingTimers.clear();
 			context.connections.clear();
 			context.sessions.dropSubscribers();
 			await new Promise<void>((resolve) => {

@@ -99,6 +99,18 @@ class Peer {
 		);
 	}
 
+	/** 发一条 ping 帧并等待对应的 pong。 */
+	async ping(ts?: unknown, extra?: Record<string, unknown>): Promise<{ type: "pong"; ts?: unknown }> {
+		this.socket.write(
+			encodeFrame({
+				type: "ping",
+				...(ts === undefined ? {} : { ts }),
+				...extra,
+			} as never),
+		);
+		return await this.waitFor<{ type: "pong"; ts?: unknown }>((item) => item.type === "pong");
+	}
+
 	/** 拿到任一认证拒绝帧（测试用）。 */
 	async authRejected(): Promise<{ code: string; message: string }> {
 		return await this.waitFor<{ code: string; message: string }>((item) => item.type === "auth_rejected");
@@ -161,7 +173,10 @@ function config(dataDir: string, overrides: Partial<ServerConfig> = {}): ServerC
 }
 
 /** 起一台只监听一个 unix socket 的主机；档位由认证帧声明，主机按配置收窄。 */
-async function start(overrides: Partial<ServerConfig> = {}): Promise<void> {
+async function start(
+	overrides: Partial<ServerConfig> = {},
+	endpointOptions: { authTimeoutMs?: number; wsHeartbeatIntervalMs?: number } = {},
+): Promise<void> {
 	const hub = new SessionHub({
 		factory: {
 			create: async () => {
@@ -197,6 +212,7 @@ async function start(overrides: Partial<ServerConfig> = {}): Promise<void> {
 		sessions: new SessionsChannel(32),
 		modelLog: new ModelsChannel(32),
 		audit,
+		...endpointOptions,
 	});
 }
 
@@ -371,5 +387,56 @@ describe("握手版本与非致命派发拒绝", () => {
 
 		// 两次拒帧之后，同一条连接上的后续请求仍正常可用
 		expect(await local.request("getSettings")).toEqual({ ok: true, message: undefined });
+	});
+
+	it("hello 声明 heartbeat 能力，已认证连接上的 ping 直接回 pong", async () => {
+		const sock = testSocketPath(dir, "local");
+		await start({ socketPath: sock });
+		const local = await Peer.connect(sock, "令牌");
+		peerList.push(local);
+		const hello = await local.hello();
+		expect(hello.capabilities).toContain("heartbeat");
+
+		expect(await local.ping(98765)).toEqual({ type: "pong", ts: 98765 });
+		expect(await local.ping()).toEqual({ type: "pong" });
+		// 非法 ts 或额外异常负载不会原样反射回客户端
+		expect(await local.ping("malformed-ts", { extra: "payload" })).toEqual({ type: "pong" });
+		expect(await local.request("getSettings")).toEqual({ ok: true, message: undefined });
+	});
+
+	it("未完成 auth 的连接发 ping 仍被首帧鉴权守卫拦截并断开", async () => {
+		const sock = testSocketPath(dir, "local");
+		await start({ socketPath: sock });
+		const socket = connect({ path: sock });
+		await new Promise<void>((resolve, reject) => {
+			socket.once("connect", resolve);
+			socket.once("error", reject);
+		});
+		const peer = new Peer(socket);
+		peerList.push(peer);
+		const closed = new Promise<void>((resolve) => {
+			socket.once("close", () => resolve());
+		});
+		socket.write(encodeFrame({ type: "ping", ts: 123 }));
+		expect(await peer.authRejected()).toMatchObject({ code: "auth_required" });
+		await closed;
+	});
+
+	it("建连后超过 authTimeoutMs 未发认证首帧时回发 auth_rejected 并关闭", async () => {
+		const sock = testSocketPath(dir, "local");
+		await start({ socketPath: sock }, { authTimeoutMs: 50 });
+		const socket = connect({ path: sock });
+		await new Promise<void>((resolve, reject) => {
+			socket.once("connect", resolve);
+			socket.once("error", reject);
+		});
+		const peer = new Peer(socket);
+		peerList.push(peer);
+		const closed = new Promise<void>((resolve) => {
+			socket.once("close", () => resolve());
+		});
+		const rejected = await peer.authRejected();
+		expect(rejected).toMatchObject({ code: "auth_required", message: "Authentication timed out" });
+		await closed;
 	});
 });

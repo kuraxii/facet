@@ -58,11 +58,11 @@
 | Agent | `packages/agent/src/runtime.ts` | `PiAgentFactory.createInMemory({ cwd, entries, model, thinkingLevel, skipBuiltinExtensions })`，复用现有 `launch()`；`PiAgentLaunchOptions` 加按名字跳过内置扩展的选项 |
 | Agent | `packages/agent/src/pi-agent.ts` | `cloneContextEntries(sessionManager)` 取 `buildContextEntries()` 的深拷贝，`cloneAgentBranchEntries(agent)` 作为包内桥接；**不过滤条目**（§5.2） |
 | 协议 | `packages/protocol/src/schema/contracts.ts`、`wire.ts` | 新增 `createSideSession`（`fromSessionId` + 可选模型与档位）与 `releaseSession`；`SessionSnapshot` 加 `inheritFrom`（§4）。改完跑 `npm run gen:checks -w @facet/protocol` |
-| 服务端 | `apps/server/src/session-hub.ts` + `session-hub/types.ts` | `hub.sideSession()`：源行必须在登记表里（未打开的先 `openSession`）、取种子、`attach`、返回带 `inheritFrom` 的快照；`AgentFactory` 加 `createInMemory` 一个方法，同步修 `session-hub.test.ts` 与 `extension-ui.test.ts` 的假工厂 |
-| 服务端 | `apps/server/src/rpc/handlers/session-handlers.ts` | 两个入口；`createSideSession` **不复用** `createSession`——后者耦合项目登记与 worktree 创建 |
-| 客户端 | `packages/client-core/src/*` | 先拆 `client.ts`（§6），再加 `scope: "session-only"`、`attachSnapshot()`、按 `sessionId` 的释放，以及 §4 的显示水位 |
-| 界面 | `packages/ui/src/panel/panel-state.ts`、`apps/desktop/.../workspace-tabs.ts`、`workspace-shortcuts.ts`、`workspace-body.tsx`、`workspace-state.ts` | `RightPanelTab` 加一个值；`PANEL_TABS` / 启动清单 / `+` 菜单 / 快捷键 / i18n 同步；per-session 状态里存 `sideSessionId` |
-| 界面 | 新增 `apps/desktop/src/renderer/src/views/workspace/side-question-tab.tsx` | `ChatTranscript` + `Composer` + `QueueStrip` 组合，**不复用 `ChatArea`**（后者带 outline、fork、context 详情、会话错误条这些主栏专属件） |
+| 服务端 | `apps/server/src/session-hub.ts` + `session-hub/types.ts` | `hub.sideSession()`：源行必须在登记表里（未打开的先 `openSession`）、取种子、`attachInherited`、返回带 `inheritFrom` 的快照；`hub.releaseInMemory()` 仅允许按 `sessionId` 回收内存会话（拒绝持久化会话）；`AgentFactory` 加 `createInMemory` 一个方法 |
+| 服务端 | `apps/server/src/rpc/handlers/session-handlers.ts` | 两个入口；`createSideSession` **不复用** `createSession`——后者耦合项目登记与 worktree 创建；`releaseSession` 经 `releaseInMemory` 守卫 |
+| 客户端 | `packages/client-core/src/session-handle.ts`、`side-session.ts` | `ChatSessionHandle` 抽象主栏与旁路共同契约；`SideSessionClient` 只订自身两条通道、走 `entriesAfter` 从继承边界之后拉取新条目（§4），并支持断线 `resume()` 与在途取消清理 |
+| 界面 | `packages/ui/src/panel/panel-state.ts`、`apps/desktop/.../workspace-tabs.ts`、`workspace-shortcuts.ts`、`side-sessions.ts`、`host-runtime.ts`、`workbench.tsx`、`workspace-body.tsx` | `RightPanelTab` 加 `"side-question"`；`SideSessionPool` 挂在 `HostRuntime` 按主会话键保活；欢迎屏与 ACP 会话禁开并拦快捷键 |
+| 界面 | `apps/desktop/src/renderer/src/views/workspace/side-question-tab.tsx` + `chat-area.tsx` | **直接复用 `useTranscript`、`useComposer`、`useNoticeBridge` 与 `ChatArea`**（关掉 `canFork` / `showOutline` / `canRetry` 与 `/name`，草稿走隔离内存存储，其余交互与主聊天区一致） |
 
 不动的部分（已核对，靠 `file === undefined` 早退覆盖）：`session-hub.ts` 的 `noteSessions`、
 `session-hub/record-bridge.ts` 的 `noteEvent`（含 `noteIdentity`）、`session-hub/status-reporter.ts`。
@@ -70,20 +70,17 @@
 
 ## 4. 显示水位
 
-继承条目会经 `entries` → `toEntryView` → `toTranscript` 投影成消息，所以「从空状态开始」
-**不能靠不渲染**，必须显式裁一刀。
+继承条目在服务端会话里真实存在，因此「从空状态开始」通过按边界拉取而非全量拉取再裁剪实现：
 
 - 协议：`SessionSnapshot.inheritFrom?: { sessionId: string; leafId: string }`。`leafId` 是主栏
   种子来源的活动分支末条目，建会话时一并回给客户端。
-- 客户端：`beginSubscribed()` 记下它；侧栏的 chat 视图在投影前裁掉 `leafId` **及其之前**的
-  条目。纯函数放 `transcript.ts` 或 `state.ts`，配单测。
+- 客户端：`SideSessionClient` 初次装载与 `branchMoved` / `resync` 对齐历史时，直接调用
+  `entriesAfter(sessionId, inheritFrom.leafId)`，只把继承点之后的新条目写入本地 `SessionStore`
+  （起始为空视图，既不把主栏长历史拉进前端，也避免 >50 条时的窗口截断）。
 - 边界口径：
-  - `leafId` 不在已载窗口里（窗口比继承段更靠后）→ 原样保留，不裁；
-  - 只裁显示，**不裁归约**：`view.items` 与上下文、`contextUsage`、compaction 全都保持完整，
-    否则侧栏与主栏的上下文会不一致；
-  - 流式消息、`view.toolCalls` 都不受影响——水位在继承段之后，二者不重叠。
-- 为什么不裁服务端：`entries` / `entriesAfter` 是通用契约，侧栏是唯一需要这个视角的消费者，
-  改它会牵动主栏、历史分页与 mock 冒烟。裁剪放在客户端，代价是一次纯函数调用。
+  - 归约与上下文保持完整：模型的上下文、`contextUsage`、`compaction` 都在服务端包含完整继承条目；
+  - `chatView()` 引用稳定：`toTranscript` 的 `useMemo` 不会在无关渲染时失效；
+  - 无向前翻页：`hasMore` 为 `false`，不允许翻回继承段历史。
 
 ## 5. 坑与护栏
 
@@ -122,36 +119,35 @@
 不做写锁、不做只读降级：旁路问答的用途本来就是「顺手问一句、顺手让我改」，加锁反而要解释
 `cwd` 的归属。文档在这里说清即可。
 
-### 5.6 ACP 源会话不支持
+### 5.6 欢迎屏与 ACP 源会话不支持
 
 `cloneAgentBranchEntries` 依赖 pi-agent 内部的 `AGENT_SESSIONS`（`PiAgent` → `AgentSession`），
-ACP 会话（`file` 是 `acp://`）没有。第一期按不支持处理：`createSideSession` 直接报错，右栏入口在 ACP 会话下**置灰**
-（靠控件表达，不写「暂不支持」这类文字）。
+ACP 会话（`file` 是 `acp://`）与尚未创建/打开会话的欢迎屏（`sessionView === undefined`）都没有可继承的源分支。
+`createSideSession` 对 ACP 会话报错，界面在欢迎屏与 ACP 会话下同时禁用该入口并拦截对应快捷键
+（靠控件状态表达，不写说明文字）。
 
 ### 5.7 回收路径
 
-- 关标签 → 组件卸载 → `SideSessionClient.dispose()` → `releaseSession` → `hub.release`，立即回收；
-- **切走主会话也等于关掉这个标签**：右栏标签状态按会话分开存，另一个会话没有这条标签，
-  组件同样会卸载。切回来是一个新的旁路会话（按新快照派生），与关掉重开同义。
-- 主栏会话被关闭 / 归档 / 删除 → 连带释放；
+- 关标签 → 工作台调用 `runtime.sideSessions.close(sessionFile)` → `SideSessionClient.dispose()` →
+  `releaseSession` → `hub.releaseInMemory`，立即回收（若 `createSideSession` 还在途，响应回来后立即补发 `releaseSession`）；
+- **在主会话 A 与 B 之间切换不销毁 A 的旁路会话**：旁路实例池归属 `HostRuntime`（按 `sessionFile` 键索引），
+  切走主会话或折叠右栏时 A 的旁路会话继续保持订阅与接收动作帧，切回 A 原样延续固定继承快照时的对话；
+- 主栏会话被服务端释放（`onSessionReleased`）、删除（`onSessionRemoved`）或整台主机断开（`HostRuntime.dispose()`）→
+  连带调用 `sideSessions.close` / `disposeAll` 回收；
 - 兜底是 `SessionHub` 的 `idleCloseMs`（缺省 5 分钟）与 `enforceLimits`：只要右栏保持订阅
-  （订阅是 holder），两者都不会碰它。
+  （订阅是 holder），两者都不会碰它；`releaseSession` RPC 仅允许释放无落盘文件的内存会话；
 - 主栏正常运行**不受影响**：旁路问答不持有主栏的 row，也不进主栏的串行队列。
 
-## 6. `client.ts` 的前置拆分
+## 6. 客户端双实现与 `ChatSessionHandle`
 
-`packages/client-core/src/client.ts` 已 1836 行，按 `AGENTS.md` 的红线，新增功能前必须先按职责拆。
-旁路问答要加的正是「按 `sessionId` 寻址」这类能力，**先拆再改**：
+`packages/client-core/src/client.ts` 已超 1800 行，按 `AGENTS.md` 的红线不往里堆新分支，
+而是抽出公共会话契约接口 `ChatSessionHandle`（`packages/client-core/src/session-handle.ts`），
+主栏继续用 `SessionClient`，旁路问答使用独立轻量的 `SideSessionClient`（`side-session.ts`），
+二者通过 `ChatSessionHandle` 无缝接入同一套 `useTranscript`、`useComposer` 与 `ChatArea`。
 
-1. 拆成「会话运行时与订阅」「历史分页与重载」「发送与确认核销」「全局订阅（清单 / 模型 / 工作树）」
-   几块纯逻辑与薄容器，`index.ts` 保持现有导出路径与签名不变；
-2. 拆分提交只跑 `test` + `typecheck`，确认无行为变化；
-3. 再在拆好的文件里加 `scope: "session-only"` 与新入口。
-
-侧栏客户端**不能**复用主栏的 `activeId` 与 `exclusive` 队列（那是主栏标签切换的顺序保证），
-也不要在同一个连接上再 `attach()` 一次：`connection.subscriptions` 是
-`Map<Channel, ActionSink>`（按连接 × 通道），两个客户端各自再订 `sessions:<hostId>` 与
-`models:<hostId>` 会互相顶掉，还会重复刷清单与项目。所以第二个客户端只订它自己的两条会话通道。
+侧栏客户端**不**复用主栏的 `activeId`、`exclusive` 队列或全局清单订阅，
+而是由 `SideSessionClient` 按单实例只订阅它自己的 `session:<id>` 与 `chat:<id>` 两条通道，
+由 `HostRuntime.sideSessions`（`SideSessionPool`）托管，互不顶掉主机级通道。
 
 ## 7. 实施顺序与自检
 

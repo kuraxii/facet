@@ -20,6 +20,7 @@ import type {
 	ContextRef,
 	CustomProviderInfo,
 	CustomProviderInput,
+	DispatchAckFrame,
 	Entry,
 	FacetSettings,
 	FileContent,
@@ -94,6 +95,8 @@ export interface SessionTransport {
 	request<M extends RequestMethod>(method: M, params?: RequestParams[M]): Promise<RequestResults[M]>;
 	dispatch(channel: Channel, action: Action): number;
 	onAction(listener: (frame: ActionFrame) => void): () => void;
+	/** 订阅主机推送的派发受理回执帧。 */
+	onDispatchAck?(listener: (frame: DispatchAckFrame) => void): () => void;
 	/** 连接状态变化。给出时,重新连上会自动续订并重新对齐。 */
 	onStateChange?(listener: (state: string) => void): () => void;
 }
@@ -192,6 +195,8 @@ export class SessionClient {
 	private readonly stops: (() => void)[] = [];
 	/** 动作订阅,重连时替换 */
 	private stopActions: (() => void) | undefined;
+	/** 派发受理回执订阅,重连时替换 */
+	private stopDispatchAcks: (() => void) | undefined;
 	/** 连接状态订阅,只挂一次 */
 	private stopState: (() => void) | undefined;
 	private handshake: HostHandshake | undefined;
@@ -406,6 +411,7 @@ export class SessionClient {
 	attach(handshake: HostHandshake): void {
 		this.handshake = handshake;
 		this.stopActions?.();
+		this.stopDispatchAcks?.();
 		this.stopActions = this.transport.onAction((frame) => {
 			if (frame.rejectionReason !== undefined) {
 				this.handleRejection(frame, frame.rejectionReason);
@@ -418,6 +424,9 @@ export class SessionClient {
 				this.observe(frame, runtime);
 			}
 			this.confirmSend(frame);
+		});
+		this.stopDispatchAcks = this.transport.onDispatchAck?.((frame) => {
+			this.confirmDispatchAck(frame);
 		});
 		this.stopState ??= this.transport.onStateChange?.((state) => {
 			if (state === "ready") {
@@ -1414,6 +1423,29 @@ export class SessionClient {
 		this.state.setPendingSend(runtime.opened.sessionChannel, hasPending);
 	}
 
+	/** 核销一条在途发送并通知界面收起草稿。 */
+	private settlePendingSend(runtime: SessionRuntime, clientSeq: number): void {
+		const pending = runtime.pendingSend.get(clientSeq);
+		if (pending === undefined) {
+			return;
+		}
+		runtime.pendingSend.delete(clientSeq);
+		this.publishPendingSend(runtime);
+		this.notifySent(pending.text);
+	}
+
+	/** 收到顶层 `dispatch_ack` 时核销对应的在途输入。 */
+	private confirmDispatchAck(frame: DispatchAckFrame): void {
+		if (!frame.handled || frame.origin.clientId !== this.handshake?.clientId) {
+			return;
+		}
+		const runtime = this.runtimeForChannel(frame.channel);
+		if (runtime === undefined || runtime.pendingSend.size === 0) {
+			return;
+		}
+		this.settlePendingSend(runtime, frame.origin.clientSeq);
+	}
+
 	/**
 	 * 主机确认消息已进入对话或已进队列,通知界面收起草稿。
 	 *
@@ -1432,13 +1464,7 @@ export class SessionClient {
 			if (origin === undefined || origin.clientId !== this.handshake?.clientId) {
 				return;
 			}
-			const pending = runtime.pendingSend.get(origin.clientSeq);
-			if (pending === undefined) {
-				return;
-			}
-			runtime.pendingSend.delete(pending.clientSeq);
-			this.publishPendingSend(runtime);
-			this.notifySent(pending.text);
+			this.settlePendingSend(runtime, origin.clientSeq);
 			return;
 		}
 		const fallbackSeq =
@@ -1452,12 +1478,7 @@ export class SessionClient {
 		if (fallbackSeq === undefined) {
 			return;
 		}
-		const pending = runtime.pendingSend.get(fallbackSeq);
-		runtime.pendingSend.delete(fallbackSeq);
-		this.publishPendingSend(runtime);
-		if (pending !== undefined) {
-			this.notifySent(pending.text);
-		}
+		this.settlePendingSend(runtime, fallbackSeq);
 	}
 
 	/**
@@ -1643,6 +1664,8 @@ export class SessionClient {
 			await this.releaseAllUnlocked();
 			this.stopActions?.();
 			this.stopActions = undefined;
+			this.stopDispatchAcks?.();
+			this.stopDispatchAcks = undefined;
 			this.stopState?.();
 			this.stopState = undefined;
 			this.handshake = undefined;

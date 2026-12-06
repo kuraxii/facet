@@ -2,13 +2,14 @@ import type {
 	Action,
 	ActionFrame,
 	Channel,
+	DispatchAckFrame,
 	Entry,
 	Message,
 	RequestMethod,
 	RequestParams,
 	RequestResults,
 } from "@facet/protocol";
-import { workspaceChannelFor } from "@facet/protocol";
+import { PROTOCOL_VERSION, workspaceChannelFor } from "@facet/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { type HostHandshake, SessionClient, type SessionTransport } from "./client.ts";
 import { sessionSnapshot } from "./session-fixture.test-support.ts";
@@ -52,6 +53,7 @@ class FakeTransport implements SessionTransport {
 	readonly calls: { method: string; params: unknown }[] = [];
 	readonly entries: Entry[];
 	private listener: ((frame: ActionFrame) => void) | undefined;
+	private ackListener: ((frame: DispatchAckFrame) => void) | undefined;
 	private seq = 0;
 	/** 每个通道已发出的最大序号,订阅时作为基线返回 */
 	private readonly lastSeq = new Map<Channel, number>();
@@ -212,6 +214,28 @@ class FakeTransport implements SessionTransport {
 		};
 	}
 
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void {
+		this.ackListener = listener;
+		return () => {
+			this.ackListener = undefined;
+		};
+	}
+
+	dispatchAck(
+		channel: Channel,
+		actionType: string,
+		clientSeq: number,
+		options: { clientId?: string; handled?: boolean } = {},
+	): void {
+		this.ackListener?.({
+			type: "dispatch_ack",
+			channel,
+			actionType,
+			origin: { clientId: options.clientId ?? "c", clientSeq },
+			...(options.handled === undefined ? {} : { handled: options.handled }),
+		});
+	}
+
 	/** 推一条带拒绝原因的动作帧,序号取通道当前值,与主机侧一致。 */
 	reject(channel: Channel, clientSeq: number, action: Action, reason: string): void {
 		this.listener?.({
@@ -245,7 +269,7 @@ class FakeTransport implements SessionTransport {
 }
 
 const handshake: HostHandshake = {
-	protocolVersion: 1,
+	protocolVersion: PROTOCOL_VERSION,
 	hostId: "h",
 	hostName: "主机",
 	clientId: "c",
@@ -1478,5 +1502,24 @@ describe("扩展交互状态", () => {
 		});
 		expect(client.sessionView()?.state.acpMode?.currentModeId).toBe("plan");
 		expect(client.sessionView()?.state.acpConfigOptions).toHaveLength(1);
+	});
+
+	it("收到顶层 dispatch_ack(handled: true) 精确核销在途发送并忽略未消费或他端回执", async () => {
+		const { client, transport } = createClient(0);
+		await client.openSession("/tmp/s1.jsonl");
+		const sent: string[] = [];
+		client.onSent((text) => sent.push(text));
+
+		const seq = client.send("确认消息");
+		expect(client.hasPendingSend()).toBe(true);
+
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { clientId: "other", handled: true });
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: false });
+		expect(client.hasPendingSend()).toBe(true);
+		expect(sent).toEqual([]);
+
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
+		expect(client.hasPendingSend()).toBe(false);
+		expect(sent).toEqual(["确认消息"]);
 	});
 });

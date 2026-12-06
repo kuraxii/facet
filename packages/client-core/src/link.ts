@@ -83,6 +83,15 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** 协议版本不兼容属于永久性握手拒绝，任何场景都不允许再退避重连。 */
+function isIncompatibleProtocolError(error: unknown): boolean {
+	return (
+		typeof error === "object" &&
+		error !== null &&
+		(error as { code?: unknown }).code === "incompatible_protocol"
+	);
+}
+
 export class ConnectionLink {
 	private readonly transport: LinkTransport;
 	private readonly session: LinkSession;
@@ -235,7 +244,8 @@ export class ConnectionLink {
 	/** 记一次失败：更新快照，能重试就排下一次。 */
 	private recordFailure(error: unknown): void {
 		const attempt = this.current.attempt + 1;
-		const willRetry = !this.disposed && !this.stopped && this.retryable(error);
+		const willRetry =
+			!this.disposed && !this.stopped && !isIncompatibleProtocolError(error) && this.retryable(error);
 		this.persist({
 			status: willRetry ? "reconnecting" : "disconnected",
 			attempt,

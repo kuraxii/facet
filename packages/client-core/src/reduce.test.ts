@@ -218,6 +218,12 @@ describe("无变化的动作保持引用", () => {
 		expect(reduceChat(base, { type: "chat/inputHandled" })).toBe(base);
 		expect(reduceChat(base, { type: "chat/turnStarted", text: "hi" })).toBe(base);
 		expect(reduceChat(base, { type: "chat/turnCancelled" })).toBe(base);
+		expect(reduceChat(base, { type: "chat/unknownFuture" } as never)).toBe(base);
+	});
+
+	it("未知会话动作类型在运行时原样返回视图", () => {
+		const base = session();
+		expect(reduceSession(base, { type: "session/unknownFuture" } as never)).toBe(base);
 	});
 
 	it("会话通道里值没变就不换视图", () => {

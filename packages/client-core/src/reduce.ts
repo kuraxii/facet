@@ -50,10 +50,8 @@ function same(left: unknown, right: unknown): boolean {
 	return left === right || JSON.stringify(left) === JSON.stringify(right);
 }
 
-/** 列出某个动作类型没被处理的情况,由类型系统保证穷尽。 */
-function unhandled(value: never): never {
-	throw new Error(`Unhandled action: ${JSON.stringify(value)}`);
-}
+/** 编译期穷尽检查：运行时遇到未收录的未来动作不抛错，留给调用方按旧视图继续推进序号。 */
+function assertExhaustive(_value: never): void {}
 
 /** 归约一条会话通道动作。对话动作原样返回。 */
 export function reduceSession(view: SessionView, action: Action): SessionView {
@@ -178,7 +176,8 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "workspace/missing":
 			return view;
 		default:
-			return unhandled(action);
+			assertExhaustive(action);
+			return view;
 	}
 }
 
@@ -382,6 +381,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "workspace/missing":
 			return view;
 		default:
-			return unhandled(action);
+			assertExhaustive(action);
+			return view;
 	}
 }

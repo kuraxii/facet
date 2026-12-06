@@ -2,6 +2,7 @@ import type {
 	Action,
 	ActionFrame,
 	Channel,
+	DispatchAckFrame,
 	Entry,
 	Message,
 	RequestMethod,
@@ -36,6 +37,7 @@ class FakeTransport implements SessionTransport {
 	failSubscribeWithUnknown = false;
 	holdSubscribe?: () => Promise<void>;
 	private listener: ((frame: ActionFrame) => void) | undefined;
+	private ackListener: ((frame: DispatchAckFrame) => void) | undefined;
 	private stateListener:
 		| ((state: "connecting" | "ready" | "reconnecting" | "disconnected") => void)
 		| undefined;
@@ -104,6 +106,28 @@ class FakeTransport implements SessionTransport {
 		return () => {
 			this.listener = undefined;
 		};
+	}
+
+	onDispatchAck(listener: (frame: DispatchAckFrame) => void): () => void {
+		this.ackListener = listener;
+		return () => {
+			this.ackListener = undefined;
+		};
+	}
+
+	dispatchAck(
+		channel: Channel,
+		actionType: string,
+		clientSeq: number,
+		options: { clientId?: string; handled?: boolean } = {},
+	): void {
+		this.ackListener?.({
+			type: "dispatch_ack",
+			channel,
+			actionType,
+			origin: { clientId: options.clientId ?? this.clientId, clientSeq },
+			...(options.handled === undefined ? {} : { handled: options.handled }),
+		});
 	}
 
 	onStateChange(
@@ -246,6 +270,24 @@ describe("发送与端确认", () => {
 		);
 		expect(client.sessionView()?.state.hasPendingSend).toBe(false);
 		expect(sent).toEqual(["顺便问一句"]);
+	});
+
+	it("顶层 dispatch_ack(handled: true) 精确核销旁路在途发送", async () => {
+		const transport = new FakeTransport([]);
+		const client = new SideSessionClient({ transport, getClientId: () => transport.clientId });
+		await client.open({ ...sessionSnapshot(), id: SIDE, file: undefined });
+
+		const sent: string[] = [];
+		client.onSent((text) => sent.push(text));
+		const seq = client.send("顶层回执");
+		expect(client.hasPendingSend()).toBe(true);
+
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { clientId: "other" });
+		expect(client.hasPendingSend()).toBe(true);
+
+		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
+		expect(client.hasPendingSend()).toBe(false);
+		expect(sent).toEqual(["顶层回执"]);
 	});
 
 	it("被拒时清理在途并按动作类型挂提示", async () => {

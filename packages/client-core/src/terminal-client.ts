@@ -9,6 +9,7 @@
 import type { ActionFrame, Channel, TerminalExit, TerminalInfo } from "@facet/protocol";
 import { terminalChannelFor } from "@facet/protocol";
 import type { SessionTransport } from "./client.ts";
+import { debugLog } from "./log.ts";
 
 /** 确认回主机的合并窗口。 */
 const ACK_MS = 50;
@@ -121,12 +122,16 @@ export class TerminalClient {
 		if (mount.ackTimer !== undefined) {
 			clearTimeout(mount.ackTimer);
 		}
-		await this.transport.request("unsubscribe", { channel: mount.channel }).catch(() => undefined);
+		await this.transport.request("unsubscribe", { channel: mount.channel }).catch((error: unknown) => {
+			debugLog("terminal", "unsubscribe failed", { id, error: String(error) });
+		});
 	}
 
 	/** 写入按键。 */
 	write(id: string, data: string): void {
-		void this.transport.request("writeTerminal", { id, data }).catch(() => undefined);
+		void this.transport.request("writeTerminal", { id, data }).catch((error: unknown) => {
+			debugLog("terminal", "writeTerminal failed", { id, error: String(error) });
+		});
 	}
 
 	/** 改尺寸。 */
@@ -135,7 +140,9 @@ export class TerminalClient {
 		if (mount !== undefined) {
 			mount.info = { ...mount.info, cols, rows };
 		}
-		void this.transport.request("resizeTerminal", { id, cols, rows }).catch(() => undefined);
+		void this.transport.request("resizeTerminal", { id, cols, rows }).catch((error: unknown) => {
+			debugLog("terminal", "resizeTerminal failed", { id, error: String(error) });
+		});
 	}
 
 	/** 挂断并取消挂载。 */
@@ -210,7 +217,9 @@ export class TerminalClient {
 			if (target === undefined) {
 				return;
 			}
-			void this.transport.request("ackTerminal", { id, seq: target }).catch(() => undefined);
+			void this.transport.request("ackTerminal", { id, seq: target }).catch((error: unknown) => {
+				debugLog("terminal", "ackTerminal failed", { id, seq: target, error: String(error) });
+			});
 		}, ACK_MS);
 	}
 }

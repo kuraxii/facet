@@ -4,14 +4,22 @@
  * 重点是衔接：裁掉的那段重新往上翻必须一模一样地取回来——顺序、条目、条数都不许有偏差，
  * 否则用户看到的是一段被悄悄改过的历史。
  */
-import type { Channel, Entry, Message, RequestMethod, RequestParams, RequestResults } from "@facet/protocol";
+import {
+	type Channel,
+	type Entry,
+	type Message,
+	PROTOCOL_VERSION,
+	type RequestMethod,
+	type RequestParams,
+	type RequestResults,
+} from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import type { HostHandshake, SessionTransport } from "./client.ts";
 import { SessionClient } from "./client.ts";
 import { sessionSnapshot } from "./session-fixture.test-support.ts";
 
 const handshake: HostHandshake = {
-	protocolVersion: 1,
+	protocolVersion: PROTOCOL_VERSION,
 	hostId: "h",
 	hostName: "主机",
 	clientId: "c",

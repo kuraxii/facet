@@ -12,6 +12,7 @@ import type {
 	ActionFrame,
 	Channel,
 	ContextBreakdown,
+	DispatchAckFrame,
 	InheritedContext,
 	ModelRef,
 	SessionSnapshot,
@@ -61,6 +62,7 @@ export class SideSessionClient implements ChatSessionHandle {
 	/** 已经订上的通道，退订与失败回滚都按它走 */
 	private readonly subscribed: Channel[] = [];
 	private stopActions: (() => void) | undefined;
+	private stopDispatchAcks: (() => void) | undefined;
 	private stopState: (() => void) | undefined;
 	private stopGap: (() => void) | undefined;
 	/** 继承段边界：每次拉取只取它之后的新条目 */
@@ -149,6 +151,7 @@ export class SideSessionClient implements ChatSessionHandle {
 
 			this.opened = opened;
 			this.stopActions = this.transport.onAction((frame) => this.handleFrame(frame));
+			this.stopDispatchAcks = this.transport.onDispatchAck?.((frame) => this.handleDispatchAck(frame));
 			this.stopGap = this.state.onGap((gap) => this.handleGap(gap));
 			this.stopState = this.transport.onStateChange?.((state) => {
 				if (state === "ready") {
@@ -407,6 +410,8 @@ export class SideSessionClient implements ChatSessionHandle {
 	private async disposeLocalOnly(): Promise<OpenedSession | undefined> {
 		this.stopActions?.();
 		this.stopActions = undefined;
+		this.stopDispatchAcks?.();
+		this.stopDispatchAcks = undefined;
 		this.stopState?.();
 		this.stopState = undefined;
 		this.stopGap?.();
@@ -433,6 +438,8 @@ export class SideSessionClient implements ChatSessionHandle {
 	private async cleanupAbortedOpen(sessionId: string, channels: readonly Channel[]): Promise<void> {
 		this.stopActions?.();
 		this.stopActions = undefined;
+		this.stopDispatchAcks?.();
+		this.stopDispatchAcks = undefined;
 		this.stopState?.();
 		this.stopState = undefined;
 		this.stopGap?.();
@@ -465,6 +472,21 @@ export class SideSessionClient implements ChatSessionHandle {
 			throw new Error("No side session is open");
 		}
 		return this.opened;
+	}
+
+	private handleDispatchAck(frame: DispatchAckFrame): void {
+		const opened = this.opened;
+		if (opened === undefined || !frame.handled) {
+			return;
+		}
+		if (frame.channel !== opened.sessionChannel && frame.channel !== opened.chatChannel) {
+			return;
+		}
+		const localClientId = this.getClientId?.();
+		if (localClientId !== undefined && frame.origin.clientId !== localClientId) {
+			return;
+		}
+		this.settle(frame.origin.clientSeq);
 	}
 
 	private handleFrame(frame: ActionFrame): void {

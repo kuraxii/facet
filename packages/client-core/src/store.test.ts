@@ -819,4 +819,40 @@ describe("工作树通道", () => {
 		const present = store.ensureSession("session:/present", _snapshot());
 		expect(present.state.cwdExists).toBe(true);
 	});
+
+	it("未知 action.type 只推进 serverSeq，不抛错也不触发 ChannelGap", () => {
+		const store = new SessionStore();
+		const gaps: unknown[] = [];
+		store.onGap((gap) => gaps.push(gap));
+		store.ensureSession(sessionChannel, _snapshot());
+		store.ensureChat(chatChannel);
+
+		store.apply({
+			type: "action",
+			channel: sessionChannel,
+			serverSeq: 1,
+			origin: undefined,
+			action: { type: "session/futureFeature", payload: 123 } as never,
+		});
+		store.apply(
+			frame(sessionChannel, 2, { type: "session/phase", phase: "running", maintenance: undefined }),
+		);
+
+		store.apply({
+			type: "action",
+			channel: chatChannel,
+			serverSeq: 1,
+			origin: undefined,
+			action: { type: "chat/futureFeature", text: "x" } as never,
+		});
+		store.apply(
+			frame(chatChannel, 2, { type: "chat/messageAppended", messageId: "m1", message: assistant("好") }),
+		);
+
+		expect(store.lastSeq(sessionChannel)).toBe(2);
+		expect(store.lastSeq(chatChannel)).toBe(2);
+		expect(store.sessionView(sessionChannel)?.state.phase).toBe("running");
+		expect(store.chatView(chatChannel)?.items).toHaveLength(1);
+		expect(gaps).toEqual([]);
+	});
 });

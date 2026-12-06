@@ -228,6 +228,26 @@ describe("连接链路", () => {
 		expect(transport.connectCalls).toBe(2);
 	});
 
+	it("版本不兼容错误即使未配置自定义 retryable 也不自动重试", async () => {
+		const failures: boolean[] = [];
+		const link = new ConnectionLink({
+			transport,
+			session,
+			random: () => 0.5,
+			hooks: {
+				onFailure: (_error, willRetry) => failures.push(willRetry),
+			},
+		});
+		await link.open();
+		transport.drop();
+		transport.failure = Object.assign(new Error("版本不兼容"), { code: "incompatible_protocol" });
+		await vi.advanceTimersByTimeAsync(400);
+		expect(link.snapshot.status).toBe("disconnected");
+		expect(failures).toEqual([false]);
+		await vi.advanceTimersByTimeAsync(10_000);
+		expect(transport.connectCalls).toBe(2);
+	});
+
 	it("disconnect 之后不再重连", async () => {
 		const link = makeLink();
 		await link.open();

@@ -179,10 +179,35 @@ describe("WebSocket 接入", () => {
 		return { ws, frames };
 	}
 
-	it("令牌不对时断开", async () => {
+	it("令牌不对时回发 auth_rejected 并断开", async () => {
 		const { ws, frames } = await connect("错的");
-		expect(frames).toEqual([]);
+		expect(frames).toEqual([{ type: "auth_rejected", code: "token_mismatch", message: "Token mismatch" }]);
 		expect(ws.readyState === WebSocket.OPEN).toBe(false);
+	});
+
+	it("WebSocket 版本区间不兼容时回发 auth_rejected 并以 4002 断开", async () => {
+		const port = endpoint.webPort as number;
+		const ws = new WebSocket(`ws://127.0.0.1:${port}/endpoint`);
+		opened.push(ws);
+		const frames: Record<string, unknown>[] = [];
+		ws.on("message", (raw) => {
+			for (const line of raw.toString().split("\n")) {
+				if (line.trim().length > 0) {
+					frames.push(JSON.parse(line) as Record<string, unknown>);
+				}
+			}
+		});
+		const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+			ws.once("close", (code, reason) => resolve({ code, reason: reason.toString() }));
+		});
+		await new Promise<void>((resolve, reject) => {
+			ws.once("open", () => resolve());
+			ws.once("error", reject);
+		});
+		ws.send(encodeFrame({ type: "auth", token: "令牌", minProtocolVersion: 1, maxProtocolVersion: 2 }));
+		const event = await closed;
+		expect(event.code).toBe(4002);
+		expect(frames).toMatchObject([{ type: "auth_rejected", code: "incompatible_protocol" }]);
 	});
 
 	it("令牌正确时按远程档位握手，只读档不能建会话", async () => {

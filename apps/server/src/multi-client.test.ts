@@ -170,6 +170,7 @@ class TestClient {
 	private readonly pending = new Map<string, (result: unknown) => void>();
 	readonly frames: { channel: Channel; action: { type: string }; seq: number; rejectionReason?: string }[] =
 		[];
+	readonly acks: { channel: Channel; actionType: string; clientSeq: number; handled?: boolean }[] = [];
 	private readonly decoder = new FrameDecoder();
 
 	constructor(socket: ReturnType<typeof connect>) {
@@ -190,12 +191,24 @@ class TestClient {
 			data?: unknown;
 			channel?: Channel;
 			action?: { type: string };
+			actionType?: string;
+			origin?: { clientId: string; clientSeq: number };
+			handled?: boolean;
 			serverSeq?: number;
 			rejectionReason?: string;
 		};
 		if (frame.type === "response" && frame.id !== undefined) {
 			this.pending.get(frame.id)?.(frame.data);
 			this.pending.delete(frame.id);
+			return;
+		}
+		if (frame.type === "dispatch_ack" && frame.channel !== undefined && frame.actionType !== undefined) {
+			this.acks.push({
+				channel: frame.channel,
+				actionType: frame.actionType,
+				clientSeq: frame.origin?.clientSeq ?? 0,
+				...(frame.handled === undefined ? {} : { handled: frame.handled }),
+			});
 			return;
 		}
 		if (frame.type === "action" && frame.channel !== undefined && frame.action !== undefined) {
@@ -432,19 +445,17 @@ describe("两个端接同一台主机", () => {
 		const second = await openClient();
 		await first.subscribe(SESSION);
 		await second.subscribe(SESSION);
-		first.dispatch(CHAT, { type: "chat/turnStarted", text: "你好" });
+		first.dispatch(CHAT, { type: "chat/turnStarted", text: "你好" }, 1);
 		await settle();
 		expect(agent.prompts).toEqual(["你好"]);
-		// 受理回执只回给发起方：它是「这条输入已被收下」的应答，不是通道上的动作
-		const receipts = (frames: { action: { type: string } }[]) =>
-			frames.filter((frame) => frame.action.type === "chat/inputHandled").length;
-		expect(receipts(first.frames)).toBe(1);
-		expect(receipts(second.frames)).toBe(0);
+		// 受理回执只通过顶层 dispatch_ack 回给发起方，不进通道动作流
+		expect(first.acks).toEqual([
+			{ channel: CHAT, actionType: "chat/turnStarted", clientSeq: 1, handled: true },
+		]);
+		expect(second.acks).toEqual([]);
 		// 通道上的动作两端一致
 		const broadcast = (frames: { channel: string; action: unknown; seq: number }[]) =>
-			frames
-				.filter((frame) => (frame.action as { type: string }).type !== "chat/inputHandled")
-				.map((frame) => [frame.channel, frame.action, frame.seq]);
+			frames.map((frame) => [frame.channel, frame.action, frame.seq]);
 		expect(broadcast(second.frames)).toEqual(broadcast(first.frames));
 	});
 

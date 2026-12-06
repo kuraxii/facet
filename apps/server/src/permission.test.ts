@@ -99,6 +99,23 @@ class Peer {
 		);
 	}
 
+	/** 拿到任一认证拒绝帧（测试用）。 */
+	async authRejected(): Promise<{ code: string; message: string }> {
+		return await this.waitFor<{ code: string; message: string }>((item) => item.type === "auth_rejected");
+	}
+
+	/** 派发一条动作，返回拒绝帧（被接受时不调此方法）。 */
+	async dispatchRejected(
+		channel: Channel,
+		action: unknown,
+		clientSeq = 1,
+	): Promise<{ rejectionReason: string; rejectionCode?: string }> {
+		this.socket.write(encodeFrame({ type: "dispatch", channel, clientSeq, action } as never));
+		return await this.waitFor<{ rejectionReason: string; rejectionCode?: string }>(
+			(item) => item.type === "action" && typeof item.rejectionReason === "string",
+		);
+	}
+
 	/** 派发一条动作，返回拒绝原因（被接受时为空）。 */
 	async dispatch(channel: Channel, action: unknown): Promise<string | undefined> {
 		this.socket.write(encodeFrame({ type: "dispatch", channel, action } as never));
@@ -309,5 +326,50 @@ describe("远程操作审计", () => {
 			.map((line) => JSON.parse(line) as { role: string; name: string; ok: boolean; reason?: string });
 		expect(lines.map((line) => line.name)).toEqual(["createSession"]);
 		expect(lines[0]).toMatchObject({ role: "viewer", ok: false, reason: "This connection is read-only" });
+	});
+});
+
+describe("握手版本与非致命派发拒绝", () => {
+	it("版本区间不兼容时回发 auth_rejected(incompatible_protocol) 并关闭连接", async () => {
+		const sock = testSocketPath(dir, "local");
+		await start({ socketPath: sock });
+		const socket = connect({ path: sock });
+		await new Promise<void>((resolve, reject) => {
+			socket.once("connect", resolve);
+			socket.once("error", reject);
+		});
+		const peer = new Peer(socket);
+		peerList.push(peer);
+		const closed = new Promise<void>((resolve) => {
+			socket.once("close", () => resolve());
+		});
+		socket.write(
+			encodeFrame({
+				type: "auth",
+				token: "令牌",
+				minProtocolVersion: 1,
+				maxProtocolVersion: 2,
+			}),
+		);
+		const rejected = await peer.authRejected();
+		expect(rejected.code).toBe("incompatible_protocol");
+		await closed;
+	});
+
+	it("派发遇到未知通道或不支持动作时只回拒帧并带错误码，不踢断连接", async () => {
+		const sock = testSocketPath(dir, "local");
+		await start({ socketPath: sock });
+		const local = await Peer.connect(sock, "令牌");
+		peerList.push(local);
+		await local.hello();
+
+		const badChannel = await local.dispatchRejected("sessions:/h", { type: "session/compact" }, 1);
+		expect(badChannel.rejectionCode).toBe("unknown_channel");
+
+		const badAction = await local.dispatchRejected(SESSION, { type: "session/futureUnknown" }, 2);
+		expect(badAction.rejectionCode).toBe("rejected");
+
+		// 两次拒帧之后，同一条连接上的后续请求仍正常可用
+		expect(await local.request("getSettings")).toEqual({ ok: true, message: undefined });
 	});
 });

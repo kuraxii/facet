@@ -5,37 +5,8 @@
  * 动作反映结果，端点只回「受理」或一条带原因的拒绝帧。
  */
 import { existsSync } from "node:fs";
-import type { Channel, ContextRef, TextMention } from "@facet/protocol";
+import type { Channel, DispatchActionMap } from "@facet/protocol";
 import { type Connection, RequestError, type RpcContext } from "../context.ts";
-
-/** 客户端可以派发的动作。主机侧产生的动作不在这里。 */
-export type DispatchableAction =
-	| {
-			type: "chat/turnStarted";
-			text: string;
-			images?: unknown;
-			refs?: ContextRef[];
-			mentions?: TextMention[];
-			streamingBehavior?: "steer" | "followUp";
-	  }
-	| { type: "chat/turnCancelled" }
-	| { type: "chat/revertTo"; entryId: string }
-	| { type: "session/titleChanged"; title: string }
-	| { type: "session/pendingMessageSet"; kind: "steering" | "queued"; text: string }
-	| { type: "session/queueCleared" }
-	| { type: "session/steeringDemoted" }
-	| { type: "session/followUpPromoted"; index: number }
-	| { type: "session/followUpRemoved"; index: number }
-	| { type: "session/compact" }
-	| {
-			type: "session/configChanged";
-			model?: { provider: string; id: string };
-			thinkingLevel?: string;
-			activeToolNames?: string[];
-			persist?: boolean;
-	  }
-	| { type: "session/acpModeSet"; modeId: string }
-	| { type: "session/acpConfigOptionSet"; configId: string; value: string };
 
 /** 一次派发带上来的上下文。 */
 export interface DispatchCall {
@@ -49,10 +20,10 @@ export interface DispatchCall {
 	readonly sessionId: string;
 }
 
-/** 动作名到动作处理器。返回值 `handled` 表示要给发起方补一条消费回执。 */
+/** 动作名到动作处理器。返回值 `handled` 表示这轮输入已被会话消费（草稿可收起）。 */
 export type DispatchHandlerMap = {
-	[K in DispatchableAction["type"]]: (
-		action: Extract<DispatchableAction, { type: K }>,
+	[K in keyof DispatchActionMap]: (
+		action: DispatchActionMap[K],
 		call: DispatchCall,
 	) => Promise<"handled" | undefined> | "handled" | undefined;
 };
@@ -100,7 +71,7 @@ export const chatHandlers: DispatchHandlerMap = {
 			}
 			// prompt 在运行开始后返回，这里不会挂到整轮结束；启动、排队、被扩展消费都算受理
 			await agent.prompt(action.text, {
-				images: action.images as never,
+				...(action.images === undefined ? {} : { images: action.images }),
 				...(action.refs === undefined ? {} : { refs: action.refs }),
 				...(action.mentions === undefined ? {} : { mentions: action.mentions }),
 				streamingBehavior: action.streamingBehavior,
@@ -178,7 +149,7 @@ export const chatHandlers: DispatchHandlerMap = {
 				await agent.setModel(action.model, { persist: action.persist });
 			}
 			if (action.thinkingLevel !== undefined) {
-				await agent.setThinkingLevel(action.thinkingLevel as never, { persist: action.persist });
+				await agent.setThinkingLevel(action.thinkingLevel, { persist: action.persist });
 			}
 			if (action.activeToolNames !== undefined) {
 				agent.setActiveTools(action.activeToolNames);

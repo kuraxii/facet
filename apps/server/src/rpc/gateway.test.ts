@@ -3,7 +3,7 @@
  *
  * 重点在边界：未知方法、权限档、参数形状、伪造的主机内部动作。
  */
-import type { ServerActionFrame } from "@facet/protocol";
+import type { DispatchAckFrame, ServerActionFrame } from "@facet/protocol";
 import { DISPATCH_CONTRACTS, REQUEST_CONTRACTS } from "@facet/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { testSessionStore, testSessionTiers } from "../session-store.test-support.ts";
@@ -11,9 +11,12 @@ import type { Connection, RpcContext } from "./context.ts";
 import { DISPATCH_WINDOW } from "./dispatch-log.ts";
 import { handleDispatch, handleRequest } from "./gateway.ts";
 
-/** 最小可用的连接，只记下发出去的帧。 */
-function makeConnection(patch: Partial<Connection> = {}): Connection & { frames: ServerActionFrame[] } {
+/** 最小可用的连接，记下发出去的动作帧与派发回执帧。 */
+function makeConnection(
+	patch: Partial<Connection> = {},
+): Connection & { frames: ServerActionFrame[]; acks: DispatchAckFrame[] } {
 	const frames: ServerActionFrame[] = [];
+	const acks: DispatchAckFrame[] = [];
 	return {
 		clientId: "c1",
 		remoteAddress: "127.0.0.1",
@@ -25,10 +28,13 @@ function makeConnection(patch: Partial<Connection> = {}): Connection & { frames:
 		send: (frame) => {
 			if (frame.type === "action") {
 				frames.push(frame);
+			} else if (frame.type === "dispatch_ack") {
+				acks.push(frame);
 			}
 		},
 		close: () => {},
 		frames,
+		acks,
 		...patch,
 	};
 }
@@ -95,15 +101,15 @@ describe("请求分发", () => {
 	it("参数形状不对按 bad_params 拒绝，不进处理器", async () => {
 		const busyFiles = vi.fn(() => []);
 		const context = makeContext({ hub: { busyFiles, lastSeq: () => 0 } });
-		await expect(handleRequest(context, makeConnection(), "busySessions", null)).resolves.toEqual({
-			files: [],
+		await expect(handleRequest(context, makeConnection(), "busySessions", null)).rejects.toMatchObject({
+			code: "bad_params",
 		});
 		await expect(
 			handleRequest(context, makeConnection(), "snapshot", { sessionId: 42 }),
 		).rejects.toMatchObject({
 			code: "bad_params",
 		});
-		expect(busyFiles).toHaveBeenCalledTimes(1);
+		expect(busyFiles).not.toHaveBeenCalled();
 	});
 
 	it("没有参数的方法允许整条省掉 params", async () => {
@@ -120,17 +126,19 @@ describe("请求分发", () => {
 });
 
 describe("派发分发", () => {
-	it("伪造的主机内部动作回一条拒绝帧，不进处理器", async () => {
+	it("非法通道与伪造的主机内部动作均回发带错误码的拒绝帧，不抛错断开", async () => {
 		const connection = makeConnection();
-		// 会话清单通道不在派发允许的种类里，按未知通道拒绝
+		// 会话清单通道不在派发允许的种类里，回拒帧并附带 unknown_channel
 		await expect(
 			handleDispatch(makeContext(), connection, {
 				channel: "sessions:/host-1",
 				action: { type: "sessions/changed", summary: {}, status: {} },
 				clientSeq: 1,
 			}),
-		).rejects.toMatchObject({ code: "unknown_channel" });
-		expect(connection.frames).toHaveLength(0);
+		).resolves.toBeUndefined();
+		expect(connection.frames).toHaveLength(1);
+		expect(connection.frames[0]?.rejectionCode).toBe("unknown_channel");
+		expect(connection.frames[0]?.rejectionReason).toContain("unsupported channel");
 		await expect(
 			handleDispatch(makeContext(), connection, {
 				channel: "chat:/s1",
@@ -138,42 +146,53 @@ describe("派发分发", () => {
 				clientSeq: 2,
 			}),
 		).resolves.toBeUndefined();
-		expect(connection.frames).toHaveLength(1);
-		expect(connection.frames[0]?.rejectionReason).toContain("produced by the host");
+		expect(connection.frames).toHaveLength(2);
+		expect(connection.frames[1]?.rejectionCode).toBe("rejected");
+		expect(connection.frames[1]?.rejectionReason).toContain("produced by the host");
 	});
 
-	it("形状不对的动作回 bad_params 拒绝帧", async () => {
+	it("形状不对的动作回 bad_params 拒绝帧与错误码", async () => {
 		const connection = makeConnection();
 		await handleDispatch(makeContext(), connection, {
 			channel: "chat:/s1",
 			action: { type: "chat/turnStarted", text: 42 },
 			clientSeq: 3,
 		});
+		expect(connection.frames[0]?.rejectionCode).toBe("bad_params");
 		expect(connection.frames[0]?.rejectionReason).toContain("bad_params");
 	});
 
-	it("只读连接派发动作一律拒绝", async () => {
+	it("只读连接派发动作一律回拒绝帧并带 rejected 错误码", async () => {
 		const connection = makeConnection({ role: "viewer", entry: "web" });
 		await handleDispatch(makeContext(), connection, {
 			channel: "chat:/s1",
 			action: { type: "chat/turnCancelled" },
 			clientSeq: 4,
 		});
+		expect(connection.frames[0]?.rejectionCode).toBe("rejected");
 		expect(connection.frames[0]?.rejectionReason).toBe("This connection is read-only");
 	});
 
-	it("合法的中止动作走到处理器", async () => {
+	it("合法的中止动作走到处理器并回发顶层 dispatch_ack", async () => {
 		const abort = vi.fn(async () => {});
 		const release = vi.fn();
 		const context = makeContext({
 			hub: { busyFiles: () => [], hold: () => ({ release }), agent: () => ({ abort }), lastSeq: () => 0 },
 		});
-		await handleDispatch(context, makeConnection(), {
+		const connection = makeConnection();
+		await handleDispatch(context, connection, {
 			channel: "chat:/s1",
 			action: { type: "chat/turnCancelled" },
 			clientSeq: 5,
 		});
 		await vi.waitFor(() => expect(abort).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(connection.acks).toHaveLength(1));
+		expect(connection.acks[0]).toEqual({
+			type: "dispatch_ack",
+			channel: "chat:/s1",
+			actionType: "chat/turnCancelled",
+			origin: { clientId: "c1", clientSeq: 5 },
+		});
 		expect(release).toHaveBeenCalledTimes(1);
 	});
 });
@@ -223,13 +242,18 @@ describe("派发去重", () => {
 		const frame = { channel: "chat:/s1", action: { type: "chat/turnStarted", text: "你好" }, clientSeq: 1 };
 		await handleDispatch(context, connection, frame);
 		await vi.waitFor(() =>
-			expect(connection.frames.filter((item) => item.action.type === "chat/inputHandled")).toHaveLength(1),
+			expect(
+				connection.acks.filter((item) => item.actionType === "chat/turnStarted" && item.handled === true),
+			).toHaveLength(1),
 		);
 		await handleDispatch(context, connection, frame);
-		// 重复帧照样回一条 chat/inputHandled，处理器只跑了一次
+		// 重复帧照样回一条顶层 dispatch_ack，处理器只跑了一次
 		await vi.waitFor(() =>
-			expect(connection.frames.filter((item) => item.action.type === "chat/inputHandled")).toHaveLength(2),
+			expect(
+				connection.acks.filter((item) => item.actionType === "chat/turnStarted" && item.handled === true),
+			).toHaveLength(2),
 		);
+		expect(connection.frames).toHaveLength(0);
 		expect(handled).toHaveBeenCalledTimes(1);
 	});
 
@@ -313,11 +337,12 @@ describe("派发去重", () => {
 		await vi.waitFor(() => expect(epoch).toBe(1));
 		await Promise.resolve();
 		expect(prompt).not.toHaveBeenCalled();
-		// 也没有发出「已受理」的回执
-		expect(connection.frames.filter((frame) => frame.action.type === "chat/inputHandled")).toHaveLength(0);
+		// 回执里的 handled 不为真，端点不会误收起草稿
+		await vi.waitFor(() => expect(connection.acks.some((ack) => ack.origin.clientSeq === 1)).toBe(true));
+		expect(connection.acks.find((ack) => ack.origin.clientSeq === 1)?.handled).toBeUndefined();
 	});
 
-	it("运行中发出的消息被排进队列，也回一条受理回执", async () => {
+	it("运行中发出的消息被排进队列，也回一条带 handled: true 的 dispatch_ack", async () => {
 		// 主机把这条排进了 pi 的队列，这一轮并没有新起：端点仍要收起草稿
 		const context = makeContext({
 			hub: {
@@ -342,8 +367,9 @@ describe("派发去重", () => {
 		});
 		await vi.waitFor(() =>
 			expect(
-				connection.frames.filter(
-					(frame) => frame.action.type === "chat/inputHandled" && frame.origin?.clientSeq === 7,
+				connection.acks.filter(
+					(ack) =>
+						ack.actionType === "chat/turnStarted" && ack.origin.clientSeq === 7 && ack.handled === true,
 				),
 			).toHaveLength(1),
 		);
@@ -535,14 +561,17 @@ describe("契约表", () => {
 		).resolves.toEqual({ seq: 2, resync: false });
 	});
 
-	it("已移除的通道种类按未知通道拒绝", async () => {
+	it("已移除的通道种类按未知通道拒绝并回发拒帧", async () => {
+		const connection = makeConnection();
 		// 契约只声明 channel 是字符串，种类由 requireChannel 把关
 		await expect(
-			handleDispatch(makeContext(), makeConnection(), {
+			handleDispatch(makeContext(), connection, {
 				channel: "diff:/s1",
 				action: { type: "chat/turnCancelled" },
 				clientSeq: 6,
 			}),
-		).rejects.toMatchObject({ code: "unknown_channel" });
+		).resolves.toBeUndefined();
+		expect(connection.frames[0]?.rejectionCode).toBe("unknown_channel");
+		expect(connection.frames[0]?.rejectionReason).toContain("unsupported channel");
 	});
 });

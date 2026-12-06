@@ -9,12 +9,12 @@
 import type { DispatchContract, RequestContract } from "@facet/protocol";
 import {
 	type ActionEcho,
-	type ActionFrame,
 	type AuthTier,
 	type Channel,
 	type ClientRole,
 	DISPATCH_CONTRACTS,
-	makeChannel,
+	type DispatchAckFrame,
+	type ErrorCode,
 	parseChannel,
 	REQUEST_CONTRACTS,
 	type RejectedActionFrame,
@@ -109,21 +109,15 @@ export async function handleRequest(
 	}
 	auditIfRemoteWrite(context, connection, method, contract);
 	const handler = REQUEST_HANDLERS[method as RequestMethod];
-	// 没有参数的方法允许调用方整条省掉 params
+	// 没有参数的方法只允许整条省掉 params；显式传 null 仍按参数形状非法处理
+	if (params === null) {
+		throw new RequestError("bad_params", `invalid params for ${method}`);
+	}
 	const input: unknown = params ?? {};
 	if (!contract.check(input)) {
 		throw new RequestError("bad_params", `invalid params for ${method}`);
 	}
 	return await (handler as RequestHandler<RequestMethod>)(input as never, context, connection);
-}
-
-/** 从通道上取会话标识：动作本身不带 sessionId，归属的通道就是会话。 */
-function requireActionSessionId(channel: Channel): string {
-	const parsed = parseChannel(channel);
-	if (parsed === undefined) {
-		throw new RequestError("unknown_channel", `unsupported channel: ${channel}`);
-	}
-	return parsed.id;
 }
 
 /**
@@ -139,22 +133,26 @@ function echoAction(action: unknown, type: string): ActionEcho {
 	return { type };
 }
 
-/** 回一条带拒绝原因的帧，不写进通道序号流。 */
+/** 回一条带拒绝原因与错误码的帧，不写进通道序号流。 */
 function rejectDispatch(
 	context: RpcContext,
 	connection: Connection,
 	channel: Channel,
 	action: unknown,
 	clientSeq: number,
+	code: ErrorCode,
 	reason: string,
 ): void {
+	const parsed = parseChannel(channel);
+	const serverSeq = parsed === undefined ? 0 : context.hub.lastSeq(channel);
 	connection.send({
 		type: "action",
 		channel,
 		action: echoAction(action, actionTypeOf(action)),
-		serverSeq: context.hub.lastSeq(channel),
+		serverSeq,
 		origin: { clientId: connection.clientId, clientSeq },
 		rejectionReason: reason,
+		rejectionCode: code,
 	} satisfies RejectedActionFrame);
 }
 
@@ -185,32 +183,29 @@ function dispatchLogFor(connection: Connection): DispatchLog {
 	return created;
 }
 
-/** 给发起方补一条消费回执：动作已经进了会话，只差告诉它「收到」。 */
-function sendInputHandled(
-	context: RpcContext,
+/** 给发起方回发一条顶层 `dispatch_ack`：原样带回 `channel`，不进 `ActionFrame`，也不占用通道序号。 */
+function sendDispatchAck(
 	connection: Connection,
 	channel: Channel,
+	actionType: string,
 	clientSeq: number,
+	handled: boolean,
 ): void {
-	const parsed = parseChannel(channel);
-	if (parsed === undefined) {
-		return;
-	}
-	const chatChannel = makeChannel("chat", parsed.id);
 	connection.send({
-		type: "action",
-		channel: chatChannel,
-		action: { type: "chat/inputHandled" },
-		serverSeq: context.hub.lastSeq(chatChannel),
+		type: "dispatch_ack",
+		channel,
+		actionType,
 		origin: { clientId: connection.clientId, clientSeq },
-	} satisfies ActionFrame);
+		...(handled ? { handled: true } : {}),
+	} satisfies DispatchAckFrame);
 }
 
 /**
  * 处理一条客户端派发的动作。
  *
- * 契约表里没有的 `type` 一律按「主机内部事件」拒绝：客户端不能伪造 `sessions/*`、
- * `chat/delta` 这类只由主机产生的动作。整条动作过了契约才进处理器。
+ * 外层 `DispatchFrame` 信封损坏（非字符串 channel、非对象 action、缺少 type 或非法 clientSeq）
+ * 会抛出供承载层关闭连接；其余一切通道、权限、未知动作、参数与业务错误统一回发带 `rejectionCode`
+ * 的拒绝帧，不再踢断长连接。
  */
 export async function handleDispatch(
 	context: RpcContext,
@@ -220,7 +215,6 @@ export async function handleDispatch(
 	if (typeof raw.channel !== "string") {
 		throw new RequestError("bad_params", "channel must be a string");
 	}
-	const channel = requireActionChannel(raw.channel);
 	const action: unknown = raw.action;
 	if (typeof action !== "object" || action === null || Array.isArray(action)) {
 		throw new RequestError("bad_params", "action must be an object");
@@ -229,14 +223,29 @@ export async function handleDispatch(
 	if (typeof type !== "string") {
 		throw new RequestError("bad_params", "action must carry a type");
 	}
-	// 没有序号就没有去重的键：老端点不报 clientSeq 时按原样处理，不做幂等
-	const hasClientSeq = typeof raw.clientSeq === "number" && Number.isFinite(raw.clientSeq);
+	if (
+		raw.clientSeq !== undefined &&
+		(typeof raw.clientSeq !== "number" || !Number.isInteger(raw.clientSeq) || raw.clientSeq < 0)
+	) {
+		throw new RequestError("bad_params", "clientSeq must be a non-negative integer");
+	}
+	// 没有序号就没有去重的键：老端点或测试省略 clientSeq 时按原样处理，不做幂等
+	const hasClientSeq = raw.clientSeq !== undefined;
 	const clientSeq = hasClientSeq ? (raw.clientSeq as number) : 0;
+	let channel: Channel;
+	try {
+		channel = requireActionChannel(raw.channel);
+	} catch (error) {
+		const err = toProtocolError(error);
+		auditRemote(context, connection, type, err.message);
+		rejectDispatch(context, connection, raw.channel as Channel, action, clientSeq, err.code, err.message);
+		return;
+	}
 	if (connection.role === "viewer") {
 		// 只读连接派发动作直接拒绝：回一条带原因的帧，不写任何东西
 		const reason = "This connection is read-only";
 		auditRemote(context, connection, type, reason);
-		rejectDispatch(context, connection, channel, action, clientSeq, reason);
+		rejectDispatch(context, connection, channel, action, clientSeq, "rejected", reason);
 		return;
 	}
 	auditRemote(context, connection, type);
@@ -249,46 +258,55 @@ export async function handleDispatch(
 			return;
 		}
 		if (known.state === "rejected") {
-			rejectDispatch(context, connection, channel, action, clientSeq, known.reason);
+			rejectDispatch(context, connection, channel, action, clientSeq, known.code ?? "rejected", known.reason);
 			return;
 		}
-		// 处理过且成功：不再触发处理器，只把当初那条消费回执补发一次
-		if (known.handled) {
-			sendInputHandled(context, connection, channel, clientSeq);
-		}
+		// 处理过且成功：不再触发处理器，直接补发同一份顶层受理回执
+		sendDispatchAck(connection, channel, type, clientSeq, known.handled);
 		return;
 	}
 	const contract: DispatchContract | undefined = DISPATCH_CONTRACTS[type];
 	if (contract === undefined) {
 		const reason = `action is produced by the host: ${type}`;
-		window?.settle(clientSeq, { state: "rejected", reason });
-		rejectDispatch(context, connection, channel, action, clientSeq, reason);
+		window?.settle(clientSeq, { state: "rejected", code: "rejected", reason });
+		rejectDispatch(context, connection, channel, action, clientSeq, "rejected", reason);
 		return;
 	}
 	if (!contract.check(action)) {
 		const reason = `bad_params: action does not match ${type}`;
-		window?.settle(clientSeq, { state: "rejected", reason });
-		rejectDispatch(context, connection, channel, action, clientSeq, reason);
+		window?.settle(clientSeq, { state: "rejected", code: "bad_params", reason });
+		rejectDispatch(context, connection, channel, action, clientSeq, "bad_params", reason);
+		return;
+	}
+	const parsed = parseChannel(channel);
+	if (parsed === undefined) {
+		rejectDispatch(
+			context,
+			connection,
+			channel,
+			action,
+			clientSeq,
+			"unknown_channel",
+			`unsupported channel: ${channel}`,
+		);
 		return;
 	}
 	const handler = chatHandlers[type as keyof DispatchHandlerMap];
-	// 受理后立即返回：动作的执行结果由通道上的动作反映，拒绝才回一个带原因的帧。
+	// 受理后立即返回：动作的执行结果由通道上的动作反映，成功回顶层 dispatch_ack，失败回拒绝帧。
 	// 不等待执行完成，否则同一端连续发出的动作会被前一条阻塞。
-	const call = { context, connection, channel, sessionId: requireActionSessionId(channel) };
+	const call = { context, connection, channel, sessionId: parsed.id };
 	window?.begin(clientSeq);
 	void Promise.resolve()
 		.then(() => handler(action as never, call))
 		.then((result) => {
 			const handled = result === "handled";
 			window?.settle(clientSeq, { state: "accepted", handled });
-			if (handled) {
-				sendInputHandled(context, connection, channel, clientSeq);
-			}
+			sendDispatchAck(connection, channel, type, clientSeq, handled);
 		})
 		.catch((error: unknown) => {
-			const reason = toProtocolError(error).message;
-			window?.settle(clientSeq, { state: "rejected", reason });
-			rejectDispatch(context, connection, channel, action, clientSeq, reason);
+			const err = toProtocolError(error);
+			window?.settle(clientSeq, { state: "rejected", code: err.code, reason: err.message });
+			rejectDispatch(context, connection, channel, action, clientSeq, err.code, err.message);
 		});
 }
 

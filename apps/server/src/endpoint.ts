@@ -15,12 +15,16 @@ import { createServer as createSocketServer, type Socket } from "node:net";
 import { dirname, join } from "node:path";
 import type { AcpAgentRuntime, PiAgentFactory } from "@facet/agent";
 import {
+	type AuthRejectedFrame,
 	type ClientRole,
 	encodeFrame,
 	FrameDecoder,
 	type HelloFrame,
+	MAX_FRAME_LENGTH,
+	MAX_PROTOCOL_VERSION,
+	MIN_PROTOCOL_VERSION,
+	negotiateProtocolVersion,
 	type OutboundFrame,
-	PROTOCOL_VERSION,
 } from "@facet/protocol";
 import { WebSocket, WebSocketServer } from "ws";
 import { AuditLog } from "./audit.ts";
@@ -100,18 +104,34 @@ interface RawFrame {
 	token?: unknown;
 	role?: unknown;
 	entry?: unknown;
+	minProtocolVersion?: unknown;
+	maxProtocolVersion?: unknown;
 	channel?: unknown;
 	action?: unknown;
 	clientSeq?: unknown;
 }
 
+/** 认证或协议协商失败时先发结构化拒绝帧，再关闭底层连接。 */
+function rejectAuth(
+	connection: Connection,
+	code: AuthRejectedFrame["code"],
+	closeCode: number,
+	message: string,
+): void {
+	connection.send({ type: "auth_rejected", code, message } satisfies AuthRejectedFrame);
+	connection.close(closeCode, message);
+}
+
 /**
  * 处理一条帧。
  *
- * 未认证时只认认证帧；认证之后请求走 `handleRequest`，动作走 `handleDispatch`。
- * 帧本身解不出来或形状不对时按协议约定断开连接。
+ * 未认证时只认认证帧与版本区间协商；认证之后请求走 `handleRequest`，动作走 `handleDispatch`。
+ * 帧本身或外层信封损坏时关闭连接。
  */
 async function handleFrame(context: RpcContext, connection: Connection, text: string): Promise<void> {
+	if (!context.connections.has(connection)) {
+		return;
+	}
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);
@@ -119,7 +139,7 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		connection.close(1003, "invalid json");
 		return;
 	}
-	if (typeof parsed !== "object" || parsed === null) {
+	if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
 		connection.close(1003, "invalid frame");
 		return;
 	}
@@ -128,11 +148,33 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		// 首帧必须是认证帧；TCP 与 Web 入口还要带上正确令牌，本地 socket 已由内核或管道 ACL
 		// 确认身份
 		if (frame.type !== "auth") {
-			connection.close(1008, "Authentication required");
+			rejectAuth(connection, "auth_required", 1008, "Authentication required");
 			return;
 		}
 		if (!connection.trusted && (typeof frame.token !== "string" || !matchesToken(context, frame.token))) {
-			connection.close(1008, "Token mismatch");
+			rejectAuth(connection, "token_mismatch", 1008, "Token mismatch");
+			return;
+		}
+		if (
+			(frame.minProtocolVersion !== undefined && typeof frame.minProtocolVersion !== "number") ||
+			(frame.maxProtocolVersion !== undefined && typeof frame.maxProtocolVersion !== "number")
+		) {
+			rejectAuth(
+				connection,
+				"incompatible_protocol",
+				4002,
+				`Incompatible protocol version (supported ${MIN_PROTOCOL_VERSION}..${MAX_PROTOCOL_VERSION})`,
+			);
+			return;
+		}
+		const negotiated = negotiateProtocolVersion(frame.minProtocolVersion, frame.maxProtocolVersion);
+		if (negotiated === undefined) {
+			rejectAuth(
+				connection,
+				"incompatible_protocol",
+				4002,
+				`Incompatible protocol version (supported ${MIN_PROTOCOL_VERSION}..${MAX_PROTOCOL_VERSION})`,
+			);
 			return;
 		}
 		connection.authenticated = true;
@@ -141,7 +183,7 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		connection.entry = frame.entry === "web" ? "web" : "desktop";
 		connection.send({
 			type: "hello",
-			protocolVersion: PROTOCOL_VERSION,
+			protocolVersion: negotiated,
 			hostId: context.hostId,
 			hostName: context.config.hostName,
 			clientId: connection.clientId,
@@ -156,7 +198,8 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		try {
 			await handleDispatch(context, connection, frame);
 		} catch (error) {
-			connection.close(1008, toProtocolError(error).message);
+			// 只有外层 DispatchFrame 信封损坏才会抛到这里；业务与通道/动作问题均已作为拒绝帧回发
+			connection.close(1003, toProtocolError(error).message);
 		}
 		return;
 	}
@@ -279,8 +322,13 @@ export async function startEndpoint(options: {
 				}
 			},
 			() => {
+				// 先半关闭冲刷缓冲里的 auth_rejected 等尾帧，短暂超时兜底销毁残留句柄
 				socket.end();
-				socket.destroy();
+				setTimeout(() => {
+					if (!socket.destroyed) {
+						socket.destroy();
+					}
+				}, 200).unref();
 			},
 			undefined,
 			useLocalSocket,
@@ -347,7 +395,11 @@ export async function startEndpoint(options: {
 		webServer = createHttpServer((request, response) => {
 			void serveWebRequest(root, request, response);
 		});
-		webSockets = new WebSocketServer({ server: webServer, path: ENDPOINT_PATH });
+		webSockets = new WebSocketServer({
+			server: webServer,
+			path: ENDPOINT_PATH,
+			maxPayload: MAX_FRAME_LENGTH,
+		});
 		webSockets.on("connection", (ws: WebSocket) => {
 			const connection = makeConnection(
 				"web",
@@ -357,8 +409,12 @@ export async function startEndpoint(options: {
 						ws.send(encodeFrame(frame));
 					}
 				},
-				() => {
-					ws.terminate();
+				(code, reason) => {
+					if (ws.readyState === WebSocket.OPEN) {
+						ws.close(code, reason);
+					} else {
+						ws.terminate();
+					}
 				},
 				// Web 端是远程入口，没声明档位时按只读
 				"viewer",

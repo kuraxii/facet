@@ -1,3 +1,5 @@
+import type { ErrorCode } from "@facet/protocol";
+
 /**
  * 一次连接里已处理过的派发序号。
  *
@@ -7,15 +9,14 @@
  *
  * 命中窗口时的语义：
  *
- * - `accepted`：跳过处理器，绝不二次触发 `withSession` / `prompt` / 写操作；当初产生过消费
- *   回执的，补发同一条回执。
- * - `rejected`：原样回发同样的拒绝原因。
+ * - `accepted`：跳过处理器，绝不二次触发 `withSession` / `prompt` / 写操作；补发同一份受理回执。
+ * - `rejected`：原样回发同样的拒绝原因与错误码。
  * - `inflight`：首条还没出结果，丢弃重复帧，等首条的结果。
  */
 export type DispatchRecord =
 	| { readonly state: "inflight" }
 	| { readonly state: "accepted"; readonly handled: boolean }
-	| { readonly state: "rejected"; readonly reason: string };
+	| { readonly state: "rejected"; readonly reason: string; readonly code?: ErrorCode };
 
 /** 每次连接保留多少个已处理序号，按插入顺序淘汰最旧的。 */
 export const DISPATCH_WINDOW = 512;

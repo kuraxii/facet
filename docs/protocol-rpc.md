@@ -21,9 +21,14 @@ apps/server/src/rpc/handlers/*.ts           各领域的具体实现
 
 - `REQUEST_SCHEMAS`：75 个请求方法的参数 Schema 与权限档（含项目表、`gitBranches`、`gitCheckout`、worktree 管理与旁路问答的 `createSideSession` / `releaseSession`）。`RequestParams` 由它推导，
   `src/schema/parity.test.ts` 冻结了契约形状与生成产物的一致性。
-- `DISPATCH_SCHEMAS`：13 个客户端可派发动作。表里没有的 `type` 一律按主机内部事件拒绝，
-  客户端不能伪造 `sessions/*`、`chat/delta` 这类只由主机产生的动作。
-- `SERVER_FRAME_SCHEMAS`：主机推送的帧信封，传输层用它替掉 `as unknown as ActionFrame`。
+- `DISPATCH_SCHEMAS`：13 个客户端可派发动作。`DispatchActionMap` / `DispatchAction` 由它直接推导，`parity.test.ts` 断言它与 `Action` 的派发子集完全等价；表里没有的 `type` 一律按主机内部事件回发 `RejectedActionFrame`。
+- `SERVER_FRAME_SCHEMAS`：覆盖 `hello`、`response`、`dispatchAck`、`actionFrame`、`rejected`、`authRejected` 六类下行信封，传输层 `TransportCore` 入口据此校验，不再写 `as` 硬转。
+
+## 握手协商与断连语义
+
+- `AuthFrame` 可选携带 `minProtocolVersion` / `maxProtocolVersion`（缺省兼容版本 `3`）；主机取与 `[MIN_PROTOCOL_VERSION, MAX_PROTOCOL_VERSION]`（当前 `[3, 3]`）的交集上限写入 `HelloFrame.protocolVersion`。
+- 客户端 `TransportCore.acceptHello` 对 `hello.protocolVersion` 同样做区间校验；版本不兼容或鉴权失败时主机先回 `AuthRejectedFrame` 再关闭连接（WebSocket 用 `4002` / `1008`）。
+- `incompatible_protocol` 错误从 `StreamTransport` / `WsTransport` / `web-bridge.ts` 原样透传到 `ConnectionLink`，直接停止指数退避重连，避免触发重连风暴。
 
 权限档只有三档：`public` 谁都能调，`write` 只读连接不能调，`admin` 只有能改主机配置的
 连接能调（桌面入口，浏览器入口一律不放行）。
@@ -48,9 +53,9 @@ TypeBox 的 `Code()` 会带三条 `typebox/*` 的 import，还会把 `pattern`�
 - `handleRequest`：查 `REQUEST_CONTRACTS`（查不到就是 `unknown_method`）→ 判权限档（被拒的
   记审计）→ 校验参数（`bad_params`）→ 查 `REQUEST_HANDLERS` 调处理器。处理器表按
   `RequestMethod` 映射，漏实现一个方法就编译不过。
-- `handleDispatch`：校验帧与通道种类 → 只读连接直接回拒绝帧 → 查 `DISPATCH_CONTRACTS`
-  （查不到按主机内部事件拒绝）→ 校验载荷 → 交给 `chatHandlers` 执行。受理后立即返回，
-  结果的成败由通道上的动作与拒绝帧反映。
+- `handleDispatch`：校验外层 `DispatchFrame` 信封（仅信封本身损坏才按 `1003` 关连接）；通道非法、只读权限不足、未知/主机内部动作、参数校验失败或执行报错，一律回发带 `rejectionCode?: ErrorCode` 与 `rejectionReason` 的 `RejectedActionFrame`，不再以 `1008` 踢断连接。受理并执行成功后，统一按原 `channel` 向发起端回发顶层 `DispatchAckFrame`（`type: "dispatch_ack"`，不占通道 `serverSeq`；仅消费输入的动作附带 `handled: true`）。
+
+终端流控 `ackTerminal` 的 `seq` 参数传递的是通道帧序号，未确认字符数与高低水位完全由主机侧 `TerminalService` 单侧核算，客户端不参与字节/字符口径计算，不存在跨端计数口径分歧。
 
 提供方登录不是一次请求能说完的：`providerLoginStart` 起一条登录，`providerLoginRespond` 回
 当前这一步，`providerLoginCancel` 中止，三者都是 `admin` 档（写入凭证）。进展走主机级的

@@ -45,6 +45,14 @@ interface Action {
 	rejectionReason?: string;
 }
 
+/** 派发受理回执帧。 */
+interface DispatchAck {
+	channel: string;
+	actionType: string;
+	origin?: { clientId: string; clientSeq: number };
+	handled?: boolean;
+}
+
 /** 握手帧里冒烟要用的部分。 */
 interface Hello {
 	protocolVersion: number;
@@ -55,6 +63,7 @@ interface Hello {
 class WireClient {
 	readonly responses = new Map<string, Response>();
 	readonly actions: Action[] = [];
+	readonly acks: DispatchAck[] = [];
 	private readonly decoder = new FrameDecoder();
 	private readonly waiters = new Map<string, (response: Response) => void>();
 	/** 握手帧到达时兑现；只到一次 */
@@ -83,6 +92,19 @@ class WireClient {
 					};
 					this.responses.set(response.id, response);
 					this.waiters.get(response.id)?.(response);
+					continue;
+				}
+				if (
+					frame.type === "dispatch_ack" &&
+					typeof frame.channel === "string" &&
+					typeof frame.actionType === "string"
+				) {
+					this.acks.push({
+						channel: frame.channel,
+						actionType: frame.actionType,
+						origin: isRecord(frame.origin) ? asOrigin(frame.origin) : undefined,
+						handled: typeof frame.handled === "boolean" ? frame.handled : undefined,
+					});
 					continue;
 				}
 				if (frame.type === "action" && isRecord(frame.action) && typeof frame.action.type === "string") {
@@ -134,6 +156,21 @@ class WireClient {
 		return new Promise<Hello>((resolve) => {
 			this.helloResolve = resolve;
 		});
+	}
+
+	/** 等一帧满足条件的派发受理回执。 */
+	async ackMatching(match: (ack: DispatchAck) => boolean): Promise<DispatchAck> {
+		const deadline = Date.now() + 5_000;
+		for (;;) {
+			const found = this.acks.find(match);
+			if (found !== undefined) {
+				return found;
+			}
+			if (Date.now() > deadline) {
+				throw new Error("等不到约定的派发受理回执");
+			}
+			await sleep(20);
+		}
 	}
 
 	/** 等一帧满足条件的动作。 */
@@ -273,15 +310,15 @@ async function smoke(endpoint: number): Promise<void> {
 		await client.request("entriesAfter", { sessionId, cursor: null });
 		await client.request("subscribe", { channel: `chat:/${sessionId}` });
 
-		// 一次发送：回执带 origin.clientSeq，随后的动作按通道递增
+		// 一次发送：顶层 dispatch_ack 带 origin.clientSeq，随后的动作按通道递增
 		client.send({
 			type: "dispatch",
 			channel: `chat:/${sessionId}`,
 			clientSeq: 1,
 			action: { type: "chat/turnStarted", text: "冒烟", streamingBehavior: undefined },
 		});
-		const receipt = await client.actionMatching(
-			(action) => action.action.type === "chat/inputHandled" && action.origin?.clientSeq === 1,
+		const receipt = await client.ackMatching(
+			(ack) => ack.actionType === "chat/turnStarted" && ack.origin?.clientSeq === 1 && ack.handled === true,
 		);
 		const chatSeqs = client.actions
 			.filter((action) => action.channel === receipt.channel)

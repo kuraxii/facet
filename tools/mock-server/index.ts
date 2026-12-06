@@ -579,7 +579,7 @@ function createConnection(socket: Socket): void {
 	};
 
 	const nextSeq = (channel: string): number => {
-		const gap = takeFault("gap");
+		const gap = channel.startsWith("chat:/") ? takeFault("gap") : undefined;
 		if (gap !== undefined) {
 			// 跳一个号：界面据此发现缺口并要求重新对齐
 			console.log(`[mock][故障] 跳过 ${channel} 的一个序号`);
@@ -602,7 +602,7 @@ function createConnection(socket: Socket): void {
 			serverSeq: nextSeq(channel),
 			origin,
 		};
-		if (takeFault("out-of-order") !== undefined) {
+		if (channel.startsWith("chat:/") && takeFault("out-of-order") !== undefined) {
 			heldFrames.set(channel, frame);
 			return;
 		}
@@ -912,6 +912,7 @@ function createConnection(socket: Socket): void {
 		}
 		const origin: ActionOrigin | undefined =
 			typeof clientSeq === "number" ? { clientId, clientSeq } : undefined;
+		const ackOrigin: ActionOrigin = origin ?? { clientId, clientSeq: 0 };
 		const contract = type === undefined ? undefined : DISPATCH_CONTRACTS[type];
 		if (contract === undefined) {
 			violation(`派发了主机内部动作或未知动作 ${type ?? ""}`);
@@ -922,6 +923,7 @@ function createConnection(socket: Socket): void {
 				serverSeq: seqs.get(channel) ?? 0,
 				origin,
 				rejectionReason: `action is produced by the host: ${type ?? ""}`,
+				rejectionCode: "rejected",
 			});
 			return;
 		}
@@ -934,6 +936,7 @@ function createConnection(socket: Socket): void {
 				serverSeq: seqs.get(channel) ?? 0,
 				origin,
 				rejectionReason: `bad_params: action does not match ${type ?? ""}`,
+				rejectionCode: "bad_params",
 			});
 			return;
 		}
@@ -947,11 +950,19 @@ function createConnection(socket: Socket): void {
 				serverSeq: seqs.get(channel) ?? 0,
 				origin,
 				rejectionReason: forcedReject.reason,
+				rejectionCode: "rejected",
 			});
 			return;
 		}
 		// 运行态下界面把消息走 session 通道排队，压测里同样当成一次发送
 		if (type === "session/pendingMessageSet") {
+			send({
+				type: "dispatch_ack",
+				channel: channel as Channel,
+				actionType: type,
+				origin: ackOrigin,
+				handled: true,
+			});
 			const parsed = /^session:\/(.+)$/.exec(channel);
 			const target = parsed === null ? undefined : sessions.find((item) => item.id === parsed[1]);
 			if (target !== undefined) {
@@ -962,23 +973,35 @@ function createConnection(socket: Socket): void {
 		const parsed = /^chat:\/(.+)$/.exec(channel);
 		const session = parsed === null ? undefined : sessions.find((item) => item.id === parsed[1]);
 		if (session === undefined) {
+			send({
+				type: "dispatch_ack",
+				channel: channel as Channel,
+				actionType: type ?? "",
+				origin: ackOrigin,
+			});
 			return;
 		}
 		if (type === "chat/turnStarted") {
-			// 先回执受理，再开始假流式；与真实主机一样，动作的进展靠后续推送反映
-			const receipt = { type: "chat/inputHandled" };
+			// 先回发顶层 dispatch_ack，再开始假流式；与真实主机一样，动作的进展靠后续推送反映
+			const ackFrame = {
+				type: "dispatch_ack" as const,
+				channel: channel as Channel,
+				actionType: "chat/turnStarted",
+				origin: ackOrigin,
+				handled: true,
+			};
 			const late = takeFault("late-receipt");
 			if (late !== undefined) {
 				console.log(`[mock][故障] 回执延后 ${late.ms}ms`);
-				setTimeout(() => push(channel, receipt, origin), late.ms);
+				setTimeout(() => send(ackFrame), late.ms);
 			} else {
-				push(channel, receipt, origin);
+				send(ackFrame);
 			}
 			const duplicate = takeFault("dup-receipt");
 			if (duplicate !== undefined) {
 				// 同一条回执再发一次：界面应当按 clientSeq 认出来，不重复通知
 				console.log("[mock][故障] 回执重复投递");
-				push(channel, receipt, origin);
+				send(ackFrame);
 			}
 			startStreaming(session, channel, `session:/${session.id}`);
 			console.log(`[mock] 开始流式: ${session.id} 速率 ${stream.rate}/s 时长 ${stream.seconds}s`);
@@ -990,6 +1013,12 @@ function createConnection(socket: Socket): void {
 				streaming = undefined;
 			}
 			session.phase = "idle";
+			send({
+				type: "dispatch_ack",
+				channel: channel as Channel,
+				actionType: "chat/turnCancelled",
+				origin: ackOrigin,
+			});
 			push(channel, { type: "chat/turnFinished", aborted: true });
 			push(`session:/${session.id}`, { type: "session/phase", phase: "idle", maintenance: undefined });
 			console.log(`[mock] 已中止: ${session.id} clientSeq=${String(clientSeq)}`);

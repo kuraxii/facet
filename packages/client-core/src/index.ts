@@ -26,8 +26,9 @@ export type {
 export { ConnectionLink } from "./link.ts";
 export { historyMessageId, isHistoryMessageId } from "./message-id.ts";
 export { reduceChat, reduceSession } from "./reduce.ts";
+export type { ChatSessionHandle } from "./session-handle.ts";
 export type { SideSessionClientOptions } from "./side-session.ts";
-export { SideSessionClient, visibleChat } from "./side-session.ts";
+export { SideSessionClient } from "./side-session.ts";
 export type {
 	ChatActivity,
 	ChatView,

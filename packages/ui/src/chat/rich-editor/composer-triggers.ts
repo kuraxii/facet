@@ -123,20 +123,3 @@ export function findCommandDecorations(
 	}
 	return [];
 }
-
-/**
- * 把一段引用内容格式化为纯文本 `> ...` 块并接到现有草稿末尾，末尾带换行留出输入位置。
- */
-export function appendQuoteText(existing: string, rawQuote: string): string {
-	const quoteBlock = rawQuote
-		.replace(/\r\n?/g, "\n")
-		.replace(/\s+$/, "")
-		.split("\n")
-		.map((line) => `> ${line}`)
-		.join("\n");
-	if (existing.trim().length === 0) {
-		return `${quoteBlock}\n`;
-	}
-	const separator = existing.endsWith("\n") ? "" : "\n";
-	return `${existing}${separator}${quoteBlock}\n`;
-}

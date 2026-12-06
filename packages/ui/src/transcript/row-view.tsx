@@ -245,7 +245,12 @@ export const RowView = memo(function RowView({
 				{/* 只有图片/引用没有文字时不出空气泡 */}
 				{text.length === 0 ? null : (
 					<div className="user-line">
-						<div className="bub">
+						<div
+							className="bub"
+							data-quote-source="message"
+							data-quote-ref={entryId ?? row.id}
+							data-quote-label={t("quote.user")}
+						>
 							<UserBubbleText
 								text={text}
 								mentions={mentions}
@@ -303,7 +308,12 @@ export const RowView = memo(function RowView({
 						</span>
 					</button>
 					<Fold isOpen={!isCollapsed} className="group-fold">
-						<div className="group-body">
+						<div
+							className="group-body"
+							data-quote-source="message"
+							data-quote-ref={row.id}
+							data-quote-label={groupLabel(row, t) || t("quote.process")}
+						>
 							{row.items.flatMap((item) =>
 								item.parts.map((part) => (
 									<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />
@@ -320,7 +330,12 @@ export const RowView = memo(function RowView({
 	return (
 		<Shell className="is-assistant" isStreaming={row.isStreaming}>
 			<MessageImages id={row.id} items={row.items} />
-			<div className="assistant-body">
+			<div
+				className="assistant-body"
+				data-quote-source="message"
+				data-quote-ref={row.items[0]?.entryId ?? row.id}
+				data-quote-label={t("quote.assistant")}
+			>
 				{bodyOf(row)}
 				{isAborted(row) ? <StoppedNote /> : null}
 			</div>

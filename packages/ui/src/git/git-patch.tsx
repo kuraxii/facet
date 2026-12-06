@@ -16,18 +16,24 @@
  *   不再随子行变宽，画布得自己给出宽度。
  */
 
-import type { GitDiff } from "@facet/protocol";
+import type { FileCommentRef, GitDiff } from "@facet/protocol";
 import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/react-virtual";
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { QuoteSelectionInput } from "../chat/quote.ts";
+import { FileSelectionOverlays, type FileSelectionSpan } from "../common/FileSelectionOverlays.tsx";
+import { useElementContextMenu } from "../common/floating-position.ts";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { lineClass, type PatchLine, patchBodyLines } from "../transcript/diff-lines.ts";
 import styles from "./git.module.css";
+import { resolvePatchLineRange } from "./patch-selection.ts";
 import { type PinnedSpan, widestLineTexts, withPinnedSpan } from "./patch-virtual.ts";
 
 /** 补丁正文的参数。 */
 export interface GitPatchProps {
 	/** 主机算好的补丁 */
 	diff: GitDiff;
+	/** 当前补丁所属的文件路径，供行内评论与结构化引文携带来源 */
+	path?: string | undefined;
 	/** 外层统一滚动容器；不给时按最近的 `.scroll-y` 祖先找 */
 	scrollElement?: HTMLElement | null;
 	/**
@@ -39,6 +45,12 @@ export interface GitPatchProps {
 	layoutVersion?: number;
 	/** 本补丁的高度变了（懒加载完成）时通知外层 */
 	onLayoutChange?: () => void;
+	/** 复制选中补丁文本回调 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 从补丁选区创建结构化引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从补丁行创建结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 视口外的预渲染行数：160Hz 快速滚轮也不至于先看到空白再来内容 */
@@ -81,13 +93,23 @@ function LineCells({ line }: { line: PatchLine }): ReactNode {
 /** 补丁正文；二进制、没有改动与过长三种情况由这里给出说明。 */
 export function GitPatch({
 	diff,
+	path,
 	scrollElement,
 	layoutVersion = 0,
 	onLayoutChange,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
 }: GitPatchProps): ReactNode {
 	const { t } = useI18n();
 	// 解析跟着补丁文本走：父组件重渲不该把整段补丁重新拆一遍
 	const lines = useMemo(() => patchBodyLines(diff.patch), [diff.patch]);
+	const linesRef = useRef(lines);
+	linesRef.current = lines;
+	const [activeSelection, setActiveSelection] = useState<FileSelectionSpan | undefined>(undefined);
+	const openContextMenuRef = useRef<
+		((x: number, y: number, context: { text: string; start?: number; end?: number }) => boolean) | null
+	>(null);
 	const bodyRef = useRef<HTMLDivElement | null>(null);
 	const hostRef = useRef<HTMLDivElement | null>(null);
 	/** 外层滚动元素；宿主还没挂上时是 null，挂上后由 layout effect 补 */
@@ -244,11 +266,42 @@ export function GitPatch({
 			const selection = document.getSelection();
 			if (selection === null || selection.isCollapsed || selection.rangeCount === 0) {
 				setPin(null);
+				setActiveSelection(undefined);
 				return;
 			}
 			const start = indexOf(selection.anchorNode);
 			const end = indexOf(selection.focusNode);
-			setPin(start === undefined || end === undefined || start === end ? null : { start, end });
+			if (start === undefined || end === undefined) {
+				setPin(null);
+				setActiveSelection(undefined);
+				return;
+			}
+			setPin(start === end ? null : { start, end });
+			const selectedText = selection.toString();
+			const resolved = resolvePatchLineRange(linesRef.current, start, end);
+			const effectiveText =
+				start === end ? selectedText : resolved.text.length > 0 ? resolved.text : selectedText;
+			if (effectiveText.trim().length === 0) {
+				setActiveSelection(undefined);
+				return;
+			}
+			const range = selection.getRangeAt(0);
+			const rect = range.getBoundingClientRect();
+			const fallbackNode = body.querySelector<HTMLElement>(`[data-patch-index="${Math.min(start, end)}"]`);
+			const box = rect.width > 0 || rect.height > 0 ? rect : fallbackNode?.getBoundingClientRect();
+			if (box === undefined) {
+				setActiveSelection(undefined);
+				return;
+			}
+			setActiveSelection({
+				text: effectiveText,
+				start: resolved.start,
+				end: resolved.end,
+				anchor: {
+					x: box.left + box.width / 2,
+					y: box.top,
+				},
+			});
 		};
 		document.addEventListener("selectionchange", update);
 		return () => document.removeEventListener("selectionchange", update);
@@ -296,6 +349,37 @@ export function GitPatch({
 		onLayoutChange?.();
 	}, [onLayoutChange, total]);
 
+	useElementContextMenu(
+		bodyRef,
+		useCallback(
+			(event: MouseEvent): void => {
+				const openContextMenu = openContextMenuRef.current;
+				if (openContextMenu === null) {
+					return;
+				}
+				const targetElement =
+					event.target instanceof Element ? event.target : (event.target as Node | null)?.parentElement;
+				const lineNode = targetElement?.closest<HTMLElement>("[data-patch-index]");
+				const rawIndex = lineNode?.dataset.patchIndex;
+				const lineIndex = rawIndex === undefined ? undefined : Number(rawIndex);
+				const lineSpan =
+					lineIndex !== undefined && Number.isInteger(lineIndex)
+						? resolvePatchLineRange(linesRef.current, lineIndex, lineIndex)
+						: undefined;
+				const opened = openContextMenu(event.clientX, event.clientY, {
+					text: activeSelection?.text ?? "",
+					start: activeSelection?.start ?? lineSpan?.start,
+					end: activeSelection?.end ?? lineSpan?.end,
+				});
+				if (opened) {
+					event.preventDefault();
+				}
+			},
+			[activeSelection],
+		),
+		!diff.binary && !empty,
+	);
+
 	if (diff.binary) {
 		return <p className={styles.note}>{t("panel.binaryDiff")}</p>;
 	}
@@ -304,39 +388,52 @@ export function GitPatch({
 	}
 
 	return (
-		<div className={`scroll-x ${styles.diffBody}`} ref={hostRef}>
-			<div
-				className={styles.diffCanvas}
-				ref={bodyRef}
-				style={{
-					height: total,
-					minWidth: canvasWidth,
-				}}
-			>
-				{items.map((item) => {
-					const line = lines[item.index];
-					if (line === undefined) {
-						return null;
-					}
-					return (
+		<FileSelectionOverlays
+			path={path}
+			selection={activeSelection}
+			onCopy={onCopy}
+			onQuoteFile={onQuoteFile}
+			onAddFileComment={onAddFileComment}
+		>
+			{({ openContextMenu }) => {
+				openContextMenuRef.current = openContextMenu;
+				return (
+					<div className={`scroll-x ${styles.diffBody}`} ref={hostRef}>
 						<div
-							key={line.key}
-							className={`${styles.diffLine ?? ""} ${lineClass(line.line)}`}
-							data-sign={line.sign}
-							data-patch-index={item.index}
+							className={styles.diffCanvas}
+							ref={bodyRef}
 							style={{
-								position: "absolute",
-								top: 0,
-								left: 0,
-								width: "100%",
-								transform: `translateY(${item.start - scrollMargin}px)`,
+								height: total,
+								minWidth: canvasWidth,
 							}}
 						>
-							<LineCells line={line} />
+							{items.map((item) => {
+								const line = lines[item.index];
+								if (line === undefined) {
+									return null;
+								}
+								return (
+									<div
+										key={line.key}
+										className={`${styles.diffLine ?? ""} ${lineClass(line.line)}`}
+										data-sign={line.sign}
+										data-patch-index={item.index}
+										style={{
+											position: "absolute",
+											top: 0,
+											left: 0,
+											width: "100%",
+											transform: `translateY(${item.start - scrollMargin}px)`,
+										}}
+									>
+										<LineCells line={line} />
+									</div>
+								);
+							})}
 						</div>
-					);
-				})}
-			</div>
-		</div>
+					</div>
+				);
+			}}
+		</FileSelectionOverlays>
 	);
 }

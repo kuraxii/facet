@@ -34,7 +34,6 @@ import {
 	detectAutocomplete,
 } from "./composer-extensions.ts";
 import { dispatchMentionInsertion, setMentionsEffect } from "./composer-mentions.ts";
-import { appendQuoteText } from "./composer-triggers.ts";
 import { useEditorInlineRefs } from "./useEditorInlineRefs.ts";
 import { editorCacheDefaultKey, useEditorViewSync } from "./useEditorViewSync.ts";
 
@@ -44,8 +43,6 @@ export type { ComposerKeyRoutes } from "./composer-extensions.ts";
 export interface ComposerHandle {
 	/** 聚焦输入区 */
 	focus: () => void;
-	/** 把一段文字做成引用拼到末尾，光标落到新一行 */
-	appendQuote: (text: string) => void;
 	/** 把光标放到内容末尾 */
 	placeCaretAtEnd: () => void;
 	/** 在光标处插一枚结构化文件胶囊，写入干净路径并绑定 `refId` 偏移 */
@@ -384,19 +381,6 @@ export function ComposerEditor({
 				}
 				view.focus();
 				view.dispatch({ selection: { anchor: view.state.doc.length } });
-			},
-			appendQuote: (text: string) => {
-				const view = viewRef.current;
-				if (view === null) {
-					return;
-				}
-				view.focus();
-				const next = appendQuoteText(view.state.doc.toString(), text);
-				view.dispatch({
-					changes: { from: 0, to: view.state.doc.length, insert: next },
-					selection: { anchor: next.length },
-					userEvent: "input",
-				});
 			},
 			insertMention: (filePath: string) => {
 				const view = viewRef.current;

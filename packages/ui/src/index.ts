@@ -93,7 +93,16 @@ export type { ProviderDialogProps } from "./chat/ProviderDialog.tsx";
 export { ProviderDialog } from "./chat/ProviderDialog.tsx";
 export type { QueueStripProps } from "./chat/QueueStrip.tsx";
 export { QueueStrip } from "./chat/QueueStrip.tsx";
-export { appendQuote, quoteBlock } from "./chat/quote.ts";
+export type {
+	QuoteComposerTarget,
+	QuoteSelectionInput,
+	QuoteTargetSelection,
+} from "./chat/quote.ts";
+export {
+	buildQuoteRef,
+	extractQuoteSourceFromElement,
+	normalizeQuoteText,
+} from "./chat/quote.ts";
 export type { ComposerHandle } from "./chat/rich-editor/ComposerEditor.tsx";
 export type { SessionSearchProps } from "./chat/SessionSearch.tsx";
 export { SessionSearch } from "./chat/SessionSearch.tsx";
@@ -169,12 +178,25 @@ export type { ButtonProps, ButtonSize, ButtonVariant } from "./common/Button.tsx
 export { Button } from "./common/Button.tsx";
 export type { ConfirmDialogProps, ConfirmDialogTone } from "./common/ConfirmDialog.tsx";
 export { ConfirmDialog } from "./common/ConfirmDialog.tsx";
+export type { FileCommentPopoverProps, FileCommentTarget } from "./common/FileCommentPopover.tsx";
+export { FileCommentPopover } from "./common/FileCommentPopover.tsx";
+export type {
+	FileMenuContext,
+	FileSelectionOverlayController,
+	FileSelectionOverlaysProps,
+	FileSelectionSpan,
+} from "./common/FileSelectionOverlays.tsx";
+export { FileSelectionOverlays } from "./common/FileSelectionOverlays.tsx";
+export type { FloatingActionItem, FloatingActionMenuProps } from "./common/FloatingActionMenu.tsx";
+export { FloatingActionMenu } from "./common/FloatingActionMenu.tsx";
 export {
 	FACET_FILE_DRAG_MIME,
 	isSupportedImageFile,
 	partitionDroppedFiles,
 	resolveComposerFilePath,
 } from "./common/file-drag.ts";
+export type { FloatingPoint, PlacedPosition } from "./common/floating-position.ts";
+export { useElementContextMenu } from "./common/floating-position.ts";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./common/IconButton.tsx";
 export { IconButton } from "./common/IconButton.tsx";
 export type { InputProps, InputSize, InputVariant } from "./common/Input.tsx";
@@ -189,6 +211,8 @@ export type {
 	ListRowVariant,
 } from "./common/ListRow.tsx";
 export { ListRow } from "./common/ListRow.tsx";
+export type { SelectionActionPillItem, SelectionActionPillProps } from "./common/SelectionActionPill.tsx";
+export { SelectionActionPill } from "./common/SelectionActionPill.tsx";
 export type { ScrollAreaProps } from "./common/scroll-area.tsx";
 export { ScrollArea, ScrollRow } from "./common/scroll-area.tsx";
 export type { SelectOption, SelectProps } from "./common/select.tsx";

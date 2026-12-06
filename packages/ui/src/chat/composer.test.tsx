@@ -1099,26 +1099,6 @@ describe("普通文本Tab焦点链", () => {
 });
 
 describe("命令式句柄", () => {
-	it("appendQuote 按纯文本引用格式插入草稿", async () => {
-		const rendered = await renderEditor("", false);
-		await act(async () => {
-			rendered.handle.appendQuote("line 1\nline 2");
-		});
-
-		expect(rendered.draft()).toBe("> line 1\n> line 2\n");
-		rendered.unmount();
-	});
-
-	it("已有内容时引用文字接在后面", async () => {
-		const rendered = await renderEditor("先写的一段", false);
-		await act(async () => {
-			rendered.handle.appendQuote("被引用的文字");
-		});
-
-		expect(rendered.draft()).toBe("先写的一段\n> 被引用的文字\n");
-		rendered.unmount();
-	});
-
 	it("placeCaretAtEnd 把光标放到内容末尾", async () => {
 		const rendered = await renderEditor("一段草稿", false);
 		await act(async () => {

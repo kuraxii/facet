@@ -207,6 +207,9 @@
 | 文件与目录图标 | `FileSymbolIcon` / `FolderSymbolIcon` | `packages/ui/src/common/FileSymbolIcon.tsx` | 文件树与变更列表按扩展名/文件名自动解析图标 |
 | 键盘跟随候选列表 | `OptionList` / `scrollTopToReveal` | `packages/ui/src/chat/OptionList.tsx` | `listbox` 候选上下键切换时只滚列表容器自身，不调 `scrollIntoView` |
 | 折叠与状态指示 | `ChevronIcon` / `TreeChevron`、`SessionStatusMark`、`ChangeMark` | `transcript/chevron.tsx`、`chat/session-status-mark.tsx`、`git/git-status-mark.tsx` | 折叠箭头、会话运行态与 Git 文件状态统一复用，不用文字代替状态 |
+| 悬浮动作菜单 | `FloatingActionMenu` | `packages/ui/src/common/FloatingActionMenu.tsx` | 贴光标右键动作菜单，Portal 到 `body` 并接入 `mountPageLayer`；复用 `.text-menu` 与 `ListRow`（`variant="menu"`） |
+| 选区动作条 | `SelectionActionPill` | `packages/ui/src/common/SelectionActionPill.tsx` | 编辑器/Diff 选区附近动作入口，保留底层选区不因点击失焦 |
+| 文件行内评论浮层 | `FileCommentPopover` | `packages/ui/src/common/FileCommentPopover.tsx` | 提交结构化 `FileCommentRef`（路径、行号与评论正文），接入 `mountPageLayer` |
 
 ## 4. 配套基准
 

@@ -5,9 +5,10 @@
  * 进入视口附近才取。这里只显示工作树相对 HEAD 的差异。
  */
 
-import type { GitDiff, GitDiffScope, GitFileChange, GitStatus } from "@facet/protocol";
+import type { FileCommentRef, GitDiff, GitDiffScope, GitFileChange, GitStatus } from "@facet/protocol";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { QuoteSelectionInput } from "../chat/quote.ts";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
 import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
@@ -71,6 +72,12 @@ export interface ChangesDocumentProps {
 	toolbarLeading?: ReactNode;
 	/** Review 页顶栏的差异范围与 Commit / Amend / Push 操作入口 */
 	gitControls?: ChangesGitControls;
+	/** 复制补丁选中文本回调 */
+	onCopy?: ((text: string) => void) | undefined;
+	/** 从补丁选区创建结构化引文 */
+	onQuoteFile?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 从补丁行创建结构化行内评论 */
+	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 }
 
 /** 一个文件补丁的加载状态。 */
@@ -118,6 +125,9 @@ function ChangesFileSection({
 	scrollElement,
 	layoutVersion,
 	onLayoutChange,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
 }: {
 	file: GitFileChange;
 	isCollapsed: boolean;
@@ -128,6 +138,9 @@ function ChangesFileSection({
 	scrollElement: HTMLElement | null;
 	layoutVersion: number;
 	onLayoutChange: () => void;
+	onCopy: ((text: string) => void) | undefined;
+	onQuoteFile: ((quote: QuoteSelectionInput) => void) | undefined;
+	onAddFileComment: ((ref: FileCommentRef) => void) | undefined;
 }): ReactNode {
 	const { t } = useI18n();
 	const sectionRef = useRef<HTMLElement | null>(null);
@@ -302,9 +315,13 @@ function ChangesFileSection({
 		return (
 			<GitPatch
 				diff={state.diff}
+				path={file.path}
 				scrollElement={scrollElement}
 				layoutVersion={layoutVersion}
 				onLayoutChange={onLayoutChange}
+				onCopy={onCopy}
+				onQuoteFile={onQuoteFile}
+				onAddFileComment={onAddFileComment}
 			/>
 		);
 	}
@@ -323,6 +340,9 @@ export function ChangesDocument({
 	toolbarLeading,
 	toolbarTrailing,
 	gitControls,
+	onCopy,
+	onQuoteFile,
+	onAddFileComment,
 }: ChangesDocumentProps): ReactNode {
 	const { t } = useI18n();
 	const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(new Set());
@@ -547,6 +567,9 @@ export function ChangesDocument({
 							scrollElement={scrollElement}
 							layoutVersion={layoutVersion}
 							onLayoutChange={bumpLayout}
+							onCopy={onCopy}
+							onQuoteFile={onQuoteFile}
+							onAddFileComment={onAddFileComment}
 						/>
 					))}
 				</div>

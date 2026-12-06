@@ -243,4 +243,78 @@ describe("GitPatch 虚拟化与偏移测量", () => {
 		expect(canvas.style.height).toBe("140px");
 		expect(host.querySelectorAll("[data-patch-index]")).toHaveLength(7);
 	});
+
+	it("右键补丁行可提交结构化 FileCommentRef，选中文本可生成 QuoteSelectionInput", () => {
+		const env = setupDomGeometry({ lineHeight: 20, scrollMargin: 0 });
+		host = document.createElement("div");
+		env.scroller.append(host);
+		document.body.append(env.scroller);
+		root = createRoot(host);
+
+		const onAddFileComment = vi.fn();
+		const onQuoteFile = vi.fn();
+
+		act(() => {
+			root?.render(
+				<I18nProvider language="en">
+					<GitPatch
+						diff={{ patch: SAMPLE_PATCH, truncated: false, binary: false }}
+						path="src/a.ts"
+						scrollElement={env.scroller}
+						onAddFileComment={onAddFileComment}
+						onQuoteFile={onQuoteFile}
+					/>
+				</I18nProvider>,
+			);
+		});
+
+		const lineNode = host.querySelector<HTMLElement>('[data-patch-index="3"]');
+		expect(lineNode).toBeTruthy();
+		if (lineNode === null) {
+			return;
+		}
+
+		act(() => {
+			lineNode.dispatchEvent(
+				new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 60, clientY: 90 }),
+			);
+		});
+
+		const menuItem = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((el) =>
+			el.textContent?.includes("Add comment"),
+		);
+		expect(menuItem).toBeTruthy();
+		if (menuItem instanceof HTMLElement) {
+			act(() => {
+				menuItem.click();
+			});
+		}
+
+		const input = document.body.querySelector<HTMLInputElement>("input.file-comment-input");
+		expect(input).toBeTruthy();
+		if (input !== null) {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			act(() => {
+				setter?.call(input, "Check boundary");
+				input.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+			const submitBtn = Array.from(document.body.querySelectorAll("button")).find(
+				(btn) => btn.textContent === "Add",
+			);
+			expect(submitBtn).toBeTruthy();
+			if (submitBtn instanceof HTMLElement) {
+				act(() => {
+					submitBtn.click();
+				});
+			}
+		}
+
+		expect(onAddFileComment).toHaveBeenCalledWith({
+			kind: "file-comment",
+			path: "src/a.ts",
+			start: 11,
+			end: 11,
+			body: "Check boundary",
+		});
+	});
 });

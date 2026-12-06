@@ -160,6 +160,8 @@
 	--text-menu-width: 168px;
 	--text-menu-edge: 4px;
 	--text-menu-padding: 4px;
+	/* 文件行内评论浮层宽度 */
+	--file-comment-width: 340px;
 	--context-divider-gap: 12px;
 	--context-divider-padding: 4px;
 	--context-divider-line-height: 1px;

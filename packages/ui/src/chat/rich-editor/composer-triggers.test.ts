@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	appendQuoteText,
 	fileBasename,
 	fileDirname,
 	findCommandDecorations,
@@ -44,10 +43,5 @@ describe("composer-triggers 触发与胶囊范围", () => {
 		]);
 		// 尚未输入空白时不提前折叠正在输入的 `/review`
 		expect(findCommandDecorations("/review", cmds)).toEqual([]);
-	});
-
-	it("appendQuoteText 按纯文本引用格式拼接", () => {
-		expect(appendQuoteText("", "line 1\nline 2")).toBe("> line 1\n> line 2\n");
-		expect(appendQuoteText("先写的一段", "被引用的文字")).toBe("先写的一段\n> 被引用的文字\n");
 	});
 });

@@ -26,10 +26,10 @@
 
 | 做 | 不做（触发条件见 §8） |
 | :--- | :--- |
-| `ContextRef` 六种引用与入站守卫 | 内容寻址 blob 存储（跨端取图时才需要） |
+| `ContextRef` 四种引用与入站守卫 | 内容寻址 blob 存储（跨端取图时才需要） |
 | 图片块带 `id`/`name` 作为引用锚 | 给模型新的取图工具（按 id 读附件） |
 | 原始正文与 `refs` 分离存储/传输，发模型前动态编译 `<facet_context>` | 文件级 `rev`/两侧 diff 索引（facet 只有 unified patch） |
-| 浏览器元素拾取 + 评论 + 截图 | Review 评论、终端引文、tool_call/skill 引用 |
+| 文件与通用引用芯片 + 编辑区 `@` 偏移引擎 | 网页元素引用、Review 评论、终端引文、tool_call/skill 引用 |
 | 运行中排队、中止退回与 `EmptyState` 新建会话全程保留引用不丢 | 多端协同编辑同一条草稿 |
 
 ## 3. 数据模型
@@ -38,30 +38,25 @@
 
 | kind | 字段 | 生产者 |
 | :--- | :--- | :--- |
-| `file` | `path`/`start?`/`end?`/`symbol?` | 编辑器选区、带行段或符号的文件引用（`@文件` 保持内联正文） |
+| `file` | `path`/`start?`/`end?`/`symbol?` | 文件芯片、工作区 `@` 与拖拽、带行段或符号的文件引用 |
 | `file-comment` | `path`/`start?`/`end?`/`body` | 文件或 diff 上的评论 |
-| `element` | `pageUrl`/`pageTitle?`/`selector`/`role?`/`name?`/`source?`/`html?` | 浏览器元素拾取（没写评论） |
-| `browser-comment` | 同上 + `imageId?`/`region?`/`body` | 浏览器元素拾取（写了评论，可带截图） |
 | `quote` | `id`/`source`/`ref?`/`label?`/`text`/`body?` | 消息、终端、文件、页面的摘录 |
 | `note` | `origin`/`label`/`subject`/`href?`/`body?` | 主机、会话、以后的面板 |
 
-三条不变量：
+两条不变量：
 
 1. **单判别**：不做 `kind` + `target` 双判别。每种来源的字段差别大，扁平联合让守卫、投影与
    单测各自一段；代价是种类会多一点，而这个集合是加法增长的。
-2. **不内联字节**：图片仍走 `images`，引用只带 `imageId`。一张图可以被多条评论引用（一图多
-   标注），字节只出现一次。
-3. **不带进程内句柄**：没有 `live` 之类的字段。`<webview>` 的 DOM 与 debuggee 句柄出不了那个
-   进程，写进协议只会得到一个永远为空的字段。
+2. **不带进程内句柄**：没有 `live` 之类的字段，只保留可序列化、可跨进程与可重放的数据。
 
-图片的身份靠 `ImageBlock` 上新增的可选 `id`/`name`：
+图片身份字段仍保留在 `ImageBlock` 上的可选 `id`/`name`：
 
 ```ts
 export interface ImageBlock {
 	type: "image";
 	data: string;
 	mimeType: string;
-	/** 本次输入内的稳定标识，供结构化上下文按 id 引用 */
+	/** 本次输入内的稳定标识，供输入框队列与回退还原配对 */
 	id?: string;
 	/** 文件名，只用于用户输入侧 */
 	name?: string;
@@ -71,9 +66,9 @@ export interface ImageBlock {
 这两个字段**必须在发给模型 / 写入会话消息块之前剥掉**：pi 的 `ImageContent`（含队列与落盘的
 `UserMessage`）与 ACP 的内容块都只认 `data` 与 `mimeType`，多带会被静默丢弃或被严格的提供方拒绝。
 
-待补的 M0 守卫收口（并入 M2 一起改）：
-- `contracts.ts` 中 `region` 目前是 `Type.Array(Type.Number())`，需收紧为 4 元组（`minItems: 4, maxItems: 4`）；
-- 入站 `quote.id`、`file.path`、`file-comment.path` 与 `ImageBlock.id`（若提供）需拒绝空串。
+M0/M2 守卫约束：
+- 入站 `quote.id`、`file.path`、`file-comment.path` 与 `ImageBlock.id`（若提供）拒绝空串；
+- 校验 `mentions` 偏移为合法非负整数、升序不重叠且不越过 `text.length`。
 
 ## 4. 全链路共用同一形状（派遣、排队、回放、新会话）
 
@@ -103,8 +98,6 @@ export interface ImageBlock {
 export interface TurnContextBudget {
 	/** 整段信封的字符上限，超了按引用组整组丢弃 */
 	maxChars: number;
-	/** 元素 HTML 的上限 */
-	elementHtmlChars: number;
 	/** 一条引文的上限 */
 	quoteChars: number;
 	/** 一条评论的上限 */
@@ -114,8 +107,8 @@ export interface TurnContextBudget {
 export interface CompileTurnInput {
 	text: string;
 	refs?: readonly ContextRef[];
-	/** 这一轮会随消息发出的图片，顺序与 images 数组一致；只有带 id 的参与投影 */
-	images?: readonly ImageIdentity[];
+	mentions?: readonly TextMention[];
+	fileStats?: ReadonlyMap<string, FileLineMeta>;
 	budget?: TurnContextBudget;
 }
 
@@ -172,8 +165,8 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 
 ```xml
 <facet_context>
-<browser-comment page-url="https://example.com/login" page-title="登录" selector="button.submit" role="button" name="提交" region="812,640,96,32">按钮在右下，点了没有请求发出去</browser-comment>
-<file path="src/routes/login.tsx" start="40" end="58" />
+<file path="src/routes/login.tsx" start="40" end="58" lines="120" />
+<file-comment path="src/routes/login.tsx" start="42" end="45">点击处理里缺少报错提示</file-comment>
 <quote id="q_1" source="terminal" label="build">error TS2322: Type 'string' is not assignable to type 'number'</quote>
 <quote-comment quote="q_1">这条是刚才构建留下的</quote-comment>
 </facet_context>
@@ -181,8 +174,8 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 这个提交按钮点了没反应，帮我看看为什么
 ```
 
-主条目包括：`file`、`file-comment`、`element`、`browser-comment`、`quote`、`note`，
-加两个派生条目 `quote-comment`（引文的用户评论）与 `element-html`（评论附带的元素 HTML）。
+主条目包括：`file`、`file-comment`、`quote`、`note`，
+外加派生条目 `quote-comment`（引文的用户评论）。
 引文与它的评论拆成两个条目，是因为引文原文不是用户写的：混进同一个文本节点后，模型分不开
 哪句是谁说的。
 
@@ -196,50 +189,30 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
    信封标签仅在被正文 `<facet-ref>` 或派生 `quote-comment` 引用时输出 `id`；
    同路径的内联全文件与显式区间引用重叠时合并为单一区间条目并重绑锚点。
 3. **内外区分转义**：信封属性折行并转义引号与尖括号（保留 URL 中的 `&`）；
-   `<element>` / `<element-html>` 保留可读 HTML 仅中和闭合标签；
-   其余信封文本节点转义 `& < >`；
+   信封文本节点转义 `& < >`；
    信封外部的用户正文不做全量转义（保留 `a < b && c > d` 与 `Vec<u8>` 等代码），仅对字面协议前缀
    `<facet_context`、`</facet_context` 与 `<facet-ref` 的前导 `<` 做最小化中和。
-4. **体积与二进制熔断 + 缺失显式化**：`<file>` / `<file-comment>` 在发送边界异步探测行数，
-   超过 `2 MiB` 或检测到二进制字节时跳过全扫并降级输出 `size="..."` / `binary="true"`；
-   `images` 里没有的 `imageId` 改写 `image-status="missing"`。
+4. **体积与二进制熔断**：`<file>` / `<file-comment>` 在发送边界异步探测行数，
+   超过 `2 MiB` 或检测到二进制字节时跳过全扫并降级输出 `size="..."` / `binary="true"`。
 
 ### 5.5 不变量
 
 - 不认识的 `kind` 跳过并计入 `omitted`，不整体失败（新种类是加法）；这个数字也进信封尾部当
   `<omitted entries="N" />`，模型因此知道有东西被丢（来源是协议扩展或预算）。
-- 只有用户自己写的文字（`body`）进文本节点；页面来的字符串（`pageTitle`、`selector`、`name`）
-  一律进属性并被引号包住，`html` 例外地作为 `element-html` 的文本节点（它本来就是标记）。
-- **整组原子裁剪**：预算先按类别截断（`elementHtmlChars`/`quoteChars`/`commentChars`），总长
-  再不够时以**单条 `ContextRef` 为单元**（含派生行 `quote-comment` / `element-html`）从尾部
+- 只有用户自己写的文字（`body`）与引文原文进文本节点；来源标识、文件路径、标签等一律进属性并被引号包住。
+- **整组原子裁剪**：预算先按类别截断（`quoteChars`/`commentChars`），总长
+  再不够时以**单条 `ContextRef` 为单元**（含派生行 `quote-comment`）从尾部
   整组丢弃，绝不把 `quote` 留下却把用户的 `quote-comment` 单独丢掉，也不在条目中间切断。
   截断的尾巴带 `…[truncated]`。
 
-## 6. 生产者：右栏浏览器的元素拾取、输入区与新会话
+## 6. 输入区、文件引用与新会话
 
-右栏是 `<webview>`，guest 的 `webContents` 在主进程由 `webview-guard.ts` 的
-`did-attach-webview` 拿到并按所属宿主窗口登记，所以整条拾取/截图链都留在主进程，渲染层只发请求：
-
-```
-渲染层点「拾取」 → preload/IpcApi → 主进程（按发送方 BrowserWindow 定位 guest）
-  1. guest.executeJavaScript(pickerScript)   hover 高亮，click 回元素信息
-  2. guest.capturePage({ x, y, width, height })  按元素矩形裁切
-  3. 回 { selector, role, name, html, rect, screenshot: { dataUrl, width, height } }
-渲染层组装 → ImageBlock{ id, name, data, mimeType } + BrowserCommentRef / ElementRef
-```
-
-要点：
-
-- **selector 生成**：先试 `querySelector` 是否唯一，不唯一退化成 `nth-of-type` 路径；进入
-  shadow root 用 ` >>> ` 连接，与 opencode 的口径一致，避免自己发明语法。
-- **裁切**：`capturePage` 的矩形是 CSS 像素，实际位图要乘 `devicePixelRatio`，取整时左上
-  `floor`、右下 `ceil`（不外扩就漏边）。目标滚出视口时**不裁**，直接按截图失败处理。
-- **失败降级**：截图失败不影响文字与引用，`ImageBlock` 不加入，引用里也不写 `imageId`；界面给
-  一个可点掉的状态（不写"截图失败"这类文字，按 `AGENTS.md` 的界面表达用控件与图标表达）。
-- **无视觉模型与 Web 端兜底**：`Composer` 的 `canAddImages`（`draftModel?.input.includes("image")`）
-  已经置灰图片入口；拾取入口同样按它置灰（Web 端无 `<webview>` 时由 `web-bridge.ts` 禁掉拾取），
-  `image-status="missing"` 作为运行期能力切换与草稿恢复时的兜底。
-- **空正文发送**：只要 `refs.length > 0`，哪怕用户未输入正文也没有附图，`Composer.canSend`、
+- **文件引用入口**：`@` 自动补全与工作区文件树拖拽生成绑定 `mentions` 的内联 `FileRef` 胶囊；
+  桌面本地会话还支持加号菜单「添加文件」与 OS 拖拽/粘贴非图片文件生成顶部 `FileRef` 芯片
+  （远程会话与 Web 端禁用添加文件并静默忽略拖入的非图片文件）。
+- **无视觉模型与空白文本兜底**：`Composer` 的 `canAddImages`（`draftModel?.input.includes("image")`）
+  置灰图片入口。
+- **空正文发送**：只要有可见顶部引用芯片，哪怕用户未输入正文也没有附图，`Composer.canSend`、
   `useComposer.send` 与 `EmptyState` 都允许发送（模型侧收到 `<facet_context>`，聊天行只展示引用芯片）。
 - **新会话（`EmptyState`）接通**：`EmptyState` 不再维护孤立的 `draft` 本地状态或强校验 `trimmed.length > 0`，
   改用 `useComposer` 的 `__new__` 草稿通道（带 `images` 与 `refs`）经 `createSession` + `client.send` 送出首轮。
@@ -255,14 +228,14 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 
 | 里程碑 | 内容 | 落点 | 状态 |
 | :--- | :--- | :--- | :--- |
-| M0 | 协议：六种引用、`ImageBlock.id/name`、三条路径同形状、入站守卫与用例 | `packages/protocol` | 完成 |
-| M1 | 编译层纯函数 + 用例（转义、截断、未知 kind、缺图、预算） | `apps/server/src/turn-context.ts` | 完成 |
+| M0 | 协议：结构化引用、`ImageBlock.id/name`、三条路径同形状、入站守卫与用例 | `packages/protocol` | 完成 |
+| M1 | 编译层纯函数 + 用例（转义、截断、未知 kind、预算） | `apps/server/src/turn-context.ts` | 完成 |
 | M2 | 守卫收口与编译下沉；排队与 `reclaimQueue` 透传 `refs`；Pi(`context` 钩子) / ACP 分离注入并剥离 `ImageBlock.id/name` | `packages/protocol`、`packages/agent`、`apps/server`、`packages/client-core` | 完成 |
-| M3 | 拆分超长输入区模块；拾取注册表与脚本；图片 `id/name` 保真、引用芯片、`EmptyState` 首轮带 `refs`、中止/回退还原 | `apps/desktop`、`packages/ui` | 完成 |
-| M4 | 真机验证与定型：真模型跑一轮标注（含斜杠命令、多轮、排队中止与 ACP）；确认 `ImageContent` 与正文未落入标识/XML；补文档再合 `main` | 全仓 | 未开始 |
+| M3 | 拆分超长输入区模块；图片 `id/name` 保真、引用芯片、`EmptyState` 首轮带 `refs`、中止/回退还原（已移除右栏浏览器拾取及 `element`/`browser-comment`） | `apps/desktop`、`packages/ui` | 完成 |
+| M4 | 真机验证与定型：真模型跑一轮（含斜杠命令、多轮、排队中止与 ACP）；确认 `ImageContent` 与正文未落入标识/XML；补文档再合 `main` | 全仓 | 未开始 |
 
 M2 的几处必改明细：
-- **守卫与编译修补**：`contracts.ts` 收紧 `region` 为 4 元组并拒绝空 `id`/`path`；将 `turn-context.ts` 迁入 `@facet/agent`（从 `apps/server` 移除或薄转发）并把预算丢弃改成按引用原子组裁剪；
+- **守卫与编译修补**：`contracts.ts` 拒绝空 `id`/`path`；将 `turn-context.ts` 迁入 `@facet/agent`（从 `apps/server` 移除或薄转发）并把预算丢弃改成按引用原子组裁剪；
 - **排队透传**：`PromptOptions`、`QueuedMessageItem`、`ManagedAgent`、`PiAgent`（`followUpQueue` / `steeringQueue`）、`chat-handlers.ts` 与 `session-hub.reclaimQueue` 全程携带 `{ text, images, refs }`，只在送入模型时编译；
 - **显式剥离 `stripImageIdentity(images)`**：覆盖 Pi 的 `prompt` / `steer` / `followUp` 以及 `AcpAgent` 的 `toAcpPromptBlocks` / `recordUserTurn`（注意 SDK `_queueSteer` 会直接写入 `images`，不能靠巧合丢弃）。
 
@@ -271,7 +244,7 @@ M2 的几处必改明细：
 | 暂不做 | 触发条件 |
 | :--- | :--- |
 | 内容寻址 blob（sha256 + 探活 + 落盘） | 出现跨端取图（移动端/web 拉历史图片）或动作帧被图片撑爆 |
-| 给模型 `read_attachment` 一类的取图工具 | 模型需要按 id 回看某张图（例如多轮之后重提标注） |
+| 给模型 `read_attachment` 一类的取图工具 | 模型需要按 id 回看某张图（例如多轮之后重提） |
 | Review 评论、终端引文、tool_call/skill 引用 | 对应界面入口存在之后，按 `kind` 逐个加，守卫与投影各加一段 |
 | 文件级 `rev` 与两侧 diff 索引 | facet 的 diff 从 unified patch 变成结构化 diff 时 |
 
@@ -279,22 +252,14 @@ M2 的几处必改明细：
 
 | 测什么 | 在哪 |
 | :--- | :--- |
-| 六种引用的入站守卫、未知 kind、缺字段、4 元组 `region`、空串、超条数 | `packages/protocol/src/context.test.ts`（已写，M2 补收口用例） |
-| 编译层：转义、截断、未知 kind 跳过、缺图标 `missing`、原子组预算裁剪、信封在前正文压轴 | `packages/agent/src/turn-context.test.ts`（M2 随迁入补充） |
-| 派发与分离注入：Pi `context` 钩子、`UserMessage` 正文干净、斜杠命令兼容、`followUp`/`steer` 中止回收保 `refs`、ACP 重放剥离、`id`/`name` 没进模型载荷与图片块 | `packages/agent`、`apps/server/src/session-hub.test.ts`、`packages/client-core`（M2） |
-| 拾取脚本的 selector 生成（唯一性、shadow root）、裁切坐标与输入区草稿/`EmptyState` 发送与回填 | `apps/desktop`、`packages/ui` 纯函数与组件用例（M3） |
+| 四种引用的入站守卫、未知 kind、缺字段、空串、超条数 | `packages/protocol/src/context.test.ts` |
+| 编译层：转义、截断、未知 kind 跳过、原子组预算裁剪、信封在前正文压轴 | `packages/agent/src/turn-context.test.ts` |
+| 派发与分离注入：Pi `context` 钩子、`UserMessage` 正文干净、斜杠命令兼容、`followUp`/`steer` 中止回收保 `refs`、ACP 重放剥离、`id`/`name` 没进模型载荷与图片块 | `packages/agent`、`apps/server/src/session-hub.test.ts`、`packages/client-core` |
+| 输入区草稿/`EmptyState` 发送、回填与胶囊编辑 | `apps/desktop`、`packages/ui` 纯函数与组件用例 |
 
 改这个功能时按 `docs/testing.md` 跑：`packages/protocol` 改动跑 `mock:check` + `typecheck`；
 `apps/server` 与 `packages/agent` 改动加 `test`；动界面再按界面那一条。
 
 ## 10. 待决问题
 
-1. `webview` 的 guest 在窗口最小化/隐藏时 `capturePage` 是否给帧——Windows 上隐藏窗口的 guest
-   会被节流（t3code 为此专门催帧）。M3 先按"视口内的元素"做，全页与隐藏态留到真机验证。
-2. `region` 的坐标系：有 `imageId` 时相对图片、没有时相对视口，这条已经写进类型注释，但
-   生产者必须同时给 `imageId`，否则模型看到的框无法解释。
-3. 一次拾取多个元素（多选）暂不做：现在一次拾取产出恰好一条 `element` 或一条
-   `browser-comment`。
-4. 草稿持久化：`useComposer` 明确字节不进 localStorage，纯文本 `refs` 按会话键写入 localStorage；
-   带有 `imageId` 的引用在重启恢复（内存图片已消失）时由 `composer-drafts.ts` 自动剥去
-   无从配对的 `imageId`，保留其余字段正常使用。
+1. 草稿持久化：`useComposer` 明确图片字节不进 localStorage，纯文本 `refs` 按会话键写入 `facet.draftRefs`，`mentions` 偏移写入 `facet.draftMentions`。

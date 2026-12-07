@@ -1,6 +1,6 @@
 # 待办
 
-本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`。
+本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`；**MCP 全链路闭环**与 **Workflow（特定场景工作流）** 的分阶段规划见 `docs/roadmap.md`。
 
 已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext })` 的选择与确认与输入与多行编辑、通知与输入框写入、图片附件（`prompt` 的 `images` 一路到输入区的添加图片）。
 

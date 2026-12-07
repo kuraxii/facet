@@ -701,7 +701,7 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 	);
 	openSessionRef.current = openSession;
 
-	/** 新建会话：Pi 默认模型与思考档位交给 pi；ACP 后端由选中的 agentId 决定。 */
+	/** 新建会话：Pi 的模型与思考档位随创建请求一起下发，会话从第一条消息起就是它。 */
 	const createSession = useCallback(
 		async (cwd: string, initialPrompt?: string, options?: CreateSessionOptions): Promise<boolean> => {
 			const normalizedCwd = cwd.length > 0 ? cwd : undefined;
@@ -713,6 +713,8 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 						...(options?.worktreeBaseRef !== undefined
 							? { worktree: { baseRef: options.worktreeBaseRef } }
 							: {}),
+						...(options?.model === undefined ? {} : { model: options.model }),
+						...(options?.thinkingLevel === undefined ? {} : { thinkingLevel: options.thinkingLevel }),
 					});
 					return opened.file;
 				},
@@ -721,12 +723,6 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 						return;
 					}
 					onSessionOpened?.(file);
-					if (options?.model !== undefined) {
-						client.setModel(options.model);
-					}
-					if (options?.thinkingLevel !== undefined) {
-						client.setThinkingLevel(options.thinkingLevel);
-					}
 					if (options?.acpModeId !== undefined) {
 						client.setAcpMode(options.acpModeId);
 					}

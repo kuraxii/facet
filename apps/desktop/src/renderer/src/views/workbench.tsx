@@ -83,6 +83,7 @@ import {
 import { AppFrame } from "../app-frame.tsx";
 import { bridge } from "../bridge.ts";
 import { isComposerBlocked } from "../hooks/composer-commands.ts";
+import { pickDraftModel } from "../hooks/draft-model.ts";
 import type { Composer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, type HostConnection } from "../hooks/useHostConnection.ts";
@@ -545,21 +546,15 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				if (cancelled) {
 					return;
 				}
-				const savedMem = draftContexts.byEndpoint[draftEndpoint];
-				const desiredProvider = savedMem?.modelProvider ?? defaults.model?.provider;
-				const desiredId = savedMem?.modelId ?? defaults.model?.id;
-				const matched =
-					desiredProvider !== undefined && desiredId !== undefined
-						? host.catalog.models.find((item) => item.provider === desiredProvider && item.id === desiredId)
-						: undefined;
-				setDraftModel(matched ?? host.catalog.models[0]);
-				setDraftThinkingLevel(savedMem?.thinkingLevel ?? defaults.thinkingLevel);
+				const picked = pickDraftModel({
+					memory: draftContexts.byEndpoint[draftEndpoint],
+					defaults,
+					models: host.catalog.models,
+				});
+				setDraftModel(picked.model);
+				setDraftThinkingLevel(picked.thinkingLevel);
 			})
-			.catch(() => {
-				if (!cancelled) {
-					setDraftModel((current) => current ?? host.catalog.models[0]);
-				}
-			});
+			.catch(() => undefined);
 		return () => {
 			cancelled = true;
 		};
@@ -1128,11 +1123,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				model={session.selectedAgentId === PI_AGENT_ID ? draftModel : undefined}
 				models={session.selectedAgentId === PI_AGENT_ID ? host.catalog.models : undefined}
 				thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
-				thinkingLevels={
-					session.selectedAgentId === PI_AGENT_ID && draftModel?.reasoning
-						? ["off", "minimal", "low", "medium", "high", "xhigh"]
-						: undefined
-				}
+				thinkingLevels={session.selectedAgentId === PI_AGENT_ID ? draftModel?.thinkingLevels : undefined}
 				providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
 				onModelChange={(next) => {
 					setDraftModel(next);

@@ -526,15 +526,24 @@ export class PiAgentFactory {
 	 * pi 的默认设置。
 	 *
 	 * 读的是 pi 自己的设置（`agentDir/settings.json` 里的默认模型、思考档位与自动压缩），
-	 * 新建会话时由 pi 用它开局，facet 不另存一份。`initialModel` 与 `initialThinkingLevel`
-	 * 是新建会话实际生效的那一对：默认模型要有凭证才算数，思考档位落成一个具体档位并按模型
-	 * 能力夹紧。
+	 * 新建会话时由 pi 用它开局，facet 不另存一份。`model` 与 `thinkingLevel` 是设置里存着的
+	 * 值，设置页编辑它们；`initialModel` 与 `initialThinkingLevel` 是新建会话实际生效的那一对：
+	 * 默认模型要有凭证才算数，思考档位落成一个具体档位并按模型能力夹紧。
 	 */
 	agentDefaults(): AgentDefaults {
 		const settings = this.piSettings();
-		const initialModel = this.initialModel(settings.getDefaultProvider(), settings.getDefaultModel());
+		const provider = settings.getDefaultProvider();
+		const id = settings.getDefaultModel();
+		const thinkingLevel = settings.getDefaultThinkingLevel();
+		const model =
+			provider === undefined || provider.length === 0 || id === undefined || id.length === 0
+				? undefined
+				: { provider, id };
+		const initialModel = this.initialModel(provider, id);
 		const initialThinkingLevel = this.initialThinkingLevel(settings, initialModel);
 		return {
+			...(model === undefined ? {} : { model }),
+			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 			...(initialModel === undefined ? {} : { initialModel }),
 			...(initialThinkingLevel === undefined ? {} : { initialThinkingLevel }),
 			autoCompaction: settings.getCompactionEnabled(),

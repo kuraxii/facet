@@ -162,7 +162,10 @@ describe("新建会话的默认设置", () => {
 			default: { provider: "idle", model: "idle-chat" },
 		});
 		try {
-			expect(scoped.agentDefaults().initialModel).toEqual({ provider: "probe", id: "probe-chat" });
+			const defaults = scoped.agentDefaults();
+			// 设置里存着的模型照旧回报给设置页，新建面板用的那一份落到有凭证的模型上
+			expect(defaults.model).toEqual({ provider: "idle", id: "idle-chat" });
+			expect(defaults.initialModel).toEqual({ provider: "probe", id: "probe-chat" });
 		} finally {
 			scoped.dispose();
 		}

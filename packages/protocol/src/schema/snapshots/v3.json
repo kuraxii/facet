@@ -5209,6 +5209,45 @@
 										"type": {
 											"kind": "boolean"
 										}
+									},
+									"thinkingLevels": {
+										"optional": true,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "high"
+													},
+													{
+														"kind": "literal",
+														"value": "low"
+													},
+													{
+														"kind": "literal",
+														"value": "max"
+													},
+													{
+														"kind": "literal",
+														"value": "medium"
+													},
+													{
+														"kind": "literal",
+														"value": "minimal"
+													},
+													{
+														"kind": "literal",
+														"value": "off"
+													},
+													{
+														"kind": "literal",
+														"value": "xhigh"
+													}
+												]
+											}
+										}
 									}
 								}
 							}
@@ -6362,6 +6401,45 @@
 									"type": {
 										"kind": "boolean"
 									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
+									}
 								}
 							}
 						}
@@ -7511,6 +7589,45 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
 									}
 								}
 							}
@@ -11201,6 +11318,45 @@
 									"type": {
 										"kind": "boolean"
 									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
+									}
 								}
 							}
 						}
@@ -11578,6 +11734,62 @@
 						"optional": true,
 						"type": {
 							"kind": "boolean"
+						}
+					},
+					"initialModel": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"provider": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"initialThinkingLevel": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "high"
+								},
+								{
+									"kind": "literal",
+									"value": "low"
+								},
+								{
+									"kind": "literal",
+									"value": "max"
+								},
+								{
+									"kind": "literal",
+									"value": "medium"
+								},
+								{
+									"kind": "literal",
+									"value": "minimal"
+								},
+								{
+									"kind": "literal",
+									"value": "off"
+								},
+								{
+									"kind": "literal",
+									"value": "xhigh"
+								}
+							]
 						}
 					},
 					"model": {
@@ -13588,6 +13800,45 @@
 										"type": {
 											"kind": "boolean"
 										}
+									},
+									"thinkingLevels": {
+										"optional": true,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "high"
+													},
+													{
+														"kind": "literal",
+														"value": "low"
+													},
+													{
+														"kind": "literal",
+														"value": "max"
+													},
+													{
+														"kind": "literal",
+														"value": "medium"
+													},
+													{
+														"kind": "literal",
+														"value": "minimal"
+													},
+													{
+														"kind": "literal",
+														"value": "off"
+													},
+													{
+														"kind": "literal",
+														"value": "xhigh"
+													}
+												]
+											}
+										}
 									}
 								}
 							}
@@ -14498,6 +14749,45 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
 									}
 								}
 							}
@@ -15640,6 +15930,62 @@
 							"kind": "boolean"
 						}
 					},
+					"initialModel": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"provider": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"initialThinkingLevel": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "high"
+								},
+								{
+									"kind": "literal",
+									"value": "low"
+								},
+								{
+									"kind": "literal",
+									"value": "max"
+								},
+								{
+									"kind": "literal",
+									"value": "medium"
+								},
+								{
+									"kind": "literal",
+									"value": "minimal"
+								},
+								{
+									"kind": "literal",
+									"value": "off"
+								},
+								{
+									"kind": "literal",
+									"value": "xhigh"
+								}
+							]
+						}
+					},
 					"model": {
 						"optional": true,
 						"type": {
@@ -16608,6 +16954,45 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
 									}
 								}
 							}
@@ -17775,6 +18160,45 @@
 												"optional": false,
 												"type": {
 													"kind": "boolean"
+												}
+											},
+											"thinkingLevels": {
+												"optional": true,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "high"
+															},
+															{
+																"kind": "literal",
+																"value": "low"
+															},
+															{
+																"kind": "literal",
+																"value": "max"
+															},
+															{
+																"kind": "literal",
+																"value": "medium"
+															},
+															{
+																"kind": "literal",
+																"value": "minimal"
+															},
+															{
+																"kind": "literal",
+																"value": "off"
+															},
+															{
+																"kind": "literal",
+																"value": "xhigh"
+															}
+														]
+													}
 												}
 											}
 										}
@@ -19366,6 +19790,45 @@
 															"optional": false,
 															"type": {
 																"kind": "boolean"
+															}
+														},
+														"thinkingLevels": {
+															"optional": true,
+															"type": {
+																"kind": "array",
+																"element": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "high"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "low"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "max"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "medium"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "minimal"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "off"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "xhigh"
+																		}
+																	]
+																}
 															}
 														}
 													}
@@ -26507,6 +26970,45 @@
 										"optional": false,
 										"type": {
 											"kind": "boolean"
+										}
+									},
+									"thinkingLevels": {
+										"optional": true,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "high"
+													},
+													{
+														"kind": "literal",
+														"value": "low"
+													},
+													{
+														"kind": "literal",
+														"value": "max"
+													},
+													{
+														"kind": "literal",
+														"value": "medium"
+													},
+													{
+														"kind": "literal",
+														"value": "minimal"
+													},
+													{
+														"kind": "literal",
+														"value": "off"
+													},
+													{
+														"kind": "literal",
+														"value": "xhigh"
+													}
+												]
+											}
 										}
 									}
 								}

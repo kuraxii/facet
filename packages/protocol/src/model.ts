@@ -49,6 +49,13 @@ export interface ModelInfo extends ModelRef {
 	maxTokens: number;
 	/** 支持的输入模态 */
 	input: InputModality[];
+	/**
+	 * 支持的思考档位，按从低到高排列。
+	 *
+	 * 不支持的档位不在这个列表里；空数组表示这个模型不会思考，界面只能选 `off`。缺省
+	 * 表示主机没给，界面按只有 `off` 处理。界面按它列出可选项，与主机对模型能力的判定同源。
+	 */
+	thinkingLevels?: ThinkingLevel[];
 	/** 分项单价 */
 	cost: CostBreakdown;
 }
@@ -78,13 +85,29 @@ export interface UpstreamModel {
 /**
  * pi 的默认设置。
  *
- * 存在 pi 自己的 `settings.json` 里，新建会话时由它开局。
+ * 存在 pi 自己的 `settings.json` 里，新建会话时由它开局。`model` / `thinkingLevel` 是设置里
+ * 存着的值，`initialModel` / `initialThinkingLevel` 是这些设置在新会话里实际生效的那一对：
+ * 设置页编辑前一份，新建面板显示后一份。
  */
 export interface AgentDefaults {
 	/** 默认模型 */
 	model?: ModelRef;
 	/** 默认思考档位 */
 	thinkingLevel?: ThinkingLevel;
+	/**
+	 * 新会话实际开局的模型。
+	 *
+	 * 设置里的默认模型有凭证时就是它，否则是模型目录里第一个有凭证的；一个可用模型都没有
+	 * 时缺省。新建面板显示这一个，界面与实际开局不会出现两个模型。
+	 */
+	initialModel?: ModelRef;
+	/**
+	 * 新会话实际开局的思考档位。
+	 *
+	 * 设置里的档位（含模型自己的档位设置）按模型能力夹紧后的那一档，总是具体一档；没有可用
+	 * 模型时缺省。
+	 */
+	initialThinkingLevel?: ThinkingLevel;
 	/** 新建会话是否默认开启上下文自动压缩 */
 	autoCompaction?: boolean;
 }

@@ -49,13 +49,42 @@ describe("pickDraftModel", () => {
 		expect(picked.thinkingLevel).toBe("low");
 	});
 
-	it("记住的模型已不在清单里时回到主机默认", () => {
+	it("记住的模型已不在清单里时回到主机默认，档位仍按记住的算", () => {
 		const defaults: AgentDefaults = {
 			initialModel: { provider: "linx-ipc", id: "worker" },
 			initialThinkingLevel: "max",
 		};
 		const picked = pickDraftModel({
 			memory: { modelProvider: "newapi", modelId: "gone", thinkingLevel: "low" },
+			defaults,
+			models,
+		});
+		expect(picked.model?.id).toBe("worker");
+		// worker 只支持 off / max，low 往上最近的是 max
+		expect(picked.thinkingLevel).toBe("max");
+	});
+
+	it("只记住档位、还没选过模型时，档位不被主机默认顶掉", () => {
+		const defaults: AgentDefaults = {
+			initialModel: { provider: "linx-ipc", id: "worker" },
+			initialThinkingLevel: "max",
+		};
+		const picked = pickDraftModel({
+			memory: { agentId: "pi", thinkingLevel: "off" },
+			defaults,
+			models,
+		});
+		expect(picked.model?.id).toBe("worker");
+		expect(picked.thinkingLevel).toBe("off");
+	});
+
+	it("记住的档位在当前模型上不支持时夹紧到它支持的那一档", () => {
+		const defaults: AgentDefaults = {
+			initialModel: { provider: "newapi", id: "deepseek-flash" },
+			initialThinkingLevel: "high",
+		};
+		const picked = pickDraftModel({
+			memory: { modelProvider: "linx-ipc", modelId: "worker", thinkingLevel: "high" },
 			defaults,
 			models,
 		});

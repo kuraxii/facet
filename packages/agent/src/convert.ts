@@ -22,6 +22,7 @@ import type {
 	ModelInfo,
 	Usage,
 } from "@facet/protocol";
+import { levelsFromMap } from "./thinking-levels.ts";
 
 /**
  * pi 的消息联合。
@@ -130,6 +131,7 @@ export function toModelInfo(model: Model<any>): ModelInfo {
 		input: model.input.filter(
 			(modality): modality is InputModality => modality === "text" || modality === "image",
 		),
+		thinkingLevels: levelsFromMap(model.thinkingLevelMap, model.reasoning),
 		cost: {
 			input: model.cost.input,
 			output: model.cost.output,

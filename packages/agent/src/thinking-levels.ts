@@ -27,6 +27,13 @@ export const THINKING_LEVELS: readonly ThinkingLevel[] = [
 	"max",
 ];
 
+/**
+ * 没有设置默认档位时 pi 用来开局的档位。
+ *
+ * 取值与 pi 内部的缺省一致：设置里没写这一项，新建会话就是这一档。
+ */
+export const DEFAULT_THINKING_LEVEL: ThinkingLevel = "medium";
+
 /** 需要显式写值才出现的两档。 */
 const EXPLICIT_LEVELS: readonly ThinkingLevel[] = ["xhigh", "max"];
 

@@ -63,6 +63,7 @@ export {
 } from "./session-scan.ts";
 export type { ThinkingLevelMap, ThinkingLevelMapValue } from "./thinking-levels.ts";
 export {
+	DEFAULT_THINKING_LEVEL,
 	hasThinking,
 	levelsFromMap,
 	levelsToMap,

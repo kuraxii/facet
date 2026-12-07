@@ -96,6 +96,113 @@ describe("新建会话的思考档位", () => {
 	});
 });
 
+describe("新建会话的默认设置", () => {
+	/** 造一份带凭证的提供方配置并建出工厂；模型每个提供方只有一个，都是会思考的。 */
+	async function factoryWith(
+		name: string,
+		options: {
+			providers: string[];
+			default?: { provider: string; model: string; thinkingLevel?: string };
+		},
+	): Promise<PiAgentFactory> {
+		const agentDir = join(root, name);
+		await mkdir(agentDir, { recursive: true });
+		const providers = Object.fromEntries(
+			options.providers.map((id) => [
+				id,
+				{
+					name: id,
+					baseUrl: "https://gateway.example.com/v1",
+					api: "openai-completions",
+					models: [{ id: `${id}-chat`, name: `${id} chat`, reasoning: true }],
+				},
+			]),
+		);
+		await writeFile(join(agentDir, "models.json"), JSON.stringify({ providers }), "utf8");
+		// 只有第一个提供方配了凭证，其余的在目录里但用不了
+		const [first] = options.providers;
+		if (first === undefined) {
+			throw new Error("用例至少要给一个提供方");
+		}
+		await writeFile(
+			join(agentDir, "auth.json"),
+			JSON.stringify({ [first]: { type: "api_key", key: "sk-test" } }),
+			"utf8",
+		);
+		if (options.default !== undefined) {
+			await writeFile(
+				join(agentDir, "settings.json"),
+				JSON.stringify({
+					defaultProvider: options.default.provider,
+					defaultModel: options.default.model,
+					...(options.default.thinkingLevel === undefined
+						? {}
+						: { defaultThinkingLevel: options.default.thinkingLevel }),
+				}),
+				"utf8",
+			);
+		}
+		// pi 的目录环境变量优先于传进来的参数，不跟着改会读到上一层建的那个空目录
+		process.env.PI_CODING_AGENT_DIR = agentDir;
+		return await PiAgentFactory.create();
+	}
+
+	it("设置里没写默认模型时给出第一个有凭证的模型", async () => {
+		const scoped = await factoryWith("defaults-empty", { providers: ["probe"] });
+		try {
+			expect(scoped.agentDefaults().initialModel).toEqual({ provider: "probe", id: "probe-chat" });
+		} finally {
+			scoped.dispose();
+		}
+	});
+
+	it("设置的默认模型没有凭证时退回有凭证的那个", async () => {
+		const scoped = await factoryWith("defaults-no-auth", {
+			providers: ["probe", "idle"],
+			default: { provider: "idle", model: "idle-chat" },
+		});
+		try {
+			expect(scoped.agentDefaults().initialModel).toEqual({ provider: "probe", id: "probe-chat" });
+		} finally {
+			scoped.dispose();
+		}
+	});
+
+	it("设置的默认模型有凭证时就用它", async () => {
+		const scoped = await factoryWith("defaults-ok", {
+			providers: ["probe", "idle"],
+			default: { provider: "probe", model: "probe-chat" },
+		});
+		try {
+			expect(scoped.agentDefaults().initialModel).toEqual({ provider: "probe", id: "probe-chat" });
+		} finally {
+			scoped.dispose();
+		}
+	});
+
+	it("没设默认档位时给出具体一档", async () => {
+		const scoped = await factoryWith("defaults-level", { providers: ["probe"] });
+		try {
+			expect(scoped.agentDefaults().initialThinkingLevel).toBe("medium");
+		} finally {
+			scoped.dispose();
+		}
+	});
+
+	it("模型不支持的档位夹到它支持的上限", async () => {
+		const scoped = await factoryWith("defaults-level-clamp", {
+			providers: ["probe"],
+			default: { provider: "probe", model: "probe-chat", thinkingLevel: "max" },
+		});
+		try {
+			// 没写档位映射的会思考模型只到 high，max 与 xhigh 要显式写出来才算
+			expect(scoped.agentDefaults().initialThinkingLevel).toBe("high");
+		} finally {
+			scoped.dispose();
+		}
+	});
+});
+
 describe("内置扩展", () => {
 	it("codemode 与 tool_search 会注册，但按 pi 的缺省不激活", async () => {
 		const cwd = join(root, "tools");

@@ -6,6 +6,7 @@
  * 谁活着、何时回收由主机侧决定。
  */
 import { join } from "node:path";
+import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
 import {
@@ -51,6 +52,7 @@ import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
+import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import type { CatalogModel } from "./upstream-models.ts";
 
 /** 工厂的进程级配置。 */
@@ -524,22 +526,54 @@ export class PiAgentFactory {
 	 * pi 的默认设置。
 	 *
 	 * 读的是 pi 自己的设置（`agentDir/settings.json` 里的默认模型、思考档位与自动压缩），
-	 * 新建会话时由 pi 用它开局，facet 不另存一份。
+	 * 新建会话时由 pi 用它开局，facet 不另存一份。`initialModel` 与 `initialThinkingLevel`
+	 * 是新建会话实际生效的那一对：默认模型要有凭证才算数，思考档位落成一个具体档位并按模型
+	 * 能力夹紧。
 	 */
 	agentDefaults(): AgentDefaults {
 		const settings = this.piSettings();
-		const provider = settings.getDefaultProvider();
-		const id = settings.getDefaultModel();
-		const thinkingLevel = settings.getDefaultThinkingLevel();
-		const model =
-			provider === undefined || provider.length === 0 || id === undefined || id.length === 0
-				? undefined
-				: { provider, id };
+		const initialModel = this.initialModel(settings.getDefaultProvider(), settings.getDefaultModel());
+		const initialThinkingLevel = this.initialThinkingLevel(settings, initialModel);
 		return {
-			...(model === undefined ? {} : { model }),
-			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
+			...(initialModel === undefined ? {} : { initialModel }),
+			...(initialThinkingLevel === undefined ? {} : { initialThinkingLevel }),
 			autoCompaction: settings.getCompactionEnabled(),
 		};
+	}
+
+	/**
+	 * 新会话开局的模型。
+	 *
+	 * 取法与 pi 建会话时一致：设置里写的默认模型要有凭证才算数，否则落到模型目录里第一个有
+	 * 凭证的。新建面板显示的就是这一个，界面与实际开局不会出现两个模型。
+	 */
+	private initialModel(provider: string | undefined, id: string | undefined): ModelRef | undefined {
+		const saved =
+			provider === undefined || provider.length === 0 || id === undefined || id.length === 0
+				? undefined
+				: this.modelRuntime.getModel(provider, id);
+		if (saved !== undefined && this.modelRuntime.hasConfiguredAuth(saved.provider)) {
+			return { provider: saved.provider, id: saved.id };
+		}
+		const first = this.modelRuntime.getAvailableSnapshot()[0];
+		return first === undefined ? undefined : { provider: first.provider, id: first.id };
+	}
+
+	/**
+	 * 新会话开局的思考档位。
+	 *
+	 * 顺序与 pi 一致：模型自己的档位设置、全局默认档位、pi 的缺省档位，然后按模型能力夹紧，
+	 * 交出去的总是一个具体档位，界面上没有「由模型决定」这一档可显示。
+	 */
+	private initialThinkingLevel(
+		settings: SettingsManager,
+		model: ModelRef | undefined,
+	): ThinkingLevel | undefined {
+		const perModel =
+			model === undefined ? undefined : settings.getAllModelThinkingLevels()[`${model.provider}/${model.id}`];
+		const level = perModel ?? settings.getDefaultThinkingLevel() ?? DEFAULT_THINKING_LEVEL;
+		const resolved = model === undefined ? undefined : this.modelRuntime.getModel(model.provider, model.id);
+		return resolved === undefined ? level : clampThinkingLevel(resolved, level);
 	}
 
 	/**

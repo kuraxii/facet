@@ -163,7 +163,7 @@ describe("toMessage", () => {
 });
 
 describe("toModelInfo", () => {
-	it("只保留文本与图片两种输入模态", () => {
+	it("只保留文本与图片两种输入模态，并带上支持的思考档位", () => {
 		const model = toModelInfo({
 			id: "claude-sonnet-4",
 			name: "Claude Sonnet 4",
@@ -186,8 +186,26 @@ describe("toModelInfo", () => {
 			contextWindow: 200000,
 			maxTokens: 16384,
 			input: ["text", "image"],
+			// 没写档位映射时 off 到 high 都算可用，xhigh 与 max 不在内
+			thinkingLevels: ["off", "minimal", "low", "medium", "high"],
 			cost: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
 		});
+	});
+
+	it("不会思考的模型只有 off", () => {
+		const model = toModelInfo({
+			id: "plain",
+			name: "Plain",
+			api: "openai-completions",
+			provider: "probe",
+			reasoning: false,
+			contextWindow: 1000,
+			maxTokens: 100,
+			input: ["text", "image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		} as never);
+
+		expect(model.thinkingLevels).toEqual([]);
 	});
 });
 

@@ -136,6 +136,8 @@ export interface EmptyStateProps {
 	onDismissAttachmentNotice?: (() => void) | undefined;
 	/** 可 `@` 引用的项目文件列表 */
 	mentionFiles?: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	onRefreshMentionFiles?: (() => void) | undefined;
 	/** ACP 会话模式状态 */
 	acpMode?: AcpModeState;
 	/** ACP 动态配置项 */
@@ -199,6 +201,7 @@ export function EmptyState({
 	attachmentNotice,
 	onDismissAttachmentNotice,
 	mentionFiles,
+	onRefreshMentionFiles,
 	acpMode,
 	acpConfigOptions,
 	onAcpModeChange,
@@ -322,6 +325,7 @@ export function EmptyState({
 					attachmentNotice={attachmentNotice}
 					onDismissAttachmentNotice={onDismissAttachmentNotice}
 					mentionFiles={mentionFiles}
+					onRefreshMentionFiles={onRefreshMentionFiles}
 					acpMode={acpMode}
 					acpConfigOptions={acpConfigOptions}
 					onAcpModeChange={onAcpModeChange}

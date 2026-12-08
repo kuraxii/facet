@@ -138,6 +138,8 @@ export interface ComposerProps {
 	ref?: Ref<ComposerHandle>;
 	/** 可 `@` 引用的文件：项目根下的相对路径。空列表时 `@` 不弹菜单 */
 	mentionFiles?: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 当前工作区根目录，用于将文件引用展示路径折算为项目相对路径 */
 	cwd?: string | undefined;
 	/** 当前草稿的键（会话文件）：撤销栈按它分开 */
@@ -205,6 +207,7 @@ export function Composer({
 	onRunCommand,
 	ref,
 	mentionFiles,
+	onRefreshMentionFiles,
 	cwd,
 	draftKey,
 	onOpenMentionFile,
@@ -301,6 +304,7 @@ export function Composer({
 				<ComposerEditor
 					handleRef={handleRef}
 					mentionFiles={mentionFiles}
+					onRefreshMentionFiles={onRefreshMentionFiles}
 					refs={refs}
 					mentions={mentions}
 					commands={commands}

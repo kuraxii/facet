@@ -71,6 +71,8 @@ export interface ComposerEditorProps {
 	onRunCommand?: ((command: SlashCommand, args: string) => void) | undefined;
 	/** 可 `@` 引用的文件路径 */
 	mentionFiles?: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 当前消息关联的 `ContextRef`（包含顶部芯片与仅正文内联引用） */
 	refs?: readonly ContextRef[];
 	/** 当前草稿的键（会话文件），撤销栈按它隔离保存 */
@@ -116,6 +118,7 @@ export function ComposerEditor({
 	commands = EMPTY_COMMANDS,
 	onRunCommand,
 	mentionFiles = EMPTY_FILES,
+	onRefreshMentionFiles,
 	refs = EMPTY_REFS,
 	draftKey,
 	onOpenMentionFile,
@@ -144,6 +147,10 @@ export function ComposerEditor({
 		onEnsureInlineFileRef,
 	);
 	const [trigger, setTrigger] = useState<ActiveAutocomplete>(null);
+	/** 已生效的触发状态：`@` 菜单是不是刚打开，按它和前一次比较，不依赖异步的 setState 回调 */
+	const triggerRef = useRef<ActiveAutocomplete>(null);
+	const onRefreshMentionFilesRef = useRef(onRefreshMentionFiles);
+	onRefreshMentionFilesRef.current = onRefreshMentionFiles;
 
 	const workspaceFiles = useMemo(() => new Set(mentionFiles), [mentionFiles]);
 	const mentionCandidates = useMemo(
@@ -157,6 +164,12 @@ export function ComposerEditor({
 	const refreshTrigger = useCallback(
 		(state: EditorState, hasMentions: boolean, nextCommands: ReadonlySet<string>, hasCommands: boolean) => {
 			const next = detectAutocomplete(state, hasMentions, nextCommands, hasCommands);
+			const previous = triggerRef.current;
+			triggerRef.current = next;
+			// 只在 `@` 菜单刚打开这一刻重列文件，菜单里继续输入查询串不重复拉取
+			if (next?.kind === "mention" && previous?.kind !== "mention") {
+				onRefreshMentionFilesRef.current?.();
+			}
 			setTrigger((current) => (sameAutocomplete(current, next) ? current : next));
 		},
 		[],

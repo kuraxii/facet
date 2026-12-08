@@ -767,6 +767,7 @@ function EditorHost(props: {
 	commands?: readonly SlashCommand[];
 	sentHistory?: readonly string[];
 	onOpenMentionFile?: ((filePath: string) => void) | undefined;
+	onRefreshMentionFiles?: (() => void) | undefined;
 	onDraft: (draft: string) => void;
 }): ReactElement {
 	const [draft, setDraft] = useState(props.initial);
@@ -789,6 +790,7 @@ function EditorHost(props: {
 				routes={editorRoutes(props.shiftEnterToSend)}
 				commands={props.commands}
 				mentionFiles={props.mentionFiles}
+				onRefreshMentionFiles={props.onRefreshMentionFiles}
 				refs={props.refs}
 				sentHistory={props.sentHistory}
 				onOpenMentionFile={props.onOpenMentionFile}
@@ -823,6 +825,7 @@ async function renderEditor(
 		commands?: readonly SlashCommand[];
 		sentHistory?: readonly string[];
 		onOpenMentionFile?: ((filePath: string) => void) | undefined;
+		onRefreshMentionFiles?: (() => void) | undefined;
 	} = {},
 ): Promise<EditorRendered> {
 	const editorRef: RefObject<EditorView | null> = { current: null };
@@ -840,6 +843,7 @@ async function renderEditor(
 			commands: options.commands,
 			sentHistory: options.sentHistory,
 			onOpenMentionFile: options.onOpenMentionFile,
+			onRefreshMentionFiles: options.onRefreshMentionFiles,
 			onDraft: (next: string) => {
 				latest = next;
 			},
@@ -1083,6 +1087,38 @@ describe("@文件补全", () => {
 		await focusEditor(rendered.editorElement);
 		await typeInEditor(rendered, "@");
 		expect(rendered.container.querySelector(".composer-mention-pop")).toBeNull();
+		rendered.unmount();
+	});
+
+	it("菜单每次打开时重列文件，菜单里继续输入查询串不重复拉取", async () => {
+		const refreshed = vi.fn();
+		const rendered = await renderEditor("", false, {
+			mentionFiles: FILES,
+			onRefreshMentionFiles: refreshed,
+		});
+		await focusEditor(rendered.editorElement);
+
+		await typeInEditor(rendered, "看一下");
+		expect(refreshed).not.toHaveBeenCalled();
+
+		// 普通文本变成 `@` 触发：菜单刚打开，重列一次
+		await typeInEditor(rendered, " @");
+		expect(refreshed).toHaveBeenCalledTimes(1);
+
+		// 菜单里的查询串继续变化，不重复拉取
+		await typeInEditor(rendered, "Com");
+		expect(refreshed).toHaveBeenCalledTimes(1);
+
+		// 选中候选项后菜单关闭
+		await pressKey(rendered.editorElement, "Enter");
+		await act(async () => {});
+		expect(rendered.container.querySelector(".composer-mention-pop")).toBeNull();
+		expect(refreshed).toHaveBeenCalledTimes(1);
+
+		// 再次打 `@` 打开菜单，再重列一次
+		await typeInEditor(rendered, "@");
+		expect(rendered.container.querySelector(".composer-mention-pop")).not.toBeNull();
+		expect(refreshed).toHaveBeenCalledTimes(2);
 		rendered.unmount();
 	});
 });

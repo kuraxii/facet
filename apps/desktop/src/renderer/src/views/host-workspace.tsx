@@ -315,8 +315,8 @@ export function HostWorkspace({
 		[composer],
 	);
 
-	/** `@` 补全的文件清单：等主机握手就绪且当前目录存在时才拉取，重连后也会刷新 */
-	const mentionFiles = useMentionFiles(client, effectiveCwd, {
+	/** `@` 补全的文件清单：等主机握手就绪且当前目录存在时才拉取，重连后也会刷新；`@` 菜单打开时再补拉一次 */
+	const { files: mentionFiles, refresh: refreshMentionFiles } = useMentionFiles(client, effectiveCwd, {
 		enabled: host.phase === "ready" && !(sessionCwd !== undefined && docs.isDirectoryMissing),
 		epoch: host.connectEpoch,
 	});
@@ -372,6 +372,7 @@ export function HostWorkspace({
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}
+				onRefreshMentionFiles={refreshMentionFiles}
 				draftCwd={draftCwd}
 				onDraftCwdChange={setDraftCwd}
 				hosts={hosts}

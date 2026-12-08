@@ -65,6 +65,8 @@ export interface ChatAreaProps {
 	queued: QueuedInput;
 	/** 可 `@` 引用的文件：项目根下的相对路径 */
 	mentionFiles: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 会话错误条 */
 	errorBar: ReactNode;
 	/** 标签菜单与文本的复制动作 */
@@ -124,6 +126,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		copyText,
 		composerInput,
 		mentionFiles,
+		onRefreshMentionFiles,
 		onOpenMentionFile,
 		localInput,
 		canAddFiles,
@@ -239,6 +242,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			canCompact={activity === "idle" && capabilities.canCompact}
 			onCompact={capabilities.canCompact ? () => client.compact() : undefined}
 			mentionFiles={mentionFiles}
+			onRefreshMentionFiles={onRefreshMentionFiles}
 			cwd={sessionCwd}
 			draftKey={composer.draftKey}
 			sentHistory={sentHistory}

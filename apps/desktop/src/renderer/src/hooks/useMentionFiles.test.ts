@@ -5,6 +5,9 @@
  * 主机函数顶掉，不碰网络。
  */
 // @vitest-environment jsdom
+import { mkdtemp, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { FileEntry } from "@facet/protocol";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -13,6 +16,7 @@ import {
 	collectMentionFiles,
 	MENTION_FILE_LIMIT,
 	shouldWalkMentionDir,
+	type UseMentionFilesResult,
 	useMentionFiles,
 } from "./useMentionFiles.ts";
 
@@ -90,7 +94,7 @@ describe("收集文件清单", () => {
 
 	it("主机连接尚未就绪时不卡在空清单,就绪及重连后会重新拉取", async () => {
 		let online = false;
-		let currentFiles: readonly string[] = [];
+		let current: UseMentionFilesResult = { files: [], refresh: () => {} };
 		const client = {
 			listDirectory: async (_cwd: string, path: string): Promise<FileEntry[]> => {
 				if (!online) {
@@ -109,29 +113,136 @@ describe("收集文件清单", () => {
 						cwd: "/repo",
 						enabled,
 						epoch,
-						onUpdate: (files) => {
-							currentFiles = files;
+						onUpdate: (next) => {
+							current = next;
 						},
 					}),
 				);
 			});
 		};
 		await renderProbe(false, 0);
-		expect(currentFiles).toEqual([]);
+		expect(current.files).toEqual([]);
 
 		online = true;
 		await renderProbe(true, 1);
-		await act(async () => {
-			await Promise.resolve();
-			await Promise.resolve();
-		});
-		expect(currentFiles).toEqual(["src/main.ts", "README.md"]);
+		await settle();
+		expect(current.files).toEqual(["src/main.ts", "README.md"]);
 
 		await act(async () => {
 			root.unmount();
 		});
 	});
+
+	it("磁盘上改名后 refresh 拿到新名字", async () => {
+		const root = await mkdtemp(join(tmpdir(), "facet-mention-"));
+		try {
+			await writeFile(join(root, "旧名字.md"), "x");
+			let current: UseMentionFilesResult = { files: [], refresh: () => {} };
+			const mounted = await mountProbe(diskClient(root), root, (next) => {
+				current = next;
+			});
+			await settle();
+			expect(current.files).toEqual(["旧名字.md"]);
+
+			await rename(join(root, "旧名字.md"), join(root, "新名字.md"));
+			await act(async () => {
+				current.refresh();
+			});
+			await settle();
+			expect(current.files).toEqual(["新名字.md"]);
+
+			await mounted.unmount();
+		} finally {
+			await rm(root, { recursive: true, force: true });
+		}
+	});
+
+	it("后发的 refresh 先回来时,晚到的旧结果不覆盖新清单", async () => {
+		let nextDelay = 0;
+		let name = "旧名字.md";
+		const client = {
+			listDirectory: async (): Promise<FileEntry[]> => {
+				const delay = nextDelay;
+				nextDelay = 0;
+				const snapshot = name;
+				await new Promise((resolve) => setTimeout(resolve, delay));
+				return [file(snapshot)];
+			},
+		};
+		let current: UseMentionFilesResult = { files: [], refresh: () => {} };
+		const mounted = await mountProbe(client, "/repo", (next) => {
+			current = next;
+		});
+		await settle();
+		expect(current.files).toEqual(["旧名字.md"]);
+
+		// 第一次 refresh 慢回来，内容是改名前的快照
+		nextDelay = 60;
+		name = "中间名字.md";
+		await act(async () => {
+			current.refresh();
+		});
+		// 第二次 refresh 立刻回来，内容是改名后的快照
+		name = "新名字.md";
+		await act(async () => {
+			current.refresh();
+		});
+		await settle();
+		expect(current.files).toEqual(["新名字.md"]);
+
+		// 早先那次请求晚到时同样不写回
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		});
+		expect(current.files).toEqual(["新名字.md"]);
+
+		await mounted.unmount();
+	});
 });
+
+/** 等一轮宏任务与微任务跑完：真实目录读取与结果写回都在这之后。 */
+async function settle(): Promise<void> {
+	for (let round = 0; round < 3; round += 1) {
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 0));
+		});
+	}
+}
+
+/** 按磁盘上的真实目录回答 `listDirectory`，路径用 `/` 分隔的项目相对路径。 */
+function diskClient(root: string) {
+	return {
+		listDirectory: async (_cwd: string, path: string): Promise<FileEntry[]> => {
+			const absolute = path === "" ? root : join(root, path);
+			const entries = await readdir(absolute, { withFileTypes: true });
+			return entries.map((entry) => ({
+				name: entry.name,
+				path: path === "" ? entry.name : `${path}/${entry.name}`,
+				kind: entry.isDirectory() ? "directory" : "file",
+			}));
+		},
+	};
+}
+
+/** 挂一个受控宿主，把钩子的最新返回值汇报出来。 */
+async function mountProbe(
+	client: Parameters<typeof useMentionFiles>[0],
+	cwd: string | undefined,
+	onUpdate: (result: UseMentionFilesResult) => void,
+): Promise<{ unmount: () => Promise<void> }> {
+	const host = document.createElement("div");
+	const root = createRoot(host);
+	await act(async () => {
+		root.render(createElement(MentionProbe, { client, cwd, enabled: true, epoch: 0, onUpdate }));
+	});
+	return {
+		unmount: async () => {
+			await act(async () => {
+				root.unmount();
+			});
+		},
+	};
+}
 
 function MentionProbe({
 	client,
@@ -144,7 +255,7 @@ function MentionProbe({
 	cwd: string | undefined;
 	enabled: boolean;
 	epoch: number;
-	onUpdate: (files: readonly string[]) => void;
+	onUpdate: (result: UseMentionFilesResult) => void;
 }): null {
 	onUpdate(useMentionFiles(client, cwd, { enabled, epoch }));
 	return null;

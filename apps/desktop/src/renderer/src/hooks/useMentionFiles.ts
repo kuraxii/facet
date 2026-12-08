@@ -7,7 +7,7 @@
  */
 import type { SessionClient } from "@facet/client-core";
 import type { FileEntry } from "@facet/protocol";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /** 清单最多收多少条文件路径。 */
 export const MENTION_FILE_LIMIT = 400;
@@ -93,39 +93,69 @@ export interface UseMentionFilesOptions {
 	readonly epoch?: number;
 }
 
+/** `useMentionFiles` 的返回值。 */
+export interface UseMentionFilesResult {
+	/** 当前会话目录下的文件路径，`@` 菜单按它过滤 */
+	readonly files: readonly string[];
+	/** 重新走一遍目录并写回新结果；文件在磁盘上变动后由输入区在 `@` 菜单打开时调用 */
+	readonly refresh: () => void;
+}
+
 /**
  * 当前会话目录下的文件清单。
  *
  * 跟着目录与主机连接就绪状态走：启动时目录先于握手到达、或断线重连后都会在就绪那一刻
- * 自动补拉，`@` 打开菜单时读的是现成的那份。
+ * 自动补拉，`@` 打开菜单时读的是现成的那份。清单只在挂载、目录、就绪状态与重连代次变化时
+ * 自动重取，磁盘上改名或新增的文件由 `refresh` 按需补拉。
  */
 export function useMentionFiles(
 	client: Pick<SessionClient, "listDirectory">,
 	cwd: string | undefined,
 	options: UseMentionFilesOptions = {},
-): readonly string[] {
+): UseMentionFilesResult {
 	const { enabled = true, epoch = 0 } = options;
 	const [files, setFiles] = useState<readonly string[]>([]);
+	const inputRef = useRef({ client, cwd, enabled });
+	inputRef.current = { client, cwd, enabled };
+	/** 最近一次发出的请求编号，用来判断回来的结果是不是当前这次要的 */
+	const requestRef = useRef(0);
+
+	const load = useCallback(
+		(
+			targetClient: Pick<SessionClient, "listDirectory">,
+			targetCwd: string | undefined,
+			targetEnabled: boolean,
+		): void => {
+			requestRef.current += 1;
+			const request = requestRef.current;
+			if (targetCwd === undefined || !targetEnabled) {
+				return;
+			}
+			void collectMentionFiles(targetClient, targetCwd).then((next) => {
+				if (requestRef.current === request) {
+					setFiles(next);
+				}
+			});
+		},
+		[],
+	);
+
+	const refresh = useCallback(() => {
+		const current = inputRef.current;
+		load(current.client, current.cwd, current.enabled);
+	}, [load]);
 
 	useEffect(() => {
 		if (cwd === undefined) {
 			setFiles([]);
-			return;
 		}
-		if (!enabled) {
-			return;
-		}
-		let cancelled = false;
 		void epoch;
-		void collectMentionFiles(client, cwd).then((next) => {
-			if (!cancelled) {
-				setFiles(next);
-			}
-		});
+		load(client, cwd, enabled);
 		return () => {
-			cancelled = true;
+			// 目录、就绪状态或连接换掉之后，还在路上的结果不再写入
+			requestRef.current += 1;
 		};
-	}, [client, cwd, enabled, epoch]);
+	}, [client, cwd, enabled, epoch, load]);
 
-	return files;
+	return { files, refresh };
 }

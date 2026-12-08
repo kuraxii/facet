@@ -80,6 +80,8 @@ export interface SideQuestionTabProps {
 	readonly copyText: (text: string) => void;
 	/** 可 `@` 引用的项目文件 */
 	readonly mentionFiles: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	readonly onRefreshMentionFiles?: (() => void) | undefined;
 	/** 点 `@文件` 胶囊打开右侧文件页 */
 	readonly onOpenMentionFile: (filePath: string) => void;
 	/** 本机输入发送键位设置 */
@@ -112,6 +114,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		sessionCwd,
 		copyText,
 		mentionFiles,
+		onRefreshMentionFiles,
 		onOpenMentionFile,
 		localInput,
 		canAddFiles,
@@ -231,6 +234,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}
+				onRefreshMentionFiles={onRefreshMentionFiles}
 				onOpenMentionFile={onOpenMentionFile}
 				localInput={localInput}
 				canAddFiles={canAddFiles}

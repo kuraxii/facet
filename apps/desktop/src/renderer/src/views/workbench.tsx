@@ -166,6 +166,8 @@ export interface WorkbenchProps {
 	composerInput: RefObject<ComposerHandle | null>;
 	/** 可 `@` 引用的文件：项目根下的相对路径 */
 	mentionFiles: readonly string[];
+	/** `@` 菜单打开时重新拉取工作区文件清单 */
+	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 新建会话引导页选中的项目目录 */
 	draftCwd: string | undefined;
 	/** 更新引导页选中的项目目录 */
@@ -241,6 +243,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		copyText,
 		composerInput,
 		mentionFiles,
+		onRefreshMentionFiles,
 		draftCwd,
 		onDraftCwdChange,
 		hosts,
@@ -1156,6 +1159,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				attachmentNotice={composer.imageNotice}
 				onDismissAttachmentNotice={composer.dismissImageNotice}
 				mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
+				onRefreshMentionFiles={onRefreshMentionFiles}
 			/>
 		</div>
 	) : (
@@ -1176,6 +1180,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			copyText={copyText}
 			composerInput={composerInput}
 			mentionFiles={mentionFiles}
+			onRefreshMentionFiles={onRefreshMentionFiles}
 			onOpenMentionFile={openMentionFile}
 			localInput={localInput}
 			canAddFiles={canAddFiles}
@@ -1402,6 +1407,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 											onServerClosed={closeSideQuestionOnServer}
 											copyText={copyText}
 											mentionFiles={mentionFiles}
+											onRefreshMentionFiles={onRefreshMentionFiles}
 											onOpenMentionFile={openMentionFile}
 											localInput={localInput}
 											canAddFiles={canAddFiles}

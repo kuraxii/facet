@@ -25,6 +25,14 @@ import {
 	readUiScale,
 	type WindowBounds,
 } from "./local-settings.ts";
+import {
+	closeDesktopLog,
+	configureDesktopLog,
+	errorLog,
+	infoLog,
+	installDesktopProcessErrorGuards,
+	warnLog,
+} from "./log.ts";
 import { createNotifier } from "./notify.ts";
 import { acquireSingleInstance, focusWindow } from "./single-instance.ts";
 import { SshHostError } from "./ssh-host.ts";
@@ -88,6 +96,15 @@ const facetHome = resolveFacetHome(process.env, isDev);
 
 /** 本机 pi 数据目录：发布版与 pi 共用，开发态用独立的 agent-dev */
 const agentDir = resolveAgentDir(process.env, { isDev });
+
+if (hasSingleInstanceLock) {
+	configureDesktopLog({
+		file: join(dataDir, "desktop.log"),
+		debug: isDev,
+	});
+	installDesktopProcessErrorGuards();
+	infoLog("main", "Desktop main initialized", { isDev, dataDir, facetHome, agentDir });
+}
 
 /** server 怎么起：用独立产物里自带的 Node；没有产物时为空，界面会显示连不上并能重试 */
 const hostLaunch = hasSingleInstanceLock ? resolveHostLaunch() : undefined;
@@ -166,9 +183,11 @@ async function finishQuit(window: BrowserWindow | undefined): Promise<void> {
 		saveWindowBounds(window);
 	}
 	await stateStore?.close().catch((error: unknown) => {
-		console.log(`[main] Failed to flush desktop state: ${String(error)}`);
+		warnLog("main", "Failed to flush desktop state", error);
 	});
 	hostChannels?.dispose();
+	infoLog("main", "Desktop main exiting");
+	closeDesktopLog();
 	quitConfirmed = true;
 	app.exit(0);
 }
@@ -314,6 +333,12 @@ function createWindow(): BrowserWindow {
 		return { action: "deny" };
 	});
 
+	window.webContents.on("did-fail-load", (_event, code, description, url) => {
+		errorLog("renderer", "Failed to load renderer page", { code, description, url });
+	});
+	window.webContents.on("render-process-gone", (_event, details) => {
+		errorLog("renderer", "Renderer process exited abnormally", details);
+	});
 	if (isDev) {
 		// 渲染进程的日志默认只在开发者工具里,开发时转一分到终端便于排查
 		window.webContents.on("console-message", (event) => {
@@ -321,9 +346,6 @@ function createWindow(): BrowserWindow {
 			if (typeof message === "string") {
 				console.log(`[renderer] ${message}`);
 			}
-		});
-		window.webContents.on("did-fail-load", (_event, code, description, url) => {
-			console.log(`[renderer] Failed to load ${code} ${description} ${url}`);
 		});
 	}
 
@@ -356,7 +378,7 @@ async function waitForHostReady(): Promise<LocalHost | undefined> {
 	return new Promise<LocalHost | undefined>((resolve) => {
 		const timer = setTimeout(() => {
 			resolveReady = undefined;
-			console.log("[main] Timed out waiting for the host; opening the window first");
+			warnLog("main", "Timed out waiting for local host; opening window first");
 			resolve(undefined);
 		}, READY_WAIT_MS);
 		resolveReady = (info) => {
@@ -633,7 +655,7 @@ function resolveHostLaunch(): { command: string; args: string[]; env: NodeJS.Pro
 	// Windows 的运行时可执行文件带 .exe，与 scripts/build-server.mjs 的产物布局一致
 	const node = join(bundled, "bin", process.platform === "win32" ? "node.exe" : "node");
 	if (!existsSync(node)) {
-		console.error(`Cannot find the server build: ${bundled}. Run npm run build:server first.`);
+		errorLog("main", "Cannot find server build", { bundled, hint: "Run npm run build:server first." });
 		return undefined;
 	}
 	return { command: node, args: [join(bundled, "lib", "server.mjs")], env: {} };
@@ -677,10 +699,13 @@ async function startDesktop(): Promise<void> {
 		if (running !== undefined) {
 			localHost = running;
 			const info = await readDiscovery(dataDir).catch(() => undefined);
-			console.log(`Connected to running host ${info?.hostId ?? "?"} at ${running.path}`);
+			infoLog("main", "Connected to running local host", {
+				hostId: info?.hostId ?? "?",
+				path: running.path,
+			});
 			resolveReady = undefined;
 		} else if (hostLaunch === undefined) {
-			console.error("No server build is available; skipping startup");
+			errorLog("main", "No server build is available; skipping host startup");
 		} else {
 			host = new HostDaemon({
 				...hostLaunch,
@@ -701,8 +726,11 @@ async function startDesktop(): Promise<void> {
 					localHost = info;
 					// 发现文件只用于日志：主机标识与 pi 数据目录在那里，不参与连接
 					void readDiscovery(dataDir).then((record) => {
-						console.log(`Host ${record?.hostId ?? "?"} listening at ${info.path}`);
-						console.log(`Data directory ${record?.agentDir ?? "unknown"}`);
+						infoLog("main", "Local host ready", {
+							hostId: record?.hostId ?? "?",
+							path: info.path,
+							agentDir: record?.agentDir ?? "unknown",
+						});
 					});
 					if (resolveReady !== undefined) {
 						resolveReady(info);
@@ -712,19 +740,15 @@ async function startDesktop(): Promise<void> {
 					broadcastLocalHost();
 				},
 				onExit: (code, restarting) => {
-					console.log(
-						restarting
-							? `[main] Host process exited with ${code}; restarting shortly`
-							: `[main] Host process exited with ${code}`,
-					);
+					warnLog("main", "Local host process exited", { code, restarting });
 				},
-				log: (line) => console.log(`[host] ${line}`),
+				log: (line) => warnLog("host", line),
 			});
 			host.start();
 			await waitForHostReady();
 		}
 	} else {
-		console.log(`Connecting to external host ${externalEndpoint}`);
+		infoLog("main", "Connecting to external host", { externalEndpoint });
 	}
 
 	// 界面不直连主机：主进程按目标建通道，本机走固定 socket，远程按 host:port
@@ -737,8 +761,7 @@ async function startDesktop(): Promise<void> {
 		return parseTcpTarget(target);
 	});
 
-	console.log(`Project directory ${projectDir}`);
-	console.log(`Local settings ${localSettingsFile}`);
+	infoLog("main", "Desktop window launching", { projectDir, localSettingsFile });
 	appReady = true;
 	createWindow();
 
@@ -748,7 +771,12 @@ async function startDesktop(): Promise<void> {
 }
 
 if (hasSingleInstanceLock) {
-	void app.whenReady().then(startDesktop);
+	void app
+		.whenReady()
+		.then(startDesktop)
+		.catch((error: unknown) => {
+			errorLog("main", "Failed to start desktop main", error);
+		});
 
 	app.on("window-all-closed", () => {
 		if (process.platform !== "darwin") app.quit();

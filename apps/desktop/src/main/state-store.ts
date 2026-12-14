@@ -12,6 +12,7 @@ import {
 	resolveWindowBackgroundColor,
 	writeLocalSettings,
 } from "./local-settings.ts";
+import { warnLog } from "./log.ts";
 
 /** 默认防抖间隔，合并连续窗口调整或键入落盘。 */
 const DEFAULT_FLUSH_DELAY_MS = 100;
@@ -153,7 +154,10 @@ export class LocalStateStore {
 				if (latestJson === this.lastSavedJson) {
 					return;
 				}
-				await writeLocalSettings(this.file, latest);
+				await writeLocalSettings(this.file, latest).catch((error: unknown) => {
+					warnLog("state-store", "Failed to write desktop settings", { file: this.file, error });
+					throw error;
+				});
 				this.lastSavedJson = latestJson;
 			});
 		return this.writeChain;

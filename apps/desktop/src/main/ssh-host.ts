@@ -17,6 +17,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { StreamLike } from "@facet/transport";
 import { Client, type ConnectConfig } from "ssh2";
+import { infoLog, warnLog } from "./log.ts";
 
 /** SSH 目标：用户名、主机与端口。 */
 export interface SshTarget {
@@ -192,8 +193,8 @@ done
  *
  * 只在已经装了 facet 的机器上成立：位置就是包安装目录 `/opt/Facet/resources/server`（rpm 与
  * deb 都装在这里），里面有独立 server 产物（`bin/node` + `lib/server.mjs`）。找不到就打
- * `none`，客户端据此报「这台机器上没有安装 facet」，不做任何上传与安装。起来之后日志写进
- * 数据目录的 server.log，进程 detached，SSH 断开也不带走它。
+ * `none`，客户端据此报「这台机器上没有安装 facet」，不做任何上传与安装。起来之后启动期与
+ * 未捕获崩溃输出写进数据目录的 `server-stdio.log`（常规日志由服务端写入 `server.log`）。
  */
 export const REMOTE_START_SCRIPT = `set -u
 install=/opt/Facet/resources/server
@@ -209,9 +210,9 @@ mkdir -p "$data" 2>/dev/null || true
 # 主机是长期活着的进程：工作目录钉在根目录，不占住登录时的家目录（路径都是绝对的）
 cd / 2>/dev/null || true
 if command -v setsid >/dev/null 2>&1; then
-  setsid "$install/bin/node" "$install/lib/server.mjs" >>"$data/server.log" 2>&1 </dev/null &
+  setsid "$install/bin/node" "$install/lib/server.mjs" >>"$data/server-stdio.log" 2>&1 </dev/null &
 else
-  nohup "$install/bin/node" "$install/lib/server.mjs" >>"$data/server.log" 2>&1 </dev/null &
+  nohup "$install/bin/node" "$install/lib/server.mjs" >>"$data/server-stdio.log" 2>&1 </dev/null &
 fi
 printf 'started\n'
 `;
@@ -355,15 +356,19 @@ export class SshHosts {
 		};
 
 		const connector = this.options.connect ?? defaultConnector;
+		const label = sshTargetLabel(target);
+		infoLog("ssh", "Connecting SSH host", { target: label });
 		let client: SshClientLike;
 		try {
 			client = await connector(await build());
 		} catch (error) {
 			// 建连接之前就判定缺凭据的情况，理由已经写好了，别再包一层
 			if (error instanceof SshHostError) {
+				warnLog("ssh", "SSH connection blocked before connect", { target: label, code: error.code });
 				throw error;
 			}
 			if (isAuthFailure(error)) {
+				warnLog("ssh", "SSH authentication failed", { target: label });
 				// 密码给过还被拒，就是密码不对；没给过就去问一次
 				throw new SshHostError(
 					"need_password",
@@ -372,17 +377,18 @@ export class SshHosts {
 						: `Incorrect password for ${sshTargetLabel(target)}`,
 				);
 			}
+			warnLog("ssh", "SSH connection failed", { target: label, error });
 			throw new SshHostError(
 				"connect_failed",
 				`Cannot connect to ${sshTargetLabel(target)}: ${messageOf(error)}`,
 			);
 		}
 
-		const label = sshTargetLabel(target);
 		let output: string;
 		try {
 			output = await client.run(REMOTE_SOCKET_SCRIPT);
 		} catch (error) {
+			warnLog("ssh", "Failed to probe remote socket", { target: label, error });
 			client.close();
 			throw new SshHostError(
 				"no_socket",
@@ -391,14 +397,24 @@ export class SshHosts {
 		}
 		let path = parseSocketPath(output);
 		if (path === undefined) {
+			infoLog("ssh", "Starting remote facet host", { target: label });
 			// 没在跑就拉起来：本地桌面也是这么做的，远端同样交给已安装的那份主机
 			const started = await startRemoteHost(client, label);
 			if (started !== undefined) {
+				warnLog("ssh", "Failed to start remote facet host", {
+					target: label,
+					code: started.code,
+					message: started.message,
+				});
 				throw started;
 			}
 			path = await waitForRemoteSocket(client, this.options.socketWaitMs ?? SOCKET_WAIT_MS);
 		}
 		if (path === undefined) {
+			warnLog("ssh", "Timed out waiting for remote socket", {
+				target: label,
+				waitMs: this.options.socketWaitMs ?? SOCKET_WAIT_MS,
+			});
 			client.close();
 			throw new SshHostError(
 				"no_socket",
@@ -408,8 +424,10 @@ export class SshHosts {
 
 		try {
 			const stream = await client.openStreamLocal(path);
+			infoLog("ssh", "Opened SSH stream to remote host", { target: label, path });
 			return { stream, address: path };
 		} catch (error) {
+			warnLog("ssh", "Failed to open streamlocal on remote host", { target: label, path, error });
 			client.close();
 			throw new SshHostError("no_socket", `Cannot connect to ${path} on ${label}: ${messageOf(error)}`);
 		}

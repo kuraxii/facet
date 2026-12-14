@@ -8,6 +8,7 @@
 import { connect, type Socket } from "node:net";
 import type { StreamLike } from "@facet/transport";
 import type { WebContents } from "electron";
+import { warnLog } from "./log.ts";
 import { isSshTarget, SshHosts } from "./ssh-host.ts";
 
 /** 数据帧事件：通道标识加一段文本。 */
@@ -108,7 +109,10 @@ export class HostChannels {
 			socket.setEncoding("utf8");
 			socket.on("data", deliver);
 			socket.on("close", () => finish("closed"));
-			socket.on("error", (error: Error) => finish(error.message));
+			socket.on("error", (error: Error) => {
+				warnLog("host-channel", "Host socket error", { channelId: id, error });
+				finish(error.message);
+			});
 			this.channels.set(id, {
 				owner: webContents.id,
 				write: (text) => socket.write(text),

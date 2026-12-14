@@ -1,8 +1,8 @@
 /**
  * 本机主机的拉起与接管。
  *
- * 主机是能独立于桌面运行的进程：桌面拉起它时让它自己成一组进程，日志写进数据目录的
- * server.log。连接位置是固定契约：Linux 上是 unix socket 的固定路径，Windows 上是按同一
+ * 主机是能独立于桌面运行的进程：桌面拉起它时让它自己成一组进程，启动期与崩溃的裸
+ * 输出写进数据目录的 `server-stdio.log`（运行时日志由服务端自身写入 `server.log`）。连接位置是固定契约：Linux 上是 unix socket 的固定路径，Windows 上是按同一
  * 规则算出的命名管道。桌面上来就连，连得上说明主机在跑，连不上就自己拉起一个。数据目录里
  * 的 `endpoint.json` 只留作排障用，不参与连接。
  *
@@ -18,6 +18,7 @@ import { basename, isAbsolute, join, parse } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { type DiscoveryRecord, parseDiscovery } from "@facet/protocol";
 import { StreamTransport } from "@facet/transport";
+import { infoLog, warnLog } from "./log.ts";
 
 /** 发现文件名，与主机侧独立入口的约定一致；只用于排障，不参与连接。 */
 const DISCOVERY_FILE = "endpoint.json";
@@ -244,7 +245,8 @@ export interface HostDaemonOptions {
 	onReady(info: LocalHost): void;
 	/** 主机退出；restarting 为 true 表示随后会自动重启 */
 	onExit(code: number | null, restarting: boolean): void;
-	/** 日志行，来自 server.log 之外的主进程 */
+	/** 启动期与未捕获异常日志写文件：主机脱离桌面继续跑，管道关掉之后不该再依赖父进程。 */
+	/** 日志行，来自 server-stdio.log 之外的主进程 */
 	log(line: string): void;
 	/** 判断就绪，测试里换成本地实现 */
 	probe?: (host: LocalHost) => Promise<boolean>;
@@ -272,8 +274,13 @@ export class HostDaemon {
 		if (this.child !== undefined) {
 			return;
 		}
-		// 日志写文件：主机要能脱离桌面继续跑，桌面的管道关掉之后不该再有写入
-		const logFile = openSync(join(this.options.dataDir, "server.log"), "a");
+		// 启动期与未捕获崩溃裸输出进 server-stdio.log，业务运行时日志由 server.mjs 写入 server.log
+		const logFile = openSync(join(this.options.dataDir, "server-stdio.log"), "a");
+		infoLog("host-daemon", "Spawning local host", {
+			command: this.options.command,
+			dataDir: this.options.dataDir,
+			restartCount: this.restartCount,
+		});
 		// 启动命令与其中要带的变量都由调用方给定：打包后是自带的 node，开发时是 Electron
 		const child = spawn(this.options.command, [...this.options.args], {
 			// 工作目录钉在运行时的根目录（Unix `/`、Windows `C:\`）：主机是长期活着的进程，
@@ -293,17 +300,29 @@ export class HostDaemon {
 		child.unref();
 		this.child = child;
 		this.readyTimer = setTimeout(() => {
+			warnLog("host-daemon", "Host startup timed out", {
+				timeoutMs: READY_TIMEOUT_MS,
+				pid: child.pid,
+			});
 			this.options.log(
 				`Host did not become ready within ${READY_TIMEOUT_MS} ms; treating it as a startup failure`,
 			);
 			child.kill("SIGKILL");
 		}, READY_TIMEOUT_MS);
 		void this.watch();
-		child.on("exit", (code) => {
+		child.on("error", (error) => {
+			warnLog("host-daemon", "Host spawn error", error);
+		});
+		child.on("exit", (code, signal) => {
 			this.clearTimers();
 			if (this.child === child) {
 				this.child = undefined;
 			}
+			warnLog("host-daemon", "Host process exited", {
+				code,
+				signal,
+				restartCount: this.restartCount,
+			});
 			this.options.onExit(code, true);
 			this.scheduleRestart();
 		});

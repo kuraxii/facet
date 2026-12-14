@@ -12,6 +12,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join, parse } from "node:path";
 import type { TerminalExit } from "@facet/protocol";
+import { errorLog, warnLog } from "./log.ts";
 import type { PtyChildMessage, PtyParentMessage, PtySpawnOptions } from "./pty-server-child.ts";
 
 export type { PtySpawnOptions } from "./pty-server-child.ts";
@@ -171,10 +172,14 @@ export class ChildPtyBackend implements PtyBackend {
 		});
 		child.on("message", (message: PtyChildMessage) => this.onMessage(message));
 		child.on("error", (error: Error) => {
+			errorLog("pty", "PTY child process failed to start", error);
 			this.failure = `PTY child process failed to start: ${error.message}`;
 			this.failAll(this.failure);
 		});
 		child.on("exit", (code) => {
+			if (code !== 0 && code !== null) {
+				warnLog("pty", "PTY child process exited unexpectedly", { code });
+			}
 			this.child = undefined;
 			// 子进程没了，还活着的终端随之结束；下次开终端时重建
 			const reason = `PTY child process exited (${code ?? "unknown"})`;

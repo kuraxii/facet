@@ -34,6 +34,7 @@ import { IGNORED_DIRECTORIES } from "./files.ts";
 import { GitRefreshService } from "./git-refresh.ts";
 import type { HostSource } from "./host-identity.ts";
 import { serveWebRequest } from "./http/static.ts";
+import { errorLog, infoLog, warnLog } from "./log.ts";
 import type { ModelsChannel } from "./models-channel.ts";
 import { DisabledPtyBackend } from "./pty-server.ts";
 import { type Connection, canManage, RequestError, type RpcContext, toProtocolError } from "./rpc/context.ts";
@@ -137,6 +138,12 @@ function rejectAuth(
 	closeCode: number,
 	message: string,
 ): void {
+	warnLog("endpoint", "Rejected client auth", {
+		clientId: connection.clientId,
+		entry: connection.entry,
+		code,
+		message,
+	});
 	connection.send({ type: "auth_rejected", code, message } satisfies AuthRejectedFrame);
 	connection.close(closeCode, message);
 }
@@ -201,6 +208,12 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		connection.role = grantedRole(context, frame.role, connection.role);
 		// 只有明确声明 web 才算浏览器入口，缺省按桌面算
 		connection.entry = frame.entry === "web" ? "web" : "desktop";
+		infoLog("endpoint", "Client authenticated", {
+			clientId: connection.clientId,
+			entry: connection.entry,
+			role: connection.role,
+			protocolVersion: negotiated,
+		});
 		connection.send({
 			type: "hello",
 			protocolVersion: negotiated,
@@ -227,7 +240,12 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 			await handleDispatch(context, connection, frame);
 		} catch (error) {
 			// 只有外层 DispatchFrame 信封损坏才会抛到这里；业务与通道/动作问题均已作为拒绝帧回发
-			connection.close(1003, toProtocolError(error).message);
+			const protocolError = toProtocolError(error);
+			warnLog("endpoint", "Rejected malformed dispatch frame", {
+				clientId: connection.clientId,
+				error: protocolError,
+			});
+			connection.close(1003, protocolError.message);
 		}
 		return;
 	}
@@ -241,7 +259,15 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		const data = await handleRequest(context, connection, method, frame.params);
 		connection.send({ type: "response", id, ok: true, data });
 	} catch (error) {
-		connection.send({ type: "response", id, ok: false, error: toProtocolError(error) });
+		const protocolError = toProtocolError(error);
+		if (protocolError.code === "internal") {
+			errorLog("rpc", "Unhandled request error", {
+				method,
+				clientId: connection.clientId,
+				error,
+			});
+		}
+		connection.send({ type: "response", id, ok: false, error: protocolError });
 	}
 }
 
@@ -314,6 +340,12 @@ export async function startEndpoint(options: {
 		}
 		if (!context.connections.delete(connection)) {
 			return;
+		}
+		if (connection.authenticated) {
+			infoLog("endpoint", "Client disconnected", {
+				clientId: connection.clientId,
+				entry: connection.entry,
+			});
 		}
 		for (const [channel, sink] of connection.subscriptions) {
 			unsubscribeChannel(context, channel, sink);
@@ -398,7 +430,10 @@ export async function startEndpoint(options: {
 			}
 		});
 		socket.on("close", () => cleanup(connection));
-		socket.on("error", () => cleanup(connection));
+		socket.on("error", (error) => {
+			warnLog("endpoint", "Socket transport error", { clientId: connection.clientId, error });
+			cleanup(connection);
+		});
 	};
 
 	const socketServer = createSocketServer((socket) => accept(socket));
@@ -498,7 +533,10 @@ export async function startEndpoint(options: {
 				wsPingTimers.set(connection, timer);
 			}
 			ws.on("close", () => cleanup(connection));
-			ws.on("error", () => cleanup(connection));
+			ws.on("error", (error) => {
+				warnLog("endpoint", "WebSocket transport error", { clientId: connection.clientId, error });
+				cleanup(connection);
+			});
 		});
 		await new Promise<void>((resolve, reject) => {
 			webServer?.once("error", reject);

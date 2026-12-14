@@ -9,6 +9,7 @@ import { buildDiagnostics } from "../../diagnostics.ts";
 import { listDirectory, readTextFile, writeTextFile } from "../../files.ts";
 import { gitAmendCommit, gitCreateCommit, gitPush } from "../../git.ts";
 import { gitBranches, gitCheckoutBranch } from "../../git-worktree.ts";
+import { getLogFilePath } from "../../log.ts";
 import { revealInFileManager } from "../../reveal.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
@@ -218,6 +219,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 				hostName: context.config.hostName,
 				agentDir: context.factory.agentDir,
 				dataDir: context.config.dataDir,
+				serverLog: getLogFilePath(),
 				sessionDir: context.factory.sessionDir,
 				sessionCount: context.sessionStore.list().length,
 				providers: context.factory.providers(),

@@ -22,6 +22,7 @@ import {
 	type RequestParams,
 	type RequestResults,
 } from "@facet/protocol";
+import { errorLog } from "../log.ts";
 import {
 	auditRemote,
 	type Connection,
@@ -305,6 +306,14 @@ export async function handleDispatch(
 		})
 		.catch((error: unknown) => {
 			const err = toProtocolError(error);
+			if (err.code === "internal") {
+				errorLog("rpc", "Unhandled dispatch error", {
+					type,
+					channel,
+					clientId: connection.clientId,
+					error,
+				});
+			}
 			window?.settle(clientSeq, { state: "rejected", code: err.code, reason: err.message });
 			rejectDispatch(context, connection, channel, action, clientSeq, err.code, err.message);
 		});

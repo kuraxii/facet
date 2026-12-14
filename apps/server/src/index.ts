@@ -13,7 +13,7 @@ import { type EndpointHandle, startEndpoint } from "./endpoint.ts";
 import { IGNORED_DIRECTORIES } from "./files.ts";
 import { GitRefreshService } from "./git-refresh.ts";
 import { type HostIdentity, loadOrCreateHostId } from "./host-identity.ts";
-import { debugLog, errorLog, setDebugLog } from "./log.ts";
+import { debugLog, errorLog, infoLog, setDebugLog, warnLog } from "./log.ts";
 import { ModelsChannel } from "./models-channel.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
@@ -68,12 +68,13 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	const factory = await PiAgentFactory.create({
 		agentDir: config.agentDir,
 		sessionDir: config.sessionDir,
+		onError: (error) => errorLog("pi-agent", "Pi agent runtime error", error),
 	});
 	const acpRuntime = new AcpAgentRuntime({
 		agentDir: factory.agentDir,
 		configDir: config.configDir,
 		acpDir: config.acpDir,
-		onError: (error) => console.error("ACP runtime error", error),
+		onError: (error) => errorLog("acp", "ACP runtime error", error),
 	});
 	const hostIdentity = await loadOrCreateHostId({ dataDir: config.dataDir });
 	const hostId = hostIdentity.id;
@@ -156,10 +157,10 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		try {
 			const removed = hub.enforceLimits({ maxSessions: 8 });
 			if (removed.length > 0) {
-				debugLog("server", "Evicted idle sessions", { removed: removed.length, ...hub.stats() });
+				infoLog("server", "Evicted idle sessions", { removed: removed.length, ...hub.stats() });
 			}
 		} catch (error) {
-			debugLog("server", "Failed to evict idle sessions", { error: String(error) });
+			warnLog("server", "Failed to evict idle sessions", error);
 		}
 	}, 60_000);
 	evictionTimer.unref();
@@ -188,9 +189,13 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		file: join(config.dataDir, "terminals.json"),
 	});
 	await terminals.load().catch((error: unknown) => {
-		console.error("Failed to read the terminal registry", error);
+		errorLog("terminals", "Failed to read the terminal registry", error);
 	});
-	debugLog("server", "Terminals ready", { unavailable: terminals.unavailable });
+	if (terminals.unavailable !== undefined) {
+		warnLog("terminals", "Terminal backend unavailable", { reason: terminals.unavailable });
+	} else {
+		debugLog("server", "Terminals ready", { unavailable: terminals.unavailable });
+	}
 	// 迁移补行与前一次运行留下的记录对账都在后台跑：首屏先按已有记录渲染，补到一行多用一行
 	const backfill = new SessionBackfill({
 		sessionsDir: factory.sessionsDir,
@@ -231,8 +236,9 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		workspaces,
 		gitRefresh,
 	});
-	debugLog("server", "Host endpoint ready", {
-		endpoint: `ws://${endpoint.host}:${endpoint.port}/endpoint`,
+	infoLog("server", "Host endpoint ready", {
+		endpoint: endpoint.socketPath ?? `ws://${endpoint.host}:${endpoint.port}/endpoint`,
+		webPort: endpoint.webPort,
 		hostId,
 	});
 
@@ -289,7 +295,20 @@ export type { GitRefreshOptions } from "./git-refresh.ts";
 export { GitRefreshService } from "./git-refresh.ts";
 export type { HostIdentity, HostSource } from "./host-identity.ts";
 export { loadOrCreateHostId } from "./host-identity.ts";
-export { debugLog, errorLog, isDebugLogEnabled, setDebugLog } from "./log.ts";
+export {
+	closeLog,
+	configureLog,
+	debugLog,
+	errorLog,
+	flushLog,
+	flushLogSync,
+	getLogFilePath,
+	infoLog,
+	installProcessErrorGuards,
+	isDebugLogEnabled,
+	setDebugLog,
+	warnLog,
+} from "./log.ts";
 export type { ProjectChange, ProjectWatchOptions } from "./project-watch.ts";
 export { ProjectWatch } from "./project-watch.ts";
 export type { PtyBackend, PtyHandle, PtySink, PtySpawnOptions } from "./pty-server.ts";

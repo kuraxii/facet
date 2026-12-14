@@ -20,6 +20,7 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { resolve } from "node:path";
+import { warnLog } from "./log.ts";
 
 /** 只读单次调用的默认超时；具体查询可以按自己的开销放宽。 */
 const READ_TIMEOUT_MS = 15_000;
@@ -264,9 +265,21 @@ export function createGitExec(options: { runner?: GitRunner } = {}): GitExec {
 			throw new GitAbortedError();
 		}
 		if (result.stopped === "timeout") {
+			warnLog("git", "Git command timed out", {
+				channel,
+				cwd,
+				args: args.slice(0, 3),
+				timeoutMs: runOptions.timeoutMs,
+			});
 			throw new GitTimeoutError(runOptions.timeoutMs);
 		}
 		if (result.stopped === "limit") {
+			warnLog("git", "Git output exceeded limit", {
+				channel,
+				cwd,
+				args: args.slice(0, 3),
+				maxBuffer: runOptions.maxBuffer,
+			});
 			throw new GitOutputLimitError(runOptions.maxBuffer);
 		}
 		return { code: result.code, stdout: result.stdout, stderr: result.stderr };
@@ -352,6 +365,10 @@ export function createGitExec(options: { runner?: GitRunner } = {}): GitExec {
 			}
 			const delay = LOCK_RETRY_DELAYS_MS[attempt];
 			if (delay === undefined) {
+				warnLog("git", "Git index.lock conflict after retries", {
+					cwd,
+					args: args.slice(0, 3),
+				});
 				throw new GitLockedError(result.stderr);
 			}
 			await wait(delay);

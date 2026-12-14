@@ -6,9 +6,12 @@
  * 外部主机时也可以手动启动它。
  */
 import { rm } from "node:fs/promises";
+import { join } from "node:path";
 import { loadServerConfig } from "./config.ts";
 import { DISCOVERY_SCHEMA_VERSION, type DiscoveryRecord, writeDiscovery } from "./discovery.ts";
 import { type ServerHandle, startServer } from "./index.ts";
+import { closeLog, configureLog, errorLog, flushLog, infoLog, installProcessErrorGuards } from "./log.ts";
+import { hydrateShellEnv } from "./shell-env.ts";
 
 /** 就绪行的标记，父进程按它从日志里挑出结构化信息。 */
 export const READY_MARKER = "facet-host-ready";
@@ -17,27 +20,55 @@ export const READY_MARKER = "facet-host-ready";
 export type HostReadyPayload = DiscoveryRecord;
 
 const config = loadServerConfig();
+configureLog({
+	file: join(config.dataDir, "server.log"),
+	debug: config.debug,
+});
+installProcessErrorGuards({
+	scope: "server",
+	onFatal: () => {
+		process.exit(1);
+	},
+});
+infoLog("server", "Starting server process", {
+	dataDir: config.dataDir,
+	agentDir: config.agentDir,
+	socketPath: config.socketPath,
+	port: config.port,
+	webPort: config.webPort,
+});
+// 非交互/桌面拉起时补全用户登录与交互 shell 的 PATH 等环境变量，再启动各运行时
+await hydrateShellEnv();
 
 let server: ServerHandle | undefined;
 let closing = false;
 
 /** 收尾：删掉发现文件再关端点，最后退出。重复调用只生效一次。 */
-const shutdown = (): void => {
+const shutdown = (reason = "signal"): void => {
 	if (closing || server === undefined) {
 		return;
 	}
 	closing = true;
+	infoLog("server", "Shutting down server", { reason });
 	const handle = server;
 	void (async () => {
 		// 发现文件先删：外部工具看到它就说明主机还在，留着会连到已经关闭的端口
 		await rm(`${config.dataDir}/endpoint.json`, { force: true }).catch(() => undefined);
 		// 收尾给一点时间，端点关不干净也要退出，端会按断线自己重连
 		await Promise.race([handle.close(), new Promise((resolve) => setTimeout(resolve, 1500))]);
+		await flushLog();
+		closeLog();
 		process.exit(0);
 	})();
 };
 
-server = await startServer(config);
+try {
+	server = await startServer(config);
+} catch (error) {
+	errorLog("server", "Failed to start server", error);
+	closeLog();
+	throw error;
+}
 const payload: HostReadyPayload = {
 	schemaVersion: DISCOVERY_SCHEMA_VERSION,
 	endpoint:
@@ -51,6 +82,11 @@ const payload: HostReadyPayload = {
 	startedAt: Date.now(),
 };
 await writeDiscovery(config.dataDir, payload);
+infoLog("server", "Server ready", {
+	hostId: server.hostId,
+	endpoint: payload.endpoint,
+	pid: process.pid,
+});
 console.log(`${READY_MARKER} ${JSON.stringify(payload)}`);
 console.log(`Data directory ${config.dataDir}`);
 console.log(
@@ -58,15 +94,15 @@ console.log(
 );
 console.log("Press Ctrl+C to stop");
 
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
 
 // Electron 以 Node 方式运行时自带信号处理，SIGTERM 不一定送到这里；由桌面端拉起时改用
 // 标准输入的 stop 行结束，好让会话与发现文件都正常收尾。
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (chunk: string) => {
 	if (chunk.trim() === "stop") {
-		shutdown();
+		shutdown("stdin_stop");
 	}
 });
 
@@ -77,7 +113,7 @@ if (Number.isInteger(parentPid) && parentPid > 0) {
 		try {
 			process.kill(parentPid, 0);
 		} catch {
-			shutdown();
+			shutdown("parent_exited");
 		}
 	}, 2000);
 	timer.unref();

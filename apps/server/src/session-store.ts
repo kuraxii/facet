@@ -21,7 +21,7 @@ import { statSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { isAcpLocator, type ProjectRecord, type WorktreeRecord } from "@facet/protocol";
-import { debugLog } from "./log.ts";
+import { warnLog } from "./log.ts";
 import {
 	BUSY_TIMEOUT_MS,
 	COALESCE_MS,
@@ -90,9 +90,9 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 		try {
 			return new SessionStore(options.file, SessionStore.connect(options.file, options.scratchDir));
 		} catch (error) {
-			debugLog("sessions", "Session database is unreadable, starting over", {
+			warnLog("sessions", "Session database is unreadable, starting over", {
 				file: options.file,
-				error: String(error),
+				error,
 			});
 			await rename(options.file, `${options.file}.broken-${Date.now()}`).catch(() => undefined);
 			return new SessionStore(options.file, SessionStore.connect(options.file, options.scratchDir));
@@ -237,7 +237,7 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 		this.flushTimer = setTimeout(() => {
 			this.flushTimer = undefined;
 			void this.flush().catch((error: unknown) => {
-				debugLog("sessions", "Failed to write session record", String(error));
+				warnLog("sessions", "Failed to write session record", error);
 			});
 		}, COALESCE_MS);
 		// 后台冲刷不该把进程抵住，也不该阻止退出

@@ -22,6 +22,8 @@ export interface DiagnosticsInput {
 	agentDir: string;
 	/** 应用数据目录 */
 	dataDir: string;
+	/** 服务端日志文件路径，未配置时为空 */
+	serverLog?: string;
 	/** 会话文件目录，缺省时按工作目录分组 */
 	sessionDir: string | undefined;
 	/** 会话数 */
@@ -59,6 +61,7 @@ export async function buildDiagnostics(input: DiagnosticsInput): Promise<string>
 			hostName: input.hostName,
 			agentDir: input.agentDir,
 			dataDir: input.dataDir,
+			serverLog: input.serverLog ?? null,
 			sessionDir: input.sessionDir ?? null,
 			authFileSize: (await fileSize(`${input.agentDir}/auth.json`)) ?? null,
 			settingsFileSize: (await fileSize(`${input.dataDir}/settings.json`)) ?? null,

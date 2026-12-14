@@ -9,7 +9,7 @@
  * 下一次变化或端主动刷新才出现。
  */
 import type { Channel, SessionStatus, SessionSummary, SessionTierInfo } from "@facet/protocol";
-import { debugLog } from "./log.ts";
+import { warnLog } from "./log.ts";
 import type { SessionsChannel } from "./sessions-channel.ts";
 
 /** 一次变化。changed 表示摘要要刷新，removed 表示文件已经不在了。 */
@@ -122,7 +122,7 @@ export class SessionIndex {
 			}
 		} catch (error) {
 			// 推送失败不该影响会话本身，端还能手工刷新
-			debugLog("sessions", "Failed to publish the session list", { error: String(error) });
+			warnLog("sessions", "Failed to publish the session list", error);
 		} finally {
 			this.flushing = false;
 		}
@@ -144,7 +144,7 @@ export class SessionIndex {
 			summary = await this.options.source.summaryOf(file);
 		} catch (error) {
 			// 读不了就当它不在了：端收到删除后会重新拉一份清单
-			debugLog("sessions", "Failed to read the session summary", { file, error: String(error) });
+			warnLog("sessions", "Failed to read the session summary", { file, error });
 			return undefined;
 		}
 		return summary;

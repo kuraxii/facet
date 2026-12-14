@@ -37,7 +37,7 @@ import type {
 } from "@facet/protocol";
 import { isAcpLocator, makeChannel, PI_AGENT_ID, parseAcpLocator, parseChannel } from "@facet/protocol";
 import { ActionProjector } from "./action-projector.ts";
-import { debugLog, errorLog } from "./log.ts";
+import { debugLog, errorLog, infoLog } from "./log.ts";
 import {
 	ensureChannel,
 	lastSeqOf,
@@ -177,16 +177,19 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			try {
 				await agent.initialize();
 			} catch (error) {
+				errorLog("sessions", "Failed to initialize ACP session", { agentId, cwd, error });
 				agent.dispose();
 				throw error;
 			}
 			this.attach(agent as unknown as A);
 			this.noteSessions(agent.file, "changed");
+			infoLog("sessions", "Created session", { sessionId: agent.id, agentId, cwd });
 			return this.snapshotRow(this.requireRow(agent.id));
 		}
 		const agent = await this.factory.create({ ...options, cwd, deferInitialization: true });
 		this.attach(agent);
 		this.noteSessions(agent.file === undefined ? undefined : normalizeFile(agent.file), "changed");
+		infoLog("sessions", "Created session", { sessionId: agent.id, agentId: PI_AGENT_ID, cwd });
 		return this.snapshotRow(this.requireRow(agent.id));
 	}
 
@@ -243,12 +246,14 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		try {
 			await row.opening;
 		} catch (error) {
+			errorLog("sessions", "Failed to open session", { sessionId, file: key, error });
 			this.table.delete(sessionId);
 			throw error;
 		} finally {
 			row.opening = undefined;
 		}
 		this.noteSessions(key, "changed");
+		infoLog("sessions", "Opened session", { sessionId, file: key });
 		return this.snapshotRow(row);
 	}
 
@@ -305,12 +310,14 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		try {
 			await row.opening;
 		} catch (error) {
+			errorLog("sessions", "Failed to open ACP session", { sessionId: existingId, file: locator, error });
 			this.table.delete(existingId);
 			throw error;
 		} finally {
 			row.opening = undefined;
 		}
 		this.noteSessions(locator, "changed");
+		infoLog("sessions", "Opened ACP session", { sessionId: existingId, file: locator });
 		return this.snapshotRow(row);
 	}
 
@@ -1130,6 +1137,11 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	/** 会话先登记再初始化，session_start 等待交互期间订阅与应答均可访问。 */
 	private startInitialization(row: SessionState<A>): void {
 		void row.agent?.initialize().catch((error: unknown) => {
+			errorLog("sessions", "Session initialization failed", {
+				sessionId: row.sessionId,
+				file: row.file,
+				error,
+			});
 			if (this.table.get(row.sessionId) !== row) return;
 			this.publish(row, row.projector.chatChannelFor(), {
 				type: "chat/notice",

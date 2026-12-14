@@ -11,7 +11,7 @@ import { stat } from "node:fs/promises";
 import type { Action, ActionFrame, Channel, SubscribeResult } from "@facet/protocol";
 import { parseChannel } from "@facet/protocol";
 import { EventLog, replayAndSubscribe } from "./event-log.ts";
-import { debugLog } from "./log.ts";
+import { warnLog } from "./log.ts";
 import { ProjectWatch } from "./project-watch.ts";
 
 /** 订阅者。id 是端标识，send 把一帧推给它。 */
@@ -84,9 +84,9 @@ export class WorkspaceService {
 			entry.watch = watch;
 			await watch.start().catch((error: unknown) => {
 				// 监听建不起来不影响订阅：端照样可以自己按需重取，只是收不到信号
-				debugLog("workspace", "Failed to watch a project directory", {
+				warnLog("workspace", "Failed to watch a project directory", {
 					cwd: entry.cwd,
-					error: String(error),
+					error,
 				});
 			});
 		}

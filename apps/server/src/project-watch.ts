@@ -14,7 +14,7 @@
 import { type FSWatcher, watch } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
-import { debugLog } from "./log.ts";
+import { warnLog } from "./log.ts";
 
 /** 一批变化。 */
 export interface ProjectChange {
@@ -215,7 +215,7 @@ export class ProjectWatch {
 		if (this.watchers.size >= MAX_WATCHED_DIRS) {
 			if (!this.capped) {
 				this.capped = true;
-				debugLog("project-watch", "Watch limit reached, deeper directories are not followed", {
+				warnLog("project-watch", "Watch limit reached, deeper directories are not followed", {
 					cwd: this.options.cwd,
 					limit: MAX_WATCHED_DIRS,
 				});
@@ -235,7 +235,7 @@ export class ProjectWatch {
 			this.watchers.set(dir, watcher);
 		} catch (error) {
 			// 目录已经被删掉或没有权限：少一处监听不影响其余部分
-			debugLog("project-watch", "Failed to watch a directory", { dir, error: String(error) });
+			warnLog("project-watch", "Failed to watch a directory", { dir, error });
 		}
 	}
 

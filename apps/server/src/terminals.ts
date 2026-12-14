@@ -23,6 +23,7 @@ import type {
 } from "@facet/protocol";
 import { terminalChannelFor } from "@facet/protocol";
 import { EventLog, replayAndSubscribe } from "./event-log.ts";
+import { errorLog } from "./log.ts";
 import type { PtyBackend, PtyHandle, PtySpawnOptions } from "./pty-server.ts";
 import { defaultTerminalProfile } from "./terminal-profiles.ts";
 
@@ -479,7 +480,7 @@ export class TerminalService {
 		this.saving = this.saving
 			.then(() => writeFileAtomic(file, payload))
 			.catch((error: unknown) => {
-				console.error("Failed to write the terminal registry", error);
+				errorLog("terminals", "Failed to write the terminal registry", error);
 			});
 	}
 }

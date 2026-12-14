@@ -22,6 +22,7 @@ import { Composer, type ComposerAttachment } from "./Composer.tsx";
 import { type DraftHostOption, type DraftProjectOption, DraftSelectors } from "./DraftSelectors.tsx";
 import { resolveProjectDisplayName } from "./draft-project-options.ts";
 import type { DraftWorktreeIntent, DraftWorktreeOption } from "./draft-worktree-options.ts";
+import type { MentionDirEntry } from "./mention-path.ts";
 
 /** 引导页参数。 */
 export interface EmptyStateProps {
@@ -138,6 +139,8 @@ export interface EmptyStateProps {
 	mentionFiles?: readonly string[];
 	/** `@` 菜单打开时重新拉取工作区文件清单 */
 	onRefreshMentionFiles?: (() => void) | undefined;
+	/** 按相对目录前缀动态列举目录项（支持 `@../` 访问上级目录） */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** ACP 会话模式状态 */
 	acpMode?: AcpModeState;
 	/** ACP 动态配置项 */
@@ -202,6 +205,7 @@ export function EmptyState({
 	onDismissAttachmentNotice,
 	mentionFiles,
 	onRefreshMentionFiles,
+	onListMentionDirectory,
 	acpMode,
 	acpConfigOptions,
 	onAcpModeChange,
@@ -326,6 +330,7 @@ export function EmptyState({
 					onDismissAttachmentNotice={onDismissAttachmentNotice}
 					mentionFiles={mentionFiles}
 					onRefreshMentionFiles={onRefreshMentionFiles}
+					onListMentionDirectory={onListMentionDirectory}
 					acpMode={acpMode}
 					acpConfigOptions={acpConfigOptions}
 					onAcpModeChange={onAcpModeChange}

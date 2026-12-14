@@ -19,6 +19,7 @@ import {
 	useState,
 } from "react";
 import { type HistoryNavState, normalizeHistory, resetHistoryNav } from "../history-nav.ts";
+import type { MentionDirEntry } from "../mention-path.ts";
 import { buildMentionCandidates, type MentionCandidate, sameTextMentions } from "../mention-refs.ts";
 import {
 	type ActiveAutocomplete,
@@ -73,6 +74,10 @@ export interface ComposerEditorProps {
 	mentionFiles?: readonly string[];
 	/** `@` 菜单打开时重新拉取工作区文件清单 */
 	onRefreshMentionFiles?: (() => void) | undefined;
+	/** 按相对目录前缀动态列举目录项（支持 `@../` 访问上级目录） */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
+	/** 当前会话工作目录：用于将 `../` 选中的工作区外文件解析为绝对路径 */
+	cwd?: string | undefined;
 	/** 当前消息关联的 `ContextRef`（包含顶部芯片与仅正文内联引用） */
 	refs?: readonly ContextRef[];
 	/** 当前草稿的键（会话文件），撤销栈按它隔离保存 */
@@ -119,6 +124,8 @@ export function ComposerEditor({
 	onRunCommand,
 	mentionFiles = EMPTY_FILES,
 	onRefreshMentionFiles,
+	onListMentionDirectory,
+	cwd,
 	refs = EMPTY_REFS,
 	draftKey,
 	onOpenMentionFile,
@@ -157,7 +164,7 @@ export function ComposerEditor({
 		() => buildMentionCandidates(effectiveRefs, mentionFiles),
 		[effectiveRefs, mentionFiles],
 	);
-	const hasMentionTargets = mentionCandidates.length > 0;
+	const hasMentionTargets = mentionCandidates.length > 0 || onListMentionDirectory !== undefined;
 	const knownCommands = useMemo(() => new Set(commands.map((command) => command.name)), [commands]);
 	const normalizedHistory = useMemo(() => normalizeHistory(sentHistory), [sentHistory]);
 
@@ -436,6 +443,8 @@ export function ComposerEditor({
 				commands={commands}
 				mentionFiles={mentionFiles}
 				candidates={mentionCandidates}
+				onListMentionDirectory={onListMentionDirectory}
+				cwd={cwd}
 				menuContainerRef={menuContainerRef}
 				onRunCommand={onRunCommand}
 				onApplyText={applyAutocompleteText}

@@ -32,6 +32,7 @@ import { ComposerAttachments } from "./ComposerAttachments.tsx";
 import { ComposerModelBar } from "./ComposerModelBar.tsx";
 import { ComposerStatusBar } from "./ComposerStatusBar.tsx";
 import { ContextRefChips } from "./ContextRefChips.tsx";
+import type { MentionDirEntry } from "./mention-path.ts";
 import { ComposerEditor, type ComposerHandle } from "./rich-editor/ComposerEditor.tsx";
 import { useComposerDrop } from "./useComposerDrop.ts";
 import { useDismiss } from "./useDismiss.ts";
@@ -140,6 +141,8 @@ export interface ComposerProps {
 	mentionFiles?: readonly string[];
 	/** `@` 菜单打开时重新拉取工作区文件清单 */
 	onRefreshMentionFiles?: (() => void) | undefined;
+	/** 按相对目录前缀动态列举目录项（支持 `@../` 访问上级目录） */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** 当前工作区根目录，用于将文件引用展示路径折算为项目相对路径 */
 	cwd?: string | undefined;
 	/** 当前草稿的键（会话文件）：撤销栈按它分开 */
@@ -208,6 +211,7 @@ export function Composer({
 	ref,
 	mentionFiles,
 	onRefreshMentionFiles,
+	onListMentionDirectory,
 	cwd,
 	draftKey,
 	onOpenMentionFile,
@@ -305,6 +309,8 @@ export function Composer({
 					handleRef={handleRef}
 					mentionFiles={mentionFiles}
 					onRefreshMentionFiles={onRefreshMentionFiles}
+					onListMentionDirectory={onListMentionDirectory}
+					cwd={cwd}
 					refs={refs}
 					mentions={mentions}
 					commands={commands}

@@ -67,7 +67,7 @@ export interface MentionDisplayMeta {
 	/** 悬浮提示完整内容 */
 	readonly title: string;
 	/** 来源类别，决定候选项图标 */
-	readonly source: "workspace" | ContextRef["kind"];
+	readonly source: "workspace" | "directory" | ContextRef["kind"];
 	/** 若对应可点击打开的工作区文件，则给出其路径 */
 	readonly openablePath?: string;
 }
@@ -80,6 +80,8 @@ export interface MentionCandidate extends MentionDisplayMeta {
 	readonly detail: string;
 	/** 关联的结构化引用对象（未挂载工作区文件时为空） */
 	readonly ref?: ContextRef;
+	/** 为真表示目录导航项：选中后展开下一层路径而不闭合为文件胶囊 */
+	readonly isDirectory?: boolean;
 }
 
 /** 用户消息气泡内的一段文本切片。 */

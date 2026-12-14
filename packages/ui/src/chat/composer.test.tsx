@@ -762,6 +762,10 @@ function EditorHost(props: {
 	editorRef: RefObject<EditorView | null>;
 	handleRef: RefObject<ComposerHandle | null>;
 	mentionFiles?: readonly string[];
+	onListMentionDirectory?:
+		| ((dirPrefix: string) => Promise<readonly { name: string; kind: "file" | "directory" }[]>)
+		| undefined;
+	cwd?: string | undefined;
 	refs?: readonly ContextRef[];
 	mentions?: readonly TextMention[];
 	commands?: readonly SlashCommand[];
@@ -791,6 +795,8 @@ function EditorHost(props: {
 				commands={props.commands}
 				mentionFiles={props.mentionFiles}
 				onRefreshMentionFiles={props.onRefreshMentionFiles}
+				onListMentionDirectory={props.onListMentionDirectory}
+				cwd={props.cwd}
 				refs={props.refs}
 				sentHistory={props.sentHistory}
 				onOpenMentionFile={props.onOpenMentionFile}
@@ -820,6 +826,10 @@ async function renderEditor(
 	shiftEnterToSend: boolean,
 	options: {
 		mentionFiles?: readonly string[];
+		onListMentionDirectory?:
+			| ((dirPrefix: string) => Promise<readonly { name: string; kind: "file" | "directory" }[]>)
+			| undefined;
+		cwd?: string | undefined;
 		refs?: readonly ContextRef[];
 		mentions?: readonly TextMention[];
 		commands?: readonly SlashCommand[];
@@ -838,6 +848,8 @@ async function renderEditor(
 			editorRef,
 			handleRef,
 			mentionFiles: options.mentionFiles,
+			onListMentionDirectory: options.onListMentionDirectory,
+			cwd: options.cwd,
 			refs: options.refs,
 			mentions: options.mentions,
 			commands: options.commands,
@@ -1403,6 +1415,58 @@ describe("@文件胶囊的双向联动", () => {
 		const mention = rendered.container.querySelector(".composer-mention");
 		expect(mention?.textContent).toBe("@提交按钮");
 		expect(rendered.draft()).toBe("提交按钮 ");
+		rendered.unmount();
+	});
+
+	it("输入 @../ 时动态列出上级目录项，选中目录继续钻取，选中文件落为内联胶囊", async () => {
+		const onListMentionDirectory = vi.fn(async (dirPrefix: string) => {
+			if (dirPrefix === "../") {
+				return [
+					{ name: "website", kind: "directory" as const },
+					{ name: "root.md", kind: "file" as const },
+				];
+			}
+			if (dirPrefix === "../website/") {
+				return [{ name: "package.json", kind: "file" as const }];
+			}
+			return [];
+		});
+		const rendered = await renderEditor("", false, {
+			mentionFiles: [],
+			onListMentionDirectory,
+			cwd: "/home/u/work/facet",
+		});
+		await focusEditor(rendered.editorElement);
+		await typeText(rendered.editor, "@../");
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+
+		const listbox = rendered.container.querySelector(".composer-mention-pop");
+		expect(listbox).not.toBeNull();
+		expect(onListMentionDirectory).toHaveBeenCalledWith("../");
+		expect(listbox?.textContent).toContain("../");
+		expect(listbox?.textContent).toContain("website/");
+		expect(listbox?.textContent).toContain("root.md");
+
+		// 选中第二项 website/：展开目录而不加尾随空格，并自动列举 ../website/
+		await pressKey(rendered.editorElement, "ArrowDown");
+		await pressKey(rendered.editorElement, "Enter");
+		await act(async () => {
+			await Promise.resolve();
+			await Promise.resolve();
+		});
+		expect(rendered.draft()).toBe("@../website/");
+		expect(onListMentionDirectory).toHaveBeenCalledWith("../website/");
+		expect(rendered.container.querySelector(".composer-mention-pop")?.textContent).toContain("package.json");
+
+		// 选中 package.json：落为绝对路径文件胶囊并补尾随空格
+		await pressKey(rendered.editorElement, "ArrowDown");
+		await pressKey(rendered.editorElement, "Enter");
+		await act(async () => {});
+		expect(rendered.draft()).toBe("/home/u/work/website/package.json ");
+		expect(rendered.container.querySelector(".composer-mention")?.textContent).toBe("@package.json");
 		rendered.unmount();
 	});
 

@@ -5,7 +5,7 @@
  * 从编辑器提取出的当前触发匹配与选区信息，在选中后回调把原文片段替换成胶囊文本。
  */
 import type { SlashCommand } from "@facet/protocol";
-import { MessageSquareQuote, StickyNote } from "lucide-react";
+import { Folder, MessageSquareQuote, StickyNote } from "lucide-react";
 import {
 	type ReactNode,
 	type RefObject,
@@ -13,6 +13,7 @@ import {
 	useEffect,
 	useImperativeHandle,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
@@ -21,6 +22,12 @@ import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../../styles/visual-contract.ts";
 import { useHoverTip } from "../../tip.tsx";
 import { filterCommands, isFacetCommand, SOURCE_LABEL_KEYS } from "../command-palette.ts";
+import {
+	buildDirectoryMentionCandidates,
+	type MentionDirEntry,
+	parentDirectoryCandidate,
+	parseRelativeMentionQuery,
+} from "../mention-path.ts";
 import { buildMentionCandidates, type MentionCandidate, rankMentionCandidates } from "../mention-refs.ts";
 import { OptionList } from "../OptionList.tsx";
 import type { TriggerMatch } from "./composer-triggers.ts";
@@ -52,6 +59,10 @@ export interface ComposerAutocompleteProps {
 	mentionFiles: readonly string[];
 	/** 已合并 `refs` 与工作区文件的 `@` 候选项（缺省时由 `mentionFiles` 派生） */
 	candidates?: readonly MentionCandidate[];
+	/** 按相对目录前缀（如 `../`、`../foo/`）动态列举目录项，用于上级目录补全 */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
+	/** 当前会话工作目录：用于将 `../` 选中的工作区外文件解析为绝对路径 */
+	cwd?: string | undefined;
 	/** 挂载浮层的容器（`.composer` 外框） */
 	menuContainerRef?: RefObject<HTMLElement | null> | undefined;
 	/** 执行内置命令 */
@@ -70,6 +81,8 @@ export function ComposerAutocomplete({
 	commands,
 	mentionFiles,
 	candidates,
+	onListMentionDirectory,
+	cwd,
 	menuContainerRef,
 	onRunCommand,
 	onApplyText,
@@ -80,8 +93,41 @@ export function ComposerAutocomplete({
 	const tip = useHoverTip();
 	const [selectedIndex, setSelectedIndex] = useState(0);
 	const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+	const [dirListing, setDirListing] = useState<{
+		readonly dirPrefix: string;
+		readonly entries: readonly MentionDirEntry[];
+	} | null>(null);
+	const dirRequestIdRef = useRef(0);
 
 	const triggerKey = trigger === null ? null : `${trigger.kind}:${trigger.match.from}:${trigger.match.query}`;
+
+	const relativeQuery = useMemo(
+		() => (trigger?.kind === "mention" ? parseRelativeMentionQuery(trigger.match.query) : null),
+		[trigger],
+	);
+
+	// 命中相对目录前缀（如 `../`、`../foo/`）时按需拉取该层目录项，旧请求丢弃防竞态
+	useEffect(() => {
+		if (relativeQuery === null || relativeQuery.isParentPrefixOnly || onListMentionDirectory === undefined) {
+			return;
+		}
+		const dirPrefix = relativeQuery.dirPrefix;
+		const requestId = dirRequestIdRef.current + 1;
+		dirRequestIdRef.current = requestId;
+		void onListMentionDirectory(dirPrefix)
+			.then((entries) => {
+				if (dirRequestIdRef.current !== requestId) {
+					return;
+				}
+				setDirListing({ dirPrefix, entries });
+			})
+			.catch(() => {
+				if (dirRequestIdRef.current !== requestId) {
+					return;
+				}
+				setDirListing({ dirPrefix, entries: [] });
+			});
+	}, [onListMentionDirectory, relativeQuery]);
 
 	const resolvedCandidates = useMemo(
 		() => candidates ?? buildMentionCandidates([], mentionFiles),
@@ -99,8 +145,15 @@ export function ComposerAutocomplete({
 		if (trigger?.kind !== "mention") {
 			return [];
 		}
+		if (relativeQuery !== null && onListMentionDirectory !== undefined) {
+			if (relativeQuery.isParentPrefixOnly) {
+				return [parentDirectoryCandidate("")];
+			}
+			const entries = dirListing?.dirPrefix === relativeQuery.dirPrefix ? dirListing.entries : [];
+			return buildDirectoryMentionCandidates(relativeQuery.dirPrefix, entries, relativeQuery.filter, cwd);
+		}
 		return rankMentionCandidates(resolvedCandidates, trigger.match.query);
-	}, [resolvedCandidates, trigger]);
+	}, [cwd, dirListing, onListMentionDirectory, relativeQuery, resolvedCandidates, trigger]);
 
 	const count = trigger?.kind === "command" ? commandOptions.length : mentionOptions.length;
 	const isOpen = trigger !== null && count > 0 && dismissedKey !== triggerKey;
@@ -135,6 +188,11 @@ export function ComposerAutocomplete({
 	const pickMention = useCallback(
 		(candidate: MentionCandidate): void => {
 			if (trigger?.kind !== "mention") {
+				return;
+			}
+			// 目录导航项：替换为 `@<dirPrefix>/` 且不补空格，光标停在斜杠后立刻展开下一层
+			if (candidate.isDirectory) {
+				onApplyText(trigger.match.from, trigger.match.to, `@${candidate.insertText}`);
 				return;
 			}
 			if (onApplyMention !== undefined) {
@@ -256,6 +314,8 @@ export function ComposerAutocomplete({
 
 function mentionIcon(item: MentionCandidate): ReactNode {
 	switch (item.source) {
+		case "directory":
+			return <Folder size={ICON_SIZE.sm} className="cmd-file-icon" />;
 		case "workspace":
 		case "file":
 		case "file-comment":

@@ -88,6 +88,11 @@ export type {
 export { buildInbox, deriveAttention, sessionKeyOf } from "./chat/inbox-model.ts";
 export type { InboxSearchEntry, InboxSearchInput } from "./chat/inbox-search.ts";
 export { collectInboxProjects, searchInboxEntries } from "./chat/inbox-search.ts";
+export {
+	type MentionDirEntry,
+	resolveMentionOpenTarget,
+	resolveRelativeDirectory,
+} from "./chat/mention-path.ts";
 export { createRefId, ensureContextRefId, sameTextMentions } from "./chat/mention-refs.ts";
 export type { ProviderDialogProps } from "./chat/ProviderDialog.tsx";
 export { ProviderDialog } from "./chat/ProviderDialog.tsx";

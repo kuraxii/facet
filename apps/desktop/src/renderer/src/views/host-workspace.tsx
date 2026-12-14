@@ -28,7 +28,7 @@ import { bridge } from "../bridge.ts";
 import { useComposer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
-import { useMentionFiles } from "../hooks/useMentionFiles.ts";
+import { useMentionDirectoryLister, useMentionFiles } from "../hooks/useMentionFiles.ts";
 import { useMultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useNoticeBridge } from "../hooks/useNoticeBridge.ts";
 import { useSessionLifecycle } from "../hooks/useSessionLifecycle.ts";
@@ -316,8 +316,13 @@ export function HostWorkspace({
 	);
 
 	/** `@` 补全的文件清单：等主机握手就绪且当前目录存在时才拉取，重连后也会刷新；`@` 菜单打开时再补拉一次 */
+	const mentionFilesReady = host.phase === "ready" && !(sessionCwd !== undefined && docs.isDirectoryMissing);
 	const { files: mentionFiles, refresh: refreshMentionFiles } = useMentionFiles(client, effectiveCwd, {
-		enabled: host.phase === "ready" && !(sessionCwd !== undefined && docs.isDirectoryMissing),
+		enabled: mentionFilesReady,
+		epoch: host.connectEpoch,
+	});
+	const listMentionDirectory = useMentionDirectoryLister(client, effectiveCwd, {
+		enabled: mentionFilesReady,
 		epoch: host.connectEpoch,
 	});
 
@@ -373,6 +378,7 @@ export function HostWorkspace({
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}
 				onRefreshMentionFiles={refreshMentionFiles}
+				onListMentionDirectory={listMentionDirectory}
 				draftCwd={draftCwd}
 				onDraftCwdChange={setDraftCwd}
 				hosts={hosts}

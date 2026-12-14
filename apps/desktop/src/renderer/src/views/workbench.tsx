@@ -43,6 +43,7 @@ import {
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
+	type MentionDirEntry,
 	matchDraftContext,
 	normalizeEndpoint,
 	PanelToggle,
@@ -53,6 +54,7 @@ import {
 	readExternalOpenTarget,
 	resolveComposerFilePath,
 	resolveEffectiveWorktreeIntent,
+	resolveMentionOpenTarget,
 	resolveProjectDisplayName,
 	resolveSessionTargetFromIntent,
 	SessionSearch,
@@ -168,6 +170,8 @@ export interface WorkbenchProps {
 	mentionFiles: readonly string[];
 	/** `@` 菜单打开时重新拉取工作区文件清单 */
 	onRefreshMentionFiles?: (() => void) | undefined;
+	/** 按相对目录前缀动态列举目录项（支持 `@../` 上级目录补全） */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** 新建会话引导页选中的项目目录 */
 	draftCwd: string | undefined;
 	/** 更新引导页选中的项目目录 */
@@ -244,6 +248,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		composerInput,
 		mentionFiles,
 		onRefreshMentionFiles,
+		onListMentionDirectory,
 		draftCwd,
 		onDraftCwdChange,
 		hosts,
@@ -679,7 +684,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				return;
 			}
 			selectWorkspaceTab("files");
-			void docs.openFile(sessionCwd, filePath);
+			const target = resolveMentionOpenTarget(sessionCwd, filePath);
+			void docs.openFile(target.cwd, target.path);
 		},
 		[docs, selectWorkspaceTab, sessionCwd],
 	);
@@ -1160,6 +1166,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				onDismissAttachmentNotice={composer.dismissImageNotice}
 				mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
 				onRefreshMentionFiles={onRefreshMentionFiles}
+				onListMentionDirectory={draftCwd === undefined ? undefined : onListMentionDirectory}
 			/>
 		</div>
 	) : (
@@ -1181,6 +1188,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			composerInput={composerInput}
 			mentionFiles={mentionFiles}
 			onRefreshMentionFiles={onRefreshMentionFiles}
+			onListMentionDirectory={onListMentionDirectory}
 			onOpenMentionFile={openMentionFile}
 			localInput={localInput}
 			canAddFiles={canAddFiles}
@@ -1408,6 +1416,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 											copyText={copyText}
 											mentionFiles={mentionFiles}
 											onRefreshMentionFiles={onRefreshMentionFiles}
+											onListMentionDirectory={onListMentionDirectory}
 											onOpenMentionFile={openMentionFile}
 											localInput={localInput}
 											canAddFiles={canAddFiles}

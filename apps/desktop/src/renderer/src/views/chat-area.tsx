@@ -17,6 +17,7 @@ import {
 	ExtensionPromptCard,
 	ICON_SIZE,
 	isScratchCwd,
+	type MentionDirEntry,
 	outlineIsActive,
 	outlinePrompts,
 	QueueStrip,
@@ -67,6 +68,8 @@ export interface ChatAreaProps {
 	mentionFiles: readonly string[];
 	/** `@` 菜单打开时重新拉取工作区文件清单 */
 	onRefreshMentionFiles?: (() => void) | undefined;
+	/** 按相对目录前缀动态列举目录项（支持 `@../` 上级目录补全） */
+	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** 会话错误条 */
 	errorBar: ReactNode;
 	/** 标签菜单与文本的复制动作 */
@@ -127,6 +130,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		composerInput,
 		mentionFiles,
 		onRefreshMentionFiles,
+		onListMentionDirectory,
 		onOpenMentionFile,
 		localInput,
 		canAddFiles,
@@ -243,6 +247,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			onCompact={capabilities.canCompact ? () => client.compact() : undefined}
 			mentionFiles={mentionFiles}
 			onRefreshMentionFiles={onRefreshMentionFiles}
+			onListMentionDirectory={onListMentionDirectory}
 			cwd={sessionCwd}
 			draftKey={composer.draftKey}
 			sentHistory={sentHistory}

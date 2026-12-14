@@ -7,6 +7,7 @@
  */
 import type { SessionClient } from "@facet/client-core";
 import type { FileEntry } from "@facet/protocol";
+import { type MentionDirEntry, resolveRelativeDirectory } from "@facet/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 /** 清单最多收多少条文件路径。 */
@@ -158,4 +159,52 @@ export function useMentionFiles(
 	}, [client, cwd, enabled, epoch, load]);
 
 	return { files, refresh };
+}
+
+/**
+ * 为 `@../`、`@./` 相对路径补全提供按目录动态列举函数（带同会话目录内存缓存）。
+ *
+ * 将相对目录前缀解析成绝对路径后直接复用 `client.listDirectory(targetDir, "")`，不放宽
+ * 服务端单次列举的路径穿越边界，同时支持访问上级及兄弟目录。
+ */
+export function useMentionDirectoryLister(
+	client: Pick<SessionClient, "listDirectory">,
+	cwd: string | undefined,
+	options: UseMentionFilesOptions = {},
+): ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined {
+	const { enabled = true, epoch = 0 } = options;
+	const cacheRef = useRef(new Map<string, readonly MentionDirEntry[]>());
+
+	useEffect(() => {
+		void cwd;
+		void epoch;
+		cacheRef.current.clear();
+	}, [cwd, epoch]);
+
+	const listDir = useCallback(
+		async (dirPrefix: string): Promise<readonly MentionDirEntry[]> => {
+			if (cwd === undefined || !enabled) {
+				return [];
+			}
+			const targetDir = resolveRelativeDirectory(cwd, dirPrefix);
+			if (targetDir === undefined) {
+				return [];
+			}
+			const cached = cacheRef.current.get(targetDir);
+			if (cached !== undefined) {
+				return cached;
+			}
+			const entries = (await listSafely(client, targetDir, "")).map(
+				(entry): MentionDirEntry => ({
+					name: entry.name,
+					kind: entry.kind,
+				}),
+			);
+			cacheRef.current.set(targetDir, entries);
+			return entries;
+		},
+		[client, cwd, enabled],
+	);
+
+	return cwd === undefined ? undefined : listDir;
 }

@@ -251,20 +251,19 @@ describe("两栏开关", () => {
 describe("拖动锁定", () => {
 	it("拖动期间窗口变化不重算档位", async () => {
 		const actions = actionsStub();
-		// 900px 中档：两栏都开时预算不够，会折起一栏
+		// 800px 窄档：左栏退入抽屉，不占列
 		mount(panelOf(420), actions);
-		await resizeTo(900);
-		const folded = layout().sidebarVisible && layout().panelVisible;
-		expect(folded).toBe(false);
+		await resizeTo(800);
+		expect(layout().sidebarVisible).toBe(false);
 
-		// 拖动中把窗口拉宽：这一帧不该把折起的那一栏放出来
+		// 拖动中把窗口拉宽：这一帧不该把左栏立刻放出来
 		act(() => layout().setPaneResizing(true));
 		await resizeTo(1400);
-		expect(layout().sidebarVisible && layout().panelVisible).toBe(false);
+		expect(layout().sidebarVisible).toBe(false);
 
 		// 松手之后按新视口重算
 		act(() => layout().setPaneResizing(false));
 		await resizeTo(1400);
-		expect(layout().sidebarVisible && layout().panelVisible).toBe(true);
+		expect(layout().sidebarVisible).toBe(true);
 	});
 });

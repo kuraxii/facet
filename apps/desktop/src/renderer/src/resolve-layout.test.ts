@@ -131,27 +131,24 @@ describe("中档", () => {
 		});
 	});
 
-	it("连右栏的下限都放不下时折起左栏：右栏永远不折", () => {
+	it("空间小于预算时也不自动折起左栏，始终按用户意图展示两栏", () => {
 		const layout = resolveLayout(input({ viewportWidth: DEFAULT_BUDGET - 1 }));
 		expect(layout).toMatchObject({
-			sidebarVisible: false,
+			tier: "mid",
+			sidebarVisible: true,
 			panelVisible: true,
-			foldedPane: "sidebar",
+			foldedPane: undefined,
 		});
 	});
 
-	it("折起不改意图：视口长回去之后按意图恢复两栏", () => {
-		const folded = resolveLayout(input({ viewportWidth: 1000 }));
-		expect(folded.sidebarVisible).toBe(false);
-
-		// 同一个意图在宽档原样恢复，没有任何「折叠结果被写回意图」的痕迹
-		const restored = resolveLayout(input({ viewportWidth: 1200 }));
-		expect(restored).toMatchObject({ sidebarVisible: true, panelVisible: true, foldedPane: undefined });
-	});
-
-	it("偏好宽拉满时也只折左栏", () => {
+	it("偏好宽拉满时也不自动隐藏左栏", () => {
 		const layout = resolveLayout(input({ viewportWidth: 880, sidebarPref: 420, panelPref: 840 }));
-		expect(layout).toMatchObject({ sidebarVisible: false, panelVisible: true, foldedPane: "sidebar" });
+		expect(layout).toMatchObject({
+			tier: "mid",
+			sidebarVisible: true,
+			panelVisible: true,
+			foldedPane: undefined,
+		});
 	});
 });
 
@@ -178,10 +175,7 @@ describe("宽展开", () => {
 		expect(layout).toMatchObject({ tier: "wide", sidebarVisible: true, panelVisible: true, expanded: true });
 	});
 
-	it("预算拦不住它：一展开就没有折叠这回事", () => {
-		const folded = resolveLayout(input({ viewportWidth: 900, sidebarPref: 420, panelPref: 840 }));
-		expect(folded.foldedPane).toBe("sidebar");
-
+	it("中档偏好宽拉满时展开依然不触发折叠", () => {
 		const expanded = resolveLayout(
 			input({ viewportWidth: 900, sidebarPref: 420, panelPref: 840, isPanelExpanded: true }),
 		);

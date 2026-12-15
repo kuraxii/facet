@@ -189,46 +189,13 @@ export function resolveLayout(input: LayoutInput): LayoutResolution {
 		};
 	}
 
-	// 中档：只有一栏想开时没有预算之争，直接按意图摆
-	if (!input.sidebarIntent || !panelIntent) {
-		return {
-			tier,
-			viewportWidth,
-			sidebarVisible: input.sidebarIntent,
-			panelVisible: panelIntent,
-			foldedPane: undefined,
-			expanded: false,
-		};
-	}
-
-	/*
-	 * 预算：右栏让到它能给的最窄之后，正文还放得下吗。放不下就折起左栏——右栏不折，它只缩
-	 * 不消失，所以这里没有「保留哪一栏」可争。
-	 */
-	const sidebarPref = usableWidth(input.sidebarPref);
-	const panelWidth = fitPanelWidth({
-		viewportWidth,
-		sidebarWidth: sidebarPref,
-		panelPref: input.panelPref,
-		panelPrefViewport: input.panelPrefViewport,
-	});
-	if (sidebarPref + MAIN_MIN_WIDTH + panelWidth <= viewportWidth) {
-		return {
-			tier,
-			viewportWidth,
-			sidebarVisible: true,
-			panelVisible: true,
-			foldedPane: undefined,
-			expanded: false,
-		};
-	}
-
+	// 中档同样严格按用户意图排布，不再因为空间偏紧自动折叠隐藏左栏
 	return {
 		tier,
 		viewportWidth,
-		sidebarVisible: false,
-		panelVisible: true,
-		foldedPane: "sidebar",
+		sidebarVisible: input.sidebarIntent,
+		panelVisible: panelIntent,
+		foldedPane: undefined,
 		expanded: false,
 	};
 }

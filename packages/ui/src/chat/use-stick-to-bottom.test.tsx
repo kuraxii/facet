@@ -375,4 +375,46 @@ describe("useStickToBottom", () => {
 		expect(harness.state.isPinned).toBe(false);
 		expect(harness.metrics.scrollTop).toBe(1600);
 	});
+
+	it("平滑回底途中新消息到达会顺延平滑终点而不瞬移打断，落定后贴齐最终底部", () => {
+		vi.useFakeTimers();
+		const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
+		const element = harness.element;
+
+		// 用户先滚动到上方脱离粘底
+		act(() => {
+			harness.metrics.scrollTop = 300;
+			element.dispatchEvent(new Event("scroll"));
+			flushRaf();
+		});
+		expect(harness.state.isPinned).toBe(false);
+
+		// 启动平滑回底，模拟第一段只滚到半路（尚未抵达底部）
+		harness.scrollToMock.mockImplementationOnce(() => {
+			harness.metrics.scrollTop = 900;
+		});
+		act(() => {
+			harness.state.scrollToBottom("smooth");
+		});
+		expect(harness.scrollToMock).toHaveBeenLastCalledWith({ top: 2000, behavior: "smooth" });
+		expect(harness.metrics.scrollTop).toBe(900);
+
+		// 飞行途中新消息到达使文档高度增至 2300：应顺延平滑目标而非直接瞬移到 1900
+		harness.scrollToMock.mockImplementationOnce(() => {
+			harness.metrics.scrollTop = 1400;
+		});
+		harness.metrics.scrollHeight = 2300;
+		harness.renderWith(1);
+		expect(harness.scrollToMock).toHaveBeenLastCalledWith({ top: 2300, behavior: "smooth" });
+		expect(harness.metrics.scrollTop).toBe(1400);
+
+		// 飞行落定后若还有流式增长，自动补齐到真正底部并恢复常规粘底
+		harness.metrics.scrollHeight = 2400;
+		act(() => {
+			vi.advanceTimersByTime(1300);
+			flushRaf();
+		});
+		expect(harness.metrics.scrollTop).toBe(2000);
+		expect(harness.state.isPinned).toBe(true);
+	});
 });

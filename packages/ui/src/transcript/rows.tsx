@@ -79,6 +79,25 @@ export interface ChatTranscriptProps {
  */
 export type TranscriptReclaimOptions = Omit<HistoryReclaimOptions, "scrollElement" | "rows">;
 
+/** O(1) 命中测试取视口顶部可见的第一行及其顶边，供重测前后锚定阅读位置。 */
+function captureVisibleAnchor(element: HTMLElement): { element: HTMLElement | null; top: number } {
+	if (typeof document.elementsFromPoint !== "function") {
+		return { element: null, top: 0 };
+	}
+	const rect = element.getBoundingClientRect();
+	const x = rect.left + rect.width / 2;
+	// 第一个探测点若正好落在两行之间的 row-gap 空隙里，再往下探一格
+	for (const offsetY of [12, 28]) {
+		for (const hit of document.elementsFromPoint(x, rect.top + offsetY)) {
+			const found = hit.closest<HTMLElement>(".row");
+			if (found !== null && element.contains(found)) {
+				return { element: found, top: found.getBoundingClientRect().top };
+			}
+		}
+	}
+	return { element: null, top: 0 };
+}
+
 /**
  * 对话面板。把渲染单元聚合成分行,并维护每行的收起状态。
  */
@@ -125,6 +144,8 @@ export function ChatTranscript({
 	 * 高度"把视口钉回原来那一行——原来那套 `scrollTop = scrollHeight - 距底距离` 的锚定跑在
 	 * rAF 里，锚定那一刻用的还是 64px 的估算值，翻页后视口会先错一帧。
 	 */
+	/** 视口里第一行与它的顶边：改宽或增行重测前先记下来，写回高度后按差值补齐 scrollTop */
+	const anchor = useRef<{ element: HTMLElement | null; top: number }>({ element: null, top: 0 });
 	const structure = useRef<{ firstId: string; count: number; height: number } | null>(null);
 	useLayoutEffect(() => {
 		if (scrollElement === null) {
@@ -138,51 +159,46 @@ export function ChatTranscript({
 			previous.firstId !== "" &&
 			previous.firstId !== firstId &&
 			rows.some((row) => row.id === previous.firstId);
-		if (previous === null || prepended || previous.count !== rows.length) {
+		if (previous === null) {
 			measureStaleRows(scrollElement);
-		}
-		if (prepended && previous !== null) {
+		} else if (prepended) {
+			measureStaleRows(scrollElement);
 			scrollElement.scrollTop += scrollElement.scrollHeight - previous.height;
+			anchor.current = captureVisibleAnchor(scrollElement);
+		} else if (previous.count !== rows.length) {
+			// 尾部新增行时若视口上方存在脏行，重测会改变上方总高；非贴底阅读时需把当前锚点行钉回原位，
+			// 贴底时父层 useStickToBottom 的 layout effect 排在后面，会照常拉回底部
+			const before = captureVisibleAnchor(scrollElement);
+			const result = measureStaleRows(scrollElement);
+			if (result.dirty > 0 && before.element !== null && before.element.isConnected) {
+				const delta = before.element.getBoundingClientRect().top - before.top;
+				if (delta !== 0) {
+					scrollElement.scrollTop += delta;
+				}
+			}
+			anchor.current = captureVisibleAnchor(scrollElement);
 		}
 		structure.current = { firstId, count: rows.length, height: scrollElement.scrollHeight };
 	}, [rows, scrollElement]);
 
 	/*
-	 * 第二个入口：尺寸停稳之后重测。
+	 * 第二个入口：宽度停稳之后重测。
 	 *
-	 * 改宽度会让每一行的真实高度都变，写回的值全部作废。重测前记下视口里第一行的顶边，写回之后
-	 * 按差值把 `scrollTop` 补回去，免得太晚（停稳 150ms）才重排、阅读位置忽然挪一下。
+	 * 改宽度会让每一行的真实高度都变，写回的值全部作废；仅高度变化（输入框换行/清空、排队条显隐）
+	 * 不影响折行高度，直接忽略。重测前记下视口里第一行的顶边，写回之后按差值把 `scrollTop` 补回去，
 	 * 滚动容器上是 `overflow-anchor: none`，浏览器不会自己再做一次补偿。
 	 */
-	/** 视口里第一行与它的顶边：改宽之前就得记下来，否则布局已经变了再量，补偿无从谈起 */
-	const anchor = useRef<{ element: HTMLElement | null; top: number }>({ element: null, top: 0 });
 	useEffect(() => {
 		if (scrollElement === null) {
 			return;
 		}
 		const element = scrollElement;
-		/*
-		 * 滚动与测量之后各记一次锚点。拖宽/改窗口那两个动作不会触发滚动，所以这里记下的就是
-		 * "变宽之前的顶边"。
-		 *
-		 * 取行用命中测试而不是扫全表：扫一遍 `.row` 再逐行量矩形是每帧 O(行数)，405 行时单次
-		 * 1.7ms、一次滚动就是几百毫秒。`elementsFromPoint` 是 O(1)，取视口顶部往下一点的那个点，
-		 * 沿栈找第一个落在行里的元素——顶部渐隐层盖在正文上，所以要看整条命中栈。
-		 */
 		const remember = (): void => {
-			const rect = element.getBoundingClientRect();
-			let row: HTMLElement | null = null;
-			for (const hit of document.elementsFromPoint(rect.left + rect.width / 2, rect.top + 12)) {
-				const found = hit.closest<HTMLElement>(".row");
-				if (found !== null) {
-					row = found;
-					break;
-				}
-			}
-			anchor.current = { element: row, top: row === null ? 0 : row.getBoundingClientRect().top };
+			anchor.current = captureVisibleAnchor(element);
 		};
 		remember();
 		element.addEventListener("scroll", remember, { passive: true });
+		let lastWidth = Math.round(element.clientWidth);
 		let timer = 0;
 		const settle = (): void => {
 			/*
@@ -203,6 +219,11 @@ export function ChatTranscript({
 			remember();
 		};
 		const observer = new ResizeObserver(() => {
+			const nextWidth = Math.round(element.clientWidth);
+			if (nextWidth === lastWidth) {
+				return;
+			}
+			lastWidth = nextWidth;
 			window.clearTimeout(timer);
 			timer = window.setTimeout(settle, ROW_MEASURE_SETTLE_MS);
 		});

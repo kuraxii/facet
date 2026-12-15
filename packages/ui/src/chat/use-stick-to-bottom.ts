@@ -4,6 +4,7 @@
  * 贴底时内容变化自动跟到底部；用户向上滚动后脱离跟随，由界面给出回底入口。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { measureStaleRows } from "../transcript/row-measure.ts";
 import { markScrollSettling, onScrollJumpAway, whenScrollSettles } from "../transcript/scroll-settle.ts";
 
 /** 距底部多少像素以内仍算贴底。 */
@@ -101,6 +102,8 @@ export function useStickToBottom(
 	restoreRef.current = options.restore;
 	const pinnedRef = useRef(true);
 	const animatingRef = useRef(false);
+	/** 当前平滑回底瞄准的文档高度，用于飞行途中内容继续增高时顺延终点 */
+	const smoothTargetRef = useRef(0);
 	const cancelSmoothRef = useRef<(() => void) | null>(null);
 	const scheduleReadRef = useRef<(() => void) | null>(null);
 	/** 最近一次 `onScroll` 或程序写入记录的 `scrollTop`，用于在帧回调前捕捉同步上滚 */
@@ -140,6 +143,7 @@ export function useStickToBottom(
 		cancelSmoothRef.current?.();
 		cancelSmoothRef.current = null;
 		animatingRef.current = false;
+		smoothTargetRef.current = 0;
 	}, []);
 
 	/** 立即解除自动粘底并打断平滑回底锁，防止下一帧流式提交把视口拽回底部。 */
@@ -179,10 +183,60 @@ export function useStickToBottom(
 		return true;
 	}, [element, breakFollow, syncScrollTop]);
 
+	/** 启动或顺延一次平滑回底；落定后若仍处于粘底态则补齐末尾残差并交回常规跟随。 */
+	const launchSmoothScroll = useCallback(
+		(targetTop: number) => {
+			if (!element) {
+				return;
+			}
+			cancelSmoothRef.current?.();
+			smoothTargetRef.current = targetTop;
+			animatingRef.current = true;
+			// 平滑回底也是飞行：静默回收靠这个标记避开途中量视口
+			markScrollSettling(element, SMOOTH_SETTLE_MS);
+			cancelSmoothRef.current = whenScrollSettles(
+				element,
+				() => {
+					cancelSmoothRef.current = null;
+					animatingRef.current = false;
+					smoothTargetRef.current = 0;
+					if (
+						pinnedRef.current &&
+						!hasScrolledUpSinceSync() &&
+						distanceFromBottom(element) > BOTTOM_EPSILON
+					) {
+						element.scrollTop = element.scrollHeight;
+						syncScrollTop(element.scrollTop);
+					}
+					scheduleReadRef.current?.();
+				},
+				SMOOTH_SETTLE_MS,
+			);
+			element.scrollTo({ top: targetTop, behavior: "smooth" });
+		},
+		[element, hasScrolledUpSinceSync, syncScrollTop],
+	);
+
+	/** 平滑回底飞行途中内容继续增高时顺延平滑目标，不强行掐断动画改成瞬移。 */
+	const extendSmoothIfGrowing = useCallback(() => {
+		if (!element || !animatingRef.current) {
+			return;
+		}
+		const nextHeight = element.scrollHeight;
+		if (nextHeight <= smoothTargetRef.current + BOTTOM_EPSILON) {
+			return;
+		}
+		launchSmoothScroll(nextHeight);
+	}, [element, launchSmoothScroll]);
+
 	const scrollToBottom = useCallback(
 		(behavior: ScrollBehavior = "auto") => {
 			if (!element) {
 				return;
+			}
+			if (behavior === "smooth") {
+				// 起跳前把离屏脏行量准，避免 content-visibility 估算高度导致平滑终点落在半路
+				measureStaleRows(element);
 			}
 			if (behavior !== "smooth" || distanceFromBottom(element) <= BOTTOM_EPSILON) {
 				applyPinned(true);
@@ -192,21 +246,9 @@ export function useStickToBottom(
 			cancelSmooth();
 			applyPinned(true);
 			syncScrollTop(element.scrollTop);
-			animatingRef.current = true;
-			// 平滑回底也是飞行：静默回收靠这个标记避开途中量视口
-			markScrollSettling(element, SMOOTH_SETTLE_MS);
-			cancelSmoothRef.current = whenScrollSettles(
-				element,
-				() => {
-					cancelSmoothRef.current = null;
-					animatingRef.current = false;
-					scheduleReadRef.current?.();
-				},
-				SMOOTH_SETTLE_MS,
-			);
-			element.scrollTo({ top: element.scrollHeight, behavior });
+			launchSmoothScroll(element.scrollHeight);
 		},
-		[element, applyPinned, cancelSmooth, jumpToBottom, syncScrollTop],
+		[element, applyPinned, cancelSmooth, jumpToBottom, launchSmoothScroll, syncScrollTop],
 	);
 
 	// 切换会话时恢复保存的位置；没有记录或原来贴底时回到贴底
@@ -230,8 +272,12 @@ export function useStickToBottom(
 		if (!pinnedRef.current || hasScrolledUpSinceSync()) {
 			return;
 		}
+		if (animatingRef.current) {
+			extendSmoothIfGrowing();
+			return;
+		}
 		jumpToBottom();
-	}, [contentKey, jumpToBottom, hasScrolledUpSinceSync]);
+	}, [contentKey, extendSmoothIfGrowing, jumpToBottom, hasScrolledUpSinceSync]);
 
 	useEffect(() => {
 		if (!element) {
@@ -335,7 +381,11 @@ export function useStickToBottom(
 		};
 		const observer = new ResizeObserver(() => {
 			if (pinnedRef.current && !hasScrolledUpSinceSync()) {
-				jumpToBottom();
+				if (animatingRef.current) {
+					extendSmoothIfGrowing();
+				} else {
+					jumpToBottom();
+				}
 			}
 			scheduleSettledRead();
 		});
@@ -359,7 +409,16 @@ export function useStickToBottom(
 			element.removeEventListener("touchmove", onTouchMove);
 			observer.disconnect();
 		};
-	}, [element, applyEdges, applyPinned, breakFollow, cancelSmooth, hasScrolledUpSinceSync, jumpToBottom]);
+	}, [
+		element,
+		applyEdges,
+		applyPinned,
+		breakFollow,
+		cancelSmooth,
+		extendSmoothIfGrowing,
+		hasScrolledUpSinceSync,
+		jumpToBottom,
+	]);
 
 	return { scrollRef, element, isPinned, edges, scrollToBottom };
 }

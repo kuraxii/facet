@@ -5,7 +5,7 @@
  * 透明的 `.app-drag` 与侧栏头部承担。双击拖动区切换最大化由 Chromium 处理。浏览器里跑同一份
  * 界面时桥上没有这些方法，这组按钮不渲染。
  */
-import { ICON_SIZE, useHoverTip, useI18n } from "@facet/ui";
+import { ICON_SIZE, IconButton, useI18n } from "@facet/ui";
 import { Copy, Minus, Square, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -38,8 +38,6 @@ export function readWindowControls(bridge: {
 
 export function WindowControls({ controls }: { controls: WindowControls }) {
 	const { t } = useI18n();
-	// 三个按钮共用一份悬浮提示：贴到窗口右上角，portal 出去不会被顶带裁掉
-	const tip = useHoverTip();
 	const [isMaximized, setIsMaximized] = useState(false);
 
 	useEffect(() => controls.onWindowState(setIsMaximized), [controls]);
@@ -47,20 +45,22 @@ export function WindowControls({ controls }: { controls: WindowControls }) {
 	return (
 		<header className="window-controls">
 			<div className="window-controls-group">
-				<button
-					type="button"
+				<IconButton
+					variant="ghost"
+					size="sm"
+					radius="pill"
 					className="window-btn"
 					aria-label={t("window.minimize")}
-					{...tip.handlers(t("window.minimize"))}
 					onClick={() => controls.minimize()}
 				>
 					<Minus size={ICON_SIZE.md} aria-hidden="true" />
-				</button>
-				<button
-					type="button"
+				</IconButton>
+				<IconButton
+					variant="ghost"
+					size="sm"
+					radius="pill"
 					className="window-btn"
 					aria-label={isMaximized ? t("window.restore") : t("window.maximize")}
-					{...tip.handlers(isMaximized ? t("window.restore") : t("window.maximize"))}
 					onClick={() => controls.toggleMaximize()}
 				>
 					{isMaximized ? (
@@ -68,18 +68,18 @@ export function WindowControls({ controls }: { controls: WindowControls }) {
 					) : (
 						<Square size={ICON_SIZE.md} aria-hidden="true" />
 					)}
-				</button>
-				<button
-					type="button"
+				</IconButton>
+				<IconButton
+					variant="ghost"
+					size="sm"
+					radius="pill"
 					className="window-btn is-close"
 					aria-label={t("window.close")}
-					{...tip.handlers(t("window.close"))}
 					onClick={() => controls.close()}
 				>
 					<X size={ICON_SIZE.md} aria-hidden="true" />
-				</button>
+				</IconButton>
 			</div>
-			{tip.render()}
 		</header>
 	);
 }

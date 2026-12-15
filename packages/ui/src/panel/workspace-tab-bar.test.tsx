@@ -461,4 +461,32 @@ describe("工作区标签栏", () => {
 		});
 		expect(barOf(container).dataset.reordering).toBeUndefined();
 	});
+
+	it("从空标签栏首次打开标签后，滚轮横向滚动与左右渐隐遮罩仍正常生效", () => {
+		withoutMotion();
+		const { container, rerender } = mount({ items: [], activeId: null });
+		expect(container.querySelector('[role="tablist"]')).toBeNull();
+
+		rerender({ items: ITEMS, activeId: "files" });
+		const bar = barOf(container);
+		Object.defineProperty(bar, "clientWidth", { configurable: true, value: 120 });
+		Object.defineProperty(bar, "scrollWidth", { configurable: true, value: 300 });
+		bar.scrollLeft = 40;
+		act(() => {
+			bar.dispatchEvent(new Event("scroll"));
+		});
+		expect(bar.dataset.fadeLeft).toBe("true");
+		expect(bar.dataset.fadeRight).toBe("true");
+
+		// 向上滚轮能够把第一个被遮住的标签滚回左缘（scrollLeft === 0）
+		const wheelUp = new WheelEvent("wheel", { deltaY: -80, cancelable: true, bubbles: true });
+		act(() => {
+			bar.dispatchEvent(wheelUp);
+			bar.dispatchEvent(new Event("scroll"));
+		});
+		expect(wheelUp.defaultPrevented).toBe(true);
+		expect(bar.scrollLeft).toBe(0);
+		expect(bar.dataset.fadeLeft).toBeUndefined();
+		expect(bar.dataset.fadeRight).toBe("true");
+	});
 });

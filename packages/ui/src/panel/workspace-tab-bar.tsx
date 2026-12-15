@@ -84,7 +84,7 @@ export function WorkspaceTabBar({
 	const buttonRefs = useRef(new Map<WorkspaceTabId, HTMLButtonElement>());
 	const itemIds = items.map((item) => item.id);
 
-	useTabStripScroll(barRef, buttonRefs, activeId);
+	useTabStripScroll(barRef, buttonRefs, activeId, items.length);
 	const fade = useTabStripFade(barRef, items.length, activeId);
 	const { dragPreview, onTabPointerDown, consumeSuppressedClick } = useTabStripDrag(
 		barRef,

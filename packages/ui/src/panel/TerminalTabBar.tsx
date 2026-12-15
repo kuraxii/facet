@@ -84,7 +84,7 @@ export function TerminalTabBar({
 	const [isMenuOpen, setIsMenuOpen] = useState(false);
 	const [placed, setPlaced] = useState<{ left: number; top: number } | undefined>(undefined);
 
-	useTabStripScroll(stripRef, buttonRefs, activeKey ?? null);
+	useTabStripScroll(stripRef, buttonRefs, activeKey ?? null, tabs.length);
 	const fade = useTabStripFade(stripRef, tabs.length, activeKey ?? null);
 
 	const hasMultiHost = hosts.length > 1;

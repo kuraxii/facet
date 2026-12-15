@@ -47,7 +47,9 @@ export function useTabStripScroll<K extends string = RightPanelTab>(
 	barRef: RefObject<HTMLDivElement | null>,
 	buttonsRef: RefObject<Map<K, HTMLButtonElement>>,
 	activeId: K | null,
+	itemCount = 1,
 ): void {
+	const hasItems = itemCount > 0;
 	/** 动画要走到哪儿；`null` 表示没有在走 */
 	const targetRef = useRef<number | null>(null);
 	/** 在跑的那一帧；0 表示没在跑 */
@@ -69,7 +71,16 @@ export function useTabStripScroll<K extends string = RightPanelTab>(
 				frameRef.current = 0;
 				return;
 			}
-			bar.scrollLeft += remaining * TAB_SCROLL_EASING;
+			const prev = bar.scrollLeft;
+			const delta = Math.sign(remaining) * Math.max(1, Math.abs(remaining) * TAB_SCROLL_EASING);
+			bar.scrollLeft = prev + delta;
+			// 浏览器对 scrollLeft 取整或到界后若未能继续移动，直接落位，避免停在 1~2px 处死循环
+			if (bar.scrollLeft === prev) {
+				bar.scrollLeft = target;
+				targetRef.current = null;
+				frameRef.current = 0;
+				return;
+			}
 			frameRef.current = requestAnimationFrame(step);
 		},
 		[barRef],
@@ -97,12 +108,16 @@ export function useTabStripScroll<K extends string = RightPanelTab>(
 	);
 
 	useEffect(() => {
+		// 标签栏从空态（return null）切到有条目时 DOM 才挂载，必须依赖 hasItems 重新绑定滚轮监听
+		if (!hasItems) {
+			return;
+		}
 		const bar = barRef.current;
 		if (bar === null) {
 			return;
 		}
 		const onWheel = (event: WheelEvent): void => {
-			if (bar.scrollWidth <= bar.clientWidth) {
+			if (bar.scrollWidth <= bar.clientWidth && bar.scrollLeft <= 0) {
 				return;
 			}
 			const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
@@ -121,7 +136,7 @@ export function useTabStripScroll<K extends string = RightPanelTab>(
 			frameRef.current = 0;
 			targetRef.current = null;
 		};
-	}, [barRef, scrollTo]);
+	}, [barRef, hasItems, scrollTo]);
 
 	// 依赖只有当前项：新开一条标签时它就是新那条，切换与追加都会走到这里
 	useEffect(() => {
@@ -153,11 +168,13 @@ export function useTabStripFade<K extends string = RightPanelTab>(
 	itemCount: number,
 	activeId: K | null,
 ): TabStripFade {
+	const hasItems = itemCount > 0;
 	const [fade, setFade] = useState<TabStripFade>({ left: false, right: false });
 
 	const sync = useCallback((): void => {
 		const bar = barRef.current;
 		if (bar === null) {
+			setFade((current) => (current.left || current.right ? { left: false, right: false } : current));
 			return;
 		}
 		// 留 1px 容差吸收亚像素滚动取整误差
@@ -167,13 +184,19 @@ export function useTabStripFade<K extends string = RightPanelTab>(
 	}, [barRef]);
 
 	useEffect(() => {
-		// itemCount / activeId 变更后重算一次渐隐状态（依赖显式参与判定而非多余分支）
+		// itemCount / activeId 变更后立即重算并在下一帧复核（兜住徽标/布局提交后的 scrollWidth 变化）
 		void itemCount;
 		void activeId;
 		sync();
+		const frame = requestAnimationFrame(sync);
+		return () => cancelAnimationFrame(frame);
 	}, [activeId, itemCount, sync]);
 
 	useEffect(() => {
+		// 标签栏从空态（return null）切到有条目时 DOM 才挂载，必须依赖 hasItems 重新绑定监听与观察器
+		if (!hasItems) {
+			return;
+		}
 		const bar = barRef.current;
 		if (bar === null) {
 			return;
@@ -185,7 +208,7 @@ export function useTabStripFade<K extends string = RightPanelTab>(
 			bar.removeEventListener("scroll", sync);
 			observer?.disconnect();
 		};
-	}, [barRef, sync]);
+	}, [barRef, hasItems, sync]);
 
 	return fade;
 }

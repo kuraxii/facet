@@ -17,6 +17,8 @@ export interface HostNodeState {
 	isReconnecting: boolean;
 	/** 最近一次失败的事实说明 */
 	failure?: string | undefined;
+	/** 连接中的阶段说明（如探测远端、安装或启动服务） */
+	stage?: string | undefined;
 	/** 需要行内输入的 SSH 认证请求 */
 	sshAuthPrompt?: { host: string; isRetry: boolean } | undefined;
 }

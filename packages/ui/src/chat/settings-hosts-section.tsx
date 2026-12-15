@@ -283,6 +283,12 @@ export function SettingsHostsSection({
 								</form>
 							)}
 
+							{phase === "connecting" && state?.stage !== undefined ? (
+								<div className="set-note">
+									<span>{state.stage}</span>
+								</div>
+							) : null}
+
 							{phase === "failed" && state?.failure !== undefined ? (
 								<div className="set-note is-error">
 									<span>{state.failure}</span>

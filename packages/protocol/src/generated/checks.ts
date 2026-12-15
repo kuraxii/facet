@@ -861,6 +861,64 @@ function buildRequestUpdateSettings(): (value: unknown) => boolean {
 const checkRequestUpdateSettings = buildRequestUpdateSettings();
 
 /**
+ * getRemoteAccess 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetRemoteAccess(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestGetRemoteAccess = buildRequestGetRemoteAccess();
+
+/**
+ * setRemoteAccess 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetRemoteAccess(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("enabled" in value && (typeof value.enabled === "boolean" && (value.port === undefined || (!("port" in value) || (Number.isInteger(value.port) && (!((Number.isFinite(value.port) || typeof value.port === "bigint")) || (value.port <= 65535 && value.port >= 1)))))))));
+	return check_0;
+}
+
+const checkRequestSetRemoteAccess = buildRequestSetRemoteAccess();
+
+/**
+ * createPairingCode 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestCreatePairingCode(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestCreatePairingCode = buildRequestCreatePairingCode();
+
+/**
+ * revokePairedDevice 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRevokePairedDevice(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("deviceId" in value && typeof value.deviceId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.deviceId === "string" && source.deviceId.length > 0
+		);
+	};
+}
+
+const checkRequestRevokePairedDevice = buildRequestRevokePairedDevice();
+
+/**
  * getAgentDefaults 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1655,6 +1713,10 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"removeWorktree": { auth: "write", check: checkRequestRemoveWorktree },
 	"getSettings": { auth: "public", check: checkRequestGetSettings },
 	"updateSettings": { auth: "admin", check: checkRequestUpdateSettings },
+	"getRemoteAccess": { auth: "admin", check: checkRequestGetRemoteAccess },
+	"setRemoteAccess": { auth: "admin", check: checkRequestSetRemoteAccess },
+	"createPairingCode": { auth: "admin", check: checkRequestCreatePairingCode },
+	"revokePairedDevice": { auth: "admin", check: checkRequestRevokePairedDevice },
 	"getAgentDefaults": { auth: "public", check: checkRequestGetAgentDefaults },
 	"setAgentDefaults": { auth: "admin", check: checkRequestSetAgentDefaults },
 	"saveCredential": { auth: "admin", check: checkRequestSaveCredential },

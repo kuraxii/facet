@@ -138,6 +138,13 @@
 			},
 			"nonEmpty": ["sessionId"]
 		},
+		"createPairingCode": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"createSession": {
 			"auth": "write",
 			"params": {
@@ -543,6 +550,13 @@
 		},
 		"getAgentDefaults": {
 			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
+		"getRemoteAccess": {
+			"auth": "admin",
 			"params": {
 				"kind": "object",
 				"properties": {}
@@ -1474,6 +1488,21 @@
 			},
 			"nonEmpty": ["path"]
 		},
+		"revokePairedDevice": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"deviceId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["deviceId"]
+		},
 		"saveCredential": {
 			"auth": "admin",
 			"params": {
@@ -1710,6 +1739,29 @@
 									"kind": "null"
 								}
 							]
+						},
+						"optional": true
+					}
+				}
+			}
+		},
+		"setRemoteAccess": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"enabled": {
+						"type": {
+							"kind": "boolean"
+						},
+						"optional": false
+					},
+					"port": {
+						"type": {
+							"kind": "number",
+							"integer": true,
+							"minimum": 1,
+							"maximum": 65535
 						},
 						"optional": true
 					}
@@ -3138,6 +3190,13 @@
 					}
 				}
 			},
+			"createPairingCode": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"createSession": {
 				"kind": "object",
 				"properties": {
@@ -3502,6 +3561,13 @@
 				}
 			},
 			"getAgentDefaults": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
+			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {},
 				"stringIndex": {
@@ -4299,6 +4365,17 @@
 					}
 				}
 			},
+			"revokePairedDevice": {
+				"kind": "object",
+				"properties": {
+					"deviceId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"saveCredential": {
 				"kind": "object",
 				"properties": {
@@ -4523,6 +4600,23 @@
 									"kind": "null"
 								}
 							]
+						}
+					}
+				}
+			},
+			"setRemoteAccess": {
+				"kind": "object",
+				"properties": {
+					"enabled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"port": {
+						"optional": true,
+						"type": {
+							"kind": "number"
 						}
 					}
 				}
@@ -5493,6 +5587,29 @@
 									"kind": "number"
 								}
 							]
+						}
+					}
+				}
+			},
+			"createPairingCode": {
+				"kind": "object",
+				"properties": {
+					"code": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"expiresAt": {
+						"optional": false,
+						"type": {
+							"kind": "number"
+						}
+					},
+					"port": {
+						"optional": false,
+						"type": {
+							"kind": "number"
 						}
 					}
 				}
@@ -11850,6 +11967,99 @@
 					}
 				}
 			},
+			"getRemoteAccess": {
+				"kind": "object",
+				"properties": {
+					"addresses": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"address": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"interfaceName": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"devices": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"lastSeenAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"online": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"pairedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
+					"enabled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"listenError": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"listeningPort": {
+						"optional": true,
+						"type": {
+							"kind": "number"
+						}
+					},
+					"port": {
+						"optional": false,
+						"type": {
+							"kind": "number"
+						}
+					}
+				}
+			},
 			"getSettings": {
 				"kind": "object",
 				"properties": {
@@ -15683,6 +15893,99 @@
 					"kind": "never"
 				}
 			},
+			"revokePairedDevice": {
+				"kind": "object",
+				"properties": {
+					"addresses": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"address": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"interfaceName": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"devices": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"lastSeenAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"online": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"pairedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
+					"enabled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"listenError": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"listeningPort": {
+						"optional": true,
+						"type": {
+							"kind": "number"
+						}
+					},
+					"port": {
+						"optional": false,
+						"type": {
+							"kind": "number"
+						}
+					}
+				}
+			},
 			"saveCredential": {
 				"kind": "object",
 				"properties": {
@@ -16040,6 +16343,99 @@
 									"value": "xhigh"
 								}
 							]
+						}
+					}
+				}
+			},
+			"setRemoteAccess": {
+				"kind": "object",
+				"properties": {
+					"addresses": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"address": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"interfaceName": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"devices": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"lastSeenAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"online": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"pairedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
+					"enabled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"listenError": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"listeningPort": {
+						"optional": true,
+						"type": {
+							"kind": "number"
+						}
+					},
+					"port": {
+						"optional": false,
+						"type": {
+							"kind": "number"
 						}
 					}
 				}

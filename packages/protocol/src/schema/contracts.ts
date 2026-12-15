@@ -431,6 +431,20 @@ export const REQUEST_SCHEMAS = {
 		auth: "admin",
 		params: Unsafe<{ settings: FacetSettings }>(Type.Object({ settings: Type.Object({}) })),
 	},
+	getRemoteAccess: { auth: "admin", params: NoParams },
+	setRemoteAccess: {
+		auth: "admin",
+		params: Type.Object({
+			enabled: Type.Boolean(),
+			port: Type.Optional(Type.Integer({ minimum: 1, maximum: 65_535 })),
+		}),
+	},
+	createPairingCode: { auth: "admin", params: NoParams },
+	revokePairedDevice: {
+		auth: "admin",
+		params: Type.Object({ deviceId: Id }),
+		nonEmpty: ["deviceId"],
+	},
 	getAgentDefaults: { auth: "public", params: NoParams },
 	setAgentDefaults: {
 		auth: "admin",

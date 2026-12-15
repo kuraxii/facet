@@ -15,6 +15,7 @@ import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
+import type { PairingCodeResult, RemoteAccessStatus } from "./remote-access.ts";
 import type { DISPATCH_SCHEMAS, REQUEST_SCHEMAS } from "./schema/contracts.ts";
 import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "./session.ts";
 import type { FacetSettings } from "./settings.ts";
@@ -170,6 +171,30 @@ export interface AuthRejectedFrame {
 	/** 展示与日志用说明 */
 	message: string;
 }
+
+/** 未认证 TCP 连接发送的一次性配对请求帧，用限时配对码换取独立设备 Token。 */
+export interface PairFrame {
+	type: "pair";
+	/** 宿主端签发的一次性配对码 */
+	code: string;
+	/** 发起配对的客户端设备名称 */
+	deviceName: string;
+}
+
+/** 一次性配对请求的结果帧；发完即关闭连接，对端随后持 `deviceToken` 走常规 `auth` 握手。 */
+export type PairResultFrame =
+	| {
+			type: "pair_result";
+			ok: true;
+			deviceId: string;
+			deviceToken: string;
+			hostName: string;
+	  }
+	| {
+			type: "pair_result";
+			ok: false;
+			message: string;
+	  };
 
 /** 端点发出的请求。id 由端点生成,响应原样带回。 */
 export interface RequestFrame {
@@ -378,6 +403,14 @@ export interface RequestResults {
 	removeWorktree: { worktrees: WorktreeRecord[]; removedBranch?: string };
 	getSettings: { settings: FacetSettings };
 	updateSettings: { settings: FacetSettings };
+	/** 获取本机远程 TCP 接入状态、本机网卡地址与已配对设备列表 */
+	getRemoteAccess: RemoteAccessStatus;
+	/** 热启停本机远程 TCP 监听或更新端口 */
+	setRemoteAccess: RemoteAccessStatus;
+	/** 生成一个 5 分钟有效、单次使用的一次性配对码 */
+	createPairingCode: PairingCodeResult;
+	/** 吊销一台已配对设备并立即断开其在线连接 */
+	revokePairedDevice: RemoteAccessStatus;
 	/** pi 自己的默认设置：新建会话时由它开局 */
 	getAgentDefaults: AgentDefaults;
 	setAgentDefaults: AgentDefaults;

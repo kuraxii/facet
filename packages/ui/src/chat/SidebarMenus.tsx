@@ -5,7 +5,7 @@
  * 二次确认。临时的编辑状态与忙碌/错误留在这里，真正做什么由调用方给（返回 Promise，抛错
  * 就把原话显示在菜单里）。
  */
-import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useState } from "react";
+import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
@@ -19,8 +19,18 @@ export interface MenuPosition {
 	y: number;
 }
 
-/** 菜单外壳：负责点外面 / Esc / 滚动收起，以及打开后聚焦第一项。 */
-function useMenuDismiss(selector: string, isOpen: boolean, close: () => void): void {
+/** 菜单外壳：负责点外面 / Esc / 侧栏滚动收起，以及打开后聚焦第一项。 */
+function useMenuDismiss(
+	selector: string,
+	isOpen: boolean,
+	close: () => void,
+	dismissOnScroll: boolean,
+): void {
+	const closeRef = useRef(close);
+	closeRef.current = close;
+	const dismissOnScrollRef = useRef(dismissOnScroll);
+	dismissOnScrollRef.current = dismissOnScroll;
+
 	useEffect(() => {
 		if (!isOpen) {
 			return;
@@ -29,17 +39,25 @@ function useMenuDismiss(selector: string, isOpen: boolean, close: () => void): v
 			const target = event.target;
 			if (!(target instanceof Element)) return;
 			if (target.closest(selector) !== null) return;
-			close();
+			closeRef.current();
 		};
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
+			if (event.key !== "Escape" || event.defaultPrevented) return;
 			// 吃掉这次按键：外层抽屉看 `defaultPrevented`，一次 Esc 只关最内层
 			event.preventDefault();
-			close();
+			closeRef.current();
 		};
-		const onScroll = () => close();
+		const onScroll = (event: Event) => {
+			if (!dismissOnScrollRef.current) return;
+			const target = event.target;
+			// 只有侧栏内部滚动才收起菜单；聊天正文流式自动滚底、终端等外区域滚动不误关菜单
+			if (target instanceof Element && target.closest(".sb") === null) return;
+			closeRef.current();
+		};
 		const frame = requestAnimationFrame(() => {
-			document.querySelector<HTMLButtonElement>(`${selector} .sb-menu-item`)?.focus();
+			const menu = document.querySelector<HTMLElement>(selector);
+			if (menu === null || menu.contains(document.activeElement)) return;
+			menu.querySelector<HTMLButtonElement>(".sb-menu-item")?.focus();
 		});
 		document.addEventListener("pointerdown", onPointerDown);
 		document.addEventListener("keydown", onKeyDown);
@@ -50,7 +68,7 @@ function useMenuDismiss(selector: string, isOpen: boolean, close: () => void): v
 			document.removeEventListener("keydown", onKeyDown);
 			window.removeEventListener("scroll", onScroll, { capture: true });
 		};
-	}, [close, isOpen, selector]);
+	}, [isOpen, selector]);
 }
 
 /** 会话菜单的参数。 */ export interface SessionMenuProps {
@@ -88,6 +106,8 @@ export function SessionMenu({
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
+	const renameInputRef = useRef<HTMLInputElement>(null);
+	const isRenaming = renameValue !== undefined;
 
 	/** 跑一次会话操作：成功收起菜单，失败把原话留在菜单里。 */
 	const run = async (work: () => Promise<void>): Promise<void> => {
@@ -103,7 +123,20 @@ export function SessionMenu({
 		}
 	};
 
-	useMenuDismiss(".sb-session-menu", true, onClose);
+	useMenuDismiss(".sb-session-menu", true, onClose, !isRenaming);
+
+	// 展开改名输入框时自动聚焦并全选，方便直接键入新名字
+	useEffect(() => {
+		if (!isRenaming) {
+			return;
+		}
+		const input = renameInputRef.current;
+		if (input === null) {
+			return;
+		}
+		input.focus();
+		input.select();
+	}, [isRenaming]);
 
 	/** 提交改名；名字清空时恢复默认标题。 */
 	const submit = async (): Promise<void> => {
@@ -125,6 +158,7 @@ export function SessionMenu({
 			{renameValue === undefined ? null : (
 				<label className="sb-rename">
 					<Input
+						ref={renameInputRef}
 						size="sm"
 						value={renameValue}
 						onChange={(event) => setRenameValue(event.target.value)}

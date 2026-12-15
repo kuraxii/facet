@@ -146,6 +146,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 		event.preventDefault();
 		setSessionMenu({ card, position: menuPositionOf(event) });
 	}, []);
+	const closeSessionMenu = useCallback(() => setSessionMenu(undefined), []);
 
 	const menuSession: SidebarSession | undefined =
 		sessionMenu === undefined
@@ -267,7 +268,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 				<SessionMenu
 					session={menuSession}
 					position={sessionMenu.position}
-					onClose={() => setSessionMenu(undefined)}
+					onClose={closeSessionMenu}
 					onRename={async (path, name) =>
 						await (onRenameSession?.(sessionMenu.card.endpoint, path, name) ?? Promise.resolve())
 					}

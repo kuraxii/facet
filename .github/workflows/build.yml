@@ -66,6 +66,8 @@ jobs:
       skip: ${{ steps.mode.outputs.skip }}
       # 构建用的版本号：夜间是 `<仓库版本>-<短 sha>-nightly`，其余留空（按仓库里的版本走）
       version: ${{ steps.mode.outputs.version }}
+      # 上一份 nightly 指向的提交，供发布说明列出本轮新增提交
+      previous_sha: ${{ steps.mode.outputs.previous_sha }}
     steps:
       # 夜间那份版本号要读仓库里的版本，这里也 checkout 一次；浅克隆够用
       - uses: actions/checkout@v4
@@ -85,9 +87,11 @@ jobs:
             echo "nightly=false" >> "$GITHUB_OUTPUT"
             echo "skip=false" >> "$GITHUB_OUTPUT"
             echo "version=" >> "$GITHUB_OUTPUT"
+            echo "previous_sha=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq '.targetCommitish' 2>/dev/null || true)"
+          current="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/nightly" --jq '.target_commitish // ""' 2>/dev/null || true)"
+          echo "previous_sha=$current" >> "$GITHUB_OUTPUT"
           echo "nightly 当前指向: ${current:-<还没有>}；本次提交: $GITHUB_SHA"
           if [ "$current" = "$GITHUB_SHA" ]; then
             echo "main 自上次夜间构建以来没有新提交，跳过"
@@ -327,6 +331,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           NIGHTLY: ${{ needs.preflight.outputs.nightly }}
           VERSION: ${{ needs.preflight.outputs.version }}
+          PREV_SHA: ${{ needs.preflight.outputs.previous_sha }}
         # 只挂六个 Linux 包与 Windows 安装包；blockmap 与 latest.yml 是自动更新用的，
         # 应用里没有更新功能，不往 Release 上放。
         #
@@ -353,14 +358,33 @@ jobs:
             echo "- 版本：\`${VERSION}\`（产物名里的那一串，对应下面这个提交）"
             echo "- 提交：\`${GITHUB_SHA}\`"
             echo "- 构建时间：$(date -u '+%Y-%m-%d %H:%M UTC')"
+            if [ -n "$PREV_SHA" ] && git cat-file -e "${PREV_SHA}^{commit}" 2>/dev/null; then
+              delta_count="$(git rev-list --no-merges --count "${PREV_SHA}..HEAD")"
+              if [ "$delta_count" -gt 0 ]; then
+                echo
+                echo "### 自上次 nightly（\`${PREV_SHA:0:7}\`）以来的新增提交（共 ${delta_count} 条）"
+                echo
+                echo '```'
+                git log --no-merges --pretty='%h %s' "${PREV_SHA}..HEAD"
+                echo '```'
+                echo
+                echo "完整对比：https://github.com/${GITHUB_REPOSITORY}/compare/${PREV_SHA:0:7}...${GITHUB_SHA:0:7}"
+              fi
+            fi
             last="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
             if [ -n "$last" ]; then
+              total_count="$(git rev-list --no-merges --count "${last}..HEAD")"
               echo
-              echo "\`$last\` 以来合并进 main 的提交："
+              echo "<details>"
+              echo "<summary><code>${last}</code> 以来合并进 main 的全部提交（共 ${total_count} 条）</summary>"
               echo
               echo '```'
-              git log --no-merges --pretty='%h %s' "$last..HEAD" | head -n 30
+              git log --no-merges --pretty='%h %s' "${last}..HEAD"
               echo '```'
+              echo
+              echo "</details>"
+              echo
+              echo "对比 \`${last}\`：https://github.com/${GITHUB_REPOSITORY}/compare/${last}...${GITHUB_SHA:0:7}"
             fi
           } > nightly-notes.md
           gh release create "$tag" "${files[@]}" \

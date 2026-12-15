@@ -27,9 +27,10 @@ export type HostPhase = "connecting" | "ready" | "failed";
 /** 远程主机建连阶段进度（与主进程 `RemoteInstallStage` 同源）。 */
 export type HostConnectStage = "probing" | "installing" | "starting";
 
-/** 不应自动退避重试的失败码：缺密码、版本不兼容、远端运行桌面端、平台不匹配或本机缺产物。 */
+/** 不应自动退避重试的失败码：缺密码、Token 失效、版本不兼容、远端运行桌面端、平台不匹配或本机缺产物。 */
 const NON_RETRYABLE_CODES = new Set([
 	"need_password",
+	"token_mismatch",
 	"incompatible_protocol",
 	"desktop_running",
 	"unsupported_platform",

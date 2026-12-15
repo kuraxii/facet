@@ -91,6 +91,7 @@ import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
+import { useRemoteAccess } from "../hooks/useRemoteAccess.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import { useSessionLoadState } from "../hooks/useSessionLoadState.ts";
@@ -466,6 +467,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[activeTarget?.endpoint, host, inbox, onActiveTargetChange, settingsEndpoint],
 	);
 
+	const remoteAccess = useRemoteAccess({
+		runtime: hosts.localRuntime,
+		active: shell.view === "settings" && shell.settingsSection === "hosts",
+	});
+
 	const hostManagerProps = useMemo(
 		() => ({
 			localEndpoint: LOCAL_TARGET,
@@ -478,12 +484,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			onSubmitPassword: host.submitSshPasswordFor,
 			onCancelAuth: host.cancelSshAuthFor,
 			onAddHost: host.addHost,
+			...(bridge.pairHost === undefined ? {} : { onPairHost: host.pairHost }),
 			onUpdateHost: handleUpdateHost,
 			onRemoveHost: handleRemoveHost,
 			onRenameHost: host.renameHost,
 			onToggleAutoConnect: host.setHostAutoConnect,
+			...(remoteAccess === undefined ? {} : { remoteAccess }),
 		}),
-		[handleDisconnectHost, handleRemoveHost, handleUpdateHost, host, hostNodeStatuses, t],
+		[handleDisconnectHost, handleRemoveHost, handleUpdateHost, host, hostNodeStatuses, remoteAccess, t],
 	);
 
 	const [draftContexts, setDraftContexts] = useState<DraftContextStore>(() =>

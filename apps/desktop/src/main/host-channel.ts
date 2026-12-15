@@ -8,6 +8,7 @@
 import { connect, type Socket } from "node:net";
 import type { StreamLike } from "@facet/transport";
 import type { WebContents } from "electron";
+import type { HostTokenStore } from "./host-tokens.ts";
 import { warnLog } from "./log.ts";
 import { isSshTarget, SshHosts } from "./ssh-host.ts";
 
@@ -44,10 +45,12 @@ export class HostChannels {
 	private readonly channels = new Map<number, Channel>();
 	private readonly resolve: TargetResolver;
 	private readonly ssh: SshHosts;
+	private readonly tokenStore?: HostTokenStore;
 
-	constructor(resolve: TargetResolver, ssh: SshHosts = new SshHosts()) {
+	constructor(resolve: TargetResolver, ssh: SshHosts = new SshHosts(), tokenStore?: HostTokenStore) {
 		this.resolve = resolve;
 		this.ssh = ssh;
+		this.tokenStore = tokenStore;
 	}
 
 	/**
@@ -83,10 +86,10 @@ export class HostChannels {
 			"path" in resolved
 				? await connectTcp({ path: resolved.path })
 				: await connectTcp({ host: resolved.host, port: resolved.port });
-		// 本机走固定 socket，身份由文件权限保证，不带令牌
-		const token = undefined;
-		// 直连的远程主机按操作档申请，主机按自己的配置收窄
-		const role = target === LOCAL_TARGET ? undefined : ("operator" as const);
+		// 本机走固定 socket，身份由文件权限保证，不带令牌；
+		// 已配对直连的远端 TCP 主机从主进程凭据库读取设备 Token，不降级权限档（宿主机授 admin）
+		const token = target === LOCAL_TARGET ? undefined : this.tokenStore?.get(target)?.token;
+		const role = target === LOCAL_TARGET || token !== undefined ? undefined : ("operator" as const);
 		return this.attach(webContents, { socket }, token, role);
 	}
 

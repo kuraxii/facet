@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { hostname } from "node:os";
 import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
@@ -17,7 +18,9 @@ import {
 	resolveConfigDir,
 	resolveDataDir,
 } from "./host-daemon.ts";
+import { pairTcpHost, parseTcpEndpoint } from "./host-pair.ts";
 import { countBusySessions } from "./host-query.ts";
+import { HostTokenStore } from "./host-tokens.ts";
 import {
 	boundsVisibleOnScreen,
 	DEFAULT_UI_SCALE,
@@ -113,6 +116,7 @@ const hostLaunch = hasSingleInstanceLock ? resolveHostLaunch() : undefined;
 /** 本机当前连着的主机，界面通过主进程的通道访问它 */
 let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
+let hostTokenStore: HostTokenStore | undefined;
 let host: HostDaemon | undefined;
 if (hasSingleInstanceLock) {
 	registerExternalOpenIpc();
@@ -641,6 +645,42 @@ ipcMain.on("facet:host-close", (_event, id: number) => {
 	hostChannels?.close(id);
 });
 
+ipcMain.handle("facet:host-pair", async (_event, endpoint: unknown, code: unknown) => {
+	if (typeof endpoint !== "string" || typeof code !== "string") {
+		return { ok: false, message: "Invalid pairing parameters" };
+	}
+	const parsed = parseTcpEndpoint(endpoint);
+	if (parsed === undefined) {
+		return { ok: false, message: `Invalid host address: ${endpoint}` };
+	}
+	const outcome = await pairTcpHost({
+		host: parsed.host,
+		port: parsed.port,
+		code,
+		deviceName: hostname(),
+	});
+	if (!outcome.ok) {
+		warnLog("main", "Remote host pairing failed", { endpoint: parsed.endpoint, message: outcome.message });
+		return outcome;
+	}
+	await hostTokenStore?.set(parsed.endpoint, {
+		deviceId: outcome.deviceId,
+		token: outcome.deviceToken,
+	});
+	infoLog("main", "Paired with remote host", {
+		endpoint: parsed.endpoint,
+		deviceId: outcome.deviceId,
+		hostName: outcome.hostName,
+	});
+	return { ok: true, endpoint: parsed.endpoint, hostName: outcome.hostName };
+});
+
+ipcMain.handle("facet:host-token-delete", async (_event, endpoint: unknown) => {
+	if (typeof endpoint === "string") {
+		await hostTokenStore?.delete(endpoint);
+	}
+});
+
 /**
  * server 的启动方式。
  *
@@ -666,18 +706,21 @@ function resolveHostLaunch(): { command: string; args: string[]; env: NodeJS.Pro
 	return { command: node, args: [join(bundled, "lib", "server.mjs")], env: {} };
 }
 
-/** `host:port` 写法拆成 TCP 目标，拆不出来时返回 undefined。 */
+/** `host:port`（含 IPv6 方括号）拆成 TCP 目标，拆不出来时返回 undefined。 */
 function parseTcpTarget(text: string): { host: string; port: number } | undefined {
-	const matched = /^([^:]+):(\d+)$/.exec(text);
-	return matched === null ? undefined : { host: matched[1] as string, port: Number(matched[2]) };
+	const parsed = parseTcpEndpoint(text);
+	return parsed === undefined ? undefined : { host: parsed.host, port: parsed.port };
 }
 
 /** 主进程就绪后的完整初始化：加载本地设置、连接或拉起本机宿主并打开主窗口。 */
 async function startDesktop(): Promise<void> {
 	// 桌面端本地偏好收拢在 `<FACET_HOME>/config/desktop.json`，与主机侧应用设置同目录
-	localSettingsFile = join(resolveConfigDir(process.env, { isDev }), "desktop.json");
+	const configDir = resolveConfigDir(process.env, { isDev });
+	localSettingsFile = join(configDir, "desktop.json");
 	stateStore = new LocalStateStore({ file: localSettingsFile });
 	const initialSettings = await stateStore.init();
+	hostTokenStore = new HostTokenStore({ file: join(configDir, "host-tokens.json") });
+	await hostTokenStore.load();
 	mainI18n = createI18n(resolveLanguage(initialSettings.language, app.getLocale()));
 	mainT = translate(mainI18n);
 
@@ -766,14 +809,18 @@ async function startDesktop(): Promise<void> {
 		isDev,
 		localServerDir: resolveBundledServerDir(),
 	});
-	hostChannels = new HostChannels(async (target) => {
-		if (target === LOCAL_TARGET) {
-			return externalEndpoint === undefined
-				? { path: hostSocketPath(facetHome, dataDir) }
-				: parseTcpTarget(externalEndpoint);
-		}
-		return parseTcpTarget(target);
-	}, sshHosts);
+	hostChannels = new HostChannels(
+		async (target) => {
+			if (target === LOCAL_TARGET) {
+				return externalEndpoint === undefined
+					? { path: hostSocketPath(facetHome, dataDir) }
+					: parseTcpTarget(externalEndpoint);
+			}
+			return parseTcpTarget(target);
+		},
+		sshHosts,
+		hostTokenStore,
+	);
 
 	infoLog("main", "Desktop window launching", { projectDir, localSettingsFile });
 	appReady = true;

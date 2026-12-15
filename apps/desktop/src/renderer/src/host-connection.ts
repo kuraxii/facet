@@ -11,12 +11,21 @@ import { StreamTransport } from "@facet/transport";
 /** 本机目标的标识，与主进程约定一致。 */
 export const LOCAL_TARGET = "local";
 
+/** 远端主机配对结果（由主进程保存设备 Token，不传回渲染层）。 */
+export type PairHostResult =
+	| { ok: true; endpoint: string; hostName: string }
+	| { ok: false; message: string };
+
 /** 主进程暴露的通道接口，来自 preload。 */
 export interface HostChannelBridge {
 	getLocalHost: () => Promise<{ target: string; address: string; token: string | undefined } | undefined>;
 	onLocalHostChanged: (listener: () => void) => () => void;
 	/** 订阅远程主机连接阶段进度（探测 / 安装 / 启动）；浏览器端未提供时省略 */
 	onHostProgress?: (listener: (target: string, stage: string) => void) => () => void;
+	/** 通过一次性配对码配对远端直连主机；浏览器端未提供时省略 */
+	pairHost?: (endpoint: string, code: string) => Promise<PairHostResult>;
+	/** 删除远端直连主机的本地设备 Token；浏览器端未提供时省略 */
+	deleteHostToken?: (endpoint: string) => Promise<void>;
 	openHostChannel: (
 		target: string,
 		handlers: { onData: (chunk: string) => void; onClose: (reason: string) => void },

@@ -54,6 +54,13 @@ export interface Hosts {
 	selectHost: (endpoint: string) => void;
 	/** 添加一台远程主机，地址不合法或重复时返回原因 */
 	addHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 通过一次性配对码与远端直连主机配对并加入主机清单（支持重新配对已有端点） */
+	pairHost: (
+		endpoint: string,
+		code: string,
+		name: string,
+		autoConnect?: boolean,
+	) => Promise<string | undefined>;
 	/** 更新既有远程主机的显示名与接入地址，地址不合法或冲突时返回原因 */
 	updateHost: (id: string, name: string, address: string) => string | undefined;
 	/** 改一台远程主机的名字 */
@@ -189,6 +196,58 @@ export function useHosts(): Hosts {
 		[connectHost, hostList, t, updateHostList],
 	);
 
+	const pairHost = useCallback(
+		async (
+			endpoint: string,
+			code: string,
+			name: string,
+			autoConnect = false,
+		): Promise<string | undefined> => {
+			if (bridge.pairHost === undefined) {
+				return t("app.connectFailed");
+			}
+			const normalized = normalizeEndpoint(endpoint);
+			if (normalized === undefined || normalized === LOCAL_TARGET) {
+				return t("app.invalidAddress");
+			}
+			const result = await bridge.pairHost(normalized, code);
+			if (!result.ok) {
+				return result.message;
+			}
+			const targetEndpoint = result.endpoint;
+			const trimmedName = name.trim();
+			const existing = hostList.hosts.find((entry) => entry.endpoint === targetEndpoint);
+			if (existing !== undefined) {
+				const nextName = trimmedName.length > 0 ? trimmedName : existing.name;
+				updateHostList({
+					...hostList,
+					hosts: hostList.hosts.map((entry) =>
+						entry.id === existing.id
+							? {
+									id: entry.id,
+									name: nextName,
+									endpoint: entry.endpoint,
+									...(autoConnect || entry.autoConnect ? { autoConnect: true } : {}),
+								}
+							: entry,
+					),
+				});
+				reconnectHost(targetEndpoint);
+				return undefined;
+			}
+			const entry: SavedHost = {
+				id: `${Date.now().toString(36)}-${hostList.hosts.length}`,
+				name: trimmedName.length > 0 ? trimmedName : result.hostName || targetEndpoint,
+				endpoint: targetEndpoint,
+				...(autoConnect ? { autoConnect: true } : {}),
+			};
+			updateHostList({ ...hostList, hosts: [...hostList.hosts, entry] });
+			connectHost(targetEndpoint);
+			return undefined;
+		},
+		[connectHost, hostList, reconnectHost, t, updateHostList],
+	);
+
 	const renameHost = useCallback(
 		(id: string, name: string): void => {
 			const trimmed = name.trim();
@@ -264,6 +323,7 @@ export function useHosts(): Hosts {
 			updateHostList({ ...hostList, hosts: hostList.hosts.filter((entry) => entry.id !== id) });
 			if (target !== undefined) {
 				void registry.dispose(target.endpoint);
+				void bridge.deleteHostToken?.(target.endpoint);
 			}
 		},
 		[hostList, registry, updateHostList],
@@ -301,6 +361,7 @@ export function useHosts(): Hosts {
 				connectHost(endpoint);
 			},
 			addHost,
+			pairHost,
 			updateHost,
 			renameHost,
 			removeHost,
@@ -320,6 +381,7 @@ export function useHosts(): Hosts {
 			cancelSshAuth,
 			setHostAutoConnect,
 			addHost,
+			pairHost,
 			updateHost,
 			renameHost,
 			removeHost,

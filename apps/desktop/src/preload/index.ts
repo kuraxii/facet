@@ -48,6 +48,11 @@ export type HostChannelResult =
 	  }
 	| { ok: false; code: string; message: string };
 
+/** 远端主机配对结果：设备 Token 留在主进程持久化，不暴露给渲染层。 */
+export type PairHostResult =
+	| { ok: true; endpoint: string; hostName: string }
+	| { ok: false; message: string };
+
 const api = {
 	/** 主机是本机管的（local），还是外面跑着、这里只当客户端（external） */
 	hostMode: readArgument("facet-host-mode") || "local",
@@ -75,6 +80,12 @@ const api = {
 			ipcRenderer.off("facet:host-progress", handler);
 		};
 	},
+	/** 通过一次性配对码与远端直连主机配对，并在主进程保存设备 Token */
+	pairHost: (endpoint: string, code: string): Promise<PairHostResult> =>
+		ipcRenderer.invoke("facet:host-pair", endpoint, code),
+	/** 删除本机为某远端主机保存的设备 Token */
+	deleteHostToken: (endpoint: string): Promise<void> =>
+		ipcRenderer.invoke("facet:host-token-delete", endpoint),
 	/**
 	 * 打开一条到主机的字节流。
 	 *

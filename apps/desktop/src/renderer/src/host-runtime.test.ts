@@ -231,4 +231,28 @@ describe("HostRuntimeRegistry", () => {
 		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
 		expect(attempts).toBe(1);
 	});
+
+	it("设备 Token 被吊销（token_mismatch）时立刻失败，不进入退避重试", async () => {
+		let attempts = 0;
+		const bridge: HostChannelBridge = {
+			getLocalHost: async () => ({ target: "local", address: "/tmp/facet.sock", token: "t" }),
+			onLocalHostChanged: () => () => undefined,
+			openHostChannel: async () => {
+				attempts += 1;
+				return {
+					ok: false,
+					code: "token_mismatch",
+					message: "Token mismatch",
+				};
+			},
+		};
+		const registry = new HostRuntimeRegistry();
+		const runtime = registry.ensure({ bridge, endpoint: "192.168.1.20:6767", isLocal: false });
+
+		await runtime.connect();
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().failure?.code).toBe("token_mismatch");
+		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
+		expect(attempts).toBe(1);
+	});
 });

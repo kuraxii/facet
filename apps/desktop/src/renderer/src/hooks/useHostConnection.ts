@@ -27,6 +27,9 @@ export function formatHostFailure(failure: HostFailure, t: ReturnType<typeof use
 	if (failure.code === "need_password") {
 		return t("app.passwordRequired");
 	}
+	if (failure.code === "token_mismatch") {
+		return t("app.tokenMismatch");
+	}
 	if (failure.code === "incompatible_protocol") {
 		return t("app.incompatibleProtocol");
 	}
@@ -110,6 +113,13 @@ export interface HostConnection {
 	reconnectNow: () => void;
 	/** 添加一台远程主机，地址不合法或重复时返回原因 */
 	addHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 通过一次性配对码与远端直连主机配对并加入主机清单 */
+	pairHost: (
+		endpoint: string,
+		code: string,
+		name: string,
+		autoConnect?: boolean,
+	) => Promise<string | undefined>;
 	/** 更新一台远程主机的显示名与接入地址 */
 	updateHost: (id: string, name: string, address: string) => string | undefined;
 	/** 改一台远程主机的名字 */
@@ -169,6 +179,7 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 			setHostAutoConnect: hosts.setHostAutoConnect,
 			reconnectNow: () => runtime.reconnectNow(),
 			addHost: hosts.addHost,
+			pairHost: hosts.pairHost,
 			updateHost: hosts.updateHost,
 			renameHost: hosts.renameHost,
 			removeHost: hosts.removeHost,

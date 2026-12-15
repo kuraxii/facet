@@ -10,7 +10,7 @@ import { SessionStatsChip } from "./SessionStatsPopover.tsx";
 
 function mount(node: React.ReactElement) {
 	const container = document.createElement("div");
-	document.body.appendChild(container);
+	document.body.append(container);
 	const root = createRoot(container);
 	act(() => {
 		root.render(<I18nProvider language="zh-CN">{node}</I18nProvider>);
@@ -25,7 +25,7 @@ function mount(node: React.ReactElement) {
 }
 
 describe("ContextPopover", () => {
-	it("渲染分类拆解、展开子项、隐藏工具提示与缓存分布", () => {
+	it("合并展示系统、工具定义与 3 类对话消息，不显示可展开子项、剩余空间和缓存分布", () => {
 		const breakdown: ContextBreakdown = {
 			contextWindow: 200_000,
 			reportedTokens: 20_000,
@@ -46,9 +46,21 @@ describe("ContextPopover", () => {
 					items: [{ id: "s1", label: "my-skill", tokens: 2_000 }],
 				},
 				{
+					id: "built-in-tools",
+					tokens: 3_000,
+					items: [{ id: "t1", label: "read", tokens: 3_000 }],
+				},
+				{
 					id: "user-messages",
-					tokens: 14_000,
-					items: [{ id: "u1", label: "User", tokens: 14_000, count: 3 }],
+					tokens: 5_000,
+				},
+				{
+					id: "tool-output",
+					tokens: 4_000,
+				},
+				{
+					id: "compacted-data",
+					tokens: 2_000,
 				},
 			],
 			hiddenTools: ["mcp_hidden"],
@@ -74,20 +86,21 @@ describe("ContextPopover", () => {
 		);
 
 		expect(container.textContent).toContain("已压缩 1 次");
-		expect(container.textContent).toContain("System Prompt (2)");
+		expect(container.textContent).toContain("系统与指令");
 		expect(container.textContent).toContain("Skills");
+		expect(container.textContent).toContain("工具定义");
+		expect(container.textContent).toContain("工具调用");
+		expect(container.textContent).toContain("对话消息");
+		expect(container.textContent).toContain("扩展与压缩摘要");
 		expect(container.textContent).toContain("隐藏声明工具 (1)");
-		expect(container.textContent).toContain("缓存复用");
+		const rowNames = [...container.querySelectorAll(".ctx-cat-name")].map((node) => node.textContent);
+		expect(rowNames).toEqual(["系统与指令", "Skills", "工具定义", "工具调用", "对话消息", "扩展与压缩摘要"]);
 
-		// 点击展开 Skills 子项
-		const skillRow = [...container.querySelectorAll<HTMLButtonElement>("button.ctx-cat-row")].find((btn) =>
-			btn.textContent?.includes("Skills"),
-		);
-		expect(skillRow).toBeDefined();
-		act(() => {
-			skillRow?.click();
-		});
-		expect(container.textContent).toContain("my-skill");
+		// 不再包含可展开子项按钮、剩余空间与缓存分布
+		expect(container.querySelectorAll("button.ctx-cat-row")).toHaveLength(0);
+		expect(container.textContent).not.toContain("my-skill");
+		expect(container.textContent).not.toContain("剩余空间");
+		expect(container.textContent).not.toContain("缓存复用");
 
 		// 点击压缩按钮
 		const compactBtn = container.querySelector<HTMLButtonElement>("button.ctx-pop-action");
@@ -100,7 +113,7 @@ describe("ContextPopover", () => {
 });
 
 describe("SessionStatsChip", () => {
-	it("展示最近 tok/s 并在展开时列出速度与累计 Token", () => {
+	it("移除最近速度与最近一次请求缓存分布，保留速度与累计统计", () => {
 		const messages: Message[] = [
 			{
 				role: "assistant",
@@ -140,6 +153,10 @@ describe("SessionStatsChip", () => {
 		expect(chip?.style.getPropertyValue("--gauge-deg")).toBe("-45deg");
 		expect(container.textContent).toContain("60.0 tok/s");
 		expect(container.textContent).toContain("会话 Token 与速度");
+		expect(container.textContent).toContain("用户消息");
+		expect(container.textContent).toContain("助手回复");
+		expect(container.textContent).not.toContain("最近速度");
+		expect(container.textContent).not.toContain("最近一次请求");
 		expect(container.textContent).toContain("80.0%");
 		unmount();
 	});

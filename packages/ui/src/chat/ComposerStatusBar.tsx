@@ -107,7 +107,7 @@ export function ComposerStatusBar({
 						aria-label={usageLabel(contextUsage, t)}
 					>
 						<ContextRing usage={contextUsage} />
-						{shortPercent === null ? null : <span>{shortPercent}</span>}
+						{shortPercent === null ? null : <span className="composer-status-label">{shortPercent}</span>}
 					</button>
 					{openMenu === "context" ? (
 						<ContextPopover

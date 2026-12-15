@@ -1845,18 +1845,23 @@ describe("结构化上下文引用胶囊", () => {
 describe("模型芯片溢出渐隐", () => {
 	it("模型名宽度溢出时打上 data-truncated，恢复足够宽度后清除", async () => {
 		const originalResizeObserver = globalThis.ResizeObserver;
-		let notifyResize: (() => void) | undefined;
+		const listeners = new Set<() => void>();
+		const notifyResize = (): void => {
+			for (const listener of [...listeners]) {
+				listener();
+			}
+		};
 		globalThis.ResizeObserver = class {
-			private readonly cb: ResizeObserverCallback;
+			private readonly listener: () => void;
 			constructor(cb: ResizeObserverCallback) {
-				this.cb = cb;
+				this.listener = () => cb([], this as unknown as ResizeObserver);
 			}
 			observe(): void {
-				notifyResize = () => this.cb([], this as unknown as ResizeObserver);
+				listeners.add(this.listener);
 			}
 			unobserve(): void {}
 			disconnect(): void {
-				notifyResize = undefined;
+				listeners.delete(this.listener);
 			}
 		} as typeof ResizeObserver;
 

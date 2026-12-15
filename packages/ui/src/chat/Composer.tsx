@@ -20,7 +20,7 @@ import {
 	type TextMention,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { type Ref, useCallback, useRef, useState } from "react";
+import { type Ref, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -32,6 +32,7 @@ import { ComposerAttachments } from "./ComposerAttachments.tsx";
 import { ComposerModelBar } from "./ComposerModelBar.tsx";
 import { ComposerStatusBar } from "./ComposerStatusBar.tsx";
 import { ContextRefChips } from "./ContextRefChips.tsx";
+import { measureComposerStatusCompact } from "./composer-status-layout.ts";
 import type { MentionDirEntry } from "./mention-path.ts";
 import { ComposerEditor, type ComposerHandle } from "./rich-editor/ComposerEditor.tsx";
 import { useComposerDrop } from "./useComposerDrop.ts";
@@ -239,7 +240,11 @@ export function Composer({
 	const showsStop = activity !== "idle" && !canSend && !isSending;
 
 	const [openMenu, setOpenMenu] = useState<string | undefined>(undefined);
+	const [compactStatus, setCompactStatus] = useState(false);
+	const compactStatusRef = useRef(false);
+	compactStatusRef.current = compactStatus;
 	const boxRef = useRef<HTMLDivElement>(null);
+	const rowRef = useRef<HTMLDivElement>(null);
 	const editorHandle = useRef<ComposerHandle | null>(null);
 	const handleRef = useCallback(
 		(handle: ComposerHandle | null) => {
@@ -287,6 +292,32 @@ export function Composer({
 		editorHandle,
 	});
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 模型、思考档位或 ACP 模式变化会改变左侧自然宽度，需重新测量状态文字是否可安全展开
+	useLayoutEffect(() => {
+		const row = rowRef.current;
+		if (!showStatusChips || row === null) {
+			if (compactStatusRef.current) {
+				compactStatusRef.current = false;
+				setCompactStatus(false);
+			}
+			return;
+		}
+		const evaluate = (): void => {
+			const next = measureComposerStatusCompact(row, compactStatusRef.current);
+			if (next !== compactStatusRef.current) {
+				compactStatusRef.current = next;
+				setCompactStatus(next);
+			}
+		};
+		evaluate();
+		if (typeof ResizeObserver === "undefined") {
+			return;
+		}
+		const observer = new ResizeObserver(evaluate);
+		observer.observe(row);
+		return () => observer.disconnect();
+	}, [showStatusChips, model?.id, model?.name, thinkingLevel, acpMode, acpConfigOptions, activity]);
+
 	return (
 		// biome-ignore lint/a11y/noStaticElementInteractions: 拖拽与粘贴是浏览器原生行为，这块只做事件委托，不承担键盘操作
 		<div
@@ -333,7 +364,7 @@ export function Composer({
 					routes={{ canSend, shiftEnterToSend, onSend }}
 				/>
 			</div>
-			<div className="composer-row">
+			<div className="composer-row" ref={rowRef} data-compact-status={compactStatus ? "true" : undefined}>
 				<ComposerAttachMenu
 					isOpen={openMenu === "attach"}
 					onToggle={() => setOpenMenu(openMenu === "attach" ? undefined : "attach")}

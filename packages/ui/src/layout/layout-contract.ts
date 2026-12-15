@@ -33,10 +33,8 @@ export const LAYOUT_PX = {
 	 * 正文的最小可用宽。
 	 *
 	 * 与「阅读上限」（`--chat-column-max`）是两回事：这条是钳制左右两栏时给正文留住的地板。
-	 * 520 = 52px 左留白 + 416px 正文 + 52px 右留白（100% 缩放）：两侧留白共用
-	 * `--chat-rail-gutter`（要放得下导航轨），地板因此比旧值（420）高一档。
 	 */
-	mainMinWidth: 520,
+	mainMinWidth: 460,
 	/** 左栏（会话侧栏）的偏好宽。 */
 	sidebar: {
 		/** 拖到最窄 */
@@ -53,7 +51,7 @@ export const LAYOUT_PX = {
 	 */
 	panel: {
 		/** 拖到最窄 */
-		minWidth: 300,
+		minWidth: 200,
 		/** 没拖过时的宽度 */
 		defaultWidth: 420,
 	},

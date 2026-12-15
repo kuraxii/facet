@@ -42,13 +42,8 @@
 	transition: grid-template-columns var(--dur-structural) var(--ease-panel);
 }
 
-/* 窄档：左栏进抽屉、实占宽归零；右栏没有抽屉，照旧占列 */
-.app.is-narrow {
-	--col-sidebar: 0px;
-}
-
 /*
- * 栏位显隐：手动收起与中档预算折起共用这两条，列轨道归零后顶带与正文一起动。
+ * 栏位显隐：手动收起走这两条，列轨道归零后顶带与正文一起动。
  * 偏好宽不动，所以窗口拉宽或用户再开时仍按原来拖出来的宽度排。
  */
 .app.is-sidebar-hidden {
@@ -136,7 +131,7 @@
 	pointer-events: none;
 }
 
-/* 主区那一格：占中列；左栏隐藏或退进抽屉时在左端给常驻左栏开关让位，右端按右栏宽度让出右栏开关与窗口按钮 */
+/* 主区那一格：占中列；左栏隐藏时在左端给常驻左栏开关让位，右端按右栏宽度让出右栏开关与窗口按钮 */
 .chrome-slot.is-main {
 	grid-row: 1;
 	grid-column: 2;
@@ -157,7 +152,7 @@
 		visibility var(--dur-structural) allow-discrete;
 }
 
-.app:where(.is-sidebar-hidden, .is-narrow, [data-sidebar-drag-collapsed="true"]) .chrome-slot.is-main {
+.app:where(.is-sidebar-hidden, [data-sidebar-drag-collapsed="true"]) .chrome-slot.is-main {
 	padding-left: var(--chrome-sidebar-toggle-clearance);
 }
 
@@ -551,28 +546,6 @@
 .window-btn.is-close:hover {
 	background: color-mix(in srgb, var(--dot-err) 24%, transparent);
 	color: var(--dot-err);
-}
-
-/*
- * 抽屉遮罩：左右两个抽屉共用一层，铺满视口（含顶带）。
- *
- * 它压在顶带之上，所以点顶带空白处也算「点外面」；它之下才是正文与顶带，之上是全高抽屉，
- * 窗口按钮簇（`--z-window-controls`）又在抽屉之上，抽屉开着也能最小化与关闭。
- */
-.drawer-scrim {
-	position: fixed;
-	inset: 0;
-	z-index: var(--z-drawer-scrim);
-	border: 0;
-	background: var(--scrim-bg);
-	cursor: pointer;
-	transition: opacity var(--dur-structural) var(--ease-panel);
-}
-
-@starting-style {
-	.drawer-scrim {
-		opacity: 0;
-	}
 }
 
 /*

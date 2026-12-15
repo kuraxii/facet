@@ -22,8 +22,8 @@
 		visibility var(--dur-structural) allow-discrete;
 }
 
-/* 左栏收起、窄档或拖收预览时，主区左缘留出外壳底色空隙以保留圆角分隔 */
-.app:is(.is-sidebar-hidden, .is-narrow, [data-sidebar-drag-collapsed="true"]) .main {
+/* 左栏收起或拖收预览时，主区左缘留出外壳底色空隙以保留圆角分隔 */
+.app:is(.is-sidebar-hidden, [data-sidebar-drag-collapsed="true"]) .main {
 	margin-left: var(--space-3);
 }
 
@@ -425,20 +425,23 @@
 	font-size: var(--text-xs);
 }
 
-/* 空态启动清单：右栏开着但一个标签都没开时，正文区居中给这三行 */
+/* 空态启动清单：右栏开着但一个标签都没开时，正文区居中给工具清单，窄面板下保留两侧留白 */
 .workspace-launcher {
-	display: grid;
+	display: flex;
 	flex: 1;
-	place-content: center;
+	align-items: center;
+	justify-content: center;
+	min-width: 0;
 	min-height: 0;
-	padding: var(--space-8);
+	padding: var(--space-6);
 }
 
 .workspace-launcher-list {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-1);
-	width: var(--workspace-launcher-width);
+	width: min(100%, var(--workspace-launcher-width));
+	min-width: 0;
 }
 
 .workspace-launcher-item {
@@ -494,13 +497,6 @@
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: 14px;
-}
-
-.workspace-launcher-key {
-	flex: none;
-	color: var(--fg-subtle);
-	font-family: var(--font-mono);
-	font-size: var(--text-xs);
 }
 
 .panel-body {

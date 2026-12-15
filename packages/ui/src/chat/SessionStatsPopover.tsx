@@ -78,7 +78,9 @@ export function SessionStatsChip({
 				{...tip.handlers(t("stats.triggerLabel"))}
 			>
 				<Gauge size={ICON_SIZE.md} />
-				{displayTps !== null ? <span>{displayTps.toFixed(1)} tok/s</span> : null}
+				{displayTps !== null ? (
+					<span className="composer-status-label">{displayTps.toFixed(1)} tok/s</span>
+				) : null}
 			</button>
 
 			{isOpen ? (
@@ -93,12 +95,6 @@ export function SessionStatsChip({
 								<span className="stats-val">{liveTps.toFixed(1)} tok/s</span>
 							</div>
 						) : null}
-						<div className="stats-row">
-							<span className="stats-label">{t("stats.speedLatest")}</span>
-							<span className="stats-val">
-								{telemetry.latestTps === null ? "-" : `${telemetry.latestTps.toFixed(1)} tok/s`}
-							</span>
-						</div>
 						<div className="stats-row">
 							<span className="stats-label">{t("stats.speedAvg")}</span>
 							<span className="stats-val">
@@ -141,12 +137,6 @@ export function SessionStatsChip({
 							<span className="stats-label">{t("stats.outputTokens")}</span>
 							<span className="stats-val">{formatTokens(telemetry.tokens.output)}</span>
 						</div>
-						{telemetry.reasoningTokens > 0 ? (
-							<div className="stats-row">
-								<span className="stats-label">{t("stats.reasoningTokens")}</span>
-								<span className="stats-val">{formatTokens(telemetry.reasoningTokens)}</span>
-							</div>
-						) : null}
 						{telemetry.cost > 0 ? (
 							<div className="stats-row">
 								<span className="stats-label">{t("stats.cost")}</span>
@@ -159,10 +149,12 @@ export function SessionStatsChip({
 
 					<div className="stats-list">
 						<div className="stats-row">
-							<span className="stats-label">{t("stats.messages")}</span>
-							<span className="stats-val">
-								{telemetry.userMessages} / {telemetry.assistantMessages}
-							</span>
+							<span className="stats-label">{t("stats.userMessages")}</span>
+							<span className="stats-val">{telemetry.userMessages}</span>
+						</div>
+						<div className="stats-row">
+							<span className="stats-label">{t("stats.assistantMessages")}</span>
+							<span className="stats-val">{telemetry.assistantMessages}</span>
 						</div>
 						<div className="stats-row">
 							<span className="stats-label">{t("stats.toolCalls")}</span>

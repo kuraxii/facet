@@ -31,21 +31,9 @@ export interface AlignedContextBreakdown {
 	readonly categories: readonly AlignedContextCategory[];
 }
 
-/** 最近一次请求的缓存命中分布。 */
-export interface CacheHitBreakdown {
-	readonly totalInput: number;
-	readonly cacheRead: number;
-	readonly cacheWrite: number;
-	readonly newInput: number;
-	readonly cacheReadPercent: number;
-	readonly cacheWritePercent: number;
-	readonly newInputPercent: number;
-}
-
 /** 会话级 Token、费用、耗时与 tok/s 速度汇总。 */
 export interface SessionTelemetry {
 	readonly tokens: TokenTotals;
-	readonly reasoningTokens: number;
 	readonly cost: number;
 	readonly userMessages: number;
 	readonly assistantMessages: number;
@@ -111,26 +99,56 @@ export function alignContextBreakdown(breakdown: ContextBreakdown): AlignedConte
 	};
 }
 
-/** 计算最近一次有效请求中的缓存读取/写入/新增输入比例。 */
-export function computeCacheHitBreakdown(
-	usage: ContextBreakdown["latestRequestUsage"],
-): CacheHitBreakdown | null {
-	if (usage === undefined) {
-		return null;
+/** 精简后的上下文分类标识（系统与指令、Skills、工具定义、工具调用、对话消息、扩展与压缩摘要）。 */
+export type SummaryContextCategoryId =
+	| "system"
+	| "skills"
+	| "tools"
+	| "tool-calls"
+	| "messages"
+	| "extensions";
+
+/** 合并后的单条上下文分类摘要。 */
+export interface SummarizedContextCategory {
+	readonly id: SummaryContextCategoryId;
+	readonly tone: string;
+	readonly tokens: number;
+	readonly percent: number | null;
+}
+
+/** 合并分类顺序与语义色定义：覆盖全部 13 类，保证加和等于总占用。 */
+const SUMMARY_CATEGORY_GROUPS: readonly {
+	readonly id: SummaryContextCategoryId;
+	readonly tone: string;
+	readonly members: readonly ContextCategoryId[];
+}[] = [
+	{ id: "system", tone: "prompt", members: ["system-prompt", "context-files"] },
+	{ id: "skills", tone: "skills", members: ["skills"] },
+	{ id: "tools", tone: "tools", members: ["built-in-tools", "custom-tools", "mcp-tools"] },
+	{ id: "tool-calls", tone: "calls", members: ["tool-calls", "tool-output"] },
+	{ id: "messages", tone: "user", members: ["user-messages", "assistant-messages", "assistant-thinking"] },
+	{ id: "extensions", tone: "compacted", members: ["extensions", "compacted-data"] },
+];
+
+/** 将细粒度上下文分类汇总为 5 个精简大类并重算百分比，过滤零值项。 */
+export function summarizeContextCategories(
+	aligned: AlignedContextBreakdown,
+): readonly SummarizedContextCategory[] {
+	const byId = new Map(aligned.categories.map((cat) => [cat.id, cat.tokens]));
+	const result: SummarizedContextCategory[] = [];
+	for (const group of SUMMARY_CATEGORY_GROUPS) {
+		let tokens = 0;
+		for (const member of group.members) {
+			tokens += byId.get(member) ?? 0;
+		}
+		if (tokens <= 0) {
+			continue;
+		}
+		const percent =
+			aligned.contextWindow > 0 ? Number(((tokens / aligned.contextWindow) * 100).toFixed(1)) : null;
+		result.push({ id: group.id, tone: group.tone, tokens, percent });
 	}
-	const totalInput = usage.input + usage.cacheRead + usage.cacheWrite;
-	if (totalInput <= 0) {
-		return null;
-	}
-	return {
-		totalInput,
-		cacheRead: usage.cacheRead,
-		cacheWrite: usage.cacheWrite,
-		newInput: usage.input,
-		cacheReadPercent: Number(((usage.cacheRead / totalInput) * 100).toFixed(1)),
-		cacheWritePercent: Number(((usage.cacheWrite / totalInput) * 100).toFixed(1)),
-		newInputPercent: Number(((usage.input / totalInput) * 100).toFixed(1)),
-	};
+	return result;
 }
 
 /** 各类目在进度条中的语义色令牌名（均来自 theme.css）。 */
@@ -181,7 +199,6 @@ export function computeSessionTelemetry(
 	let output = 0;
 	let cacheRead = 0;
 	let cacheWrite = 0;
-	let reasoning = 0;
 	let cost = 0;
 	let userMessages = 0;
 	let assistantMessages = 0;
@@ -222,7 +239,6 @@ export function computeSessionTelemetry(
 		output += message.usage.output;
 		cacheRead += message.usage.cacheRead;
 		cacheWrite += message.usage.cacheWrite;
-		reasoning += message.usage.reasoning;
 		cost += message.usage.cost.total;
 
 		if (message.durationMs !== undefined && message.durationMs > 0) {
@@ -260,7 +276,6 @@ export function computeSessionTelemetry(
 
 	return {
 		tokens,
-		reasoningTokens: reasoning,
 		cost: stats ? stats.cost : cost,
 		userMessages: stats ? stats.userMessages : userMessages,
 		assistantMessages: stats ? stats.assistantMessages : assistantMessages,

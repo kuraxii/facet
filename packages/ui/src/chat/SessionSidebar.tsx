@@ -19,7 +19,6 @@ import { InboxCard } from "./InboxCard.tsx";
 import type { SidebarSettledItem, SidebarTaskCard } from "./inbox-model.ts";
 import { SettledDrawer } from "./SettledDrawer.tsx";
 import { type MenuPosition, menuPositionOf, SessionMenu } from "./SidebarMenus.tsx";
-import { SidebarHeader } from "./sidebar-header.tsx";
 import type { SidebarSession } from "./sidebar-model.ts";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "./sidebar-state.ts";
 
@@ -45,15 +44,12 @@ export interface SessionSidebarProps {
 	canCreate: boolean;
 	/** 打开搜索浮窗 */
 	onOpenSearch: () => void;
-	/** 窄屏抽屉是否自带头部 */
-	showHeader?: boolean;
-	/** 侧栏宽（px）；缺省为窄屏抽屉 */
+	/** 侧栏宽（px） */
 	width?: number;
 	onWidthChange?: (width: number) => void;
 	maxWidth?: number;
 	onDraggingChange?: (isDragging: boolean) => void;
 	onDragCollapse?: () => void;
-	onCollapse?: () => void;
 	/** 会话右键与收起区行动作（按 endpoint 路由到对应主机） */
 	onRenameSession?: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
 	onDeleteSession?: (endpoint: string, path: string) => Promise<void>;
@@ -64,10 +60,6 @@ export interface SessionSidebarProps {
 	/** 打开设置页面 */
 	onOpenSettings?: () => void;
 	isSettingsOpen?: boolean;
-	/** 窄屏抽屉打开状态 */
-	isOpen?: boolean;
-	/** 跳转或打开操作完成后的收起回调（窄屏抽屉用） */
-	onNavigate?: () => void;
 }
 
 export const SessionSidebar = memo(function SessionSidebar({
@@ -80,13 +72,11 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onStartNew,
 	canCreate,
 	onOpenSearch,
-	showHeader = false,
 	width,
 	onWidthChange,
 	maxWidth,
 	onDraggingChange,
 	onDragCollapse,
-	onCollapse,
 	onRenameSession,
 	onDeleteSession,
 	onRevealSessionFolder,
@@ -94,8 +84,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onPinSession,
 	onOpenSettings,
 	isSettingsOpen = false,
-	isOpen = true,
-	onNavigate,
 }: SessionSidebarProps) {
 	const { t } = useI18n();
 	const tip = useHoverTip();
@@ -129,17 +117,15 @@ export const SessionSidebar = memo(function SessionSidebar({
 	const openCard = useCallback(
 		(card: SidebarTaskCard) => {
 			onSelectTarget(card.endpoint, card.file, card.cwd);
-			onNavigate?.();
 		},
-		[onNavigate, onSelectTarget],
+		[onSelectTarget],
 	);
 
 	const openSettled = useCallback(
 		(item: SidebarSettledItem) => {
 			onSelectTarget(item.endpoint, item.file, item.cwd);
-			onNavigate?.();
 		},
-		[onNavigate, onSelectTarget],
+		[onSelectTarget],
 	);
 
 	const openContextMenu = useCallback((card: SidebarTaskCard, event: MouseEvent<HTMLDivElement>) => {
@@ -165,7 +151,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 				};
 
 	return (
-		<aside className={isOpen ? "sb is-open" : "sb"}>
+		<aside className="sb">
 			{onWidthChange === undefined ? null : (
 				<PaneResizer
 					className="sb-resizer"
@@ -183,32 +169,8 @@ export const SessionSidebar = memo(function SessionSidebar({
 					activeAttr={SHELL_DATA_ATTRS.sidebarResizerActive}
 				/>
 			)}
-			{showHeader ? (
-				<SidebarHeader
-					isSearchOpen={false}
-					onToggleSearch={() => {
-						onOpenSearch();
-						onNavigate?.();
-					}}
-					onNewSession={() => {
-						onStartNew();
-						onNavigate?.();
-					}}
-					onCollapse={onCollapse}
-				/>
-			) : null}
-
 			<div className="sb-actions">
-				<Button
-					variant="secondary"
-					size="md"
-					className="sb-new"
-					onClick={() => {
-						onStartNew();
-						onNavigate?.();
-					}}
-					disabled={!canCreate}
-				>
+				<Button variant="secondary" size="md" className="sb-new" onClick={onStartNew} disabled={!canCreate}>
 					<Plus size={ICON_SIZE.md} />
 					{t("common.newSession")}
 				</Button>

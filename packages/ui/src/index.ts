@@ -141,12 +141,10 @@ export { SteeringMessages } from "./chat/SteeringMessages.tsx";
 export type {
 	AlignedContextBreakdown,
 	AlignedContextCategory,
-	CacheHitBreakdown,
 	SessionTelemetry,
 } from "./chat/session-telemetry.ts";
 export {
 	alignContextBreakdown,
-	computeCacheHitBreakdown,
 	computeSessionTelemetry,
 	estimateStreamingTps,
 	formatTelemetryCost,

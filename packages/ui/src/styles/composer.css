@@ -619,6 +619,11 @@ button.composer-mention.is-clickable {
 	color: var(--fg-default);
 }
 
+/* 模型/思考深度未完全展开或余量不足时，收起速度与上下文按钮文字，只留图标 */
+.composer-row[data-compact-status="true"] .composer-status-chip .composer-status-label {
+	display: none;
+}
+
 /* Lucide Gauge 第一条路径是以 (12, 14) 为轴心的指针，按速度相对默认 +45° 偏转 */
 .composer-status-chip .lucide-gauge path:first-child {
 	transform-box: view-box;
@@ -760,24 +765,14 @@ button.composer-mention.is-clickable {
 	border-radius: var(--radius-sm);
 }
 
-.ctx-dot.is-free {
-	border: 1px solid var(--border-default);
-	background: transparent;
-}
-
 .ctx-bar-seg.is-prompt,
 .ctx-dot.is-prompt {
 	background: var(--accent-fg);
 }
 
-.ctx-bar-seg.is-files,
-.ctx-dot.is-files {
-	background: var(--dot-run);
-}
-
 .ctx-bar-seg.is-skills,
 .ctx-dot.is-skills {
-	background: var(--dot-ok);
+	background: var(--dot-run);
 }
 
 .ctx-bar-seg.is-tools,
@@ -790,49 +785,14 @@ button.composer-mention.is-clickable {
 	background: var(--status-ok-fg);
 }
 
-.ctx-bar-seg.is-assistant,
-.ctx-dot.is-assistant {
-	background: color-mix(in srgb, var(--accent-fg) 68%, var(--fg-default));
-}
-
-.ctx-bar-seg.is-thinking,
-.ctx-dot.is-thinking {
-	background: var(--status-warn-fg);
-}
-
 .ctx-bar-seg.is-calls,
 .ctx-dot.is-calls {
 	background: color-mix(in srgb, var(--dot-warn) 72%, var(--fg-default));
 }
 
-.ctx-bar-seg.is-output,
-.ctx-dot.is-output {
-	background: var(--status-err-fg);
-}
-
-.ctx-bar-seg.is-extensions,
-.ctx-dot.is-extensions {
-	background: color-mix(in srgb, var(--dot-run) 68%, var(--fg-default));
-}
-
 .ctx-bar-seg.is-compacted,
 .ctx-dot.is-compacted {
 	background: var(--fg-muted);
-}
-
-.ctx-dot.is-cache-read {
-	border-radius: var(--radius-pill);
-	background: var(--dot-ok);
-}
-
-.ctx-dot.is-cache-write {
-	border-radius: var(--radius-pill);
-	background: var(--dot-warn);
-}
-
-.ctx-dot.is-new-input {
-	border-radius: var(--radius-pill);
-	background: var(--dot-run);
 }
 
 .ctx-cat-name {
@@ -858,39 +818,6 @@ button.composer-mention.is-clickable {
 	white-space: nowrap;
 }
 
-.ctx-sub-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	margin-left: var(--space-6);
-	padding: var(--space-1) var(--space-2) var(--space-2);
-	border-left: 1px solid var(--border-subtle);
-}
-
-.ctx-sub-row {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-4);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
-	font-variant-numeric: tabular-nums;
-}
-
-.ctx-sub-name {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	color: var(--fg-muted);
-}
-
-.ctx-sub-tokens {
-	flex: none;
-	color: var(--fg-subtle);
-}
-
 .ctx-cat-loading {
 	height: var(--control-md);
 	margin: var(--space-2) var(--space-3);
@@ -914,24 +841,6 @@ button.composer-mention.is-clickable {
 	padding: 0 var(--space-2);
 	border-radius: var(--radius-sm);
 	background: var(--bg-hover);
-}
-
-.ctx-cache-box {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	margin-top: var(--space-2);
-	padding: var(--space-2) var(--space-3) 0;
-	border-top: 1px solid var(--border-subtle);
-}
-
-.ctx-cache-row {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
-	font-variant-numeric: tabular-nums;
 }
 
 .ctx-pop-action {

@@ -19,14 +19,13 @@
 }
 
 /*
- * 宽档与中档：把剪辑区放宽到分隔条命中区的宽度，同时在非拖收态保持自身宽为 `--sidebar-width`
+ * 把剪辑区放宽到分隔条命中区的宽度，同时在非拖收态保持自身宽为 `--sidebar-width`
  * 并右对齐到列接缝；列轨道从偏好宽过渡到 `0` 时整块向左滑出 `.shell` 裁剪区，不挤压内部文案。
  *
  * 分隔条的热区有一大半落在接缝外侧的主区上，而 `.sb` 的 `overflow: hidden` 会把伸出去的那半
- * 裁掉、连点击一起裁掉。窄档不这样做：那里 `.sb` 是贴左缘的抽屉，放宽剪辑会从屏幕左缘漏出
- * 一条内容。
+ * 裁掉、连点击一起裁掉。
  */
-.app:where(:not(.is-narrow)) .sb {
+.app .sb {
 	overflow: clip;
 	overflow-clip-margin: var(--divider-hit-width);
 	transition:
@@ -34,16 +33,16 @@
 		background-color var(--dur-fast) var(--ease-standard);
 }
 
-.app:where(:not(.is-narrow):not([data-sidebar-drag-collapsed="true"])) .sb {
+.app:where(:not([data-sidebar-drag-collapsed="true"])) .sb {
 	justify-self: end;
 	width: var(--sidebar-width);
 }
 
 /*
- * 宽档与中档收起左栏：保留在布局里随列轨道实底滑出，`allow-discrete` 等过渡结束再切到
- * `visibility: hidden` 移出焦点与辅助树；窄档抽屉另有 `transform` 规则。
+ * 收起左栏：保留在布局里随列轨道实底滑出，`allow-discrete` 等过渡结束再切到
+ * `visibility: hidden` 移出焦点与辅助树。
  */
-.app:where(.is-sidebar-hidden:not(.is-narrow)) .sb {
+.app.is-sidebar-hidden .sb {
 	overflow: hidden;
 	overflow-clip-margin: 0px;
 	visibility: hidden;
@@ -837,35 +836,6 @@
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-}
-
-/* 窄档：侧栏收成贴左缘的全高抽屉，从窗口顶边到底边 */
-.app.is-narrow .sb {
-	position: fixed;
-	inset: 0 auto 0 0;
-	z-index: var(--z-drawer);
-	width: min(300px, 84vw);
-	/* 顶部 36px 是抽屉自己的顶头（头部就在里面），所以基类那 4px 上内边距让给顶头 */
-	padding-top: 0;
-	transform: translateX(-100%);
-	transition:
-		transform var(--dur-structural) var(--ease-panel),
-		box-shadow var(--dur-structural) var(--ease-panel);
-}
-
-/*
- * 抽屉顶头：28px 的图标按钮加 4px 上下内边距正好一条顶带的高度，
- * 左边补上与正文行一致的内边距；下面 4px 是头部到新建按钮的距离。
- */
-.app.is-narrow .sb .sb-head {
-	height: var(--chrome-height);
-	padding: 4px var(--sidebar-edge);
-	margin-bottom: 4px;
-}
-
-.app.is-narrow .sb.is-open {
-	transform: none;
-	box-shadow: var(--shadow-modal);
 }
 
 /* 置顶标记：只在卡片右上角占一个图标位，不写状态词 */

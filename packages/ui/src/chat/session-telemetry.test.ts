@@ -2,12 +2,12 @@ import type { ContextBreakdown, Message, SessionStats } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import {
 	alignContextBreakdown,
-	computeCacheHitBreakdown,
 	computeSessionTelemetry,
 	estimateStreamingTps,
 	formatTelemetryCost,
 	formatTelemetryDuration,
 	gaugeNeedleRotateDeg,
+	summarizeContextCategories,
 } from "./session-telemetry.ts";
 
 describe("alignContextBreakdown", () => {
@@ -55,27 +55,6 @@ describe("alignContextBreakdown", () => {
 		expect(aligned.usedTokens).toBe(4_500);
 		expect(aligned.usedPercent).toBe(4.5);
 		expect(aligned.freeTokens).toBe(95_500);
-	});
-});
-
-describe("computeCacheHitBreakdown", () => {
-	it("计算最近一次请求的缓存复用、写入与新增输入占比", () => {
-		const cache = computeCacheHitBreakdown({
-			input: 200,
-			output: 50,
-			cacheRead: 800,
-			cacheWrite: 0,
-			reasoning: 0,
-		});
-		expect(cache).toEqual({
-			totalInput: 1000,
-			cacheRead: 800,
-			cacheWrite: 0,
-			newInput: 200,
-			cacheReadPercent: 80,
-			cacheWritePercent: 0,
-			newInputPercent: 20,
-		});
 	});
 });
 
@@ -166,5 +145,41 @@ describe("estimateStreamingTps 与格式化", () => {
 		expect(gaugeNeedleRotateDeg(60)).toBe(-45);
 		// 超出上限按满刻度 +110°（偏转 +65°）封顶
 		expect(gaugeNeedleRotateDeg(180)).toBe(65);
+	});
+});
+
+describe("summarizeContextCategories", () => {
+	it("将 13 类明细整合为系统、工具定义与 3 类对话消息", () => {
+		const aligned = alignContextBreakdown({
+			contextWindow: 100_000,
+			reportedTokens: 20_000,
+			reportedPercent: 20,
+			estimatedTokens: 20_000,
+			categories: [
+				{ id: "system-prompt", tokens: 3_000 },
+				{ id: "context-files", tokens: 1_000 },
+				{ id: "skills", tokens: 1_000 },
+				{ id: "built-in-tools", tokens: 2_000 },
+				{ id: "mcp-tools", tokens: 1_000 },
+				{ id: "user-messages", tokens: 2_000 },
+				{ id: "assistant-messages", tokens: 3_000 },
+				{ id: "assistant-thinking", tokens: 1_000 },
+				{ id: "tool-calls", tokens: 1_500 },
+				{ id: "tool-output", tokens: 2_500 },
+				{ id: "extensions", tokens: 500 },
+				{ id: "compacted-data", tokens: 1_500 },
+			],
+			hiddenTools: [],
+			compactions: 0,
+		});
+
+		expect(summarizeContextCategories(aligned)).toEqual([
+			{ id: "system", tone: "prompt", tokens: 4_000, percent: 4 },
+			{ id: "skills", tone: "skills", tokens: 1_000, percent: 1 },
+			{ id: "tools", tone: "tools", tokens: 3_000, percent: 3 },
+			{ id: "tool-calls", tone: "calls", tokens: 4_000, percent: 4 },
+			{ id: "messages", tone: "user", tokens: 6_000, percent: 6 },
+			{ id: "extensions", tone: "compacted", tokens: 2_000, percent: 2 },
+		]);
 	});
 });

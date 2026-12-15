@@ -16,6 +16,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bridge } from "../../bridge.ts";
 import { prefersLight } from "./appearance.ts";
+import { shouldPreventSelectAll } from "./select-all-guard.ts";
 
 /** 缩放浮层的停留时间，毫秒。 */
 const ZOOM_BADGE_MS = 1200;
@@ -65,6 +66,17 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
+	}, []);
+
+	// 非编辑区拦下 Ctrl+A / ⌘A，避免浏览器把整页可选正文全部选中
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent): void => {
+			if (shouldPreventSelectAll(event)) {
+				event.preventDefault();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
 	}, []);
 
 	/** 应用本机界面缩放并让窗口重新测量。 */

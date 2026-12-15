@@ -225,13 +225,19 @@ async function main() {
 	await copyPhoton(join(outDir, "lib", "node_modules", "@silvia-odwyer", "photon-node"));
 
 	const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
+	const buildId = resolveBuildId(version);
 	await writeFile(
 		join(outDir, "package.json"),
 		`${JSON.stringify({ name: "facet-server", version, private: true, main: "lib/server.mjs" }, null, 2)}\n`,
 	);
+	// 远端 SSH 安装按 manifest 里的 buildId 建版本目录，并核对平台与架构是否匹配
+	await writeFile(
+		join(outDir, "manifest.json"),
+		`${JSON.stringify({ version, buildId, platform: process.platform, arch: process.arch }, null, 2)}\n`,
+	);
 
 	const megabytes = Math.round((await directorySize(outDir)) / (1024 * 1024));
-	console.log(`[server] 完成：${megabytes}M`);
+	console.log(`[server] 完成：${megabytes}M (${buildId})`);
 }
 
 function readNodeVersion() {
@@ -249,6 +255,31 @@ function readNodeVersion() {
 	} catch {
 		return undefined;
 	}
+}
+
+/**
+ * 推导本次 server 产物的版本目录标识。
+ *
+ * 夜间包版本号已经自带 `<version>-<sha>-nightly` 直接沿用；其余构建补上 7 位短 commit sha，
+ * 确保同一主版本下的开发/修补构建也能在远端触发版本区分与平滑升级。
+ */
+function resolveBuildId(version) {
+	if (version.includes("-nightly")) {
+		return version;
+	}
+	try {
+		const sha = execFileSync("git", ["rev-parse", "--short=7", "HEAD"], {
+			cwd: root,
+			encoding: "utf8",
+			stdio: ["ignore", "pipe", "ignore"],
+		}).trim();
+		if (/^[0-9a-f]{7,}$/i.test(sha)) {
+			return `${version}-${sha}`;
+		}
+	} catch {
+		// 非 git 目录（如源码压缩包）退回 package.json 版本号
+	}
+	return version;
 }
 
 await main();

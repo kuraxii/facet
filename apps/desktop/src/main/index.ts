@@ -298,6 +298,14 @@ function createWindow(): BrowserWindow {
 		}
 	});
 	window.on("resize", () => {
+		const cssMin = windowCssMinWidths.get(window);
+		if (cssMin !== undefined && !window.isMaximized()) {
+			const dipMinWidth = Math.max(WINDOW_MIN_WIDTH, Math.round(cssMin * window.webContents.getZoomFactor()));
+			const [currentWidth, currentHeight] = window.getSize();
+			if (currentWidth !== undefined && currentHeight !== undefined && currentWidth < dipMinWidth) {
+				window.setSize(dipMinWidth, currentHeight);
+			}
+		}
 		if (boundsReady) {
 			saveWindowBounds(window);
 		}
@@ -545,6 +553,29 @@ ipcMain.on("facet:window-close", (event) => {
 	BrowserWindow.fromWebContents(event.sender)?.close();
 });
 
+const WINDOW_MIN_WIDTH = 640;
+const WINDOW_MIN_HEIGHT = 480;
+const windowCssMinWidths = new WeakMap<BrowserWindow, number>();
+
+/** 按当前缩放把 CSS 最小宽同步到窗口物理最小尺寸；当前窗口过窄时一并撑开。 */
+function applyWindowMinWidth(window: BrowserWindow, cssMinWidth: number, zoomFactor: number): void {
+	const safeCssMin = Number.isFinite(cssMinWidth)
+		? Math.max(WINDOW_MIN_WIDTH, Math.round(cssMinWidth))
+		: WINDOW_MIN_WIDTH;
+	windowCssMinWidths.set(window, safeCssMin);
+	const dipMinWidth = Math.max(WINDOW_MIN_WIDTH, Math.round(safeCssMin * zoomFactor));
+	window.setMinimumSize(dipMinWidth, WINDOW_MIN_HEIGHT);
+	const [currentWidth, currentHeight] = window.getSize();
+	if (
+		currentWidth !== undefined &&
+		currentHeight !== undefined &&
+		currentWidth < dipMinWidth &&
+		!window.isMaximized()
+	) {
+		window.setSize(dipMinWidth, currentHeight);
+	}
+}
+
 /** 界面缩放只改当前窗口，同时记进本机桌面设置。 */
 ipcMain.on("facet:ui-scale", (event, value: unknown) => {
 	const window = BrowserWindow.fromWebContents(event.sender);
@@ -552,8 +583,23 @@ ipcMain.on("facet:ui-scale", (event, value: unknown) => {
 		return;
 	}
 	const uiScale = readUiScale(value) ?? DEFAULT_UI_SCALE;
-	window.webContents.setZoomFactor(uiScale / 100);
+	const zoomFactor = uiScale / 100;
+	window.webContents.setZoomFactor(zoomFactor);
 	stateStore?.update((current) => ({ ...current, uiScale }));
+	const cssMin = windowCssMinWidths.get(window);
+	if (cssMin !== undefined) {
+		applyWindowMinWidth(window, cssMin, zoomFactor);
+	}
+});
+
+/** 同步可见分栏所需的窗口最小宽度，防止主栏被挤小于最小可用宽。 */
+ipcMain.on("facet:window-min-width", (event, value: unknown) => {
+	const window = BrowserWindow.fromWebContents(event.sender);
+	if (window === null || window.isDestroyed()) {
+		return;
+	}
+	const cssMinWidth = typeof value === "number" ? value : WINDOW_MIN_WIDTH;
+	applyWindowMinWidth(window, cssMinWidth, window.webContents.getZoomFactor());
 });
 
 /** 切换界面语言；用户选择写进本机设置，系统语言与自动识别的结果由主进程返回。 */

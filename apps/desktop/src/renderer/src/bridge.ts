@@ -36,6 +36,8 @@ export interface FacetBridge extends HostChannelBridge {
 	uiScale: number;
 	/** 设置本机界面缩放 */
 	setUiScale?: (scale: number) => void;
+	/** 同步当前可见分栏所需的窗口最小宽度（CSS px） */
+	setMinWidth?: (minWidth: number) => void;
 	/** 本机保存的语言设置 */
 	languageSetting: LanguageSetting;
 	/** 主进程解析后的实际语言 */

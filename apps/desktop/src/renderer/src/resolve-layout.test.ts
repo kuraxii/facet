@@ -14,9 +14,11 @@ import {
 	layoutTierOf,
 	MAIN_MIN_WIDTH,
 	MAIN_PREFERRED_WIDTH,
+	minWindowWidth,
 	paneMaxWidth,
 	resolveLayout,
 	sameLayout,
+	shrinkLayoutWidths,
 } from "./resolve-layout.ts";
 
 /** 缺省偏好宽：与 `panel-state.ts`、`sidebar-state.ts` 的缺省值一致。 */
@@ -59,8 +61,8 @@ describe("档位判定", () => {
 	});
 
 	it("宽档一定装得下两栏与正文地板", () => {
-		// 272（左栏）+ 520（正文地板）+ 300（右栏下限）
-		expect(DEFAULT_BUDGET).toBe(1092);
+		// 272（左栏）+ 460（正文地板）+ 200（右栏下限）
+		expect(DEFAULT_BUDGET).toBe(932);
 		expect(LAYOUT_WIDE_BREAKPOINT_PX).toBeGreaterThanOrEqual(DEFAULT_BUDGET);
 	});
 
@@ -73,12 +75,12 @@ describe("档位判定", () => {
 });
 
 describe("窄档", () => {
-	it("只有左栏让给抽屉，右栏照旧占列", () => {
+	it("左栏与右栏照旧按意图占列，仅禁用宽展开", () => {
 		for (const width of [640, 879]) {
 			expect(resolveLayout(input({ viewportWidth: width })), String(width)).toEqual({
 				tier: "narrow",
 				viewportWidth: width,
-				sidebarVisible: false,
+				sidebarVisible: true,
 				panelVisible: true,
 				foldedPane: undefined,
 				expanded: false,
@@ -86,6 +88,10 @@ describe("窄档", () => {
 			// 窄档忽略宽展开：那一列本来就已经被挤到接近视口宽
 			expect(resolveLayout(input({ viewportWidth: width, isPanelExpanded: true })).expanded).toBe(false);
 		}
+	});
+
+	it("左栏收起时窄档按意图收起", () => {
+		expect(resolveLayout(input({ viewportWidth: 640, sidebarIntent: false })).sidebarVisible).toBe(false);
 	});
 
 	it("右栏收起时窄档也不给正文留一列空的", () => {
@@ -200,7 +206,7 @@ describe("宽展开", () => {
 		expect(restored).toMatchObject({ sidebarVisible: true, panelVisible: true, expanded: false });
 	});
 
-	it("窄档不认它：那里是抽屉", () => {
+	it("窄档不认宽展开", () => {
 		expect(resolveLayout(input({ viewportWidth: 640, isPanelExpanded: true })).expanded).toBe(false);
 	});
 });
@@ -254,7 +260,7 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 		expect(MAIN_PREFERRED_WIDTH).toBe(944);
 		// 视口 − 左栏 272 − 基准 944，上限是偏好宽 420
 		expect(widthAt(1600)).toBe(384);
-		expect(widthAt(1516)).toBe(PANEL_MIN);
+		expect(widthAt(1416)).toBe(PANEL_MIN);
 		expect(widthAt(1400)).toBe(PANEL_MIN);
 		expect(widthAt(1092)).toBe(PANEL_MIN);
 	});
@@ -270,7 +276,7 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 		expect(widthAt(1400, dragged)).toBe(600);
 		expect(widthAt(1350, dragged)).toBe(550);
 		expect(widthAt(1200, dragged)).toBe(400);
-		expect(widthAt(1100, dragged)).toBe(PANEL_MIN);
+		expect(widthAt(1000, dragged)).toBe(PANEL_MIN);
 		// 再窄也不往下压右栏
 		expect(widthAt(900, dragged)).toBe(PANEL_MIN);
 	});
@@ -282,10 +288,10 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 	});
 
 	it("拖到头也不能把正文压到地板以下", () => {
-		// 900 − 左栏 420 − 正文地板 520 = −40，低于下限
+		// 900 − 左栏 420 − 正文地板 460 = 20，低于下限
 		expect(widthAt(900, { sidebarWidth: 420, panelPref: 840, panelPrefViewport: 1600 })).toBe(PANEL_MIN);
-		// 1400 − 272 − 520 = 608：拖到 700 也只给 608
-		expect(widthAt(1400, { panelPref: 700, panelPrefViewport: 1400 })).toBe(608);
+		// 1400 − 272 − 460 = 668：拖到 700 也只给 668
+		expect(widthAt(1400, { panelPref: 700, panelPrefViewport: 1400 })).toBe(668);
 	});
 
 	it("读不懂的输入按 0 计，结果仍然落在下限与上限之间", () => {
@@ -298,7 +304,7 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 
 describe("拖动上限：给正文留出最小可用宽", () => {
 	/** 右栏：没有固定上限 */
-	const panel = { min: 300 };
+	const panel = { min: 200 };
 	/** 左栏：自己有固定的上限 */
 	const sidebar = { min: 260, max: 420 };
 
@@ -329,10 +335,10 @@ describe("拖动上限：给正文留出最小可用宽", () => {
 	it("有固定上限的一栏再与正文的约束取小", () => {
 		// 左栏：宽视口下被它自己的 420 收住
 		expect(clampDragMax({ viewportWidth: 2560, otherWidth: 0, ...sidebar })).toBe(420);
-		// 窄一点的视口里被正文的约束收住（900 − 520 = 380，比左栏自己的 420 上限更紧）
-		expect(clampDragMax({ viewportWidth: 900, otherWidth: 0, ...sidebar })).toBe(380);
+		// 窄一点的视口里被正文的约束收住（900 − 460 = 440，超过左栏 420 上限；800 − 460 = 340）
+		expect(clampDragMax({ viewportWidth: 800, otherWidth: 0, ...sidebar })).toBe(340);
 		// 再窄就压到这一栏自己的下限，不再跟着正文的预算往下走
-		expect(clampDragMax({ viewportWidth: 700, otherWidth: 0, ...sidebar })).toBe(sidebar.min);
+		expect(clampDragMax({ viewportWidth: 640, otherWidth: 0, ...sidebar })).toBe(sidebar.min);
 	});
 
 	it("钳制后的上限不会让松手时超预算", () => {
@@ -344,29 +350,29 @@ describe("拖动上限：给正文留出最小可用宽", () => {
 
 describe("右栏实占宽", () => {
 	it("偏好宽比预算宽时按预算走，偏好宽本身不变", () => {
-		// 1400 − 正文最小 520 − 左栏 272 = 608
-		const budget = paneMaxWidth({ viewportWidth: 1400, otherWidth: 272, min: 300 });
-		expect(budget).toBe(608);
-		expect(Math.min(2400, budget)).toBe(608);
+		// 1400 − 正文最小 460 − 左栏 272 = 668
+		const budget = paneMaxWidth({ viewportWidth: 1400, otherWidth: 272, min: 200 });
+		expect(budget).toBe(668);
+		expect(Math.min(2400, budget)).toBe(668);
 	});
 
 	it("窗口变大之后按偏好宽长回去", () => {
 		// 偏好宽 2400：2560 的视口仍然放不下，3200 才完全容得下
-		const narrow = paneMaxWidth({ viewportWidth: 2560, otherWidth: 272, min: 300 });
+		const narrow = paneMaxWidth({ viewportWidth: 2560, otherWidth: 272, min: 200 });
 		expect(Math.min(2400, narrow)).toBe(2560 - MAIN_MIN_WIDTH - 272);
-		const wide = paneMaxWidth({ viewportWidth: 3200, otherWidth: 272, min: 300 });
+		const wide = paneMaxWidth({ viewportWidth: 3200, otherWidth: 272, min: 200 });
 		expect(Math.min(2400, wide)).toBe(2400);
 	});
 
 	it("正文最小宽是这条上限的全部来源，没有别的固定上限", () => {
 		for (const viewportWidth of [880, 1120, 1920, 3840]) {
-			const max = paneMaxWidth({ viewportWidth, otherWidth: 0, min: 300 });
-			expect(max, String(viewportWidth)).toBe(Math.max(300, viewportWidth - MAIN_MIN_WIDTH));
+			const max = paneMaxWidth({ viewportWidth, otherWidth: 0, min: 200 });
+			expect(max, String(viewportWidth)).toBe(Math.max(200, viewportWidth - MAIN_MIN_WIDTH));
 		}
 	});
 
 	it("预算不足时回落到下限", () => {
-		expect(paneMaxWidth({ viewportWidth: 700, otherWidth: 420, min: 300 })).toBe(300);
+		expect(paneMaxWidth({ viewportWidth: 700, otherWidth: 420, min: 200 })).toBe(200);
 	});
 });
 
@@ -390,5 +396,50 @@ describe("两份布局结果是否等价", () => {
 		expect(sameLayout(layout, { ...layout, viewportWidth: layout.viewportWidth + 1 })).toBe(false);
 		expect(sameLayout(layout, { ...layout, panelVisible: !layout.panelVisible })).toBe(false);
 		expect(sameLayout(layout, { ...layout, expanded: !layout.expanded })).toBe(false);
+	});
+});
+
+describe("VS Code 窗口缩放让位", () => {
+	it("空间足够时两栏保持当前宽度不动", () => {
+		const widths = shrinkLayoutWidths({
+			viewportWidth: 1600,
+			sidebarVisible: true,
+			panelVisible: true,
+			sidebarWidth: 320,
+			panelWidth: 500,
+		});
+		expect(widths).toEqual({ sidebarWidth: 320, panelWidth: 500 });
+	});
+
+	it("主栏触底后先缩小左栏至 SIDEBAR_MIN_WIDTH，再缩小右栏", () => {
+		// 320 + 460 + 500 = 1280；视口 1140 缺 140：左栏 320 -> 220（让 100），右栏 500 -> 460（让 40）
+		const widths = shrinkLayoutWidths({
+			viewportWidth: 1140,
+			sidebarVisible: true,
+			panelVisible: true,
+			sidebarWidth: 320,
+			panelWidth: 500,
+		});
+		expect(widths).toEqual({ sidebarWidth: 220, panelWidth: 460 });
+	});
+
+	it("两侧栏最小只缩到各自下限，不会变成 0", () => {
+		for (const viewportWidth of [640, 800, 880]) {
+			const widths = shrinkLayoutWidths({
+				viewportWidth,
+				sidebarVisible: true,
+				panelVisible: true,
+				sidebarWidth: 320,
+				panelWidth: 500,
+			});
+			expect(widths).toEqual({ sidebarWidth: 220, panelWidth: 200 });
+		}
+	});
+
+	it("按当前可见分栏计算窗口最小宽度", () => {
+		expect(minWindowWidth(false, false)).toBe(640);
+		expect(minWindowWidth(true, false)).toBe(680);
+		expect(minWindowWidth(false, true)).toBe(660);
+		expect(minWindowWidth(true, true)).toBe(880);
 	});
 });

@@ -35,16 +35,12 @@ export interface ShellLayoutOptions {
 	panelExpanded: boolean;
 	/** 右栏的原子动作，由 `useWorkspacePanels` 给 */
 	panelActions: ShellPanelActions;
-	/** 窄档的侧栏抽屉：窄档下左栏的开关走它 */
-	drawers: DrawerHandle;
 }
 
 /** 外壳布局对外给的东西。 */
 export interface ShellLayout {
-	/** 窄档：左栏进抽屉，右栏继续占列 */
+	/** 窄档（仅用于禁用宽展开与微调边距） */
 	isNarrow: boolean;
-	/** 左抽屉开着 */
-	isDrawerOpen: boolean;
 	/** 右栏此刻看不看得见：占没占列 */
 	isPanelOpen: boolean;
 	/** `⤢` 宽展开是否生效 */
@@ -65,9 +61,9 @@ export interface ShellLayout {
 	sidebarMaxWidth: number;
 	/** 左栏偏好宽 */
 	sidebarWidth: number;
-	/** 外壳类名 */
-	className: string;
-	/** 开关左栏：窄档切抽屉，平铺态改意图位 */
+	/** 左栏实占宽：空间不足时按优先级/比例压缩后的值 */
+	sidebarEffectiveWidth: number;
+	/** 开关左栏：改意图位 */
 	toggleSidebar: () => void;
 	/** 改左栏宽度并写回本地 */
 	updateSidebarWidth: (next: number) => void;
@@ -85,22 +81,6 @@ export interface ShellLayout {
 	reorderPanelTabs: (tabs: readonly RightPanelTab[]) => void;
 	/** `⤢` 与 `⤡` */
 	togglePanelExpanded: () => void;
-	/** 收起左抽屉 */
-	closeDrawer: () => void;
-}
-
-/**
- * 窄档的侧栏抽屉：开合状态、动作，以及挂在上面的 Escape 与焦点行为。
- *
- * 抽屉是窄档的临时视图，不写回宽档的意图位：窗口拉宽后仍按侧栏收起位平铺。
- */
-export interface DrawerHandle {
-	/** 左抽屉开着 */
-	isDrawerOpen: boolean;
-	/** 开关左抽屉 */
-	toggleSidebarDrawer: () => void;
-	/** 收起左抽屉 */
-	closeDrawer: () => void;
 }
 
 export interface WorkspaceShellOptions {
@@ -117,11 +97,9 @@ export interface WorkspaceShellOptions {
 }
 
 export interface WorkspaceShell {
-	/** 窄屏时侧栏是抽屉 */
+	/** 窄屏（仅用于禁用宽展开与微调边距） */
 	isNarrow: boolean;
-	/** 抽屉是否展开 */
-	isDrawerOpen: boolean;
-	/** 宽屏下侧栏是否收起 */
+	/** 侧栏是否收起 */
 	isSidebarCollapsed: boolean;
 	/** 侧栏此刻是否可见 */
 	isSidebarOpen: boolean;
@@ -135,12 +113,13 @@ export interface WorkspaceShell {
 	panelVisible: boolean;
 	/** 右栏分隔条的实时上限：给正文留够地方之后剩下的宽度 */
 	panelMaxWidth: number;
-	/**
-	 * 右栏此刻实占的宽度（偏好宽被正文的约束压窄之后的值）。
+	/** 右栏此刻实占的宽度（偏好宽被正文的约束压窄之后的值）。
 	 *
 	 * 分隔条与列轨道都用它：拖动起点与屏幕上看到的一致，不会一抓手就跳。
 	 */
 	panelEffectiveWidth: number;
+	/** 左栏此刻实占的宽度（空间不足时压缩后的值） */
+	sidebarEffectiveWidth: number;
 	/** 左栏分隔条的实时上限 */
 	sidebarMaxWidth: number;
 	/** 分隔条开始/结束拖动的提示，拖动期间锁住折叠 */
@@ -159,16 +138,12 @@ export interface WorkspaceShell {
 	uiScale: number;
 	/** 缩放变化后短暂显示的百分比浮层 */
 	zoomBadge: number | undefined;
-	/** 外壳类名 */
-	className: string;
-	/** 侧栏开关在两套行为之间切换 */
+	/** 开关左栏 */
 	toggleSidebar: () => void;
 	/** 改侧栏宽度并写回本地 */
 	updateSidebarWidth: (next: number) => void;
 	/** 展开或收起会话搜索 */
 	setSearchOpen: (open: boolean) => void;
-	/** 收起抽屉 */
-	closeDrawer: () => void;
 	/** 打开设置视图 */
 	openSettings: () => void;
 	/** 回到对话视图 */

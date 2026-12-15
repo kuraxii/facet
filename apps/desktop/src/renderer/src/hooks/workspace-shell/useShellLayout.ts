@@ -1,8 +1,7 @@
 /**
  * 外壳的三档布局与两栏宽度。
  *
- * 档位照 `docs/layout.md` §2 算：窄档把左栏让给抽屉（右栏继续占列），中档按预算折起一栏，
- * 宽档按意图平铺。
+ * 三档下左栏与右栏均按意图占列（窄档仅禁用宽展开）。
  * 另外两件事：右栏没有固定上限，钳制上限是「给正文留够地方」之后剩下的宽度（偏好宽本身
  * 不动）；拖动期间整段不重算档位——拖到一半折起一栏会卸载分隔条，收尾会拿一个没人在看的
  * 宽度去提交。`data-*-drag-collapsed` 那条折叠预览由 `PaneResizer` 直接写在 `.app` 上，
@@ -20,22 +19,23 @@ import {
 	writeSidebarWidth,
 } from "@facet/ui";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { shellClassName } from "../../drawer-state.ts";
+import { bridge } from "../../bridge.ts";
 import { readLayoutIsNarrow, subscribeLayout } from "../../layout-mode.ts";
 import { appStorage } from "../../local-storage.ts";
 import {
 	clampDragMax,
-	fitPanelWidth,
 	type LayoutResolution,
+	minWindowWidth,
 	resolveLayout,
 	sameLayout,
+	shrinkLayoutWidths,
 } from "../../resolve-layout.ts";
 import type { ShellLayout, ShellLayoutOptions } from "./shell-types.ts";
 import type { PanelPatch } from "./useWorkspacePanels.ts";
 
 export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
-	const { panel, panelExpanded, panelActions, drawers } = options;
-	/** 侧栏的收起意图（落盘到本机应用存储）；窄档下这一栏进抽屉，意图位照旧记着 */
+	const { panel, panelExpanded, panelActions } = options;
+	/** 侧栏的收起意图（落盘到本机应用存储） */
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readSidebarCollapsed(appStorage));
 	const [sidebarWidth, setSidebarWidth] = useState(() => readSidebarWidth(appStorage));
 	/** 分隔条是否正在拖：拖动期间锁住折叠结果 */
@@ -101,41 +101,59 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 
 	const setPaneResizing = useCallback((dragging: boolean) => setIsResizing(dragging), []);
 
-	/** 左栏此刻在不在：窄档看抽屉，宽档与中档看预算判定的结果 */
-	const isSidebarOpen = layout.sidebarVisible || (isNarrow && drawers.isDrawerOpen);
+	/** 左栏此刻在不在：各档位均由布局结果决定 */
+	const isSidebarOpen = layout.sidebarVisible;
 	const toggleSidebar = useCallback(() => {
-		if (isNarrow) {
-			drawers.toggleSidebarDrawer();
-			return;
-		}
-		// 看的是「此刻看不看得见」，不是意图位：被中档预算折起时，点一下是要把它调出来
-		if (!layout.sidebarVisible) {
-			updateSidebarCollapsed(false);
-			return;
-		}
-		updateSidebarCollapsed(true);
-	}, [drawers, isNarrow, layout.sidebarVisible, updateSidebarCollapsed]);
+		updateSidebarCollapsed(layout.sidebarVisible);
+	}, [layout.sidebarVisible, updateSidebarCollapsed]);
 
 	/**
-	 * 右栏实占宽：窗口变小时先让它窄下去，窄到下限之后正文才开始缩（口径见
-	 * `docs/layout.md` §3 约束 2 与 `fitPanelWidth`）。三档一体，窄档也不例外。
+	 * VS Code 布局策略：缩小时先缩主栏至 `MAIN_MIN_WIDTH`，再缩左栏至 `SIDEBAR_MIN_WIDTH`，
+	 * 最后缩右栏至 `PANEL_MIN_WIDTH`；放大时两栏保持当前宽，只放大主栏。
 	 */
-	const panelEffectiveWidth = fitPanelWidth({
+	const { sidebarWidth: sidebarEffectiveWidth, panelWidth: panelEffectiveWidth } = shrinkLayoutWidths({
 		viewportWidth: layout.viewportWidth,
-		sidebarWidth: layout.sidebarVisible ? sidebarWidth : 0,
-		panelPref: panel.width,
-		panelPrefViewport: panel.widthViewport,
+		sidebarVisible: layout.sidebarVisible,
+		panelVisible: layout.panelVisible,
+		sidebarWidth,
+		panelWidth: panel.width,
 	});
-	/** 分隔条的实时上限：正文地板给的硬边界，比自动让位宽一档（所以拖得比自动值宽） */
+
+	useEffect(() => {
+		if (isResizing) {
+			return;
+		}
+		bridge?.setMinWidth?.(minWindowWidth(layout.sidebarVisible, layout.panelVisible));
+		if (sidebarEffectiveWidth < sidebarWidth) {
+			updateSidebarWidth(sidebarEffectiveWidth);
+		}
+		if (panelEffectiveWidth < panel.width) {
+			panelActions.update({ width: panelEffectiveWidth });
+		}
+	}, [
+		isResizing,
+		layout.panelVisible,
+		layout.sidebarVisible,
+		panel.width,
+		panelActions,
+		panelEffectiveWidth,
+		sidebarEffectiveWidth,
+		sidebarWidth,
+		updateSidebarWidth,
+	]);
+
+	const activeSidebarWidth = layout.sidebarVisible ? sidebarEffectiveWidth : 0;
+	const activePanelWidth = layout.panelVisible ? panelEffectiveWidth : 0;
+	/** 分隔条的实时上限：正文地板给的硬边界 */
 	const panelMaxWidth = clampDragMax({
 		viewportWidth: layout.viewportWidth,
-		otherWidth: layout.sidebarVisible ? sidebarWidth : 0,
+		otherWidth: activeSidebarWidth,
 		min: PANEL_MIN_WIDTH,
 	});
 	/** 左栏拖动的上限：它自己有 `SIDEBAR_MAX_WIDTH`，再与正文的约束取小 */
 	const sidebarMaxWidth = clampDragMax({
 		viewportWidth: layout.viewportWidth,
-		otherWidth: layout.panelVisible ? panelEffectiveWidth : 0,
+		otherWidth: activePanelWidth,
 		min: SIDEBAR_MIN_WIDTH,
 		max: SIDEBAR_MAX_WIDTH,
 	});
@@ -181,7 +199,6 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 	const togglePanelExpanded = panelActions.toggleExpanded;
 	return {
 		isNarrow,
-		isDrawerOpen: drawers.isDrawerOpen,
 		isPanelOpen: layout.panelVisible,
 		isPanelExpanded: layout.expanded,
 		isSidebarCollapsed,
@@ -192,11 +209,7 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 		panelEffectiveWidth,
 		sidebarMaxWidth,
 		sidebarWidth,
-		className: shellClassName({
-			isSidebarOpen,
-			isDrawerOpen: drawers.isDrawerOpen,
-			isNarrow,
-		}),
+		sidebarEffectiveWidth,
 		toggleSidebar,
 		updateSidebarWidth,
 		setPaneResizing,
@@ -206,6 +219,5 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 		closePanelTab,
 		reorderPanelTabs,
 		togglePanelExpanded,
-		closeDrawer: drawers.closeDrawer,
 	};
 }

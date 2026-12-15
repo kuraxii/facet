@@ -13,7 +13,7 @@
  * 右栏永远占列，它只缩不消失。
  */
 
-import { LAYOUT_PX, PANEL_MIN_WIDTH, VISUAL_PX } from "@facet/ui";
+import { LAYOUT_PX, PANEL_MIN_WIDTH, SIDEBAR_MIN_WIDTH, VISUAL_PX } from "@facet/ui";
 
 /** 窄档阈值（CSS px）：小于它是窄档，左栏进抽屉、右栏继续占列。 */
 export const LAYOUT_BREAKPOINT_PX = LAYOUT_PX.breakpoint.narrow;
@@ -138,9 +138,8 @@ export function layoutTierOf(viewportWidth: number): LayoutTier {
 /**
  * 算出这一刻哪一栏占列。
  *
- * 判定顺序：窄档只把左栏让给抽屉（右栏永远占列）→ 宽展开（右栏盖住正文那一列，左栏照旧）
- * → 宽档只看意图 → 中档先看意图，再在两栏都想开时核对预算
- * （`侧栏宽 + 正文最小宽 + 右栏宽 <= 视口宽`），超了就把优先级低的那一栏折起。
+ * 判定顺序：窄档不支持宽展开（左栏与右栏照旧按意图占列）→ 宽展开（右栏盖住正文那一列，
+ * 左栏照旧）→ 宽档 / 中档按意图占列。
  *
  * 宽展开只在右栏想开时生效：右栏都收起了，也就没有「展开它」这回事，那一帧照常按意图平铺。
  * 窄档忽略它——那一列本来就已经被挤到接近视口宽了。
@@ -154,7 +153,7 @@ export function resolveLayout(input: LayoutInput): LayoutResolution {
 		return {
 			tier,
 			viewportWidth,
-			sidebarVisible: false,
+			sidebarVisible: input.sidebarIntent,
 			panelVisible: panelIntent,
 			foldedPane: undefined,
 			expanded: false,
@@ -251,6 +250,72 @@ export interface PaneBudgetInput {
 	readonly otherWidth: number;
 	/** 这一栏自己的下限，保证返回的宽度不会被钳到下限以下 */
 	readonly min: number;
+}
+
+/** 窗口缩小时两栏让位的输入。 */
+export interface ShrinkLayoutInput {
+	/** 判定用的视口宽（CSS px） */
+	readonly viewportWidth: number;
+	/** 左栏此刻是否占列 */
+	readonly sidebarVisible: boolean;
+	/** 右栏此刻是否占列 */
+	readonly panelVisible: boolean;
+	/** 左栏当前宽（CSS px） */
+	readonly sidebarWidth: number;
+	/** 右栏当前宽（CSS px） */
+	readonly panelWidth: number;
+}
+
+/** 左右两栏让位后的宽度。 */
+export interface LayoutWidths {
+	/** 左栏宽度（CSS px），不低于 `SIDEBAR_MIN_WIDTH` */
+	readonly sidebarWidth: number;
+	/** 右栏宽度（CSS px），不低于 `PANEL_MIN_WIDTH` */
+	readonly panelWidth: number;
+}
+
+/**
+ * 按 VS Code 策略在视口缩小时分配让位：
+ *
+ * 1. 先缩小主栏，直到主栏触及 {@link MAIN_MIN_WIDTH}；
+ * 2. 主栏到底后，再缩小左侧栏，最小只缩到 `SIDEBAR_MIN_WIDTH`；
+ * 3. 左侧栏到底后，再缩小右侧栏，最小只缩到 `PANEL_MIN_WIDTH`。
+ *
+ * 视口放大时两栏保持当前宽度不变，新增空间全部分配给主栏。
+ */
+export function shrinkLayoutWidths(input: ShrinkLayoutInput): LayoutWidths {
+	const viewport = usableViewport(input.viewportWidth);
+	const currentSidebar = Math.max(SIDEBAR_MIN_WIDTH, usableWidth(input.sidebarWidth));
+	const currentPanel = Math.max(PANEL_MIN_WIDTH, usableWidth(input.panelWidth));
+	const activeSidebar = input.sidebarVisible ? currentSidebar : 0;
+	const activePanel = input.panelVisible ? currentPanel : 0;
+
+	let deficit = activeSidebar + MAIN_MIN_WIDTH + activePanel - viewport;
+	if (deficit <= 0) {
+		return { sidebarWidth: currentSidebar, panelWidth: currentPanel };
+	}
+
+	let nextSidebar = currentSidebar;
+	if (input.sidebarVisible) {
+		const shrinkSidebar = Math.min(deficit, currentSidebar - SIDEBAR_MIN_WIDTH);
+		nextSidebar -= shrinkSidebar;
+		deficit -= shrinkSidebar;
+	}
+
+	let nextPanel = currentPanel;
+	if (input.panelVisible && deficit > 0) {
+		const shrinkPanel = Math.min(deficit, currentPanel - PANEL_MIN_WIDTH);
+		nextPanel -= shrinkPanel;
+	}
+
+	return { sidebarWidth: nextSidebar, panelWidth: nextPanel };
+}
+
+/** 当前可见分栏组合所需的窗口最小宽度（CSS px），不低于应用窗口基础下限 `640`。 */
+export function minWindowWidth(sidebarVisible: boolean, panelVisible: boolean): number {
+	const sum =
+		MAIN_MIN_WIDTH + (sidebarVisible ? SIDEBAR_MIN_WIDTH : 0) + (panelVisible ? PANEL_MIN_WIDTH : 0);
+	return Math.max(640, sum);
 }
 
 /**

@@ -1252,7 +1252,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	return (
 		<CodeThemeProvider value={shell.codeTheme}>
 			<AppFrame
-				sidebarWidth={`${shell.sidebarWidth}px`}
+				sidebarWidth={`${shell.sidebarEffectiveWidth}px`}
 				// 列轨道用实占宽：偏好宽可能比「给正文留够地方」之后剩下的宽度更宽
 				panelWidth={`${shell.panelEffectiveWidth}px`}
 				sidebarVisible={shell.sidebarVisible}
@@ -1261,18 +1261,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				chrome={
 					<>
 						<div
-							className={
-								shell.isNarrow || !shell.isSidebarOpen
-									? "chrome-slot is-sidebar"
-									: "chrome-slot is-sidebar is-open"
-							}
+							className={shell.isSidebarOpen ? "chrome-slot is-sidebar is-open" : "chrome-slot is-sidebar"}
 						>
-							{shell.isNarrow ? null : (
-								<SidebarHeader
-									isSearchOpen={shell.isSearchOpen}
-									onToggleSearch={() => shell.setSearchOpen(!shell.isSearchOpen)}
-								/>
-							)}
+							<SidebarHeader
+								isSearchOpen={shell.isSearchOpen}
+								onToggleSearch={() => shell.setSearchOpen(!shell.isSearchOpen)}
+							/>
 						</div>
 						<div className="chrome-slot is-main">
 							{chromeTitle === undefined ? null : (
@@ -1324,10 +1318,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						{/* 左右栏开关各自固定在顶带两端（置于 slot 之后以防兄弟拖窗层截获命中），仅形变内部竖线 */}
 						<div className="chrome-brand">
 							<span className="sb-title">Facet</span>
-							<SidebarToggle
-								isOpen={shell.isNarrow ? shell.isDrawerOpen : shell.sidebarVisible}
-								onToggle={shell.toggleSidebar}
-							/>
+							<SidebarToggle isOpen={shell.sidebarVisible} onToggle={shell.toggleSidebar} />
 						</div>
 						{hasWorkspaceTab ? (
 							<PanelToggle isOpen={shell.panelVisible} onToggle={shell.togglePanel} />
@@ -1335,15 +1326,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					</>
 				}
 			>
-				<div className={shell.className} ref={shellRef}>
-					{shell.isDrawerOpen ? (
-						<button
-							type="button"
-							className="drawer-scrim"
-							aria-label={t("app.closeDrawer")}
-							onClick={shell.closeDrawer}
-						/>
-					) : null}
+				<div className="shell" ref={shellRef}>
 					<SessionSidebar
 						activeCards={inbox.activeCards}
 						settledItems={inbox.settledItems}
@@ -1365,14 +1348,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						}}
 						canCreate={host.phase === "ready" || hosts.localRuntime.getSnapshot().phase === "ready"}
 						onOpenSearch={() => shell.setSearchOpen(true)}
-						showHeader={shell.isNarrow}
-						width={shell.isNarrow ? undefined : shell.sidebarWidth}
-						onWidthChange={shell.isNarrow ? undefined : shell.updateSidebarWidth}
+						width={shell.sidebarEffectiveWidth}
+						onWidthChange={shell.updateSidebarWidth}
 						maxWidth={shell.sidebarMaxWidth}
 						onDraggingChange={shell.setPaneResizing}
 						// 缩到最小宽一半以内松手就收起侧栏，与点收起按钮同一条路
 						onDragCollapse={shell.toggleSidebar}
-						onCollapse={shell.closeDrawer}
 						onRevealSessionFolder={revealSessionFolderFor}
 						onRenameSession={renameSessionFor}
 						onDeleteSession={deleteSessionFor}
@@ -1380,8 +1361,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.view === "settings"}
-						isOpen={shell.isDrawerOpen}
-						onNavigate={shell.closeDrawer}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

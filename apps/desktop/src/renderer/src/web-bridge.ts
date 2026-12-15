@@ -109,6 +109,7 @@ export function installWebBridge(): void {
 		// Web 端暂时不做界面缩放，浏览器自身负责页面缩放
 		uiScale: 100,
 		setUiScale: () => {},
+		setMinWidth: () => {},
 		// Web 没有主进程，语言设置与浏览器语言都在这一层解析
 		languageSetting: readWebLanguageSetting(),
 		language: resolveLanguage(readWebLanguageSetting(), systemLanguage()),

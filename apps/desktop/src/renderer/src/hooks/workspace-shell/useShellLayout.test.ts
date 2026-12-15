@@ -3,8 +3,8 @@
  * 外壳布局：档位、两栏宽度与拖动锁定。
  *
  * `useShellLayout` 自己不持有面板状态，这里给一份固定的面板状态与一组记账用的动作，验三件
- * 事：右栏实占宽在三档里都被正文预算钳住（它没有抽屉，窄档也占列）；左栏在窄档走抽屉、
- * 其余档位改意图位；拖动期间不重算档位。
+ * 事：右栏实占宽在三档里都被正文预算钳住（三档都占列）；左栏在各档位均改意图位；拖动
+ * 期间不重算档位。
  */
 
 import type { RightPanelState } from "@facet/ui";
@@ -12,7 +12,6 @@ import { act, createElement, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ShellLayout, ShellPanelActions } from "./shell-types.ts";
-import { useDrawerFocus } from "./useDrawerFocus.ts";
 import { useShellLayout } from "./useShellLayout.ts";
 import type { PanelPatch } from "./useWorkspacePanels.ts";
 
@@ -79,6 +78,10 @@ function actionsStub(): ShellPanelActions & { calls: string[] } {
 		calls,
 		update: (patch: PanelPatch) => {
 			calls.push(typeof patch === "function" ? "update:fn" : "update:patch");
+			if (typeof patch !== "function" && patch.width !== undefined && root !== undefined) {
+				input = { ...input, panel: { ...input.panel, width: patch.width } };
+				root.render(createElement(Harness));
+			}
 		},
 		openTab: () => {
 			calls.push("openTab");
@@ -109,17 +112,15 @@ let input: { panel: RightPanelState; actions: ShellPanelActions };
 
 /** 挂载用的外壳：把 Hook 的结果交给用例，不渲染任何东西。 */
 function Harness(): ReactElement {
-	const drawers = useDrawerFocus();
 	current = useShellLayout({
 		panel: input.panel,
 		panelExpanded: false,
 		panelActions: input.actions,
-		drawers,
 	});
 	return createElement("div");
 }
 
-/** 挂一棵树：抽屉 + 布局，面板状态与动作由用例给。 */
+/** 挂一棵树：布局，面板状态与动作由用例给。 */
 function mount(panel: RightPanelState, actions: ShellPanelActions): void {
 	input = { panel, actions };
 	container = document.createElement("div");
@@ -171,56 +172,56 @@ afterEach(() => {
 	media.matches = false;
 });
 
-describe("右栏实占宽", () => {
-	it("先让右栏：1400 里偏好宽 800 只拿到下限，正文留够阅读上限", () => {
+describe("两栏实占宽（VS Code 策略）", () => {
+	it("1400 视口下两栏保持偏好宽，拖动上限受正文最小宽钳制", () => {
 		const actions = actionsStub();
-		mount(panelOf(800), actions);
-		// 1400 − 左栏 272 − 正文基准 944 < 0，右栏停在下限
-		expect(layout().panelEffectiveWidth).toBe(300);
-		// 分隔条仍能拖到「正文只剩 520」那条线
-		expect(layout().panelMaxWidth).toBe(608);
+		mount(panelOf(600), actions);
+		// 272 + 460 + 600 = 1332 <= 1400，不收缩
+		expect(layout().panelEffectiveWidth).toBe(600);
+		expect(layout().sidebarEffectiveWidth).toBe(272);
+		// 分隔条能拖到「正文只剩 460」那条线：1400 - 460 - 272 = 668
+		expect(layout().panelMaxWidth).toBe(668);
 	});
 
-	it("窗口再窄：右栏不再变，正文自己缩", async () => {
+	it("窗口缩小时先缩左栏至下限再缩右栏，放大时不再自动撑回原宽", async () => {
 		const actions = actionsStub();
-		mount(panelOf(800), actions);
-		await setNarrow(true);
-		await resizeTo(840);
-		expect(layout().panelEffectiveWidth).toBe(300);
-	});
-
-	it("手动拖过的宽度先照摆，窗口缩下去时右栏先还", async () => {
-		const actions = actionsStub();
-		// 1400 的窗口里定下 600
+		// 1400 下左栏 272、右栏 600
 		mount(panelOf(600, 1400), actions);
 		expect(layout().panelEffectiveWidth).toBe(600);
 
-		await resizeTo(1300);
-		expect(layout().panelEffectiveWidth).toBe(500);
+		// 缩到 1200：缺口 132 -> 左栏 272->220（让 52），右栏 600->520（让 80）
+		await resizeTo(1200);
+		expect(layout().sidebarEffectiveWidth).toBe(220);
+		expect(layout().panelEffectiveWidth).toBe(520);
+		expect(actions.calls).toContain("update:patch");
 
-		await resizeTo(1100);
-		expect(layout().panelEffectiveWidth).toBe(300);
+		// 缩到 840：最小只缩到各自下限 220 / 200，不会变成 0
+		await resizeTo(840);
+		expect(layout().sidebarEffectiveWidth).toBe(220);
+		expect(layout().panelEffectiveWidth).toBe(200);
 
-		// 回到定宽时的窗口，按偏好宽长回去
+		// 重新拉宽到 1400：两侧栏不主动放大，新增空间只给主栏
 		await resizeTo(1400);
-		expect(layout().panelEffectiveWidth).toBe(600);
+		expect(layout().sidebarEffectiveWidth).toBe(220);
+		expect(layout().panelEffectiveWidth).toBe(200);
 	});
 });
 
 describe("两栏开关", () => {
-	it("窄档里左栏走抽屉、右栏照旧改意图位", async () => {
+	it("窄档里左栏与右栏均改意图位", async () => {
 		const actions = actionsStub();
 		mount(panelOf(420), actions);
 		await setNarrow(true);
 		// 进窄档会顺手退出宽展开，那一条不算这几下开关的账
 		actions.calls.length = 0;
 
+		expect(layout().isSidebarCollapsed).toBe(false);
 		act(() => layout().toggleSidebar());
-		expect(layout().isDrawerOpen).toBe(true);
+		expect(layout().isSidebarCollapsed).toBe(true);
 		act(() => layout().togglePanel());
 		expect(actions.calls).toEqual(["setOpen:false"]);
-		// 右栏没有抽屉，左抽屉不受它影响
-		expect(layout().isDrawerOpen).toBe(true);
+		// 右栏不影响左栏意图位
+		expect(layout().isSidebarCollapsed).toBe(true);
 	});
 
 	it("平铺态改意图位", () => {
@@ -251,19 +252,19 @@ describe("两栏开关", () => {
 describe("拖动锁定", () => {
 	it("拖动期间窗口变化不重算档位", async () => {
 		const actions = actionsStub();
-		// 800px 窄档：左栏退入抽屉，不占列
 		mount(panelOf(420), actions);
 		await resizeTo(800);
-		expect(layout().sidebarVisible).toBe(false);
+		expect(layout().sidebarVisible).toBe(true);
+		const lockedPanelMax = layout().panelMaxWidth;
 
-		// 拖动中把窗口拉宽：这一帧不该把左栏立刻放出来
+		// 拖动中把窗口拉宽：这一帧锁住布局计算
 		act(() => layout().setPaneResizing(true));
 		await resizeTo(1400);
-		expect(layout().sidebarVisible).toBe(false);
+		expect(layout().panelMaxWidth).toBe(lockedPanelMax);
 
 		// 松手之后按新视口重算
 		act(() => layout().setPaneResizing(false));
 		await resizeTo(1400);
-		expect(layout().sidebarVisible).toBe(true);
+		expect(layout().panelMaxWidth).toBeGreaterThan(lockedPanelMax);
 	});
 });

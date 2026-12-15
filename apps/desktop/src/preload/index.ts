@@ -159,6 +159,8 @@ const api = {
 	uiScale: Number.parseInt(readArgument("facet-ui-scale"), 10) || 100,
 	/** 设置界面缩放；主进程同步窗口 zoom 并写入本机设置 */
 	setUiScale: (scale: number): void => ipcRenderer.send("facet:ui-scale", scale),
+	/** 同步当前可见分栏所需的窗口最小宽度（CSS px） */
+	setMinWidth: (minWidth: number): void => ipcRenderer.send("facet:window-min-width", minWidth),
 	/** 本机保存的语言设置，由主进程在创建窗口时写入 */
 	languageSetting: (readArgument("facet-language-setting") || "auto") as LanguageSetting,
 	/** 主进程解析后的实际语言，首帧直接用它 */

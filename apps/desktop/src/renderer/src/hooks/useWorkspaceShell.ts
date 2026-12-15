@@ -1,13 +1,12 @@
 /**
  * 界面外壳。
  *
- * 侧栏的抽屉与收起、右栏的标签与宽度、`⤢` 宽展开、设置视图、界面缩放与全局快捷键——都是
+ * 侧栏的收起、右栏的标签与宽度、`⤢` 宽展开、设置视图、界面缩放与全局快捷键——都是
  * 与主机无关的呈现状态，谁都不依赖，只依赖设置与窗口。
  *
- * 三块职责各在一个子 Hook 里：
+ * 两块职责各在一个子 Hook 里：
  *
- * - `workspace-shell/useShellLayout`：档位、两栏宽度与抽屉开合（含拖动期间的折叠锁定）；
- * - `workspace-shell/useDrawerFocus`：侧栏抽屉的 Escape 与焦点归还；
+ * - `workspace-shell/useShellLayout`：档位、两栏宽度与开合（含拖动期间的折叠锁定）；
  * - `workspace-shell/useWorkspacePanels`：右栏的标签集合、宽展开与落盘。
  *
  * 这里只做接线，外加不属那三块的壳状态：聊天 / 设置视图、设置分节、会话搜索、界面缩放、
@@ -20,7 +19,6 @@
 import { useMemo } from "react";
 import { workspaceStorage } from "../local-storage.ts";
 import type { WorkspaceShell, WorkspaceShellOptions } from "./workspace-shell/shell-types.ts";
-import { useDrawerFocus } from "./workspace-shell/useDrawerFocus.ts";
 import { useShellChrome } from "./workspace-shell/useShellChrome.ts";
 import { useShellLayout } from "./workspace-shell/useShellLayout.ts";
 import { useWorkspacePanels } from "./workspace-shell/useWorkspacePanels.ts";
@@ -38,17 +36,14 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		snapshot: workspace,
 		workspaceRevision,
 	});
-	const drawers = useDrawerFocus();
 	const layout = useShellLayout({
 		panel: panels.panel,
 		panelExpanded: panels.isPanelExpanded,
 		panelActions: panels,
-		drawers,
 	});
 
 	return {
 		isNarrow: layout.isNarrow,
-		isDrawerOpen: layout.isDrawerOpen,
 		isPanelOpen: layout.isPanelOpen,
 		isPanelExpanded: layout.isPanelExpanded,
 		isSidebarCollapsed: layout.isSidebarCollapsed,
@@ -60,10 +55,9 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		sidebarMaxWidth: layout.sidebarMaxWidth,
 		setPaneResizing: layout.setPaneResizing,
 		sidebarWidth: layout.sidebarWidth,
-		className: layout.className,
+		sidebarEffectiveWidth: layout.sidebarEffectiveWidth,
 		toggleSidebar: layout.toggleSidebar,
 		updateSidebarWidth: layout.updateSidebarWidth,
-		closeDrawer: layout.closeDrawer,
 		updatePanel: layout.updatePanel,
 		togglePanel: layout.togglePanel,
 		setPanelTab: layout.setPanelTab,

@@ -1,6 +1,6 @@
 /* 右栏：文件、变更、编辑器与右栏分隔条。 */
 
-/* 主区：独立圆角岛，与右栏及窗口底/右缘统一保持 --space-2（4px）留白 */
+/* 主区：独立圆角岛，并排时与右栏留出 --space-2（4px）沟槽，窗口底/左/右外框留白取 --space-3（6px，扣去 1px 窗框线后与 4px 中缝视觉等宽） */
 
 .main {
 	position: relative;
@@ -11,19 +11,25 @@
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	margin: 0 var(--space-2) var(--space-2) 0;
+	margin: 0 var(--space-2) var(--space-3) 0;
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--bg-canvas);
 	overflow: hidden;
 	transition:
 		margin-left var(--dur-structural) var(--ease-panel),
+		margin-right var(--dur-structural) var(--ease-panel),
 		visibility var(--dur-structural) allow-discrete;
 }
 
 /* 左栏收起、窄档或拖收预览时，主区左缘留出外壳底色空隙以保留圆角分隔 */
 .app:is(.is-sidebar-hidden, .is-narrow, [data-sidebar-drag-collapsed="true"]) .main {
-	margin-left: var(--space-2);
+	margin-left: var(--space-3);
+}
+
+/* 右栏收起或拖收预览时，主区右缘回到窗口外框留白（--space-3） */
+.app:is(.is-panel-hidden, [data-panel-drag-collapsed="true"]) .main {
+	margin-right: var(--space-3);
 }
 
 /* 右栏宽展开时仅延迟屏蔽主区焦点与指针，保持原尺寸不动让右栏从右往左覆盖 */
@@ -33,8 +39,8 @@
 }
 
 /*
- * 右栏：独立圆角岛，与主区及窗口底/右缘统一保持 --space-2（4px）留白；开关走 layout
- * `margin-right` 过渡，与列轨道同步滑入/滑出，全程保持四角圆角不跳变。
+ * 右栏：独立圆角岛，与主区保持 --space-2（4px）沟槽、与窗口底/右缘保持 --space-3（6px）外框留白；
+ * 开关走 layout `margin-right` 过渡，与列轨道同步滑入/滑出，全程保持四角圆角不跳变。
  */
 .panel {
 	position: relative;
@@ -44,9 +50,9 @@
 	grid-column: 2 / 4;
 	flex-direction: column;
 	justify-self: end;
-	width: calc(var(--panel-box-width) - var(--space-2));
+	width: calc(var(--panel-box-width) - var(--space-3));
 	min-width: 0;
-	margin: 0 var(--space-2) var(--space-2) 0;
+	margin: 0 var(--space-3) var(--space-3) 0;
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--bg-canvas);
@@ -61,31 +67,31 @@
 
 @starting-style {
 	.panel {
-		margin-right: calc(var(--space-2) - var(--panel-box-width));
+		margin-right: calc(var(--space-3) - var(--panel-box-width));
 	}
 }
 
 .app:where(.is-panel-hidden) .panel {
 	overflow: hidden;
 	overflow-clip-margin: 0px;
-	margin-right: calc(var(--space-2) - var(--panel-box-width));
+	margin-right: calc(var(--space-3) - var(--panel-box-width));
 	visibility: hidden;
 	pointer-events: none;
 }
 
 .app:where(.is-panel-expanded.is-panel-hidden:not(.is-narrow)) .panel {
-	margin-right: calc(var(--space-2) - 100%);
+	margin-right: calc(var(--space-3) - 100%);
 }
 
 .app:where(.is-panel-expanded:not(.is-narrow)) .panel {
-	width: calc(100% - var(--space-2));
+	width: calc(100% - var(--space-3));
 	margin-left: 0;
 }
 
 .app:where(.is-panel-expanded.is-sidebar-hidden:not(.is-narrow)) .panel,
 .app:where(.is-panel-expanded[data-sidebar-drag-collapsed="true"]:not(.is-narrow)) .panel {
-	width: calc(100% - var(--space-2) * 2);
-	margin-left: var(--space-2);
+	width: calc(100% - var(--space-3) * 2);
+	margin-left: var(--space-3);
 }
 
 /*
@@ -781,27 +787,27 @@
 }
 
 /*
- * 待关闭提示条：4px 宽圆头强调竖条，严丝合缝落在窗口外框的 --space-2（4px）留白沟槽内，
- * 上下与主区卡片齐平（底缘让出 --space-2），既不压到主区圆角边框，也与岛间高亮条保持同一语言。
+ * 待关闭提示条：4px 宽圆头强调竖条，居中落在窗口外框的 --space-3（6px）留白沟槽内，
+ * 上下与主区卡片齐平（底缘让出 --space-3），既不压到主区圆角边框，也避开 1px 窗框轮廓。
  */
 .panel-resizer[data-collapse-pending="true"],
 .sb-resizer[data-collapse-pending="true"] {
 	top: 1px;
-	bottom: var(--space-2);
+	bottom: var(--space-3);
 	width: var(--space-2);
 	border-radius: var(--radius-pill);
 	background: color-mix(in srgb, var(--accent-fill) 52%, transparent);
 }
 
-/* 待关闭的分隔条贴齐窗口左/右内缘，完整落在 4px 外框沟槽里。 */
+/* 待关闭的分隔条贴齐窗口左/右内缘（让出 1px 窗框轮廓），完整落在 6px 外框沟槽里。 */
 .app[data-sidebar-drag-collapsed="true"] .sb-resizer[data-collapse-pending="true"] {
 	right: auto;
-	left: 0;
+	left: 1px;
 }
 
 .app[data-panel-drag-collapsed="true"] .panel-resizer[data-collapse-pending="true"] {
 	left: auto;
-	right: 0;
+	right: 1px;
 }
 
 /* 文件页的树顶：[标题] …… [刷新]；左侧与目录行内容齐平。 */

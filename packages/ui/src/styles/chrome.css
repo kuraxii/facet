@@ -192,7 +192,9 @@
 	width: var(--panel-box-width);
 	margin-right: 0;
 	container-type: inline-size;
-	overflow: hidden;
+	/* 放开 --space-2 裁剪余量，让左缘短隔线能居中对齐到下方双岛之间的 4px 沟槽中线 */
+	overflow: clip;
+	overflow-clip-margin: var(--space-2);
 	background: var(--bg-subtle);
 	-webkit-app-region: no-drag;
 	transition:
@@ -222,14 +224,14 @@
 	margin-right: -100%;
 }
 
-/* 顶栏主区与右栏之间的短竖线隔离：居中于 36px 顶带，不贴上下边，保留通透呼吸感 */
+/* 顶栏主区与右栏之间的短竖线隔离：水平居中对齐下方双岛 4px 沟槽中线，垂直居中于 36px 顶带 */
 .app:not(.is-panel-expanded) .chrome-slot.is-panel.is-open::before {
 	position: absolute;
 	top: 50%;
-	left: 0;
+	left: calc(-1 * var(--space-2) / 2);
 	width: 1px;
 	height: var(--icon-md);
-	transform: translateY(-50%);
+	transform: translate(-50%, -50%);
 	background: var(--border-subtle);
 	content: "";
 	pointer-events: none;

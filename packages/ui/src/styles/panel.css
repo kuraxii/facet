@@ -1,6 +1,6 @@
 /* 右栏：文件、变更、编辑器与右栏分隔条。 */
 
-/* 主区 */
+/* 主区：独立圆角岛，与右栏及窗口底/右缘统一保持 --space-2（4px）留白 */
 
 .main {
 	position: relative;
@@ -11,30 +11,19 @@
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	margin: 0 0 var(--space-4) 0;
+	margin: 0 var(--space-2) var(--space-2) 0;
 	border: 1px solid var(--border-subtle);
-	border-right-color: transparent;
-	border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+	border-radius: var(--radius-lg);
 	background: var(--bg-canvas);
 	overflow: hidden;
 	transition:
 		margin-left var(--dur-structural) var(--ease-panel),
-		margin-right var(--dur-structural) var(--ease-panel),
-		border-right-color var(--dur-fast) var(--ease-standard),
-		border-radius var(--dur-structural) var(--ease-panel),
 		visibility var(--dur-structural) allow-discrete;
 }
 
 /* 左栏收起、窄档或拖收预览时，主区左缘留出外壳底色空隙以保留圆角分隔 */
 .app:is(.is-sidebar-hidden, .is-narrow, [data-sidebar-drag-collapsed="true"]) .main {
-	margin-left: var(--space-4);
-}
-
-/* 右栏收起或拖收预览时，主区与右栏分离成各自圆角卡片，右边距平滑扩宽到窗口外框宽度（--space-4） */
-.app:is(.is-panel-hidden, [data-panel-drag-collapsed="true"]) .main {
-	margin-right: var(--space-4);
-	border-right-color: var(--border-subtle);
-	border-radius: var(--radius-xl);
+	margin-left: var(--space-2);
 }
 
 /* 右栏宽展开时仅延迟屏蔽主区焦点与指针，保持原尺寸不动让右栏从右往左覆盖 */
@@ -44,8 +33,8 @@
 }
 
 /*
- * 右栏：并排展开时紧贴主区共用一道 1px 竖线，收起过程中才各自长出内侧圆角并同帧分离，
- * 走 layout `margin-right` 过渡与列轨道完全同步，间距平滑扩到窗口外框宽度为止。
+ * 右栏：独立圆角岛，与主区及窗口底/右缘统一保持 --space-2（4px）留白；开关走 layout
+ * `margin-right` 过渡，与列轨道同步滑入/滑出，全程保持四角圆角不跳变。
  */
 .panel {
 	position: relative;
@@ -55,60 +44,59 @@
 	grid-column: 2 / 4;
 	flex-direction: column;
 	justify-self: end;
-	width: calc(var(--panel-box-width) - var(--space-4));
+	width: calc(var(--panel-box-width) - var(--space-2));
 	min-width: 0;
-	margin: 0 var(--space-4) var(--space-4) 0;
+	margin: 0 var(--space-2) var(--space-2) 0;
 	border: 1px solid var(--border-subtle);
-	border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+	border-radius: var(--radius-lg);
 	background: var(--bg-canvas);
-	overflow: clip;
-	overflow-clip-margin: var(--divider-hit-width);
+	/* 内容裁剪交给带 `border-radius: inherit` 的 `.panel-body`，避免 `.panel-resizer::before` 顶部被圆角斜切 */
+	overflow: visible;
 	transition:
 		width var(--dur-structural) var(--ease-panel),
 		margin-left var(--dur-structural) var(--ease-panel),
 		margin-right var(--dur-structural) var(--ease-panel),
-		border-radius var(--dur-structural) var(--ease-panel),
 		visibility var(--dur-structural) allow-discrete;
 }
 
 @starting-style {
 	.panel {
-		margin-right: calc(var(--space-4) - var(--panel-box-width));
-		border-radius: var(--radius-xl);
+		margin-right: calc(var(--space-2) - var(--panel-box-width));
 	}
 }
 
 .app:where(.is-panel-hidden) .panel {
 	overflow: hidden;
 	overflow-clip-margin: 0px;
-	margin-right: calc(var(--space-4) - var(--panel-box-width));
-	border-radius: var(--radius-xl);
+	margin-right: calc(var(--space-2) - var(--panel-box-width));
 	visibility: hidden;
 	pointer-events: none;
 }
 
 .app:where(.is-panel-expanded.is-panel-hidden:not(.is-narrow)) .panel {
-	margin-right: calc(var(--space-4) - 100%);
+	margin-right: calc(var(--space-2) - 100%);
 }
 
 .app:where(.is-panel-expanded:not(.is-narrow)) .panel {
-	width: calc(100% - var(--space-4));
+	width: calc(100% - var(--space-2));
 	margin-left: 0;
-	border-radius: var(--radius-xl);
 }
 
 .app:where(.is-panel-expanded.is-sidebar-hidden:not(.is-narrow)) .panel,
 .app:where(.is-panel-expanded[data-sidebar-drag-collapsed="true"]:not(.is-narrow)) .panel {
-	width: calc(100% - var(--space-4) * 2);
-	margin-left: var(--space-4);
+	width: calc(100% - var(--space-2) * 2);
+	margin-left: var(--space-2);
 }
 
-/* 拖宽用的命中区，紧贴 1px 分界细线两侧 */
+/*
+ * 拖宽用的命中区：居中落在两岛之间的 --space-2（4px）沟槽上，命中宽取 --divider-hit-width（6px）。
+ * 悬停与拖动时由 `::before` 在沟槽正中亮起一条 4px 宽的柔和强调色竖条，上下与面板外框齐平。
+ */
 .panel-resizer {
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	left: calc(-1 * var(--divider-hit-width) / 2);
+	left: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2 - 1px);
 	z-index: var(--z-content-local);
 	width: var(--divider-hit-width);
 	margin: 0;
@@ -117,11 +105,27 @@
 	background: transparent;
 }
 
+.panel-resizer::before {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: calc(50% - var(--space-2) / 2);
+	width: var(--space-2);
+	border-radius: var(--radius-pill);
+	background: transparent;
+	content: "";
+	pointer-events: none;
+	transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.app[data-panel-resizer-active="true"]:where(:not(.is-panel-expanded):not([data-panel-drag-collapsed="true"]))
+	.panel-resizer::before {
+	background: color-mix(in srgb, var(--accent-fill) 52%, transparent);
+}
+
 /*
- * 悬停与拖动分隔条时贴紧对应卡片左缘亮起 1px 中性描边：
- * - 左侧分界线（`.main::after` 与宽展开时的 `.panel::after`）沿左侧直边到左圆角末端的
- *   `--radius-xl` 渐隐收尾，不延伸到顶底平直边框上。
- * - 右侧分界线（并排时的 `.panel::after`）左缘为直角，只画左边框一条直线，同样不延到顶底。
+ * 左侧栏分隔条悬停与拖动时，贴紧主区（或宽展开右栏）左缘亮起 1px 中性描边，沿左侧直边到
+ * 左圆角末端的 `--radius-lg` 渐隐收尾，不延伸到顶底平直边框上。
  *
  * 状态是 `.app` 上的属性，由分隔条直接写，不用 `:has()`（避免每帧全树重算样式）。
  */
@@ -136,23 +140,15 @@
 		to right,
 		var(--bg-canvas) 0,
 		var(--bg-canvas) var(--space-1),
-		transparent var(--radius-xl)
+		transparent var(--radius-lg)
 	);
 	content: "";
 	pointer-events: none;
 	transition: border-color var(--dur-fast) var(--ease-standard);
 }
 
-.app:where(:not(.is-panel-expanded)) .panel::after {
-	border-top-width: 0;
-	border-right-width: 0;
-	border-bottom-width: 0;
-	mask-image: none;
-}
-
 .app[data-sidebar-resizer-active="true"] .main::after,
-.app:where(.is-panel-expanded:not(.is-narrow))[data-sidebar-resizer-active="true"] .panel::after,
-.app[data-panel-resizer-active="true"]:where(:not(.is-panel-expanded)) .panel::after {
+.app:where(.is-panel-expanded:not(.is-narrow))[data-sidebar-resizer-active="true"] .panel::after {
 	border-color: var(--divider-highlight);
 }
 
@@ -784,28 +780,20 @@
 	pointer-events: none;
 }
 
-/* 待关闭的提示就是这一条线：整条命中区染强调色，与悬停、拖动时的分界线同一个色号 */
+/*
+ * 待关闭提示条：4px 宽圆头强调竖条，严丝合缝落在窗口外框的 --space-2（4px）留白沟槽内，
+ * 上下与主区卡片齐平（底缘让出 --space-2），既不压到主区圆角边框，也与岛间高亮条保持同一语言。
+ */
 .panel-resizer[data-collapse-pending="true"],
 .sb-resizer[data-collapse-pending="true"] {
-	background: color-mix(in srgb, var(--accent-fg) 26%, transparent);
+	top: 1px;
+	bottom: var(--space-2);
+	width: var(--space-2);
+	border-radius: var(--radius-pill);
+	background: color-mix(in srgb, var(--accent-fill) 52%, transparent);
 }
 
-/*
- * 提示线要一直顶到窗口上缘：这一列已经归零，它就是窗口的左边界，不该从顶带下面才开始一段。
- *
- * 分隔条自己伸不上去——它在第 2 行里，`.shell` 的 `overflow: hidden` 会把它裁在接缝上。
- * 所以顶带那 36px 由左格自己画：同样是 `--divider-hit-width` 的强调色竖条，颜色与分隔条
- * 一致，两段在接缝处接成一条线。右栏不跟着上去——窗口按钮簇钉在右上角，线会从 ✕ 底下穿过。
- */
-.app[data-sidebar-drag-collapsed="true"] .chrome-slot.is-sidebar {
-	inline-size: var(--divider-hit-width);
-	background: color-mix(in srgb, var(--accent-fg) 26%, transparent);
-}
-
-/*
- * 待关闭的分隔条贴齐窗口内侧边缘：整条粗线完整落在视口里，不被 `.app` 的 `overflow: hidden`
- * 裁掉一半。两栏的命中区本来就分别压在各自接缝上，这里只把外推的那一侧收回来。
- */
+/* 待关闭的分隔条贴齐窗口左/右内缘，完整落在 4px 外框沟槽里。 */
 .app[data-sidebar-drag-collapsed="true"] .sb-resizer[data-collapse-pending="true"] {
 	right: auto;
 	left: 0;

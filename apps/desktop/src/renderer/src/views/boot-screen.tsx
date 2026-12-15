@@ -68,6 +68,7 @@ export function BootScreen({ host }: BootScreenProps): ReactNode {
 		<AppFrame>
 			<main className="boot">
 				<h1>{t("app.connecting")}</h1>
+				{host.connectStage === undefined ? null : <p>{host.connectStage}</p>}
 				<p>{host.endpoint}</p>
 			</main>
 			{passwordDialog}

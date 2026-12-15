@@ -88,7 +88,7 @@ import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import { pickDraftModel } from "../hooks/draft-model.ts";
 import type { Composer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
-import { formatHostFailure, type HostConnection } from "../hooks/useHostConnection.ts";
+import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
@@ -388,6 +388,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				isOnline: state.link.status === "ready",
 				isReconnecting: state.link.status === "reconnecting",
 				failure: state.failure === undefined ? undefined : formatHostFailure(state.failure, t),
+				stage: state.phase === "connecting" ? formatHostStage(state.connectStage, t) : undefined,
 				sshAuthPrompt:
 					state.sshAuthPrompt === undefined
 						? undefined

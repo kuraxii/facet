@@ -15,6 +15,8 @@ import { isSshTarget, SshHosts } from "./ssh-host.ts";
 export const HOST_DATA_EVENT = "facet:host-data";
 /** 关闭事件：通道标识加原因。 */
 export const HOST_CLOSE_EVENT = "facet:host-close";
+/** 连接阶段事件：目标端点加阶段名（probing / installing / starting）。 */
+export const HOST_PROGRESS_EVENT = "facet:host-progress";
 
 /** 本机目标的标识，界面用它表示「按发现文件连本机」。 */
 export const LOCAL_TARGET = "local";
@@ -60,7 +62,13 @@ export class HostChannels {
 		password?: string,
 	): Promise<{ id: number; token: string | undefined; role: "operator" | "viewer" | undefined }> {
 		if (isSshTarget(target)) {
-			const opened = await this.ssh.open(target, password);
+			const opened = await this.ssh.open(target, password, {
+				onProgress: (stage) => {
+					if (!webContents.isDestroyed()) {
+						webContents.send(HOST_PROGRESS_EVENT, target, stage);
+					}
+				},
+			});
 			// SSH 通道已经是流，直接按行搬运；能登上那台机器就等于本机使用者，不声明权限档，
 			// 也不需要应用层令牌：unix socket 的 0600 + 目录 0700 由内核负责身份
 			return this.attach(webContents, { stream: opened.stream }, undefined, undefined);

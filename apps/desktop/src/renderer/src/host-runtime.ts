@@ -24,6 +24,22 @@ import { createWorkspaceSnapshot, type HostWorkspaceSnapshot } from "./workspace
 /** 连接屏显示哪一屏。ready 表示这台主机已经可以收发。 */
 export type HostPhase = "connecting" | "ready" | "failed";
 
+/** 远程主机建连阶段进度（与主进程 `RemoteInstallStage` 同源）。 */
+export type HostConnectStage = "probing" | "installing" | "starting";
+
+/** 不应自动退避重试的失败码：缺密码、版本不兼容、远端运行桌面端、平台不匹配或本机缺产物。 */
+const NON_RETRYABLE_CODES = new Set([
+	"need_password",
+	"incompatible_protocol",
+	"desktop_running",
+	"unsupported_platform",
+	"no_local_server",
+]);
+
+function isHostConnectStage(value: string): value is HostConnectStage {
+	return value === "probing" || value === "installing" || value === "starting";
+}
+
 /** 一次连接失败：给界面看的说明，以及分类码。 */
 export interface HostFailure {
 	/** 失败原因，来自传输层或主进程 */
@@ -54,6 +70,8 @@ export interface ProviderCatalog {
 export interface HostRuntimeState {
 	/** 连接屏显示哪一屏 */
 	readonly phase: HostPhase;
+	/** 连接中的阶段进度（仅 SSH 探测/安装/启动期间有值） */
+	readonly connectStage: HostConnectStage | undefined;
 	/** 最近一次连不上的原因 */
 	readonly failure: HostFailure | undefined;
 	/** 握手结果，连上之前为空 */
@@ -123,6 +141,8 @@ export class HostRuntime {
 	private password: string | undefined;
 	/** 本机主机重新拉起后换地址的通知订阅 */
 	private readonly stopLocalHost: (() => void) | undefined;
+	/** 远程主机连接阶段进度的通知订阅 */
+	private readonly stopHostProgress: (() => void) | undefined;
 	private disposed = false;
 
 	constructor(options: HostRuntimeOptions) {
@@ -145,14 +165,15 @@ export class HostRuntime {
 			transport: this.transport,
 			session: this.client,
 			hooks: this.linkHooks,
-			// 缺密码或协议版本不兼容时重试没有意义，停下来让界面展示错误或问密码
+			// 缺密码、协议不兼容、远端桌面运行中或平台不匹配时重试没有意义，停下来让界面展示事实
 			retryable: (error) => {
 				const code = (error as { code?: unknown } | undefined)?.code;
-				return code !== "need_password" && code !== "incompatible_protocol";
+				return typeof code !== "string" || !NON_RETRYABLE_CODES.has(code);
 			},
 		});
 		this.state = {
 			phase: "connecting",
+			connectStage: undefined,
 			failure: undefined,
 			handshake: undefined,
 			settings: DEFAULT_SETTINGS,
@@ -187,6 +208,15 @@ export class HostRuntime {
 					void this.connection.reconnectNow();
 				})
 			: undefined;
+		this.stopHostProgress =
+			!this.isLocal && options.bridge.onHostProgress !== undefined
+				? options.bridge.onHostProgress((target, stage) => {
+						if (this.disposed || target !== this.endpoint || !isHostConnectStage(stage)) {
+							return;
+						}
+						this.patch({ connectStage: stage });
+					})
+				: undefined;
 	}
 
 	/** 此刻的状态。内容没变时是同一个对象。 */
@@ -225,7 +255,12 @@ export class HostRuntime {
 		if (this.connecting !== undefined) {
 			return await this.connecting;
 		}
-		this.patch({ phase: "connecting", failure: undefined, sshAuthPrompt: undefined });
+		this.patch({
+			phase: "connecting",
+			connectStage: undefined,
+			failure: undefined,
+			sshAuthPrompt: undefined,
+		});
 		this.connecting = (async () => {
 			try {
 				const handshake = await this.connection.open();
@@ -244,14 +279,19 @@ export class HostRuntime {
 		if (this.disposed) {
 			return;
 		}
-		this.patch({ phase: "connecting", failure: undefined });
+		this.patch({ phase: "connecting", connectStage: undefined, failure: undefined });
 		void this.connection.reconnectNow();
 	}
 
 	/** 密码框里填的密码：记住这一份再连一次。 */
 	submitPassword(password: string): void {
 		this.setPassword(password);
-		this.patch({ sshAuthPrompt: undefined, phase: "connecting", failure: undefined });
+		this.patch({
+			sshAuthPrompt: undefined,
+			phase: "connecting",
+			connectStage: undefined,
+			failure: undefined,
+		});
 		void this.connection.disconnect();
 		void this.connect();
 	}
@@ -260,6 +300,7 @@ export class HostRuntime {
 	cancelPasswordPrompt(): void {
 		this.patch({
 			sshAuthPrompt: undefined,
+			connectStage: undefined,
 			phase: "failed",
 			failure: { message: "Login password required", code: "need_password" },
 		});
@@ -302,6 +343,7 @@ export class HostRuntime {
 		}
 		this.disposed = true;
 		this.stopLocalHost?.();
+		this.stopHostProgress?.();
 		await this.sideSessions.detachAll().catch(() => undefined);
 		await this.client.disposeHost().catch(() => undefined);
 		this.connection.dispose();
@@ -317,6 +359,7 @@ export class HostRuntime {
 		this.patch({
 			handshake,
 			phase: "ready",
+			connectStage: undefined,
 			failure: undefined,
 			sshAuthPrompt: undefined,
 			connectEpoch: this.state.connectEpoch + 1,
@@ -334,6 +377,7 @@ export class HostRuntime {
 		if (code === "need_password") {
 			this.patch({
 				phase: "connecting",
+				connectStage: undefined,
 				failure: undefined,
 				sshAuthPrompt: {
 					target: this.endpoint,
@@ -343,7 +387,11 @@ export class HostRuntime {
 			});
 			return;
 		}
-		this.patch({ phase: "failed", failure: { message, code: typeof code === "string" ? code : undefined } });
+		this.patch({
+			phase: "failed",
+			connectStage: undefined,
+			failure: { message, code: typeof code === "string" ? code : undefined },
+		});
 	}
 
 	/** 合并一次状态变更；内容没变就不通知。 */
@@ -354,6 +402,7 @@ export class HostRuntime {
 		const merged: HostRuntimeState = { ...this.state, ...next };
 		if (
 			merged.phase === this.state.phase &&
+			merged.connectStage === this.state.connectStage &&
 			merged.failure === this.state.failure &&
 			merged.handshake === this.state.handshake &&
 			merged.settings === this.state.settings &&

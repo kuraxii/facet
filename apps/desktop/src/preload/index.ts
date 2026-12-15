@@ -67,6 +67,14 @@ const api = {
 			ipcRenderer.off("facet:host-changed", handler);
 		};
 	},
+	/** 订阅远程主机连接阶段进度（探测 / 安装 / 启动） */
+	onHostProgress: (listener: (target: string, stage: string) => void): (() => void) => {
+		const handler = (_event: unknown, target: string, stage: string): void => listener(target, stage);
+		ipcRenderer.on("facet:host-progress", handler);
+		return () => {
+			ipcRenderer.off("facet:host-progress", handler);
+		};
+	},
 	/**
 	 * 打开一条到主机的字节流。
 	 *

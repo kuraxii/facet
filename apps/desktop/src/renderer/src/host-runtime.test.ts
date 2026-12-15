@@ -194,4 +194,41 @@ describe("HostRuntimeRegistry", () => {
 		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
 		expect(attempts).toBe(2);
 	});
+
+	it("远端桌面端运行中时停止退避重试，并支持推送连接阶段进度", async () => {
+		let progressListener: ((target: string, stage: string) => void) | undefined;
+		let attempts = 0;
+		const bridge: HostChannelBridge = {
+			getLocalHost: async () => ({ target: "local", address: "/tmp/facet.sock", token: "t" }),
+			onLocalHostChanged: () => () => undefined,
+			onHostProgress: (listener) => {
+				progressListener = listener;
+				return () => {
+					progressListener = undefined;
+				};
+			},
+			openHostChannel: async (target) => {
+				attempts += 1;
+				progressListener?.(target, "probing");
+				return {
+					ok: false,
+					code: "desktop_running",
+					message: "Facet desktop is already running",
+				};
+			},
+		};
+		const registry = new HostRuntimeRegistry();
+		const runtime = registry.ensure({ bridge, endpoint: "ssh://dev@box", isLocal: false });
+		const seenStages: (string | undefined)[] = [];
+		runtime.subscribe((snap) => seenStages.push(snap.connectStage));
+
+		await runtime.connect();
+		expect(seenStages).toContain("probing");
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().connectStage).toBeUndefined();
+		expect(runtime.getSnapshot().failure?.code).toBe("desktop_running");
+		expect(runtime.getSnapshot().link.status).toBe("disconnected");
+		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
+		expect(attempts).toBe(1);
+	});
 });

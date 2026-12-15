@@ -1,23 +1,31 @@
 /**
  * 通过 SSH 连远程主机。
  *
- * 远程主机只监听自己的 unix socket，桌面用 SSH 协议直接在该 socket 上开一条通道
- * （OpenSSH 的 streamlocal 转发），本地不开端口、远端也不开端口。主机是 Windows、只监听
- * TCP 回环时退回 direct-tcpip，同样不落地任何监听。
+ * 远程主机与远端可能存在的桌面端彻底隔离，安装在 `~/.facet-server`（开发版 `~/.facet-server-dev`）
+ * 并监听独立的 unix socket；桌面用 SSH 协议的 streamlocal 转发直连该 socket，本地与远端都不开端口。
  *
  * 认证复用系统的 SSH 配置、ssh-agent 与 ~/.ssh 下的私钥，没有可用凭据时问一次密码。
- * 主机公钥不做校验：能连上这台机器就等于拿到那台机器的账户权限，再叠一层主机制约没有意义。
- *
- * 主机的位置是固定契约：优先 `$XDG_RUNTIME_DIR/facet/facet.sock`（开发实例
- * `facet-dev.sock`），没有运行目录时是 `<家目录>/.facet/host/facet.sock`。远端用一小段
- * shell 脚本按同一顺序找出实际在跑的那条，脚本从标准输入喂给 `/bin/sh`，不拼进命令行。
+ * 连接流程：探测远端平台与桌面端存活（检测到同级桌面端运行即拒连）→ 同构自动原子上传安装或升级 →
+ * 启动并轮询直连远端 unix socket。
  */
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Readable } from "node:stream";
 import type { StreamLike } from "@facet/transport";
 import { Client, type ConnectConfig } from "ssh2";
 import { infoLog, warnLog } from "./log.ts";
+import {
+	buildRemoteInstallCommand,
+	buildRemoteProbeScript,
+	buildRemoteStartScript,
+	createServerArchiveStream,
+	parseRemoteProbe,
+	type RemoteInstallStage,
+	type RemoteServerManifest,
+	readLocalServerManifest,
+	resolveRemoteLayout,
+} from "./remote-install.ts";
 
 /** SSH 目标：用户名、主机与端口。 */
 export interface SshTarget {
@@ -154,82 +162,31 @@ export function matchSshConfig(config: Map<string, SshHostConfig>, host: string)
 	return undefined;
 }
 
-/** 远端脚本的超时，毫秒。 */
-const RUN_TIMEOUT_MS = 8_000;
+/** 远端常规脚本的超时，毫秒。 */
+const RUN_TIMEOUT_MS = 15_000;
 
-/** 运行目录里的子目录名，与主机侧的固定路径契约一致。 */
-const RUNTIME_DIR = "facet";
+/** 远端上传并解压 server 产物的超时，毫秒。 */
+const UPLOAD_TIMEOUT_MS = 120_000;
 
-/** 发布实例的 socket 文件名。 */
-const SOCKET_FILE = "facet.sock";
-
-/** 开发实例的 socket 文件名。 */
-const DEV_SOCKET_FILE = "facet-dev.sock";
-
-/**
- * 在远端找出实际在跑的主机 socket。
- *
- * 脚本从标准输入喂给 `/bin/sh`，不参与命令行拼装，所以可以随便写长、写多行；只用 POSIX
- * 语法，极简容器里也能跑。顺序与桌面本机的推导一致：运行目录里的两条优先（发布实例在前），
- * 其次家目录下的两条。命中就打印那一行，没有就什么都不打印。
- */
-export const REMOTE_SOCKET_SCRIPT = `set -u
-runtime=\${XDG_RUNTIME_DIR:-}
-home=\${HOME:-}
-for path in \
-  \${runtime:+"$runtime/${RUNTIME_DIR}/${SOCKET_FILE}"} \
-  \${runtime:+"$runtime/${RUNTIME_DIR}/${DEV_SOCKET_FILE}"} \
-  \${home:+"$home/.facet/host/${SOCKET_FILE}"} \
-  \${home:+"$home/.facet-dev/host/${DEV_SOCKET_FILE}"}; do
-  if [ -S "$path" ]; then
-    printf '%s\n' "$path"
-    break
-  fi
-done
-`;
-
-/**
- * 在远端把没在跑的主机拉起来。
- *
- * 只在已经装了 facet 的机器上成立：位置就是包安装目录 `/opt/Facet/resources/server`（rpm 与
- * deb 都装在这里），里面有独立 server 产物（`bin/node` + `lib/server.mjs`）。找不到就打
- * `none`，客户端据此报「这台机器上没有安装 facet」，不做任何上传与安装。起来之后启动期与
- * 未捕获崩溃输出写进数据目录的 `server-stdio.log`（常规日志由服务端写入 `server.log`）。
- */
-export const REMOTE_START_SCRIPT = `set -u
-install=/opt/Facet/resources/server
-if [ ! -x "$install/bin/node" ] || [ ! -f "$install/lib/server.mjs" ]; then
-  install=""
-fi
-if [ "\${install:-}" = "" ]; then
-  printf 'none\n'
-  exit 0
-fi
-data="\${FACET_DATA_DIR:-\${FACET_HOME:-$HOME/.facet}/host}"
-mkdir -p "$data" 2>/dev/null || true
-# 主机是长期活着的进程：工作目录钉在根目录，不占住登录时的家目录（路径都是绝对的）
-cd / 2>/dev/null || true
-if command -v setsid >/dev/null 2>&1; then
-  setsid "$install/bin/node" "$install/lib/server.mjs" >>"$data/server-stdio.log" 2>&1 </dev/null &
-else
-  nohup "$install/bin/node" "$install/lib/server.mjs" >>"$data/server-stdio.log" 2>&1 </dev/null &
-fi
-printf 'started\n'
-`;
-
-/** 取脚本输出的第一行非空内容，就是 socket 路径。 */
-export function parseSocketPath(text: string): string | undefined {
-	const line = text
-		.split("\n")
-		.map((item) => item.trim())
-		.find((item) => item.length > 0);
-	return line;
+/** 从 `KEY=VALUE` 风格输出里取指定键的值。 */
+function readKeyValue(text: string, key: string): string | undefined {
+	const prefix = `${key}=`;
+	for (const raw of text.split("\n")) {
+		const line = raw.trim();
+		if (line.startsWith(prefix)) {
+			const value = line.slice(prefix.length).trim();
+			return value.length > 0 ? value : undefined;
+		}
+	}
+	return undefined;
 }
 
-/** 一条 SSH 连接上用到的两件事。 */
+/** 一条 SSH 连接上用到的动作。 */
 export interface SshClientLike {
 	/** 在远端把一段脚本喂给 `/bin/sh`，返回标准输出 */
 	run(script: string): Promise<string>;
+	/** 在远端执行一条命令并把本地字节流喂给其标准输入 */
+	upload(command: string, stream: Readable): Promise<void>;
 	/** 连接到远端的一个 unix socket */
 	openStreamLocal(path: string): Promise<StreamLike>;
 	/** 断开 */
@@ -244,6 +201,20 @@ export interface SshHostOptions {
 	connectTimeoutMs?: number;
 	/** 拉起远端主机后等 socket 出现的上限，毫秒 */
 	socketWaitMs?: number;
+	/** 轮询远端 socket 的间隔，毫秒 */
+	socketPollMs?: number;
+	/** 是否为开发版桌面端（决定使用 `.facet-server-dev` 与检测 `.facet-dev`） */
+	isDev?: boolean;
+	/** 本机随包 server 产物目录（打包后为 `resources/server`，开发态为 `dist-server`） */
+	localServerDir?: string;
+	/** 读取本机 server 清单，测试可注入 */
+	readServerManifest?: (dir: string) => Promise<RemoteServerManifest | undefined>;
+	/** 打包本机 server 目录为 tar.gz 流，测试可注入 */
+	createServerArchive?: (dir: string) => {
+		stream: Readable;
+		done: Promise<void>;
+		abort: () => void;
+	};
 	/** 建立 SSH 连接，缺省用 ssh2 */
 	connect?: SshConnector;
 	/** 读本地文件，缺省用 fs */
@@ -261,8 +232,14 @@ export class SshHostError extends Error {
 		| "no_known_host"
 		/** 缺登录凭据或凭据被拒，界面据此问密码 */
 		| "need_password"
-		/** 这台机器上没有安装 facet，拉不起来 */
-		| "not_installed"
+		/** 远端正在运行同级 Facet 桌面端，为避免冲突拒绝连接 */
+		| "desktop_running"
+		/** 远端平台或架构与本机随包 server 产物不一致 */
+		| "unsupported_platform"
+		/** 本机缺少随包 server 产物，无法上传安装 */
+		| "no_local_server"
+		/** 远端上传或解压安装失败 */
+		| "install_failed"
 		/** 装了也拉不起来，或者 socket 一直不出现 */
 		| "no_socket"
 		| "connect_failed"
@@ -275,11 +252,17 @@ export class SshHostError extends Error {
 	}
 }
 
+/** 单次 SSH 连接的附加回调。 */
+export interface SshOpenOptions {
+	/** 阶段进度回调（探测 / 安装 / 启动） */
+	onProgress?: ((stage: RemoteInstallStage) => void) | undefined;
+}
+
 /**
  * 打开一条到远程主机的字节流。
  *
- * 先按 SSH 连上，再读远端的发现文件拿到 socket 路径与令牌，最后在 socket 上开通道；
- * 远端只监听 TCP 时退回 direct-tcpip。令牌带回给调用方，用于协议首帧的认证。
+ * 先按 SSH 连上，探测远端平台、桌面端存活与 `~/.facet-server` 版本状态；如缺失或版本落后则
+ * 流式上传本机 server 产物完成原子安装与平滑重启，最后通过 streamlocal 直连远端 unix socket。
  */
 export class SshHosts {
 	private readonly options: SshHostOptions;
@@ -289,7 +272,7 @@ export class SshHosts {
 	}
 
 	/**
-	 * 连到远程主机，返回字节流与连接令牌。
+	 * 连到远程主机，返回字节流与远端 socket 路径。
 	 *
 	 * 给了 `password` 就按密码登录，否则用 ssh-agent 或 ~/.ssh 下的私钥；两者都没有、或
 	 * 被服务器拒绝时抛 `need_password`，由界面问一次密码。密码只在调用方内存里留存在
@@ -298,6 +281,7 @@ export class SshHosts {
 	async open(
 		targetText: string,
 		password?: string,
+		openOptions?: SshOpenOptions,
 	): Promise<{
 		stream: StreamLike;
 		address: string;
@@ -347,6 +331,8 @@ export class SshHosts {
 				port,
 				...(user === undefined ? {} : { username: user }),
 				...login,
+				// 许多定制发行版或安全加固会改写 sshd banner，关闭 strictVendor 避免 ssh2 误判不支持 streamlocal
+				strictVendor: false,
 				readyTimeout: this.options.connectTimeoutMs ?? 10_000,
 				// 连上之后可能长时间挂在后台（切到别的主机时这条通道仍然活着），
 				// 空转的 SSH 会被 NAT 与防火墙静默回收；定期发保活包让路径维持住
@@ -357,6 +343,7 @@ export class SshHosts {
 
 		const connector = this.options.connect ?? defaultConnector;
 		const label = sshTargetLabel(target);
+		const onProgress = openOptions?.onProgress;
 		infoLog("ssh", "Connecting SSH host", { target: label });
 		let client: SshClientLike;
 		try {
@@ -384,97 +371,202 @@ export class SshHosts {
 			);
 		}
 
-		let output: string;
-		try {
-			output = await client.run(REMOTE_SOCKET_SCRIPT);
-		} catch (error) {
-			warnLog("ssh", "Failed to probe remote socket", { target: label, error });
+		const serverDir = this.options.localServerDir;
+		const readManifest = this.options.readServerManifest ?? readLocalServerManifest;
+		const manifest = serverDir === undefined ? undefined : await readManifest(serverDir);
+		if (serverDir === undefined || manifest === undefined) {
 			client.close();
+			warnLog("ssh", "Local server bundle is unavailable for remote install", { target: label, serverDir });
 			throw new SshHostError(
-				"no_socket",
-				`Could not find the host location on ${label}: ${messageOf(error)}`,
+				"no_local_server",
+				"Local Facet server bundle is unavailable; build or reinstall Facet before connecting via SSH",
 			);
 		}
-		let path = parseSocketPath(output);
-		if (path === undefined) {
-			infoLog("ssh", "Starting remote facet host", { target: label });
-			// 没在跑就拉起来：本地桌面也是这么做的，远端同样交给已安装的那份主机
-			const started = await startRemoteHost(client, label);
-			if (started !== undefined) {
-				warnLog("ssh", "Failed to start remote facet host", {
-					target: label,
-					code: started.code,
-					message: started.message,
-				});
-				throw started;
-			}
-			path = await waitForRemoteSocket(client, this.options.socketWaitMs ?? SOCKET_WAIT_MS);
+
+		const layout = resolveRemoteLayout(this.options.isDev === true);
+		onProgress?.("probing");
+		let probeOutput: string;
+		try {
+			probeOutput = await client.run(buildRemoteProbeScript(layout, manifest.buildId));
+		} catch (error) {
+			warnLog("ssh", "Failed to probe remote host", { target: label, error });
+			client.close();
+			throw new SshHostError("no_socket", `Could not inspect remote host ${label}: ${messageOf(error)}`);
 		}
-		if (path === undefined) {
-			warnLog("ssh", "Timed out waiting for remote socket", {
+		const probe = parseRemoteProbe(probeOutput);
+
+		// 双重桌面端存活探测：先查 desktop.pid + kill -0，再兜底试连桌面端 facet.sock 过滤死 socket
+		if (probe.desktopPidAlive || (await isSocketAlive(client, probe.desktopSocket))) {
+			warnLog("ssh", "Refused SSH connect because remote desktop is running", {
 				target: label,
-				waitMs: this.options.socketWaitMs ?? SOCKET_WAIT_MS,
+				desktopPidAlive: probe.desktopPidAlive,
+				desktopSocket: probe.desktopSocket,
+			});
+			client.close();
+			throw new SshHostError(
+				"desktop_running",
+				`Facet desktop is already running on ${label}; close it before connecting remotely`,
+			);
+		}
+
+		// 远端已经在跑同版本且 socket 可直接连上时直接复用，不打断进行中的会话
+		if (
+			probe.runningPidAlive &&
+			probe.runningVersion === manifest.buildId &&
+			probe.serverSocketExists &&
+			probe.serverSocket !== undefined
+		) {
+			try {
+				const stream = await client.openStreamLocal(probe.serverSocket);
+				infoLog("ssh", "Connected to running remote facet-server", {
+					target: label,
+					buildId: manifest.buildId,
+					path: probe.serverSocket,
+				});
+				return { stream, address: probe.serverSocket };
+			} catch (error) {
+				warnLog("ssh", "Existing remote server socket was unreachable; restarting", {
+					target: label,
+					path: probe.serverSocket,
+					error,
+				});
+			}
+		}
+
+		if (!probe.versionInstalled) {
+			if (probe.platform !== manifest.platform || probe.arch !== manifest.arch) {
+				warnLog("ssh", "Remote platform does not match local server bundle", {
+					target: label,
+					remote: `${probe.platform}/${probe.arch}`,
+					local: `${manifest.platform}/${manifest.arch}`,
+				});
+				client.close();
+				throw new SshHostError(
+					"unsupported_platform",
+					`Remote host ${label} is ${probe.platform}/${probe.arch}, but this build only bundles ${manifest.platform}/${manifest.arch} server`,
+				);
+			}
+			onProgress?.("installing");
+			infoLog("ssh", "Installing remote facet-server", {
+				target: label,
+				buildId: manifest.buildId,
+				platform: `${probe.platform}/${probe.arch}`,
+			});
+			const createArchive = this.options.createServerArchive ?? createServerArchiveStream;
+			const archive = createArchive(serverDir);
+			try {
+				await Promise.all([
+					client.upload(buildRemoteInstallCommand(layout, manifest.buildId), archive.stream).catch((err) => {
+						archive.abort();
+						throw err;
+					}),
+					archive.done,
+				]);
+			} catch (error) {
+				archive.abort();
+				warnLog("ssh", "Failed to install remote facet-server", {
+					target: label,
+					buildId: manifest.buildId,
+					error,
+				});
+				client.close();
+				throw new SshHostError(
+					"install_failed",
+					`Failed to install Facet server on ${label}: ${messageOf(error)}`,
+				);
+			}
+		}
+
+		onProgress?.("starting");
+		infoLog("ssh", "Starting remote facet-server", {
+			target: label,
+			buildId: manifest.buildId,
+			previousVersion: probe.runningVersion,
+		});
+		let startOutput: string;
+		try {
+			startOutput = await client.run(buildRemoteStartScript(layout, manifest.buildId));
+		} catch (error) {
+			warnLog("ssh", "Failed to start remote facet-server", {
+				target: label,
+				buildId: manifest.buildId,
+				error,
+			});
+			client.close();
+			throw new SshHostError("no_socket", `Failed to start Facet server on ${label}: ${messageOf(error)}`);
+		}
+
+		const serverSocket = readKeyValue(startOutput, "SERVER_SOCKET") ?? probe.serverSocket;
+		if (serverSocket === undefined) {
+			client.close();
+			throw new SshHostError("no_socket", `Could not resolve remote socket path on ${label}`);
+		}
+
+		const waitMs = this.options.socketWaitMs ?? SOCKET_WAIT_MS;
+		const pollMs = this.options.socketPollMs ?? SOCKET_POLL_MS;
+		const waited = await waitForRemoteStream(client, serverSocket, waitMs, pollMs);
+		if (waited.stream === undefined) {
+			warnLog("ssh", "Timed out waiting for remote server socket", {
+				target: label,
+				path: serverSocket,
+				waitMs,
+				lastError: waited.lastError,
 			});
 			client.close();
 			throw new SshHostError(
 				"no_socket",
-				`Started the facet host on ${label}, but no socket appeared within ${this.options.socketWaitMs ?? SOCKET_WAIT_MS} ms`,
+				`Started Facet server on ${label}, but ${serverSocket} did not accept connections within ${waitMs} ms${waited.lastError === undefined ? "" : ` (${waited.lastError})`}`,
 			);
 		}
+		const stream = waited.stream;
 
-		try {
-			const stream = await client.openStreamLocal(path);
-			infoLog("ssh", "Opened SSH stream to remote host", { target: label, path });
-			return { stream, address: path };
-		} catch (error) {
-			warnLog("ssh", "Failed to open streamlocal on remote host", { target: label, path, error });
-			client.close();
-			throw new SshHostError("no_socket", `Cannot connect to ${path} on ${label}: ${messageOf(error)}`);
-		}
+		infoLog("ssh", "Opened SSH stream to remote facet-server", {
+			target: label,
+			buildId: manifest.buildId,
+			path: serverSocket,
+		});
+		return { stream, address: serverSocket };
 	}
 }
 
-/** 拉起远端主机后等 socket 出现的上限与轮询间隔。 */
+/** 拉起远端主机后等 socket 可连接的上限与轮询间隔。 */
 const SOCKET_WAIT_MS = 12_000;
 const SOCKET_POLL_MS = 400;
 
-/**
- * 在远端启动主机。
- *
- * 返回 SshHostError 表示这一次不该继续等 socket（没装 facet）；返回 undefined 表示已经发出
- * 启动命令，接下来轮询 socket 即可。
- */
-async function startRemoteHost(client: SshClientLike, label: string): Promise<SshHostError | undefined> {
-	let output: string;
+/** 试连远端 unix socket 验证是否真有进程在监听；残留死 socket 返回 false。 */
+async function isSocketAlive(client: SshClientLike, path: string | undefined): Promise<boolean> {
+	if (path === undefined) {
+		return false;
+	}
 	try {
-		output = await client.run(REMOTE_START_SCRIPT);
-	} catch (error) {
-		return new SshHostError("no_socket", `Failed to start the facet host on ${label}: ${messageOf(error)}`);
+		const stream = await client.openStreamLocal(path);
+		stream.close();
+		return true;
+	} catch {
+		return false;
 	}
-	if (output.includes("none")) {
-		return new SshHostError(
-			"not_installed",
-			`facet is not installed on ${label}; install it there before adding this host`,
-		);
-	}
-	return undefined;
 }
 
-/** 轮询远端，等主机把 socket 建出来。 */
-async function waitForRemoteSocket(client: SshClientLike, waitMs: number): Promise<string | undefined> {
+/** 轮询直连远端 unix socket，直到新拉起的 server 开始接受连接。 */
+async function waitForRemoteStream(
+	client: SshClientLike,
+	path: string,
+	waitMs: number,
+	pollMs: number,
+): Promise<{ stream: StreamLike | undefined; lastError: string | undefined }> {
 	const deadline = Date.now() + waitMs;
-	while (Date.now() < deadline) {
-		await new Promise((done) => setTimeout(done, SOCKET_POLL_MS));
+	let lastError: string | undefined;
+	while (true) {
 		try {
-			const found = parseSocketPath(await client.run(REMOTE_SOCKET_SCRIPT));
-			if (found !== undefined) {
-				return found;
+			return { stream: await client.openStreamLocal(path), lastError: undefined };
+		} catch (error) {
+			lastError = messageOf(error);
+			if (Date.now() >= deadline) {
+				return { stream: undefined, lastError };
 			}
-		} catch {
-			// 主机还没起来，下一次再问
+			await new Promise((done) => setTimeout(done, pollMs));
 		}
 	}
-	return undefined;
 }
 
 /** ssh2 在认证阶段失败时把 level 标成 client-authentication。 */
@@ -529,6 +621,56 @@ const defaultConnector: SshConnector = async (config) => {
 						resolve(text);
 					});
 					channel.end(script);
+				});
+			}),
+		upload: (command, stream) =>
+			new Promise<void>((resolve, reject) => {
+				let settled = false;
+				const finish = (error?: Error): void => {
+					if (settled) {
+						return;
+					}
+					settled = true;
+					clearTimeout(timer);
+					if (error !== undefined) {
+						reject(error);
+					} else {
+						resolve();
+					}
+				};
+				const timer = setTimeout(() => {
+					finish(new Error("Remote server upload timed out"));
+				}, UPLOAD_TIMEOUT_MS);
+				client.exec(command, (error, channel) => {
+					if (error !== undefined) {
+						finish(error);
+						return;
+					}
+					let stderr = "";
+					let exitCode: number | undefined;
+					// ssh2 的 ClientChannel 是 Duplex 流：必须消费 stdout（resume），否则即使远端退出也不会触发 close
+					channel.resume();
+					channel.stderr.on("data", (chunk: Buffer) => {
+						stderr += chunk.toString("utf8");
+					});
+					channel.on("exit", (code: number) => {
+						exitCode = code;
+					});
+					channel.on("error", (err: Error) => {
+						finish(err);
+					});
+					channel.once("close", () => {
+						if (exitCode !== undefined && exitCode !== 0) {
+							finish(new Error(stderr.trim() || `Remote install exited with code ${exitCode}`));
+							return;
+						}
+						finish();
+					});
+					stream.on("error", (err) => {
+						channel.close();
+						finish(err);
+					});
+					stream.pipe(channel);
 				});
 			}),
 		openStreamLocal: (path) =>

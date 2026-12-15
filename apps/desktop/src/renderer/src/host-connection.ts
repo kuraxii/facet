@@ -15,6 +15,8 @@ export const LOCAL_TARGET = "local";
 export interface HostChannelBridge {
 	getLocalHost: () => Promise<{ target: string; address: string; token: string | undefined } | undefined>;
 	onLocalHostChanged: (listener: () => void) => () => void;
+	/** 订阅远程主机连接阶段进度（探测 / 安装 / 启动）；浏览器端未提供时省略 */
+	onHostProgress?: (listener: (target: string, stage: string) => void) => () => void;
 	openHostChannel: (
 		target: string,
 		handlers: { onData: (chunk: string) => void; onClose: (reason: string) => void },

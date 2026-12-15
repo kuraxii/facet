@@ -1,11 +1,13 @@
 /**
- * SSH 连接的测试。
+ * SSH 连接与远端 `~/.facet-server` 安装升级的测试。
  *
- * 只测能离线验的部分：目标写法、ssh_config 解析、密码与私钥两条认证路径，以及用假连接
- * 跑一遍「按家目录拼固定 socket 路径 → 开通道」的流程。
+ * 用假 SSH 客户端离线覆盖：目标解析、ssh_config、密码/私钥认证、同级桌面端存活拒连、
+ * 残留桌面死 socket 忽略、同版本直连复用、缺失版本上传安装、旧版本平滑重启升级与异构平台拒连。
  */
+import { Readable } from "node:stream";
 import type { ConnectConfig } from "ssh2";
 import { describe, expect, it } from "vitest";
+import type { RemoteInstallStage, RemoteServerManifest } from "./remote-install.ts";
 import {
 	isSshTarget,
 	matchSshConfig,
@@ -15,6 +17,30 @@ import {
 	SshHosts,
 	sshTargetLabel,
 } from "./ssh-host.ts";
+
+const LOCAL_MANIFEST: RemoteServerManifest = {
+	buildId: "0.4.0-802b1ef",
+	platform: "linux",
+	arch: "x64",
+};
+
+function probeText(overrides: Partial<Record<string, string>> = {}): string {
+	const fields: Record<string, string> = {
+		OS: "Linux",
+		ARCH: "x86_64",
+		DESKTOP_PID_ALIVE: "0",
+		DESKTOP_SOCKET: "",
+		SERVER_SOCKET: "/run/user/1000/facet-server/facet-server.sock",
+		SERVER_SOCKET_EXISTS: "1",
+		RUNNING_VERSION: LOCAL_MANIFEST.buildId,
+		RUNNING_PID_ALIVE: "1",
+		VERSION_INSTALLED: "1",
+		...overrides,
+	};
+	return `${Object.entries(fields)
+		.map(([key, value]) => `${key}=${value}`)
+		.join("\n")}\n`;
+}
 
 describe("parseSshTarget", () => {
 	it("user@host、带端口与 ssh:// 前缀都认", () => {
@@ -68,31 +94,64 @@ Host *
 });
 
 describe("SshHosts", () => {
-	/** 一条假的 SSH 连接：脚本输出与能否打开 socket 都由用例指定。 */
+	interface FakeRecord {
+		paths?: string[];
+		scripts?: string[];
+		uploads?: string[];
+		config?: ConnectConfig;
+		closed?: boolean;
+	}
+
+	/** 假 SSH 连接：脚本输出、上传结果与 socket 可连性由用例控制。 */
 	function fakeClient(
-		options: { socket?: string | Error; outputs?: (string | Error)[]; openable?: string[] },
-		opened: { paths?: string[]; scripts?: string[]; config?: ConnectConfig },
+		options: {
+			outputs?: (string | Error)[];
+			uploadError?: Error;
+			openable?: string[];
+			openFailTimes?: Map<string, number>;
+		},
+		record: FakeRecord,
 	) {
 		return async (config: ConnectConfig): Promise<SshClientLike> => {
-			opened.config = config;
-			opened.paths = [];
+			record.config = config;
+			record.paths = [];
+			record.scripts = [];
+			record.uploads = [];
+			record.closed = false;
 			return {
 				run: async (script) => {
-					opened.scripts = [...(opened.scripts ?? []), script];
-					const next = options.outputs?.shift() ?? options.socket;
+					record.scripts?.push(script);
+					const next = options.outputs?.shift();
 					if (next instanceof Error) {
 						throw next;
 					}
-					return next === undefined ? "" : `${next}\n`;
+					return next ?? "";
+				},
+				upload: async (command, stream) => {
+					record.uploads?.push(command);
+					// 消费完测试流，模拟真实管道传输
+					for await (const _chunk of stream) {
+						// no-op
+					}
+					if (options.uploadError !== undefined) {
+						throw options.uploadError;
+					}
 				},
 				openStreamLocal: async (path) => {
-					opened.paths?.push(path);
-					if (options.openable !== undefined && !options.openable.includes(path)) {
+					record.paths?.push(path);
+					const remainingFails = options.openFailTimes?.get(path) ?? 0;
+					if (remainingFails > 0) {
+						options.openFailTimes?.set(path, remainingFails - 1);
 						throw new Error(`connect ENOENT ${path}`);
+					}
+					if (options.openable !== undefined && !options.openable.includes(path)) {
+						throw new Error(`connect ECONNREFUSED ${path}`);
 					}
 					return emptyStream();
 				},
-				close: () => {},
+				close: () => {
+					record.closed = true;
+				},
 			};
 		};
 	}
@@ -104,110 +163,241 @@ describe("SshHosts", () => {
 		return undefined;
 	};
 
-	it("按脚本给出的路径直接开通道，不再逐个试", async () => {
-		const opened: { paths?: string[]; scripts?: string[] } = {};
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
-			readLocalFile: read,
-			connect: fakeClient({ socket: "/run/user/1000/facet/facet.sock" }, opened),
-		});
-		const result = await hosts.open("ssh://dev@laptop");
-		expect(result.address).toBe("/run/user/1000/facet/facet.sock");
-		expect(opened.paths).toEqual(["/run/user/1000/facet/facet.sock"]);
-		// 脚本走标准输入，命令行只有解释器
-		expect(opened.scripts?.[0]).toContain("XDG_RUNTIME_DIR");
-		expect(opened.scripts?.[0]).toContain(".facet/host/facet.sock");
+	const fakeArchive = () => ({
+		stream: Readable.from([Buffer.from("fake-tar-gz")]),
+		done: Promise.resolve(),
+		abort: () => {},
 	});
 
-	it("没在跑时先拉起主机，等到 socket 出现就连上", async () => {
-		const opened: { paths?: string[]; scripts?: string[] } = {};
-		const hosts = new SshHosts({
+	function createHosts(
+		options: Parameters<typeof fakeClient>[0],
+		record: FakeRecord = {},
+		extra: Partial<ConstructorParameters<typeof SshHosts>[0]> = {},
+	): SshHosts {
+		return new SshHosts({
 			home: "/home/u",
 			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
 			readLocalFile: read,
-			socketWaitMs: 2_000,
-			connect: fakeClient(
-				{
-					outputs: ["", "started", "/run/user/1000/facet/facet.sock"],
-					openable: ["/run/user/1000/facet/facet.sock"],
-				},
-				opened,
-			),
-		});
-		const result = await hosts.open("ssh://dev@laptop");
-		expect(result.address).toBe("/run/user/1000/facet/facet.sock");
-		// 第一条是找 socket，第二条是启动，第三条又是找 socket
-		expect(opened.scripts).toHaveLength(3);
-		// 只从包安装目录起，不从用户目录里找
-		expect(opened.scripts?.[1]).toContain("install=/opt/Facet/resources/server");
-	});
-
-	it("远端没装 facet 时直接失败并说明原因", async () => {
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
-			readLocalFile: read,
+			localServerDir: "/opt/Facet/resources/server",
+			readServerManifest: async () => LOCAL_MANIFEST,
+			createServerArchive: fakeArchive,
 			socketWaitMs: 200,
-			connect: fakeClient({ outputs: ["", "none"] }, {}),
+			socketPollMs: 10,
+			connect: fakeClient(options, record),
+			...extra,
+		});
+	}
+
+	it("远端已运行同版本 facet-server 时直接复用连接，不重复上传或重启", async () => {
+		const record: FakeRecord = {};
+		const stages: RemoteInstallStage[] = [];
+		const hosts = createHosts(
+			{
+				outputs: [probeText()],
+				openable: ["/run/user/1000/facet-server/facet-server.sock"],
+			},
+			record,
+		);
+		const result = await hosts.open("ssh://dev@laptop", undefined, {
+			onProgress: (stage) => stages.push(stage),
+		});
+		expect(result.address).toBe("/run/user/1000/facet-server/facet-server.sock");
+		expect(record.uploads).toEqual([]);
+		expect(record.scripts).toHaveLength(1);
+		expect(stages).toEqual(["probing"]);
+	});
+
+	it("检测到远端同级桌面端 PID 存活时提示并拒绝连接", async () => {
+		const record: FakeRecord = {};
+		const hosts = createHosts({ outputs: [probeText({ DESKTOP_PID_ALIVE: "1" })] }, record);
+		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
+			code: "desktop_running",
+		});
+		expect(record.closed).toBe(true);
+		expect(record.uploads).toEqual([]);
+	});
+
+	it("桌面端 PID 文件不存在但桌面端 facet.sock 实际在监听时同样拒绝连接", async () => {
+		const record: FakeRecord = {};
+		const hosts = createHosts(
+			{
+				outputs: [
+					probeText({
+						DESKTOP_PID_ALIVE: "0",
+						DESKTOP_SOCKET: "/run/user/1000/facet/facet.sock",
+					}),
+				],
+				openable: ["/run/user/1000/facet/facet.sock"],
+			},
+			record,
+		);
+		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
+			code: "desktop_running",
+		});
+		expect(record.paths).toEqual(["/run/user/1000/facet/facet.sock"]);
+		expect(record.closed).toBe(true);
+	});
+
+	it("桌面端残留死 socket（试连失败）时不误报，照常连接远端 server", async () => {
+		const record: FakeRecord = {};
+		const hosts = createHosts(
+			{
+				outputs: [
+					probeText({
+						DESKTOP_PID_ALIVE: "0",
+						DESKTOP_SOCKET: "/run/user/1000/facet/facet.sock",
+					}),
+				],
+				// 只有 server socket 可连，桌面端 socket 试连抛 ECONNREFUSED
+				openable: ["/run/user/1000/facet-server/facet-server.sock"],
+			},
+			record,
+		);
+		const result = await hosts.open("ssh://dev@laptop");
+		expect(result.address).toBe("/run/user/1000/facet-server/facet-server.sock");
+		expect(record.paths).toEqual([
+			"/run/user/1000/facet/facet.sock",
+			"/run/user/1000/facet-server/facet-server.sock",
+		]);
+	});
+
+	it("远端未安装目标版本时自动上传安装、启动并等待 socket 就绪", async () => {
+		const record: FakeRecord = {};
+		const stages: RemoteInstallStage[] = [];
+		const sock = "/home/dev/.facet-server/run/facet-server.sock";
+		const hosts = createHosts(
+			{
+				outputs: [
+					probeText({
+						SERVER_SOCKET: sock,
+						SERVER_SOCKET_EXISTS: "0",
+						RUNNING_VERSION: "0.3.9-old1234",
+						RUNNING_PID_ALIVE: "1",
+						VERSION_INSTALLED: "0",
+					}),
+					`SERVER_SOCKET=${sock}\n`,
+				],
+				openable: [sock],
+				openFailTimes: new Map([[sock, 1]]),
+			},
+			record,
+		);
+		const result = await hosts.open("ssh://dev@laptop", undefined, {
+			onProgress: (stage) => stages.push(stage),
+		});
+		expect(result.address).toBe(sock);
+		expect(stages).toEqual(["probing", "installing", "starting"]);
+		expect(record.uploads).toHaveLength(1);
+		expect(record.uploads?.[0]).toContain(".facet-server/bin");
+		expect(record.uploads?.[0]).toContain(LOCAL_MANIFEST.buildId);
+		expect(record.scripts).toHaveLength(2);
+		expect(record.scripts?.[1]).toContain("kill -TERM");
+		expect(record.scripts?.[1]).toContain('export FACET_HOME="$data_dir"');
+	});
+
+	it("远端平台或架构与本机 server 产物不一致时拒绝安装并说明平台差异", async () => {
+		const record: FakeRecord = {};
+		const hosts = createHosts(
+			{
+				outputs: [
+					probeText({
+						OS: "Linux",
+						ARCH: "aarch64",
+						RUNNING_PID_ALIVE: "0",
+						SERVER_SOCKET_EXISTS: "0",
+						VERSION_INSTALLED: "0",
+					}),
+				],
+			},
+			record,
+		);
+		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
+			code: "unsupported_platform",
+			message: expect.stringContaining("linux/arm64"),
+		});
+		expect(record.uploads).toEqual([]);
+		expect(record.closed).toBe(true);
+	});
+
+	it("开发版桌面端使用独立的 .facet-server-dev 与 .facet-dev 契约", async () => {
+		const record: FakeRecord = {};
+		const devSock = "/run/user/1000/facet-server/facet-server-dev.sock";
+		const hosts = createHosts(
+			{
+				outputs: [probeText({ SERVER_SOCKET: devSock })],
+				openable: [devSock],
+			},
+			record,
+			{ isDev: true },
+		);
+		const result = await hosts.open("ssh://dev@laptop");
+		expect(result.address).toBe(devSock);
+		expect(record.scripts?.[0]).toContain(".facet-server-dev");
+		expect(record.scripts?.[0]).toContain(".facet-dev/host/desktop.pid");
+	});
+
+	it("本机缺少 server 产物时返回 no_local_server", async () => {
+		const record: FakeRecord = {};
+		const hosts = createHosts({}, record, {
+			readServerManifest: async () => undefined,
 		});
 		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
-			code: "not_installed",
-			message: expect.stringContaining("is not installed"),
+			code: "no_local_server",
 		});
+		expect(record.closed).toBe(true);
 	});
 
-	it("拉起来但等不到 socket 时说明等了多久", async () => {
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
-			readLocalFile: read,
-			socketWaitMs: 300,
-			connect: fakeClient({ outputs: ["", "started"] }, {}),
+	it("拉起来但等不到 socket 就绪时说明等了多久", async () => {
+		const hosts = createHosts({
+			outputs: [
+				probeText({
+					RUNNING_PID_ALIVE: "0",
+					SERVER_SOCKET_EXISTS: "0",
+					VERSION_INSTALLED: "1",
+				}),
+				"SERVER_SOCKET=/run/user/1000/facet-server/facet-server.sock\n",
+			],
+			openable: [],
 		});
 		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
 			code: "no_socket",
-			message: expect.stringContaining("no socket appeared"),
+			message: expect.stringContaining("did not accept connections"),
 		});
 	});
 
-	it("查 socket 的脚本本身跑不起来时说明原因", async () => {
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: { SSH_AUTH_SOCK: "/tmp/agent.sock" },
-			readLocalFile: read,
-			socketWaitMs: 200,
-			connect: fakeClient({ outputs: [new Error("/bin/sh: not found")] }, {}),
+	it("查状态的脚本本身跑不起来时说明原因", async () => {
+		const hosts = createHosts({
+			outputs: [new Error("/bin/sh: not found")],
 		});
 		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({
 			code: "no_socket",
-			message: expect.stringContaining("Could not find the host location"),
+			message: expect.stringContaining("Could not inspect remote host"),
 		});
 	});
 
 	it("没有 ssh-agent 也没有私钥时要求输密码", async () => {
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: {},
-			readLocalFile: async () => undefined,
-			connect: fakeClient({ socket: "/home/dev/.facet/host/facet.sock" }, {}),
-		});
+		const hosts = createHosts(
+			{ outputs: [probeText()] },
+			{},
+			{ env: {}, readLocalFile: async () => undefined },
+		);
 		await expect(hosts.open("ssh://dev@laptop")).rejects.toMatchObject({ code: "need_password" });
 	});
 
 	it("给了密码就按密码登录，不再读私钥", async () => {
-		const opened: { config?: ConnectConfig } = {};
-		const hosts = new SshHosts({
-			home: "/home/u",
-			env: {},
-			readLocalFile: async () => undefined,
-			connect: fakeClient({ socket: "/run/user/0/facet/facet.sock" }, opened),
-		});
+		const record: FakeRecord = {};
+		const hosts = createHosts(
+			{
+				outputs: [probeText()],
+				openable: ["/run/user/1000/facet-server/facet-server.sock"],
+			},
+			record,
+			{ env: {}, readLocalFile: async () => undefined },
+		);
 		await hosts.open("ssh://root@10.1.10.152", "root");
-		expect(opened.config?.password).toBe("root");
-		// 有的服务器只开 keyboard-interactive，密码要能自动回上去
-		expect(opened.config?.tryKeyboard).toBe(true);
-		expect(opened.config?.privateKey).toBeUndefined();
+		expect(record.config?.password).toBe("root");
+		expect(record.config?.tryKeyboard).toBe(true);
+		expect(record.config?.privateKey).toBeUndefined();
 	});
 
 	it("密码被拒时还要求密码，并说明是密码不对", async () => {

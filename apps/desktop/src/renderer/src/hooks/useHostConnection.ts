@@ -10,6 +10,7 @@ import type { HostListState } from "@facet/ui";
 import { useI18n } from "@facet/ui";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import type {
+	HostConnectStage,
 	HostFailure,
 	HostRuntime,
 	HostRuntimeState,
@@ -29,13 +30,38 @@ export function formatHostFailure(failure: HostFailure, t: ReturnType<typeof use
 	if (failure.code === "incompatible_protocol") {
 		return t("app.incompatibleProtocol");
 	}
+	if (failure.code === "desktop_running") {
+		return t("app.desktopRunning");
+	}
+	if (failure.code === "no_local_server") {
+		return t("app.noLocalServer");
+	}
 	return failure.message;
+}
+
+/** 把远程建连阶段翻成给界面展示的文案。 */
+export function formatHostStage(
+	stage: HostConnectStage | undefined,
+	t: ReturnType<typeof useI18n>["t"],
+): string | undefined {
+	if (stage === "probing") {
+		return t("app.sshStageProbing");
+	}
+	if (stage === "installing") {
+		return t("app.sshStageInstalling");
+	}
+	if (stage === "starting") {
+		return t("app.sshStageStarting");
+	}
+	return undefined;
 }
 
 /** 当前目标主机的连接域，给界面用的形状。 */
 export interface HostConnection {
 	/** 连接屏显示哪一屏 */
 	phase: Phase;
+	/** 连接中的阶段说明 */
+	connectStage: string | undefined;
 	/** 这台主机的端点 */
 	endpoint: string;
 	/** 连不上时的说明 */
@@ -111,10 +137,12 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 
 	const failure = state.failure === undefined ? undefined : formatHostFailure(state.failure, t);
 	const failureCode = state.failure?.code;
+	const connectStage = formatHostStage(state.connectStage, t);
 
 	return useMemo(
 		() => ({
 			phase: state.phase,
+			connectStage,
 			endpoint: runtime.endpoint,
 			failure,
 			failureCode,
@@ -147,6 +175,6 @@ export function useHostConnection(options: HostConnectionOptions): HostConnectio
 			applySettings: (next: FacetSettings) => runtime.applySettings(next),
 			refreshCatalog: () => runtime.refreshCatalog(),
 		}),
-		[failure, failureCode, hosts, runtime, state],
+		[connectStage, failure, failureCode, hosts, runtime, state],
 	);
 }

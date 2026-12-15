@@ -4,6 +4,7 @@ import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
 import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, screen, shell } from "electron";
+import { removeDesktopPid, writeDesktopPid } from "./desktop-pid.ts";
 import { registerExternalOpenIpc } from "./external-open.ts";
 import { HostChannels, LOCAL_TARGET } from "./host-channel.ts";
 import {
@@ -35,7 +36,7 @@ import {
 } from "./log.ts";
 import { createNotifier } from "./notify.ts";
 import { acquireSingleInstance, focusWindow } from "./single-instance.ts";
-import { SshHostError } from "./ssh-host.ts";
+import { SshHostError, SshHosts } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
 import { guardWebviews } from "./webview-guard.ts";
 
@@ -186,6 +187,7 @@ async function finishQuit(window: BrowserWindow | undefined): Promise<void> {
 		warnLog("main", "Failed to flush desktop state", error);
 	});
 	hostChannels?.dispose();
+	await removeDesktopPid(dataDir).catch(() => undefined);
 	infoLog("main", "Desktop main exiting");
 	closeDesktopLog();
 	quitConfirmed = true;
@@ -648,10 +650,13 @@ ipcMain.on("facet:host-close", (_event, id: number) => {
  *
  * 开发态没打过产物时直接报错，而不是悄悄换成别的运行时——那会把两种 ABI 混在一起。
  */
+/** 解析本机随包 server 产物目录（打包后是 `resources/server`，开发态是 `dist-server`）。 */
+function resolveBundledServerDir(): string {
+	return app.isPackaged ? join(process.resourcesPath, "server") : join(app.getAppPath(), "dist-server");
+}
+
 function resolveHostLaunch(): { command: string; args: string[]; env: NodeJS.ProcessEnv } | undefined {
-	const bundled = app.isPackaged
-		? join(process.resourcesPath, "server")
-		: join(app.getAppPath(), "dist-server");
+	const bundled = resolveBundledServerDir();
 	// Windows 的运行时可执行文件带 .exe，与 scripts/build-server.mjs 的产物布局一致
 	const node = join(bundled, "bin", process.platform === "win32" ? "node.exe" : "node");
 	if (!existsSync(node)) {
@@ -690,6 +695,11 @@ async function startDesktop(): Promise<void> {
 				win.setBackgroundColor(bg);
 			}
 		}
+	});
+
+	// 记录桌面主进程 PID：供远端 SSH 探针判断本机是否正运行着同级桌面端
+	await writeDesktopPid(dataDir).catch((error: unknown) => {
+		warnLog("main", "Failed to write desktop PID file", error);
 	});
 
 	if (externalEndpoint === undefined) {
@@ -751,7 +761,11 @@ async function startDesktop(): Promise<void> {
 		infoLog("main", "Connecting to external host", { externalEndpoint });
 	}
 
-	// 界面不直连主机：主进程按目标建通道，本机走固定 socket，远程按 host:port
+	// 界面不直连主机：主进程按目标建通道，本机走固定 socket，远程 SSH 自动按本机产物安装/升级
+	const sshHosts = new SshHosts({
+		isDev,
+		localServerDir: resolveBundledServerDir(),
+	});
 	hostChannels = new HostChannels(async (target) => {
 		if (target === LOCAL_TARGET) {
 			return externalEndpoint === undefined
@@ -759,7 +773,7 @@ async function startDesktop(): Promise<void> {
 				: parseTcpTarget(externalEndpoint);
 		}
 		return parseTcpTarget(target);
-	});
+	}, sshHosts);
 
 	infoLog("main", "Desktop window launching", { projectDir, localSettingsFile });
 	appReady = true;

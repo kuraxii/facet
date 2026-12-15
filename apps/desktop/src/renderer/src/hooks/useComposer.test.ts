@@ -129,10 +129,12 @@ interface ProbeProps {
 	view: { file: string; hasPendingSend: boolean; pending: boolean };
 	/** 每次渲染把 Hook 的返回值交回来 */
 	sink: (composer: Composer) => void;
+	/** 发送派发前通知回调 */
+	onWillSend?: () => void;
 }
 
 /** 只负责把 Hook 挂起来的空组件：什么都不画，结果走 `sink`。 */
-function Probe({ client, view, sink }: ProbeProps): null {
+function Probe({ client, view, sink, onWillSend }: ProbeProps): null {
 	sink(
 		useComposer({
 			client,
@@ -144,6 +146,7 @@ function Probe({ client, view, sink }: ProbeProps): null {
 			setSessionError: () => {},
 			runSessionAction: (action, onDone) => void action().then(onDone),
 			refreshSessions: async () => {},
+			onWillSend,
 		}),
 	);
 	return null;
@@ -167,7 +170,7 @@ interface Harness {
 }
 
 /** 把 Hook 挂进 jsdom。 */
-async function mount(): Promise<Harness> {
+async function mount(options?: { onWillSend?: () => void }): Promise<Harness> {
 	const { client, state } = fakeClient();
 	let current: Composer | undefined;
 	let view = { file: "/w/a.jsonl", hasPendingSend: false, pending: false };
@@ -180,7 +183,7 @@ async function mount(): Promise<Harness> {
 	};
 
 	await act(async () => {
-		root.render(createElement(Probe, { client, view, sink }));
+		root.render(createElement(Probe, { client, view, sink, onWillSend: options?.onWillSend }));
 	});
 
 	const composer = (): Composer => {
@@ -691,6 +694,23 @@ describe("输入区的发送闸门", () => {
 		expect(h.current.draft).toBe("看下 src/inline.ts");
 		expect(h.current.pendingImages).toHaveLength(1);
 		expect(h.current.pendingRefs).toHaveLength(3);
+
+		h.unmount();
+	});
+
+	it("发出真实消息时调用 onWillSend，空草稿不触发", async () => {
+		const onWillSend = vi.fn();
+		const h = await mount({ onWillSend });
+
+		// 空草稿回车不触发回底
+		await h.send();
+		expect(onWillSend).not.toHaveBeenCalled();
+
+		// 正常文本消息发出前立刻通知回底
+		await h.type("你好");
+		await h.send();
+		expect(onWillSend).toHaveBeenCalledTimes(1);
+		expect(h.sent).toEqual(["你好"]);
 
 		h.unmount();
 	});

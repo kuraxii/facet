@@ -38,6 +38,7 @@ export function useComposer(options: ComposerOptions): Composer {
 		setSessionError,
 		runSessionAction,
 		refreshSessions,
+		onWillSend,
 	} = options;
 	const { t } = useI18n();
 	const [commands, setCommands] = useState<SlashCommand[]>([]);
@@ -101,6 +102,8 @@ export function useComposer(options: ComposerOptions): Composer {
 	useEffect(() => {
 		clientRef.current = client;
 	}, [client]);
+	const onWillSendRef = useRef(onWillSend);
+	onWillSendRef.current = onWillSend;
 	const sendGate = useMemo(
 		() =>
 			createSendGate({
@@ -186,6 +189,7 @@ export function useComposer(options: ComposerOptions): Composer {
 			refsSnapshot.length > 0
 				? new Set(refsSnapshot.map((item) => item.id).filter((id): id is string => id !== undefined))
 				: undefined;
+		onWillSendRef.current?.();
 		void (async () => {
 			try {
 				const encodedImages = await encodePendingImages(imagesSnapshot);
@@ -337,6 +341,7 @@ export function useComposer(options: ComposerOptions): Composer {
 					const trimmed = trimTextWithMentions(text, mentions);
 					const cleanRefs = refs === undefined ? undefined : pruneOrphanInlineRefs(refs, trimmed.mentions);
 					updateDraftContent(trimmed.text, trimmed.mentions);
+					onWillSendRef.current?.();
 					client.send(trimmed.text, {
 						...(images.length === 0
 							? {}

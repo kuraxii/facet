@@ -35,6 +35,8 @@ export interface ComposerOptions {
 	) => void;
 	/** 会话改名后重取清单 */
 	refreshSessions: () => Promise<unknown>;
+	/** 即将派发一条用户消息时通知外层（例如平滑回到底部并恢复粘底） */
+	onWillSend?: () => void;
 }
 
 export interface Composer {

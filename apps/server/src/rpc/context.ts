@@ -10,7 +10,16 @@ import {
 	type PiAgentFactory,
 	ProviderLoginBusyError,
 } from "@facet/agent";
-import type { Channel, ClientEntry, ClientRole, ErrorCode, OutboundFrame } from "@facet/protocol";
+import type {
+	Channel,
+	ClientEntry,
+	ClientRole,
+	ErrorCode,
+	OutboundFrame,
+	PairingCodeResult,
+	PairResultFrame,
+	RemoteAccessStatus,
+} from "@facet/protocol";
 import type { AuditLog } from "../audit.ts";
 import type { ServerConfig } from "../config.ts";
 import type { GitRefreshService } from "../git-refresh.ts";
@@ -57,14 +66,33 @@ export interface Connection {
 	 * 应用层不再要令牌；TCP 与 Web 入口拿不到对端身份，仍按令牌校验。
 	 */
 	readonly trusted: boolean;
+	/** 这条连接是否由动态远程 TCP 监听接入（走设备 Token 与一次性配对流） */
+	readonly remoteTcp?: boolean;
+	/** 已通过设备 Token 认证的远端设备标识，用于在线态统计与单台吊销踢线 */
+	deviceId?: string;
 	/** 这条连接能做什么：认证帧里声明的档位，主机会按配置收窄 */
 	role: ClientRole;
 	/** 这条连接从哪来：桌面主进程的通道，或浏览器页面 */
 	entry: ClientEntry;
 	/** 发一帧给对端 */
 	send(frame: OutboundFrame): void;
+	/** 在未认证配对阶段回发配对结果帧（仅动态远程 TCP 监听使用） */
+	sendPairResult?(frame: PairResultFrame): void;
 	/** 关掉连接，参数是给对端看的说明 */
 	close(code: number, reason: string): void;
+}
+
+/** 远程接入控制器：由端点挂载，供 RPC 处理器热启停监听与管理已配对设备。 */
+export interface RemoteAccessController {
+	getStatus(): RemoteAccessStatus;
+	setConfig(enabled: boolean, port?: number): Promise<RemoteAccessStatus>;
+	createPairingCode(): PairingCodeResult;
+	revokeDevice(deviceId: string): Promise<RemoteAccessStatus>;
+	redeemPairingCode(
+		code: string,
+		deviceName: string,
+	): Promise<{ deviceId: string; deviceToken: string } | undefined>;
+	verifyDeviceToken(token: string): string | undefined;
 }
 
 /** 主机侧的上下文，一次端点启动一份。 */
@@ -102,6 +130,8 @@ export interface RpcContext {
 	readonly gitRefresh: GitRefreshService;
 	/** 远程操作审计 */
 	readonly audit: AuditLog;
+	/** 远程 TCP 接入与配对设备控制，由端点启动后挂载 */
+	remoteAccess?: RemoteAccessController;
 }
 
 /** 请求被拒绝时带出的错误。未捕获的其他错误统一归类为内部错误。 */

@@ -25,6 +25,7 @@ import {
 	MIN_PROTOCOL_VERSION,
 	negotiateProtocolVersion,
 	type OutboundFrame,
+	type PairResultFrame,
 	type PongFrame,
 } from "@facet/protocol";
 import { WebSocket, WebSocketServer } from "ws";
@@ -37,6 +38,8 @@ import { serveWebRequest } from "./http/static.ts";
 import { errorLog, infoLog, warnLog } from "./log.ts";
 import type { ModelsChannel } from "./models-channel.ts";
 import { DisabledPtyBackend } from "./pty-server.ts";
+import type { RemoteAccessStore } from "./remote-access.ts";
+import { RemoteAccessManager } from "./remote-access-listener.ts";
 import { type Connection, canManage, RequestError, type RpcContext, toProtocolError } from "./rpc/context.ts";
 import { grantedRole, handleDispatch, handleRequest, matchesToken } from "./rpc/gateway.ts";
 import { unsubscribeChannel } from "./rpc/helpers.ts";
@@ -129,6 +132,8 @@ interface RawFrame {
 	action?: unknown;
 	clientSeq?: unknown;
 	ts?: unknown;
+	code?: unknown;
+	deviceName?: unknown;
 }
 
 /** 认证或协议协商失败时先发结构化拒绝帧，再关闭底层连接。 */
@@ -171,13 +176,72 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 	}
 	const frame = parsed as RawFrame;
 	if (!connection.authenticated) {
-		// 首帧必须是认证帧；TCP 与 Web 入口还要带上正确令牌，本地 socket 已由内核或管道 ACL
-		// 确认身份
+		// 远程直连端口允许在认证前通过一次性配对码换取设备 Token，响应后立刻关闭连接
+		if (frame.type === "pair") {
+			if (connection.remoteTcp !== true || context.remoteAccess === undefined) {
+				connection.sendPairResult?.({
+					type: "pair_result",
+					ok: false,
+					message: "Pairing is not available on this endpoint",
+				});
+				connection.close(1008, "Pairing unavailable");
+				return;
+			}
+			const code = typeof frame.code === "string" ? frame.code.trim() : "";
+			if (code.length === 0) {
+				connection.sendPairResult?.({
+					type: "pair_result",
+					ok: false,
+					message: "Pairing code is required",
+				});
+				connection.close(1008, "Invalid pairing code");
+				return;
+			}
+			const deviceName =
+				typeof frame.deviceName === "string" && frame.deviceName.trim().length > 0
+					? frame.deviceName.trim()
+					: (connection.remoteAddress ?? "Facet Desktop");
+			const paired = await context.remoteAccess.redeemPairingCode(code, deviceName);
+			if (paired === undefined) {
+				warnLog("remote-access", "Rejected invalid or expired pairing code", {
+					clientId: connection.clientId,
+					remoteAddress: connection.remoteAddress,
+				});
+				connection.sendPairResult?.({
+					type: "pair_result",
+					ok: false,
+					message: "Invalid or expired pairing code",
+				});
+				connection.close(1008, "Invalid pairing code");
+				return;
+			}
+			connection.sendPairResult?.({
+				type: "pair_result",
+				ok: true,
+				deviceId: paired.deviceId,
+				deviceToken: paired.deviceToken,
+				hostName: context.config.hostName,
+			});
+			connection.close(1000, "Paired");
+			return;
+		}
+		// 首帧必须是认证帧；远程直连校验已配对设备 Token，其余非可信入口校验主机 Token
 		if (frame.type !== "auth") {
 			rejectAuth(connection, "auth_required", 1008, "Authentication required");
 			return;
 		}
-		if (!connection.trusted && (typeof frame.token !== "string" || !matchesToken(context, frame.token))) {
+		if (connection.remoteTcp === true) {
+			const deviceId =
+				typeof frame.token === "string" ? context.remoteAccess?.verifyDeviceToken(frame.token) : undefined;
+			if (deviceId === undefined) {
+				rejectAuth(connection, "token_mismatch", 1008, "Token mismatch");
+				return;
+			}
+			connection.deviceId = deviceId;
+		} else if (
+			!connection.trusted &&
+			(typeof frame.token !== "string" || !matchesToken(context, frame.token))
+		) {
 			rejectAuth(connection, "token_mismatch", 1008, "Token mismatch");
 			return;
 		}
@@ -205,7 +269,9 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 		}
 		connection.authenticated = true;
 		clearAuthTimer(connection);
-		connection.role = grantedRole(context, frame.role, connection.role);
+		// 已通过设备 Token 配对的远端直连授予与本机相同的 admin 权限
+		connection.role =
+			connection.remoteTcp === true ? "admin" : grantedRole(context, frame.role, connection.role);
 		// 只有明确声明 web 才算浏览器入口，缺省按桌面算
 		connection.entry = frame.entry === "web" ? "web" : "desktop";
 		infoLog("endpoint", "Client authenticated", {
@@ -213,6 +279,7 @@ async function handleFrame(context: RpcContext, connection: Connection, text: st
 			entry: connection.entry,
 			role: connection.role,
 			protocolVersion: negotiated,
+			...(connection.deviceId === undefined ? {} : { deviceId: connection.deviceId }),
 		});
 		connection.send({
 			type: "hello",
@@ -303,6 +370,10 @@ export async function startEndpoint(options: {
 	authTimeoutMs?: number;
 	/** WebSocket 原生 ping 探测间隔（毫秒），缺省 20000；<= 0 时不启用 */
 	wsHeartbeatIntervalMs?: number;
+	/** 远程接入（Token 配对直连）持久化存储，未传时不提供远程配对管理 */
+	remoteAccessStore?: RemoteAccessStore;
+	/** 远程 TCP 监听绑定地址，默认 `0.0.0.0`（测试可传 `127.0.0.1`） */
+	remoteAccessBindHost?: string;
 }): Promise<EndpointHandle> {
 	const authTimeoutMs = options.authTimeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
 	const wsHeartbeatIntervalMs = options.wsHeartbeatIntervalMs ?? DEFAULT_WS_HEARTBEAT_INTERVAL_MS;
@@ -362,6 +433,10 @@ export async function startEndpoint(options: {
 		defaultRole: ClientRole = "admin",
 		/** 是否由 unix socket 接入：接入即已通过内核鉴权 */
 		trusted = false,
+		/** 是否来自远程接入（Token 配对直连）TCP 端口 */
+		remoteTcp = false,
+		/** 发送配对结果帧的直写通道（仅远程 TCP 承载提供） */
+		sendPairResult?: (frame: PairResultFrame) => void,
 	): Connection => {
 		const connection: Connection = {
 			clientId: randomUUID(),
@@ -369,10 +444,12 @@ export async function startEndpoint(options: {
 			subscriptions: new Map(),
 			authenticated: false,
 			trusted,
+			...(remoteTcp ? { remoteTcp: true } : {}),
 			// 认证帧里声明档位与入口之后才确定
 			role: defaultRole,
 			entry: "desktop",
 			send,
+			...(sendPairResult === undefined ? {} : { sendPairResult }),
 			close: (code, reason) => {
 				close(code, reason);
 				cleanup(connection);
@@ -395,7 +472,9 @@ export async function startEndpoint(options: {
 	// 管道 ACL 保证，先在这里定好，accept 时带进每条连接
 	const useLocalSocket = options.config.socketPath !== undefined && options.config.socketPath.length > 0;
 
-	const accept = (socket: Socket): void => {
+	const accept = (socket: Socket, mode?: { trusted?: boolean; remoteTcp?: boolean }): void => {
+		const trusted = mode?.trusted ?? useLocalSocket;
+		const remoteTcp = mode?.remoteTcp ?? false;
 		const connection = makeConnection(
 			socket.remoteAddress,
 			(frame) => {
@@ -413,7 +492,15 @@ export async function startEndpoint(options: {
 				}, 200).unref();
 			},
 			undefined,
-			useLocalSocket,
+			trusted,
+			remoteTcp,
+			remoteTcp
+				? (frame) => {
+						if (!socket.destroyed) {
+							socket.write(`${JSON.stringify(frame)}\n`);
+						}
+					}
+				: undefined,
 		);
 		const decoder = new FrameDecoder();
 		socket.setEncoding("utf8");
@@ -435,6 +522,19 @@ export async function startEndpoint(options: {
 			cleanup(connection);
 		});
 	};
+
+	const remoteAccessManager =
+		options.remoteAccessStore === undefined
+			? undefined
+			: new RemoteAccessManager({
+					store: options.remoteAccessStore,
+					connections: context.connections,
+					onSocket: (socket) => accept(socket, { trusted: false, remoteTcp: true }),
+					bindHost: options.remoteAccessBindHost,
+				});
+	if (remoteAccessManager !== undefined) {
+		context.remoteAccess = remoteAccessManager;
+	}
 
 	const socketServer = createSocketServer((socket) => accept(socket));
 
@@ -552,12 +652,15 @@ export async function startEndpoint(options: {
 	const webAddress = webServer?.address();
 	const webPort = typeof webAddress === "object" && webAddress !== null ? webAddress.port : undefined;
 
+	await remoteAccessManager?.startIfEnabled();
+
 	return {
 		port,
 		host: options.config.host,
 		...(useLocalSocket ? { socketPath: options.config.socketPath as string } : {}),
 		...(webPort === undefined ? {} : { webPort }),
 		close: async () => {
+			await remoteAccessManager?.close();
 			webSockets?.close();
 			await new Promise<void>((resolve) => {
 				if (webServer === undefined) {

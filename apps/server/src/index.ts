@@ -16,6 +16,7 @@ import { type HostIdentity, loadOrCreateHostId } from "./host-identity.ts";
 import { debugLog, errorLog, infoLog, setDebugLog, warnLog } from "./log.ts";
 import { ModelsChannel } from "./models-channel.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
+import { RemoteAccessStore } from "./remote-access.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
 import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
 import { SessionHub } from "./session-hub.ts";
@@ -234,6 +235,11 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	// 同一个仓库的探测排队跑：磁盘上的信号一来一串，每来一个都拉一次 git 是白烧 CPU
 	const gitRefresh = new GitRefreshService();
 
+	const remoteAccessStore = new RemoteAccessStore({
+		file: join(config.configDir, "remote-access.json"),
+	});
+	await remoteAccessStore.load();
+
 	const endpoint = await startEndpoint({
 		config,
 		factory,
@@ -251,6 +257,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		terminals,
 		workspaces,
 		gitRefresh,
+		remoteAccessStore,
 	});
 	infoLog("server", "Host endpoint ready", {
 		endpoint: endpoint.socketPath ?? `ws://${endpoint.host}:${endpoint.port}/endpoint`,

@@ -388,16 +388,31 @@ describe("会话记录", () => {
 		local.dispose();
 	});
 
-	it("改名与一轮收尾都记进会话记录", async () => {
+	it("改名、中间条目与回合收尾不推进最后活动时刻，只有用户消息推进", async () => {
 		const { records, patches } = recordsWith();
 		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
 		const snapshot = await local.openSession(at("rec.jsonl"));
 		const agent = local.agent(snapshot.id) as unknown as FakeAgent;
+		const initialActivity = patches[snapshot.id]?.lastActivityAt;
+		expect(typeof initialActivity).toBe("number");
+
+		// 清空已记录的 lastActivityAt 以观察后续事件是否写入它
+		delete patches[snapshot.id]?.lastActivityAt;
+
 		agent.emit({ type: "name", name: "新名字" } as never);
 		expect(patches[snapshot.id]?.name).toBe("新名字");
+		expect(patches[snapshot.id]?.lastActivityAt).toBeUndefined();
 
+		agent.emit({ type: "entry_committed" } as never);
+		agent.emit({ type: "turn_end" } as never);
 		agent.busy = false;
 		agent.emit({ type: "turnFinished", aborted: false, failure: undefined } as never);
+		expect(patches[snapshot.id]?.lastActivityAt).toBeUndefined();
+
+		agent.emit({
+			type: "message_end",
+			message: { role: "user", content: [{ type: "text", text: "继续" }], timestamp: 2 },
+		} as never);
 		expect(typeof patches[snapshot.id]?.lastActivityAt).toBe("number");
 		local.dispose();
 	});

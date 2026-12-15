@@ -78,13 +78,14 @@ export class SessionRecordBridge {
 	/**
 	 * 把事件里属于会话记录的事实记下来。
 	 *
-	 * 只记两类：名字（改名事件）与首条 user 消息；条目提交与一轮收尾只推进最后活动时刻。
-	 * 其余事件对侧栏的四个字段没有影响，不往库里写。
+	 * 只记两类：名字（改名事件）与用户消息；只有用户发消息开启一轮对话时推进最后活动时刻，
+	 * 中间条目提交、工具调用与回合收尾不再改写，保证多个并发运行中的会话在侧栏保持稳定顺序。
 	 */
 	noteEventOf<A extends HubAgent>(row: SessionState<A>, event: SessionEvent): void {
 		switch (event.type) {
 			case "name":
-				this.noteEvent(row, { name: event.name ?? undefined, lastActivityAt: Date.now() });
+				// 改名只更新名字，不推进最后活动时刻，避免侧栏会话因重命名跳位
+				this.noteEvent(row, { name: event.name ?? undefined });
 				return;
 			case "message_end": {
 				if (event.message.role !== "user") {
@@ -96,11 +97,6 @@ export class SessionRecordBridge {
 				this.records?.revive(this.recordIdOf(row.file, row.sessionId));
 				return;
 			}
-			case "entry_committed":
-			case "turn_end":
-			case "turnFinished":
-				this.noteEvent(row, { lastActivityAt: Date.now() });
-				return;
 			default:
 				return;
 		}

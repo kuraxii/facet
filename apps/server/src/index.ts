@@ -128,12 +128,28 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 				}
 				const summary = await factory.sessionSummary(file);
 				if (summary !== undefined) {
+					// 先落盘合并缓冲中的行内事件，避免读到旧的 lastActivityAt
+					await sessionStore.flush();
+					const existing = sessionStore.findByPath(file);
+					// 本机已装载的会话以 SessionHub 锚定的 lastActivityAt 为准，防止运行期间 JSONL 追加把侧栏顺序冲乱
+					const preservedActivityAt =
+						hub.sessionIdByFile(file) !== undefined && existing?.lastActivityAt !== undefined
+							? existing.lastActivityAt
+							: undefined;
 					const info = await stat(file).catch(() => undefined);
 					if (info !== undefined) {
-						sessionStore.upsertEvent(eventFieldsOf(summary, { size: info.size, mtimeMs: info.mtimeMs }));
+						const fields = eventFieldsOf(summary, { size: info.size, mtimeMs: info.mtimeMs });
+						sessionStore.upsertEvent(
+							preservedActivityAt === undefined ? fields : { ...fields, lastActivityAt: preservedActivityAt },
+						);
 					}
 					const projectPath = summary.projectPath ?? recordProjectOf(file, summary.cwd);
-					return projectPath === undefined ? summary : { ...summary, projectPath };
+					const modified = preservedActivityAt ?? summary.modified;
+					return {
+						...summary,
+						modified,
+						...(projectPath === undefined ? {} : { projectPath }),
+					};
 				}
 				return summary;
 			},

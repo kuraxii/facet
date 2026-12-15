@@ -14,6 +14,7 @@ import { revealInFileManager } from "../../reveal.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
 import { normalizeProviderInput } from "../provider-input.ts";
+import { syncProviderModels } from "../provider-model-sync.ts";
 
 /** 系统域负责的方法。 */
 type SystemMethod =
@@ -257,12 +258,17 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	},
 
 	saveCustomProvider: async (params, context): Promise<RequestResults["saveCustomProvider"]> => {
+		const providerId = params.provider.id.trim();
+		const beforeIds = context.factory.models(providerId).map((model) => model.id);
 		await context.factory.saveCustomProvider(normalizeProviderInput(params.provider));
+		await syncProviderModels(context, providerId, beforeIds);
 		return { providers: customProviderList(await context.factory.customProviders()) };
 	},
 
 	removeCustomProvider: async (params, context): Promise<RequestResults["removeCustomProvider"]> => {
+		const beforeIds = context.factory.models(params.providerId).map((model) => model.id);
 		await context.factory.removeCustomProvider(params.providerId);
+		await syncProviderModels(context, params.providerId, beforeIds);
 		return { providers: customProviderList(await context.factory.customProviders()) };
 	},
 };

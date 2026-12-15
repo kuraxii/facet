@@ -1293,6 +1293,17 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		return row;
 	}
 
+	/** 列出此刻已就绪的在线会话 Agent，供模型目录热更新后同步已打开会话。 */
+	openAgents(): readonly A[] {
+		const agents: A[] = [];
+		for (const row of this.table.values()) {
+			if (row.phase === "open" && row.agent !== undefined) {
+				agents.push(row.agent);
+			}
+		}
+		return agents;
+	}
+
 	/** 列出此刻正在占用或运行且工作目录等于目标路径的会话文件，用于删除 worktree 前硬拦截。 */
 	holdsInCwd(cwd: string): string[] {
 		const files: string[] = [];

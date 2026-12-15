@@ -96,6 +96,13 @@ export {
 export { createRefId, ensureContextRefId, sameTextMentions } from "./chat/mention-refs.ts";
 export type { ProviderDialogProps } from "./chat/ProviderDialog.tsx";
 export { ProviderDialog } from "./chat/ProviderDialog.tsx";
+export type { ParsedPairingLink } from "./chat/pairing-link.ts";
+export {
+	formatPairingLink,
+	PAIRING_LINK_SCHEME,
+	parsePairingLink,
+	parseRemotePort,
+} from "./chat/pairing-link.ts";
 export type { QueueStripProps } from "./chat/QueueStrip.tsx";
 export { QueueStrip } from "./chat/QueueStrip.tsx";
 export type {
@@ -108,6 +115,8 @@ export {
 	extractQuoteSourceFromElement,
 	normalizeQuoteText,
 } from "./chat/quote.ts";
+export type { RemoteAccessControllerProps } from "./chat/RemoteAccessSection.tsx";
+export { RemoteAccessSection } from "./chat/RemoteAccessSection.tsx";
 export type { ComposerHandle } from "./chat/rich-editor/ComposerEditor.tsx";
 export type { SessionSearchProps } from "./chat/SessionSearch.tsx";
 export { SessionSearch } from "./chat/SessionSearch.tsx";

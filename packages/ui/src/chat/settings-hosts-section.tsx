@@ -20,6 +20,7 @@ import { HostMoreMenu } from "./HostMoreMenu.tsx";
 import { formatHostSubtitle, isHostSwitchOn } from "./host-entry-meta.ts";
 import { type SavedHost, SSH_PREFIX } from "./host-list.ts";
 import { type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
+import { type RemoteAccessControllerProps, RemoteAccessSection } from "./RemoteAccessSection.tsx";
 
 /** 传给「应用 → 主机管理」页的主机状态与操作回调。 */
 export interface SettingsHostManager {
@@ -43,6 +44,13 @@ export interface SettingsHostManager {
 	onCancelAuth: (endpoint: string) => void;
 	/** 新增主机；失败时返回原因 */
 	onAddHost: (name: string, address: string, autoConnect?: boolean) => string | undefined;
+	/** 通过一次性配对码直连配对并新增主机；失败时返回原因 */
+	onPairHost?: (
+		endpoint: string,
+		code: string,
+		name: string,
+		autoConnect?: boolean,
+	) => Promise<string | undefined>;
 	/** 更新既有主机的 SSH 参数；失败时返回原因 */
 	onUpdateHost?: (id: string, name: string, address: string) => string | undefined;
 	/** 删除远程主机 */
@@ -51,6 +59,8 @@ export interface SettingsHostManager {
 	onRenameHost: (id: string, name: string) => void;
 	/** 切换启动自动连接 */
 	onToggleAutoConnect: (id: string, autoConnect: boolean) => void;
+	/** 本机远程接入（Token 配对直连）配置与配对管理；不传时不显示远程接入区块 */
+	remoteAccess?: RemoteAccessControllerProps;
 }
 
 type HostDialogMode = { kind: "add" } | { kind: "edit"; host: SavedHost } | undefined;
@@ -74,10 +84,12 @@ export function SettingsHostsSection({
 		onSubmitPassword,
 		onCancelAuth,
 		onAddHost,
+		onPairHost,
 		onUpdateHost,
 		onRemoveHost,
 		onRenameHost,
 		onToggleAutoConnect,
+		remoteAccess,
 	} = hostManager;
 
 	const [dialogMode, setDialogMode] = useState<HostDialogMode>(undefined);
@@ -227,7 +239,7 @@ export function SettingsHostsSection({
 										<HostMoreMenu
 											hostId={host.id}
 											hostName={host.name}
-											onConfigure={() => setDialogMode({ kind: "edit", host })}
+											onConfigure={isSsh ? () => setDialogMode({ kind: "edit", host }) : undefined}
 											onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
 											onRemove={() => onRemoveHost(host.id)}
 										/>
@@ -299,12 +311,15 @@ export function SettingsHostsSection({
 				})}
 			</div>
 
+			{remoteAccess === undefined ? null : <RemoteAccessSection remoteAccess={remoteAccess} />}
+
 			{isDialogMounted ? (
 				<AddHostDialog
 					open={isDialogOpen}
 					initialHost={editingHostRef.current}
 					onClose={() => setDialogMode(undefined)}
 					onAddHost={onAddHost}
+					onPairHost={onPairHost}
 					onUpdateHost={onUpdateHost}
 				/>
 			) : null}

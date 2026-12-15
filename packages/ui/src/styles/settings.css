@@ -366,6 +366,103 @@ dialog.dialog.is-host-add[open] {
 	justify-content: center;
 }
 
+/* 添加主机弹窗方式切换（SSH / 配对直连） */
+.host-add-modes {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+}
+
+.host-add-mode {
+	height: var(--control-sm);
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
+}
+
+.host-add-mode:hover {
+	color: var(--fg-default);
+}
+
+.host-add-mode.is-active {
+	background: var(--bg-canvas);
+	color: var(--fg-default);
+	font-weight: 500;
+}
+
+/* 远程接入区块：端口输入、一次性配对链接与已配对设备清单 */
+.remote-port-control {
+	gap: var(--space-2);
+}
+
+.remote-pair-box {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+}
+
+.remote-pair-link {
+	flex: 1;
+	min-width: 0;
+	color: var(--fg-default);
+	font-size: var(--text-xs);
+	user-select: all;
+}
+
+.remote-pair-meta {
+	flex: none;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
+.remote-devices {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.remote-device-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-height: var(--control-sm);
+}
+
+.remote-device-info {
+	display: flex;
+	flex: 1;
+	align-items: baseline;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.remote-device-name {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+}
+
+.remote-device-time {
+	flex: none;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
 .set-host-offline {
 	display: flex;
 	align-items: center;

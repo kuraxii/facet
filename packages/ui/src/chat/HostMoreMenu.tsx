@@ -19,8 +19,8 @@ export interface HostMoreMenuProps {
 	hostId: string;
 	/** 主机显示名 */
 	hostName: string;
-	/** 打开 SSH 参数配置弹窗 */
-	onConfigure: () => void;
+	/** 打开 SSH 参数配置弹窗；非 SSH 主机不传以隐藏该项 */
+	onConfigure?: () => void;
 	/** 进入改名状态 */
 	onStartRename: () => void;
 	/** 从清单删除 */
@@ -103,18 +103,20 @@ export function HostMoreMenu({
 				}
 			}}
 		>
-			<button
-				type="button"
-				role="menuitem"
-				className="set-host-more-item"
-				onClick={() => {
-					close(false);
-					onConfigure();
-				}}
-			>
-				<SlidersHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
-				<span className="set-host-more-label">{t("settings.hostsPage.configure")}</span>
-			</button>
+			{onConfigure === undefined ? null : (
+				<button
+					type="button"
+					role="menuitem"
+					className="set-host-more-item"
+					onClick={() => {
+						close(false);
+						onConfigure();
+					}}
+				>
+					<SlidersHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
+					<span className="set-host-more-label">{t("settings.hostsPage.configure")}</span>
+				</button>
+			)}
 			<button
 				type="button"
 				role="menuitem"

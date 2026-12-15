@@ -376,10 +376,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const chromeTitle = activeCard?.title ?? activeSettled?.title;
 
 	const settingsRuntime = hosts.getRuntime(settingsEndpoint);
+	const [defaultsRevision, setDefaultsRevision] = useState(0);
 	const refreshAgentsCallback = useCallback(() => {
 		void session.refreshAgents();
 	}, [session.refreshAgents]);
-	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback);
+	const refreshDefaultsCallback = useCallback(() => {
+		setDefaultsRevision((version) => version + 1);
+	}, []);
+	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback, refreshDefaultsCallback);
 
 	const hostNodeStatuses = useMemo(() => {
 		const map = new Map<string, HostNodeState>();
@@ -556,6 +560,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		if (host.phase !== "ready" || session.selectedAgentId !== PI_AGENT_ID) {
 			return;
 		}
+		void defaultsRevision;
 		let cancelled = false;
 		void client
 			.getAgentDefaults()
@@ -577,6 +582,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		};
 	}, [
 		client,
+		defaultsRevision,
 		draftContexts.byEndpoint,
 		draftEndpoint,
 		host.catalog.models,

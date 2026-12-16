@@ -71,6 +71,8 @@ export interface ManagedAgent {
 	setThinkingLevel(level: ThinkingLevel, options?: ModelMutationOptions): void;
 	tools(): ToolInfo[];
 	setActiveTools(names: string[]): void;
+	/** 重载扩展、技能、提示词模板与 MCP 配置（仅 Pi 后端支持） */
+	reload?(): Promise<void>;
 
 	setAcpMode?(modeId: string): Promise<void>;
 	setAcpConfigOption?(configId: string, value: string): Promise<void>;

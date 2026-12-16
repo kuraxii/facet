@@ -84,6 +84,8 @@ export interface PiAgentContext {
 	modelFallbackMessage?: string;
 	/** 扩展加载期的错误与警告，格式为「路径: 说明」 */
 	extensionIssues?: string[];
+	/** 重载后读取最新扩展错误与警告 */
+	readExtensionIssues?: () => string[];
 	/** 内部错误上报，主要是事件监听器抛出的错误 */
 	onError?: (error: unknown) => void;
 	/** 当前会话的交互请求所有者。 */
@@ -166,7 +168,8 @@ export class PiAgent {
 	private readonly session: AgentSession;
 	private readonly modelRuntime: ModelRuntime;
 	private readonly modelFallbackMessage: string | undefined;
-	private readonly extensionIssues: string[];
+	private extensionIssues: string[];
+	private readonly readExtensionIssues: (() => string[]) | undefined;
 	private readonly onError: ((error: unknown) => void) | undefined;
 	private readonly listeners = new Set<SessionEventListener>();
 	private readonly unsubscribeSession: () => void;
@@ -225,6 +228,7 @@ export class PiAgent {
 		this.modelRuntime = context.modelRuntime;
 		this.modelFallbackMessage = context.modelFallbackMessage;
 		this.extensionIssues = context.extensionIssues ?? [];
+		this.readExtensionIssues = context.readExtensionIssues;
 		this.onError = context.onError;
 		this.ui = context.ui;
 		this.contextObserver = context.contextObserver;
@@ -323,6 +327,8 @@ export class PiAgent {
 			throw error;
 		}
 		this.emit({ type: "initialized", initialization: this.initialization });
+		// 扩展初始化阶段可能新注册 MCP/扩展工具，就绪后推送一次最新工具清单与诊断
+		this.emitToolsState();
 	}
 
 	/** 独立于常规操作队列消费应答，防止等待交互的操作阻塞自身。 */
@@ -670,9 +676,22 @@ export class PiAgent {
 		}));
 	}
 
-	/** 设置激活的工具集合，下一次请求生效。 */
+	/** 设置激活的工具集合，下一次请求生效，并通知订阅端同步清单。 */
 	setActiveTools(names: string[]): void {
 		this.session.setActiveToolsByName(names);
+		this.emitToolsState();
+	}
+
+	/** 重载扩展与 MCP 配置，刷新可用工具清单与加载诊断。 */
+	async reload(): Promise<void> {
+		await this.initialize();
+		this.assertAlive();
+		await this.session.reload();
+		this.assertAlive();
+		if (this.readExtensionIssues !== undefined) {
+			this.extensionIssues = this.readExtensionIssues();
+		}
+		this.emitToolsState();
 	}
 
 	/** 手动压缩上下文，可附带摘要指令。 */
@@ -875,6 +894,8 @@ export class PiAgent {
 			thinkingLevel: this.thinkingLevel(),
 			availableThinkingLevels: this.availableThinkingLevels(),
 			activeToolNames: this.activeToolNames(),
+			tools: this.tools(),
+			...(this.extensionIssues.length > 0 ? { extensionIssues: [...this.extensionIssues] } : {}),
 			queued: this.queued(),
 			contextUsage: this.contextUsage(),
 			stats: this.stats(),
@@ -902,6 +923,15 @@ export class PiAgent {
 		this.unsubscribeSession();
 		this.listeners.clear();
 		this.session.dispose();
+	}
+
+	private emitToolsState(): void {
+		this.emit({
+			type: "tools",
+			tools: this.tools(),
+			activeToolNames: this.activeToolNames(),
+			extensionIssues: [...this.extensionIssues],
+		});
 	}
 
 	private assertAlive(): void {

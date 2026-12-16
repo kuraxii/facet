@@ -12,8 +12,11 @@ interface FakeRun {
 }
 
 interface FakeAgentOptions {
-	context?: Pick<PiAgentContext, "ui" | "initialize">;
+	context?: Pick<PiAgentContext, "ui" | "initialize" | "extensionIssues" | "readExtensionIssues">;
 	streaming?: boolean;
+	tools?: Array<{ name: string; description: string }>;
+	activeToolNames?: string[];
+	reload?: () => Promise<void>;
 	run?: (run: FakeRun) => Promise<void>;
 	/** 中止的等待,用例自己决定何时结束 */
 	abort?: () => Promise<void>;
@@ -29,6 +32,8 @@ function createAgent(options: FakeAgentOptions = {}) {
 	const branchCalls: number[] = [];
 	const steeringMessages: string[] = [];
 	const followUpMessages: string[] = [];
+	let currentActiveToolNames = [...(options.activeToolNames ?? [])];
+	const registeredTools = options.tools ?? [];
 	const session = {
 		sessionId: "s1",
 		sessionFile: "/tmp/s1.jsonl",
@@ -67,6 +72,26 @@ function createAgent(options: FakeAgentOptions = {}) {
 		},
 		getSteeringMessages: () => steeringMessages,
 		getFollowUpMessages: () => followUpMessages,
+		getAvailableThinkingLevels: () => ["off", "high"],
+		getContextUsage: () => undefined,
+		getSessionStats: () => ({
+			sessionId: "s1",
+			sessionFile: "/tmp/s1.jsonl",
+			userMessages: 0,
+			assistantMessages: 0,
+			toolCalls: 0,
+			toolResults: 0,
+			totalMessages: 0,
+			tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			cost: 0,
+			contextUsage: undefined,
+		}),
+		getAllTools: () => registeredTools,
+		getActiveToolNames: () => [...currentActiveToolNames],
+		setActiveToolsByName: (names: string[]) => {
+			currentActiveToolNames = [...names];
+		},
+		reload: options.reload ?? (async () => {}),
 		dispose: () => {},
 		abort: options.abort ?? (async () => {}),
 		navigateTree: options.navigateTree ?? (async () => ({ cancelled: false })),
@@ -820,5 +845,64 @@ describe("继承条目", () => {
 		}
 		first.id = "改过的";
 		expect(manager.getEntries().map((entry) => entry.id)).toEqual(sourceIds);
+	});
+});
+
+describe("工具清单与重载诊断", () => {
+	it("快照带出 tools 与 extensionIssues，切换工具与重载会推 tools 事件", async () => {
+		let nextIssues = ["broken.ts: syntax error"];
+		let reloaded = 0;
+		const registeredTools = [
+			{ name: "read", description: "Read file" },
+			{ name: "mcp_search", description: "Search docs" },
+		];
+		const { agent, events } = createAgent({
+			tools: registeredTools,
+			activeToolNames: ["read", "mcp_search"],
+			context: {
+				extensionIssues: nextIssues,
+				readExtensionIssues: () => nextIssues,
+				initialize: async () => {},
+			},
+			reload: async () => {
+				reloaded += 1;
+				nextIssues = [];
+			},
+		});
+
+		const snap = agent.snapshot();
+		expect(snap.extensionIssues).toEqual(["broken.ts: syntax error"]);
+		expect(snap.tools).toEqual([
+			{ name: "read", description: "Read file", active: true },
+			{ name: "mcp_search", description: "Search docs", active: true },
+		]);
+
+		await agent.initialize();
+		expect(events.some((e) => e.type === "tools")).toBe(true);
+
+		agent.setActiveTools(["read"]);
+		expect(agent.snapshot().tools).toEqual([
+			{ name: "read", description: "Read file", active: true },
+			{ name: "mcp_search", description: "Search docs", active: false },
+		]);
+		expect(events.at(-1)).toEqual({
+			type: "tools",
+			tools: [
+				{ name: "read", description: "Read file", active: true },
+				{ name: "mcp_search", description: "Search docs", active: false },
+			],
+			activeToolNames: ["read"],
+			extensionIssues: ["broken.ts: syntax error"],
+		});
+
+		await agent.reload();
+		expect(reloaded).toBe(1);
+		expect(agent.snapshot().extensionIssues).toBeUndefined();
+		expect(events.at(-1)).toMatchObject({
+			type: "tools",
+			activeToolNames: ["read"],
+			extensionIssues: [],
+		});
+		agent.dispose();
 	});
 });

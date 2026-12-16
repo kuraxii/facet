@@ -830,7 +830,7 @@ export class PiAgentFactory {
 		// 开了会话」当成同意，不再另存一份信任决定。
 		await resourceLoader.reload({ resolveProjectTrust: async () => true });
 
-		const { session, extensionsResult, modelFallbackMessage } = await createAgentSession({
+		const { session, modelFallbackMessage } = await createAgentSession({
 			cwd,
 			agentDir: this.agentDir,
 			modelRuntime: this.modelRuntime,
@@ -850,14 +850,19 @@ export class PiAgentFactory {
 			options.deferInitialization && options.uiContext === undefined
 				? new ExtensionUi(session.extensionRunner.getUIContext())
 				: undefined;
+		const readExtensionIssues = (): string[] => {
+			const loaded = resourceLoader.getExtensions();
+			return [
+				...loaded.errors.map((issue) => `${issue.path}: ${issue.error}`),
+				...(loaded.warnings ?? []).map((issue) => `${issue.path}: ${issue.warning}`),
+			];
+		};
 		const agent: PiAgent = new PiAgent({
 			session,
 			modelRuntime: this.modelRuntime,
 			modelFallbackMessage,
-			extensionIssues: [
-				...extensionsResult.errors.map((issue) => `${issue.path}: ${issue.error}`),
-				...(extensionsResult.warnings ?? []).map((issue) => `${issue.path}: ${issue.warning}`),
-			],
+			extensionIssues: readExtensionIssues(),
+			readExtensionIssues,
 			onError,
 			ui,
 			contextObserver: contextObserver.state,

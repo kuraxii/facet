@@ -1,15 +1,13 @@
 /**
- * 本机主机的拉起与接管。
+ * 本机主机的拉起、托管与接管。
  *
- * 主机是能独立于桌面运行的进程：桌面拉起它时让它自己成一组进程，启动期与崩溃的裸
- * 输出写进数据目录的 `server-stdio.log`（运行时日志由服务端自身写入 `server.log`）。连接位置是固定契约：Linux 上是 unix socket 的固定路径，Windows 上是按同一
- * 规则算出的命名管道。桌面上来就连，连得上说明主机在跑，连不上就自己拉起一个。数据目录里
- * 的 `endpoint.json` 只留作排障用，不参与连接。
- *
- * 桌面运行期间仍然看着它：进程退出后按退避间隔重新拉起；主动结束时不再拉起。
+ * 主机是桌面端托管的独立 Node 子进程（保留与 Node ABI 的解耦并复用同一份 server 产物）：
+ * - 随桌面启动而拉起、随桌面退出而优雅关闭；启动期与崩溃输出写进 `server-stdio.log`。
+ * - 连接位置为固定契约（Linux/macOS unix socket，Windows 命名管道），`endpoint.json` 只用于排障。
+ * - 运行期间意外崩溃按退避策略自动拉起，并在短时间窗口内触发连续崩溃熔断，避免死循环重启。
  */
 
-import { spawn } from "node:child_process";
+import { type ChildProcess, type SpawnOptions, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { closeSync, openSync } from "node:fs";
 import { readFile } from "node:fs/promises";
@@ -34,6 +32,25 @@ const PROBE_TIMEOUT_MS = 800;
 
 /** 重启退避：首次很快，连续失败时放慢到上限。 */
 const RESTART_DELAYS_MS = [200, 500, 1000, 2000, 5000, 10_000];
+
+/** 崩溃熔断统计窗口（毫秒）。 */
+export const HOST_CRASH_WINDOW_MS = 60_000;
+
+/** 同一时间窗口内连续崩溃达到该次数后停止自动拉起，转交界面提示手动恢复。 */
+export const HOST_MAX_CRASHES_IN_WINDOW = 5;
+
+/** 桌面退出时等待子进程优雅关闭的宽限时间（毫秒），略大于服务端 1500ms 收尾上限。 */
+const STOP_GRACE_MS = 2_000;
+
+/** 在滑动时间窗口内追加一次崩溃时间并剔除过期记录。 */
+export function pruneAndRecordCrash(
+	history: readonly number[],
+	now: number,
+	windowMs: number = HOST_CRASH_WINDOW_MS,
+): number[] {
+	const cutoff = now - windowMs;
+	return [...history.filter((timestamp) => timestamp > cutoff), now];
+}
 
 /**
  * 本机主机的连接信息。
@@ -243,20 +260,47 @@ export interface HostDaemonOptions {
 	env?: NodeJS.ProcessEnv;
 	/** 主机就绪，参数是发现文件里的内容 */
 	onReady(info: LocalHost): void;
-	/** 主机退出；restarting 为 true 表示随后会自动重启 */
+	/** 主机退出；restarting 为 true 表示随后会自动重启，false 表示命中熔断停止拉起 */
 	onExit(code: number | null, restarting: boolean): void;
-	/** 启动期与未捕获异常日志写文件：主机脱离桌面继续跑，管道关掉之后不该再依赖父进程。 */
 	/** 日志行，来自 server-stdio.log 之外的主进程 */
 	log(line: string): void;
 	/** 判断就绪，测试里换成本地实现 */
 	probe?: (host: LocalHost) => Promise<boolean>;
+	/** 自定义子进程创建（测试注入用） */
+	spawnProcess?: (command: string, args: readonly string[], options: SpawnOptions) => ChildProcess;
+	/** 自定义强杀收尾（测试注入用） */
+	forceKillProcess?: (child: ChildProcess) => void;
+	/** 自定义标准输出日志描述符打开（测试注入用） */
+	openLogFd?: () => number | "ignore";
+	/** 当前时钟毫秒戳（测试注入用） */
+	now?: () => number;
+	/** 自定义崩溃熔断参数（测试注入用） */
+	crashWindowMs?: number;
+	maxCrashesInWindow?: number;
+	/** 自定义停机等待宽限毫秒（测试注入用） */
+	stopGraceMs?: number;
+}
+
+function defaultForceKill(child: ChildProcess): void {
+	if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) {
+		return;
+	}
+	if (process.platform === "win32") {
+		spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+		return;
+	}
+	child.kill("SIGKILL");
 }
 
 export class HostDaemon {
 	private readonly options: HostDaemonOptions;
-	private child: ReturnType<typeof spawn> | undefined;
+	private child: ChildProcess | undefined;
 	/** 连续重启的次数，就绪后清零 */
 	private restartCount = 0;
+	/** 最近时间窗口内的异常退出时间戳，用于短时频繁崩溃熔断 */
+	private crashHistory: number[] = [];
+	private stopping = false;
+	private stopPromise: Promise<void> | undefined;
 	private restartTimer: NodeJS.Timeout | undefined;
 	private readyTimer: NodeJS.Timeout | undefined;
 
@@ -269,35 +313,33 @@ export class HostDaemon {
 		return this.child !== undefined;
 	}
 
-	/** 拉起主机。已在运行时什么都不做。 */
+	/** 拉起主机。已在运行时或处于主动停机期时忽略。 */
 	start(): void {
-		if (this.child !== undefined) {
+		if (this.child !== undefined || this.stopping) {
 			return;
 		}
 		// 启动期与未捕获崩溃裸输出进 server-stdio.log，业务运行时日志由 server.mjs 写入 server.log
-		const logFile = openSync(join(this.options.dataDir, "server-stdio.log"), "a");
+		const logFd = this.options.openLogFd?.() ?? openSync(join(this.options.dataDir, "server-stdio.log"), "a");
 		infoLog("host-daemon", "Spawning local host", {
 			command: this.options.command,
 			dataDir: this.options.dataDir,
 			restartCount: this.restartCount,
 		});
-		// 启动命令与其中要带的变量都由调用方给定：打包后是自带的 node，开发时是 Electron
-		const child = spawn(this.options.command, [...this.options.args], {
-			// 工作目录钉在运行时的根目录（Unix `/`、Windows `C:\`）：主机是长期活着的进程，
-			// 不靠继承来的 cwd 落脚，也就不会把数据目录或安装目录占住不放；日志、socket 与
-			// 发现文件都是绝对路径，不依赖 cwd。
+		const spawnFn =
+			this.options.spawnProcess ??
+			((cmd: string, spawnArgs: readonly string[], opts: SpawnOptions) => spawn(cmd, spawnArgs, opts));
+		const child = spawnFn(this.options.command, [...this.options.args], {
+			// 工作目录钉在运行时的根目录，不靠继承来的 cwd 占住业务目录；关键路径一律为绝对路径。
 			cwd: parse(process.execPath).root,
-			env: { ...process.env, ...this.options.env },
-			// 自成一组：桌面退出不会把它一起带走
-			detached: true,
-			// 桌面是 GUI 进程，从这里起一个控制台程序时 Windows 会分配新的控制台；`detached`
-			// 又让它独占一个窗口，默认终端应用是 Windows Terminal 时就是桌面旁边多出一个终端。
-			// 日志已经写文件，这个窗口不需要。
+			env: { ...process.env, ...this.options.env, FACET_PARENT_STDIN: "1" },
+			// 与桌面进程同生命：通过 stdin 管道发 stop 优雅退出，父进程强杀时管道关闭可立即自停
+			detached: false,
 			windowsHide: true,
-			stdio: ["ignore", logFile, logFile],
+			stdio: ["pipe", logFd, logFd],
 		});
-		closeSync(logFile);
-		child.unref();
+		if (typeof logFd === "number") {
+			closeSync(logFd);
+		}
 		this.child = child;
 		this.readyTimer = setTimeout(() => {
 			warnLog("host-daemon", "Host startup timed out", {
@@ -307,7 +349,8 @@ export class HostDaemon {
 			this.options.log(
 				`Host did not become ready within ${READY_TIMEOUT_MS} ms; treating it as a startup failure`,
 			);
-			child.kill("SIGKILL");
+			const forceKill = this.options.forceKillProcess ?? defaultForceKill;
+			forceKill(child);
 		}, READY_TIMEOUT_MS);
 		void this.watch();
 		child.on("error", (error) => {
@@ -318,21 +361,95 @@ export class HostDaemon {
 			if (this.child === child) {
 				this.child = undefined;
 			}
+			// 桌面端主动关闭期间的退出属于正常收尾，既不记作崩溃，也不再排重启
+			if (this.stopping) {
+				return;
+			}
+			const now = this.options.now?.() ?? Date.now();
+			const windowMs = this.options.crashWindowMs ?? HOST_CRASH_WINDOW_MS;
+			const maxCrashes = this.options.maxCrashesInWindow ?? HOST_MAX_CRASHES_IN_WINDOW;
+			this.crashHistory = pruneAndRecordCrash(this.crashHistory, now, windowMs);
+			const shouldRestart = this.crashHistory.length < maxCrashes;
 			warnLog("host-daemon", "Host process exited", {
 				code,
 				signal,
 				restartCount: this.restartCount,
+				crashesInWindow: this.crashHistory.length,
+				restarting: shouldRestart,
 			});
-			this.options.onExit(code, true);
-			this.scheduleRestart();
+			this.options.onExit(code, shouldRestart);
+			if (shouldRestart) {
+				this.scheduleRestart();
+			}
 		});
+	}
+
+	/** 清零崩溃熔断计数并重新拉起主机（用于用户手动重试恢复）。 */
+	restart(): void {
+		if (this.stopPromise !== undefined) {
+			return;
+		}
+		this.stopping = false;
+		this.clearTimers();
+		this.crashHistory = [];
+		this.restartCount = 0;
+		this.start();
+	}
+
+	/**
+	 * 随桌面退出优雅停止受管主机，并阻止自动重启。
+	 *
+	 * 通过标准输入发送 `stop\n` 触发 server 正常清理会话、终端 PTY 与发现文件；超出宽限后兜底强杀。
+	 */
+	async stop(): Promise<void> {
+		if (this.stopPromise !== undefined) {
+			return await this.stopPromise;
+		}
+		this.stopping = true;
+		this.clearTimers();
+		const target = this.child;
+		if (target === undefined || target.exitCode !== null || target.signalCode !== null) {
+			this.child = undefined;
+			return;
+		}
+		const graceMs = this.options.stopGraceMs ?? STOP_GRACE_MS;
+		const forceKill = this.options.forceKillProcess ?? defaultForceKill;
+		this.stopPromise = new Promise<void>((resolve) => {
+			let settled = false;
+			const finish = (): void => {
+				if (settled) {
+					return;
+				}
+				settled = true;
+				clearTimeout(timer);
+				target.off("exit", finish);
+				if (this.child === target) {
+					this.child = undefined;
+				}
+				resolve();
+			};
+			const timer = setTimeout(() => {
+				warnLog("host-daemon", "Host stop timed out; force killing", { pid: target.pid });
+				forceKill(target);
+				finish();
+			}, graceMs);
+			target.once("exit", finish);
+			try {
+				target.stdin?.end("stop\n");
+			} catch {
+				// stdin 写失败或已关闭时由宽限超时兜底强杀
+			}
+		}).finally(() => {
+			this.stopPromise = undefined;
+		});
+		return await this.stopPromise;
 	}
 
 	/** 等固定路径上的 socket 能握手，就绪后回调一次。 */
 	private async watch(): Promise<void> {
 		const probe = this.options.probe ?? defaultProbe;
 		const host: LocalHost = { path: hostSocketPath(this.options.facetHome, this.options.dataDir) };
-		while (this.child !== undefined && this.readyTimer !== undefined) {
+		while (this.child !== undefined && this.readyTimer !== undefined && !this.stopping) {
 			if (await probe(host)) {
 				this.clearTimers();
 				this.restartCount = 0;
@@ -345,6 +462,9 @@ export class HostDaemon {
 
 	/** 排一次重启，连续失败时逐步放慢。 */
 	private scheduleRestart(): void {
+		if (this.stopping) {
+			return;
+		}
 		const index = Math.min(this.restartCount, RESTART_DELAYS_MS.length - 1);
 		this.restartCount += 1;
 		const delay = RESTART_DELAYS_MS[index] ?? 10_000;

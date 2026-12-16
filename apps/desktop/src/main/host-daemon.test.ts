@@ -1,11 +1,16 @@
+import type { ChildProcess } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { PassThrough } from "node:stream";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	findRunningHost,
+	HostDaemon,
 	hostSocketPath,
 	isProcessAlive,
+	pruneAndRecordCrash,
 	readDiscoveryFile,
 	resolveAgentDir,
 	resolveDataDir,
@@ -177,5 +182,167 @@ describe("isProcessAlive", () => {
 	it("自己肯定活着，不存在的进程不在", () => {
 		expect(isProcessAlive(process.pid)).toBe(true);
 		expect(isProcessAlive(999_999)).toBe(false);
+	});
+});
+
+describe("pruneAndRecordCrash", () => {
+	it("保留时间窗口内的崩溃记录并剔除已过期时间点", () => {
+		expect(pruneAndRecordCrash([1_000, 30_000, 59_000], 61_000, 60_000)).toEqual([30_000, 59_000, 61_000]);
+	});
+});
+
+interface FakeChild extends ChildProcess {
+	emitExit: (code: number | null, signal?: NodeJS.Signals | null) => void;
+}
+
+function createFakeChild(pid: number): FakeChild {
+	const emitter = new EventEmitter() as FakeChild;
+	const stdin = new PassThrough();
+	Object.assign(emitter, {
+		pid,
+		stdin,
+		exitCode: null,
+		signalCode: null,
+		emitExit(code: number | null, signal: NodeJS.Signals | null = null) {
+			(emitter as { exitCode: number | null }).exitCode = code;
+			(emitter as { signalCode: NodeJS.Signals | null }).signalCode = signal;
+			emitter.emit("exit", code, signal);
+		},
+	});
+	return emitter;
+}
+
+describe("HostDaemon 生命周期托管与崩溃熔断", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	it("stop 通过 stdin 写入 stop\\n 优雅停机且不触发异常退出重连", async () => {
+		const facetHome = await tempDir();
+		const dataDir = await tempDir();
+		const spawned: FakeChild[] = [];
+		const stdinChunks: string[] = [];
+		const spawnArgs: Array<{ detached?: boolean; stdio?: unknown; env?: NodeJS.ProcessEnv }> = [];
+		const onExit = vi.fn();
+
+		const daemon = new HostDaemon({
+			command: "node",
+			args: ["server.mjs"],
+			facetHome,
+			dataDir,
+			onReady: () => {},
+			onExit,
+			log: () => {},
+			probe: async () => false,
+			openLogFd: () => "ignore",
+			spawnProcess: (_cmd, _args, opts) => {
+				spawnArgs.push({ detached: opts.detached, stdio: opts.stdio, env: opts.env });
+				const child = createFakeChild(1001 + spawned.length);
+				child.stdin?.on("data", (chunk: Buffer | string) => stdinChunks.push(String(chunk)));
+				spawned.push(child);
+				return child;
+			},
+		});
+
+		daemon.start();
+		expect(spawned).toHaveLength(1);
+		expect(spawnArgs[0]?.detached).toBe(false);
+		expect(spawnArgs[0]?.env?.FACET_PARENT_STDIN).toBe("1");
+		expect(Array.isArray(spawnArgs[0]?.stdio) ? spawnArgs[0].stdio[0] : undefined).toBe("pipe");
+
+		const stopTask = daemon.stop();
+		expect(stdinChunks.join("")).toBe("stop\n");
+		spawned[0]?.emitExit(0);
+		await stopTask;
+
+		expect(daemon.isRunning).toBe(false);
+		expect(onExit).not.toHaveBeenCalled();
+	});
+
+	it("stop 超时后兜底调用强杀并结束等待", async () => {
+		vi.useFakeTimers();
+		const facetHome = await tempDir();
+		const dataDir = await tempDir();
+		const forceKill = vi.fn();
+		const daemon = new HostDaemon({
+			command: "node",
+			args: ["server.mjs"],
+			facetHome,
+			dataDir,
+			onReady: () => {},
+			onExit: () => {},
+			log: () => {},
+			probe: async () => false,
+			openLogFd: () => "ignore",
+			forceKillProcess: forceKill,
+			stopGraceMs: 500,
+			spawnProcess: () => createFakeChild(2001),
+		});
+
+		daemon.start();
+		const stopTask = daemon.stop();
+		await vi.advanceTimersByTimeAsync(500);
+		await stopTask;
+
+		expect(forceKill).toHaveBeenCalledTimes(1);
+		expect(daemon.isRunning).toBe(false);
+	});
+
+	it("短时间内连续异常崩溃达到上限后触发熔断，手动 restart 可重置恢复", async () => {
+		vi.useFakeTimers();
+		const facetHome = await tempDir();
+		const dataDir = await tempDir();
+		const children: FakeChild[] = [];
+		const onExit = vi.fn();
+		let now = 1_000;
+
+		const daemon = new HostDaemon({
+			command: "node",
+			args: ["server.mjs"],
+			facetHome,
+			dataDir,
+			onReady: () => {},
+			onExit,
+			log: () => {},
+			probe: async () => false,
+			openLogFd: () => "ignore",
+			now: () => now,
+			crashWindowMs: 60_000,
+			maxCrashesInWindow: 3,
+			spawnProcess: () => {
+				const child = createFakeChild(3000 + children.length);
+				children.push(child);
+				return child;
+			},
+		});
+
+		daemon.start();
+		// 第 1 次与第 2 次崩溃仍安排自动重启
+		children[0]?.emitExit(1);
+		expect(onExit).toHaveBeenLastCalledWith(1, true);
+		await vi.advanceTimersByTimeAsync(200);
+		expect(children).toHaveLength(2);
+
+		now += 500;
+		children[1]?.emitExit(1);
+		expect(onExit).toHaveBeenLastCalledWith(1, true);
+		await vi.advanceTimersByTimeAsync(500);
+		expect(children).toHaveLength(3);
+
+		// 第 3 次命中窗口上限（3 次）触发熔断，不再重启
+		now += 500;
+		children[2]?.emitExit(1);
+		expect(onExit).toHaveBeenLastCalledWith(1, false);
+		await vi.advanceTimersByTimeAsync(20_000);
+		expect(children).toHaveLength(3);
+		expect(daemon.isRunning).toBe(false);
+
+		// 手动 restart 清零熔断后重新拉起
+		daemon.restart();
+		expect(children).toHaveLength(4);
+		expect(daemon.isRunning).toBe(true);
+		const stopTask = daemon.stop();
+		children[3]?.emitExit(0);
+		await stopTask;
 	});
 });

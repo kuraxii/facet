@@ -72,6 +72,19 @@ const api = {
 			ipcRenderer.off("facet:host-changed", handler);
 		};
 	},
+	/** 订阅本机受管主机异常退出事件（`restarting: false` 表示命中熔断停止自动拉起） */
+	onLocalHostCrashed: (
+		listener: (info: { code: number | null; restarting: boolean }) => void,
+	): (() => void) => {
+		const handler = (_event: unknown, info: { code: number | null; restarting: boolean }): void =>
+			listener(info);
+		ipcRenderer.on("facet:host-crashed", handler);
+		return () => {
+			ipcRenderer.off("facet:host-crashed", handler);
+		};
+	},
+	/** 请求主进程重置熔断并重新拉起本机受管主机 */
+	restartLocalHost: (): Promise<boolean> => ipcRenderer.invoke("facet:host-restart"),
 	/** 订阅远程主机连接阶段进度（探测 / 安装 / 启动） */
 	onHostProgress: (listener: (target: string, stage: string) => void): (() => void) => {
 		const handler = (_event: unknown, target: string, stage: string): void => listener(target, stage);

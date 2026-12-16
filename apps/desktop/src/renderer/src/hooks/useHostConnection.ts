@@ -39,6 +39,9 @@ export function formatHostFailure(failure: HostFailure, t: ReturnType<typeof use
 	if (failure.code === "no_local_server") {
 		return t("app.noLocalServer");
 	}
+	if (failure.code === "host_crashed") {
+		return t("app.hostCrashed");
+	}
 	return failure.message;
 }
 

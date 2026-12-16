@@ -35,6 +35,7 @@ const NON_RETRYABLE_CODES = new Set([
 	"desktop_running",
 	"unsupported_platform",
 	"no_local_server",
+	"host_crashed",
 ]);
 
 function isHostConnectStage(value: string): value is HostConnectStage {
@@ -142,11 +143,15 @@ export class HostRuntime {
 	private password: string | undefined;
 	/** 本机主机重新拉起后换地址的通知订阅 */
 	private readonly stopLocalHost: (() => void) | undefined;
+	/** 本机受管主机异常退出通知订阅 */
+	private readonly stopLocalHostCrashed: (() => void) | undefined;
 	/** 远程主机连接阶段进度的通知订阅 */
 	private readonly stopHostProgress: (() => void) | undefined;
+	private readonly bridge: HostChannelBridge;
 	private disposed = false;
 
 	constructor(options: HostRuntimeOptions) {
+		this.bridge = options.bridge;
 		this.endpoint = options.endpoint;
 		this.isLocal = options.isLocal;
 		this.password = options.readPassword?.();
@@ -209,6 +214,24 @@ export class HostRuntime {
 					void this.connection.reconnectNow();
 				})
 			: undefined;
+		// 本机受管主机短时连续崩溃触发熔断停止拉起时，停掉退避重试并退回失败屏供用户手动重启
+		this.stopLocalHostCrashed =
+			this.isLocal && options.bridge.onLocalHostCrashed !== undefined
+				? options.bridge.onLocalHostCrashed((info) => {
+						if (this.disposed || info.restarting) {
+							return;
+						}
+						this.connection.disconnect();
+						this.patch({
+							phase: "failed",
+							connectStage: undefined,
+							failure: {
+								message: "Local background service stopped after repeated errors",
+								code: "host_crashed",
+							},
+						});
+					})
+				: undefined;
 		this.stopHostProgress =
 			!this.isLocal && options.bridge.onHostProgress !== undefined
 				? options.bridge.onHostProgress((target, stage) => {
@@ -275,12 +298,23 @@ export class HostRuntime {
 		return await this.connecting;
 	}
 
-	/** 立刻重连，取消等待中的退避。 */
+	/** 立刻重连，取消等待中的退避；若本机主机已熔断停止则先请求主进程重新拉起。 */
 	reconnectNow(): void {
 		if (this.disposed) {
 			return;
 		}
 		this.patch({ phase: "connecting", connectStage: undefined, failure: undefined });
+		if (this.isLocal && this.bridge.restartLocalHost !== undefined) {
+			void this.bridge
+				.restartLocalHost()
+				.catch(() => false)
+				.then(() => {
+					if (!this.disposed) {
+						void this.connection.reconnectNow();
+					}
+				});
+			return;
+		}
 		void this.connection.reconnectNow();
 	}
 
@@ -344,6 +378,7 @@ export class HostRuntime {
 		}
 		this.disposed = true;
 		this.stopLocalHost?.();
+		this.stopLocalHostCrashed?.();
 		this.stopHostProgress?.();
 		await this.sideSessions.detachAll().catch(() => undefined);
 		await this.client.disposeHost().catch(() => undefined);

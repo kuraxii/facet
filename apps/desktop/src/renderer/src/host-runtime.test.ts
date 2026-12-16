@@ -5,7 +5,7 @@
  * 互不影响。协议本身用一条假字节流跑：收到 auth 就回 hello，之后按方法名回一个最小应答。
  */
 import { DEFAULT_SETTINGS, PROTOCOL_VERSION } from "@facet/protocol";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { HostChannelBridge } from "./host-connection.ts";
 import { HostRuntimeRegistry } from "./host-runtime.ts";
 
@@ -254,5 +254,49 @@ describe("HostRuntimeRegistry", () => {
 		expect(runtime.getSnapshot().failure?.code).toBe("token_mismatch");
 		expect(runtime.getSnapshot().link.nextRetryAt).toBeUndefined();
 		expect(attempts).toBe(1);
+	});
+
+	it("本机受管主机触发崩溃熔断时停退避并切回失败屏，点击重试会先请求主进程重拉再连接", async () => {
+		let crashListener: ((info: { code: number | null; restarting: boolean }) => void) | undefined;
+		const restartLocalHost = vi.fn(async () => true);
+		let attempts = 0;
+		const bridge: HostChannelBridge = {
+			getLocalHost: async () => ({ target: "local", address: "/tmp/facet.sock", token: undefined }),
+			onLocalHostChanged: () => () => undefined,
+			onLocalHostCrashed: (listener) => {
+				crashListener = listener;
+				return () => {
+					crashListener = undefined;
+				};
+			},
+			restartLocalHost,
+			openHostChannel: async () => {
+				attempts += 1;
+				return {
+					ok: false,
+					code: "host_crashed",
+					message: "Local background service stopped after repeated errors",
+				};
+			},
+		};
+		const registry = new HostRuntimeRegistry();
+		const runtime = registry.ensure({ bridge, endpoint: "local", isLocal: true });
+
+		await runtime.connect();
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().failure?.code).toBe("host_crashed");
+		expect(runtime.getSnapshot().link.status).toBe("disconnected");
+		expect(attempts).toBe(1);
+
+		// 即使之前在运行态收到熔断广播，也会停止退避并进入 failed
+		crashListener?.({ code: 1, restarting: false });
+		expect(runtime.getSnapshot().phase).toBe("failed");
+		expect(runtime.getSnapshot().failure?.code).toBe("host_crashed");
+
+		// 点击重试时先请求主进程重拉本机服务再重连
+		runtime.reconnectNow();
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(restartLocalHost).toHaveBeenCalledTimes(1);
+		expect(attempts).toBe(2);
 	});
 });

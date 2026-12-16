@@ -120,6 +120,8 @@ let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
 let hostTokenStore: HostTokenStore | undefined;
 let host: HostDaemon | undefined;
+/** 本机受管主机是否因短时频繁崩溃而触发了熔断停拉。 */
+let localHostCrashed = false;
 if (hasSingleInstanceLock) {
 	registerExternalOpenIpc();
 }
@@ -182,8 +184,8 @@ function saveWindowBounds(window: BrowserWindow): void {
 /**
  * 真正退出。
  *
- * 主机一直留在后台：桌面退出只是断开自己那条通道，会话与运行中的任务都不受影响，下次
- * 启动按发现文件接上。退出前必须等待本机状态冲刷完成，避免 `app.exit(0)` 抢跑丢失状态。
+ * 本机由当前桌面实例拉起的主机随桌面一起优雅收尾（先停通道再停受管子进程）；外部接入的
+ * 独立主机只断开通道，不越权关闭。退出前冲刷桌面状态，避免 `app.exit(0)` 抢跑丢失窗口记录。
  */
 async function finishQuit(window: BrowserWindow | undefined): Promise<void> {
 	if (window !== undefined && !window.isDestroyed()) {
@@ -193,6 +195,9 @@ async function finishQuit(window: BrowserWindow | undefined): Promise<void> {
 		warnLog("main", "Failed to flush desktop state", error);
 	});
 	hostChannels?.dispose();
+	await host?.stop().catch((error: unknown) => {
+		warnLog("main", "Failed to stop local host daemon", error);
+	});
 	await removeDesktopPid(dataDir).catch(() => undefined);
 	infoLog("main", "Desktop main exiting");
 	closeDesktopLog();
@@ -410,6 +415,15 @@ function createWindow(): BrowserWindow {
 function broadcastLocalHost(): void {
 	for (const window of BrowserWindow.getAllWindows()) {
 		window.webContents.send("facet:host-changed");
+	}
+}
+
+/** 通知已开窗口：本机托管主机异常退出（`restarting: false` 表示命中熔断已停止自动重启）。 */
+function broadcastLocalHostCrashed(code: number | null, restarting: boolean): void {
+	for (const window of BrowserWindow.getAllWindows()) {
+		if (!window.isDestroyed()) {
+			window.webContents.send("facet:host-crashed", { code, restarting });
+		}
 	}
 }
 
@@ -707,12 +721,43 @@ ipcMain.handle("facet:host-open", async (event, target: string, password?: strin
 		}
 		return { ok: true, ...opened };
 	} catch (error) {
+		const rawCode = error instanceof Error ? (error as Error & { code?: unknown }).code : undefined;
+		const code =
+			error instanceof SshHostError ? error.code : typeof rawCode === "string" ? rawCode : "connect_failed";
 		return {
 			ok: false,
-			code: error instanceof SshHostError ? error.code : "connect_failed",
+			code,
 			message: error instanceof Error ? error.message : String(error),
 		};
 	}
+});
+
+/** 手动重拉已熔断或停止的本机受管主机；外接端点不介入生命周期。 */
+ipcMain.handle("facet:host-restart", async (): Promise<boolean> => {
+	if (externalEndpoint !== undefined) {
+		return false;
+	}
+	if (host?.isRunning && localHost !== undefined) {
+		return true;
+	}
+	if (host === undefined) {
+		const running = await findRunningHost({ facetHome, dataDir });
+		if (running !== undefined) {
+			localHost = running;
+			localHostCrashed = false;
+			broadcastLocalHost();
+			return true;
+		}
+		const launch = resolveHostLaunch();
+		if (launch === undefined) {
+			return false;
+		}
+		host = createManagedHost(launch);
+	}
+	localHostCrashed = false;
+	host.restart();
+	await waitForHostReady();
+	return localHost !== undefined;
 });
 
 ipcMain.on("facet:host-write", (_event, id: number, text: string) => {
@@ -790,6 +835,51 @@ function parseTcpTarget(text: string): { host: string; port: number } | undefine
 	return parsed === undefined ? undefined : { host: parsed.host, port: parsed.port };
 }
 
+/** 创建随当前桌面实例生命周期托管的本机主机守护对象。 */
+function createManagedHost(launch: { command: string; args: string[]; env: NodeJS.ProcessEnv }): HostDaemon {
+	return new HostDaemon({
+		...launch,
+		facetHome,
+		dataDir,
+		// 开发启动打开主机侧调试日志，打包运行留给 FACET_DEBUG 手动开启；全模式传入父进程 PID 作防孤儿兜底
+		env: {
+			...launch.env,
+			FACET_HOME: facetHome,
+			FACET_AGENT_DIR: agentDir,
+			...(isDev ? { PI_CODING_AGENT_DIR: agentDir } : {}),
+			...(isDev ? { FACET_DEBUG: "1" } : {}),
+			FACET_PARENT_PID: String(process.pid),
+		},
+		onReady: (info) => {
+			localHost = info;
+			localHostCrashed = false;
+			// 发现文件只用于日志：主机标识与 pi 数据目录在那里，不参与连接
+			void readDiscovery(dataDir).then((record) => {
+				infoLog("main", "Local host ready", {
+					hostId: record?.hostId ?? "?",
+					path: info.path,
+					agentDir: record?.agentDir ?? "unknown",
+				});
+			});
+			if (resolveReady !== undefined) {
+				resolveReady(info);
+				return;
+			}
+			broadcastLocalHost();
+		},
+		onExit: (code, restarting) => {
+			localHost = undefined;
+			warnLog("main", "Local host process exited", { code, restarting });
+			if (!restarting) {
+				localHostCrashed = true;
+				resolveReady?.(undefined);
+				broadcastLocalHostCrashed(code, false);
+			}
+		},
+		log: (line) => warnLog("host", line),
+	});
+}
+
 /** 主进程就绪后的完整初始化：加载本地设置、连接或拉起本机宿主并打开主窗口。 */
 async function startDesktop(): Promise<void> {
 	// 桌面端本地偏好收拢在 `<FACET_HOME>/config/desktop.json`，与主机侧应用设置同目录
@@ -838,43 +928,7 @@ async function startDesktop(): Promise<void> {
 		} else if (hostLaunch === undefined) {
 			errorLog("main", "No server build is available; skipping host startup");
 		} else {
-			host = new HostDaemon({
-				...hostLaunch,
-				facetHome,
-				dataDir,
-				// 开发启动打开主机侧调试日志，打包运行留给 FACET_DEBUG 手动开启
-				env: {
-					...hostLaunch.env,
-					FACET_HOME: facetHome,
-					FACET_AGENT_DIR: agentDir,
-					// 开发态连 pi 的目录也一起钉住：继承来的 PI_CODING_AGENT_DIR 在主机侧优先级更高
-					...(isDev ? { PI_CODING_AGENT_DIR: agentDir } : {}),
-					...(isDev ? { FACET_DEBUG: "1" } : {}),
-					// 开发态自己拉起的 server 跟着桌面一起退，免得留下一堆进程；打包后由主机自己管生命周期
-					...(isDev ? { FACET_PARENT_PID: String(process.pid) } : {}),
-				},
-				onReady: (info) => {
-					localHost = info;
-					// 发现文件只用于日志：主机标识与 pi 数据目录在那里，不参与连接
-					void readDiscovery(dataDir).then((record) => {
-						infoLog("main", "Local host ready", {
-							hostId: record?.hostId ?? "?",
-							path: info.path,
-							agentDir: record?.agentDir ?? "unknown",
-						});
-					});
-					if (resolveReady !== undefined) {
-						resolveReady(info);
-						return;
-					}
-					// 已经是第二份主机：界面按新的发现记录重连
-					broadcastLocalHost();
-				},
-				onExit: (code, restarting) => {
-					warnLog("main", "Local host process exited", { code, restarting });
-				},
-				log: (line) => warnLog("host", line),
-			});
+			host = createManagedHost(hostLaunch);
 			host.start();
 			await waitForHostReady();
 		}
@@ -890,9 +944,15 @@ async function startDesktop(): Promise<void> {
 	hostChannels = new HostChannels(
 		async (target) => {
 			if (target === LOCAL_TARGET) {
-				return externalEndpoint === undefined
-					? { path: hostSocketPath(facetHome, dataDir) }
-					: parseTcpTarget(externalEndpoint);
+				if (externalEndpoint !== undefined) {
+					return parseTcpTarget(externalEndpoint);
+				}
+				if (localHostCrashed) {
+					throw Object.assign(new Error("Local background service stopped after repeated errors"), {
+						code: "host_crashed",
+					});
+				}
+				return { path: hostSocketPath(facetHome, dataDir) };
 			}
 			return parseTcpTarget(target);
 		},

@@ -8,6 +8,7 @@
 import { CircleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { prefersReducedMotion, subscribeReducedMotion } from "../styles/reduced-motion.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { type SessionStatusBucket, STATUS_RING_PERIOD_MS, statusBucketLabel } from "./session-status.ts";
 
@@ -62,16 +63,29 @@ function StatusRing() {
 		if (arc === null || typeof arc.animate !== "function") {
 			return;
 		}
-		// 系统要求减少动效时保持静止，环本身仍然能表达「在忙」
-		if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-			return;
-		}
-		const animation = arc.animate(
-			{ strokeDashoffset: ["0", "-100px"] },
-			{ duration: STATUS_RING_PERIOD_MS, easing: "linear", iterations: Number.POSITIVE_INFINITY },
-		);
-		animation.startTime = 0;
-		return () => animation.cancel();
+		let animation: Animation | undefined;
+		const sync = (): void => {
+			// 应用内设置或系统要求减少动效时保持静止，环本身仍然能表达「在忙」
+			if (prefersReducedMotion()) {
+				animation?.cancel();
+				animation = undefined;
+				return;
+			}
+			if (animation !== undefined) {
+				return;
+			}
+			animation = arc.animate(
+				{ strokeDashoffset: ["0", "-100px"] },
+				{ duration: STATUS_RING_PERIOD_MS, easing: "linear", iterations: Number.POSITIVE_INFINITY },
+			);
+			animation.startTime = 0;
+		};
+		sync();
+		const unsubscribe = subscribeReducedMotion(sync);
+		return () => {
+			unsubscribe();
+			animation?.cancel();
+		};
 	}, []);
 
 	return (

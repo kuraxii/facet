@@ -8,6 +8,7 @@ import MarkdownRender, { type SmoothMarkdownStreamOptions } from "markstream-rea
 import { memo, useMemo, useRef } from "react";
 import "markstream-react/index.css";
 import "katex/dist/katex.min.css";
+import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
 import { codeThemeName } from "../theme.ts";
 import { useCodeTheme } from "./code-theme.tsx";
@@ -78,10 +79,8 @@ const MERMAID_PROPS = {
 	showTooltips: false,
 } as const;
 
-/** 打开平滑输出时,系统偏好减弱动效的场合不启用。 */
-function prefersReducedMotion(): boolean {
-	return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
+/** 打开平滑输出时，减少动画生效的场合不启用。 */
+const shouldSkipSmooth = prefersReducedMotion;
 
 /** 正文渲染参数。 */
 export interface MarkdownProps {
@@ -101,7 +100,7 @@ export interface MarkdownProps {
  */
 export const Markdown = memo(function Markdown({ text, isStreaming, indexKey }: MarkdownProps) {
 	// 平滑只看挂载时的状态:历史消息挂载时不是流式,就不该重播一遍打字机
-	const smoothRef = useRef(isStreaming && !prefersReducedMotion());
+	const smoothRef = useRef(isStreaming && !shouldSkipSmooth());
 	const codeTheme = useCodeTheme();
 	const isDark = codeTheme.isDark;
 	// 主题名变化时才换数组引用:库按身份比较,每次渲染新建数组会让整棵子树重渲

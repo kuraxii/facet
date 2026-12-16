@@ -108,7 +108,7 @@ describe("设置窗", () => {
 						editorFontSize: 13,
 						terminalFont: "",
 						terminalFontSize: 12.5,
-						liveMotion: "pulse",
+						reduceMotion: false,
 					}}
 					onLocalAppearanceChange={() => {}}
 					data={dummyData}

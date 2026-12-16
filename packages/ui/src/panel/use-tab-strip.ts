@@ -3,6 +3,7 @@
  */
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import type { RightPanelTab } from "./panel-state.ts";
 
 /**
@@ -22,9 +23,7 @@ function wantsSmoothScroll(): boolean {
 	if (typeof document === "undefined") {
 		return false;
 	}
-	return !(
-		typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches
-	);
+	return !prefersReducedMotion();
 }
 
 /**

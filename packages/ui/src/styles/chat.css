@@ -841,27 +841,11 @@
 }
 
 /*
- * 运行中：默认让文字在两个不透明度之间呼吸，只改 opacity，由合成器执行，文字不参与重绘。
- * 设置里选「扫光」时改成文字填充上一道渐变带扫过，逐帧重绘，更费电。
+ * 运行中：默认在文字填充上一道渐变带扫过；开启减少动画（应用内设置或系统偏好）时，
+ * 在 `motion.css` 中降级为仅改 opacity 的呼吸动画（`live-pulse`），减少逐帧重绘。
  */
 .tr-name.is-live,
 .group-label.is-live {
-	color: var(--fg-default);
-	animation: live-pulse var(--live-cycle) ease-in-out infinite;
-}
-
-@keyframes live-pulse {
-	0%,
-	100% {
-		opacity: 0.45;
-	}
-	50% {
-		opacity: 1;
-	}
-}
-
-[data-live-motion="shimmer"] .tr-name.is-live,
-[data-live-motion="shimmer"] .group-label.is-live {
 	background-image: linear-gradient(
 		90deg,
 		var(--fg-muted) 0%,
@@ -884,6 +868,16 @@
 	}
 	to {
 		background-position: -35% 0;
+	}
+}
+
+@keyframes live-pulse {
+	0%,
+	100% {
+		opacity: 0.45;
+	}
+	50% {
+		opacity: 1;
 	}
 }
 

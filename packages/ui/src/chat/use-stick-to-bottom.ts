@@ -4,6 +4,7 @@
  * 贴底时内容变化自动跟到底部；用户向上滚动后脱离跟随，由界面给出回底入口。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
 import { markScrollSettling, onScrollJumpAway, whenScrollSettles } from "../transcript/scroll-settle.ts";
 
@@ -234,11 +235,14 @@ export function useStickToBottom(
 			if (!element) {
 				return;
 			}
-			if (behavior === "smooth") {
+			const effectiveBehavior = prefersReducedMotion() ? "auto" : behavior;
+			if (effectiveBehavior === "smooth") {
 				// 起跳前把离屏脏行量准，避免 content-visibility 估算高度导致平滑终点落在半路
 				measureStaleRows(element);
+			} else if (behavior === "smooth") {
+				measureStaleRows(element);
 			}
-			if (behavior !== "smooth" || distanceFromBottom(element) <= BOTTOM_EPSILON) {
+			if (effectiveBehavior !== "smooth" || distanceFromBottom(element) <= BOTTOM_EPSILON) {
 				applyPinned(true);
 				jumpToBottom();
 				return;

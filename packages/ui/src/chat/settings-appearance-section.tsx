@@ -5,22 +5,13 @@
  * 自己这一份里。改动的入口仍是父级给的 `patch`，外观另外多一条 `onPreview`——外观改动要
  * 立刻作用到界面上，关掉设置页而不保存时由宿主恢复。
  */
-import type { FacetSettings, LiveMotion } from "@facet/protocol";
+import type { FacetSettings } from "@facet/protocol";
 import { Input } from "../common/Input.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { MONO_FONT_FAMILY } from "../styles/font-families.ts";
 import { CODE_THEME_OPTIONS, UI_THEME_OPTIONS } from "../theme.ts";
 import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
-
-/** 运行中动效的选项，顺序与设置页列出的顺序一致。 */
-const LIVE_MOTION_OPTIONS: ReadonlyArray<{
-	id: LiveMotion;
-	labelKey: "settings.appearancePage.pulse" | "settings.appearancePage.shimmer";
-}> = [
-	{ id: "pulse", labelKey: "settings.appearancePage.pulse" },
-	{ id: "shimmer", labelKey: "settings.appearancePage.shimmer" },
-];
 
 /** 外观设置。 */
 export function AppearanceSection({
@@ -109,12 +100,15 @@ export function AppearanceSection({
 						))}
 					</div>
 				</SettingsRow>
-				<SettingsRow title={t("settings.appearancePage.liveMotion")}>
-					<Select
-						value={appearance.liveMotion}
-						options={LIVE_MOTION_OPTIONS.map((option) => ({ value: option.id, label: t(option.labelKey) }))}
-						onChange={(value) => patchAppearance({ liveMotion: value as LiveMotion })}
-						ariaLabel={t("settings.appearancePage.liveMotion")}
+				<SettingsRow title={t("settings.appearancePage.reduceMotion")}>
+					<input
+						type="checkbox"
+						role="switch"
+						aria-checked={appearance.reduceMotion}
+						className="set-switch"
+						checked={appearance.reduceMotion}
+						onChange={(event) => patchAppearance({ reduceMotion: event.target.checked })}
+						aria-label={t("settings.appearancePage.reduceMotion")}
 					/>
 				</SettingsRow>
 			</SettingsGroup>

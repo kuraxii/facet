@@ -417,4 +417,26 @@ describe("useStickToBottom", () => {
 		expect(harness.metrics.scrollTop).toBe(2000);
 		expect(harness.state.isPinned).toBe(true);
 	});
+
+	it("开启减少动画时 smooth 回底直接跳转到底部，不启动飞行动画", () => {
+		document.documentElement.dataset.reduceMotion = "true";
+		try {
+			const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
+			act(() => {
+				harness.metrics.scrollTop = 300;
+				harness.element.dispatchEvent(new Event("scroll"));
+				flushRaf();
+			});
+			expect(harness.state.isPinned).toBe(false);
+
+			act(() => {
+				harness.state.scrollToBottom("smooth");
+			});
+			expect(harness.scrollToMock).not.toHaveBeenCalled();
+			expect(harness.metrics.scrollTop).toBe(1600);
+			expect(harness.state.isPinned).toBe(true);
+		} finally {
+			delete document.documentElement.dataset.reduceMotion;
+		}
+	});
 });

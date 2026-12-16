@@ -12,9 +12,11 @@
  */
 
 /** 过渡名：同一时刻只允许一对元素共用。 */
+import { prefersReducedMotion } from "../styles/reduced-motion.ts";
+
 const MORPH_NAME = "image-preview";
 
-/** 这份环境能不能做过渡：要原生支持，且没被系统减动效偏好关掉。 */
+/** 这份环境能不能做过渡：要原生支持，且没被系统或应用内减动效偏好关掉。 */
 export function canMorph(): boolean {
 	if (typeof document === "undefined") {
 		return false;
@@ -22,9 +24,7 @@ export function canMorph(): boolean {
 	if (typeof document.startViewTransition !== "function") {
 		return false;
 	}
-	const query =
-		typeof window.matchMedia === "function" ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
-	return query === null || !query.matches;
+	return !prefersReducedMotion();
 }
 
 /** 把名字挂在元素上；元素可能已经被卸载，挂不上就算了。 */

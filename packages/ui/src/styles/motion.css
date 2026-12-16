@@ -5,7 +5,7 @@
  * 弹层也不再从 `translateY` 里滑进来；`animation` 另关，因为循环动效不吃时长变量。
  */
 
-/* 系统要求减少动效：同一组时长归一，过渡退化成瞬变 */
+/* 系统或应用内要求减少动效：四档时长归零，过渡与弹窗动画退化成瞬变 */
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--dur-fast: 0ms;
@@ -13,6 +13,13 @@
 		--dur-enter: 0ms;
 		--dur-structural: 0ms;
 	}
+}
+
+html[data-reduce-motion="true"] {
+	--dur-fast: 0ms;
+	--dur-slow: 0ms;
+	--dur-enter: 0ms;
+	--dur-structural: 0ms;
 }
 
 /*
@@ -40,19 +47,14 @@ html[data-window-resizing] {
 	--dur-structural: 0ms;
 }
 
-/* 运行中文字的呼吸与扫光：停在最终形态，不再循环 */
+/* 减少动画：运行中文字扫光降级为纯透明度呼吸，状态点/光标/加载条停止连续位移与闪烁 */
 @media (prefers-reduced-motion: reduce) {
 	.tr-name.is-live,
 	.group-label.is-live {
-		animation: none;
-		opacity: 1;
-	}
-
-	[data-live-motion="shimmer"] .tr-name.is-live,
-	[data-live-motion="shimmer"] .group-label.is-live {
+		background: none;
 		color: var(--fg-default);
 		-webkit-text-fill-color: currentColor;
-		background: none;
+		animation: live-pulse var(--live-cycle) ease-in-out infinite;
 	}
 
 	.pulse,
@@ -66,4 +68,24 @@ html[data-window-resizing] {
 		animation: none;
 		transform: none;
 	}
+}
+
+html[data-reduce-motion="true"] .tr-name.is-live,
+html[data-reduce-motion="true"] .group-label.is-live {
+	background: none;
+	color: var(--fg-default);
+	-webkit-text-fill-color: currentColor;
+	animation: live-pulse var(--live-cycle) ease-in-out infinite;
+}
+
+html[data-reduce-motion="true"] .pulse,
+html[data-reduce-motion="true"] .caret {
+	animation: none;
+}
+
+html[data-reduce-motion="true"] .session-loading-bar::before {
+	width: 100%;
+	background: color-mix(in srgb, var(--accent-fill) 55%, transparent);
+	animation: none;
+	transform: none;
 }

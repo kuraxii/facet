@@ -612,6 +612,16 @@ dialog.dialog.is-narrow .dialog-actions {
 	}
 }
 
+html[data-reduce-motion="true"] .toast {
+	transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+@starting-style {
+	html[data-reduce-motion="true"] .toast {
+		translate: 0 0;
+	}
+}
+
 .toast.is-success {
 	border-left-color: var(--dot-ok);
 }

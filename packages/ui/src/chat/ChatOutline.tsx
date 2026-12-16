@@ -23,6 +23,7 @@ import {
 	useState,
 } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { scrollBehavior } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
 import { markScrollJumpAway, markScrollSettling, whenScrollSettles } from "../transcript/scroll-settle.ts";
@@ -307,7 +308,7 @@ export function ChatOutline({ items, container, canLoadOlder, onLoadOlder }: Cha
 			markScrollSettling(scroll);
 			scroll.scrollTo({
 				top: scroll.scrollTop + offsetInContainer(anchor, scroll) - JUMP_OFFSET,
-				behavior: "smooth",
+				behavior: scrollBehavior(),
 			});
 		},
 		[anchorOf, container],
@@ -334,9 +335,16 @@ export function ChatOutline({ items, container, canLoadOlder, onLoadOlder }: Cha
 			return;
 		}
 		// 平滑跳到顶部要飞一段：这段时间里静默回收不该动手量视口，同时通知粘底逻辑立即脱离跟随
+		const behavior = scrollBehavior();
+		if (behavior === "auto") {
+			markScrollJumpAway(scroll);
+			scroll.scrollTop = 0;
+			onLoadOlder();
+			return;
+		}
 		markScrollJumpAway(scroll);
 		markScrollSettling(scroll);
-		scroll.scrollTo({ top: 0, behavior: "smooth" });
+		scroll.scrollTo({ top: 0, behavior });
 		cancelSettle.current = whenScrollSettles(scroll, () => {
 			cancelSettle.current = null;
 			onLoadOlder();

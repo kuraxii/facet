@@ -100,12 +100,13 @@ export interface AcpAgentOptions {
 	transport?: AcpTransportTarget;
 	/** 后端专属行为适配器（可选） */
 	adapter?: AcpAgentAdapter;
-	/** 会话建好或每轮收尾后通知上层刷新轻量索引 */
+	/** 会话建好、用户发消息或改名后通知上层刷新轻量索引 */
 	onIndexSync?: (info: {
 		agentId: string;
 		externalSessionId: string;
 		cwd: string;
 		name?: string;
+		modified?: number;
 		firstMessage: string;
 	}) => void;
 	onError?: (error: unknown) => void;
@@ -604,6 +605,7 @@ export class AcpAgent implements ManagedAgent {
 			this.emitTrackedEvent({ type: "message_end", message: userMessage });
 			this.emitTrackedEvent({ type: "entry_committed", entry: userEntry });
 		}
+		this.syncIndex(Date.now());
 
 		const run = (async (): Promise<PromptDisposition> => {
 			let aborted = false;
@@ -945,7 +947,7 @@ export class AcpAgent implements ManagedAgent {
 		this.emit({ type: "phase", phase, maintenance: undefined });
 	}
 
-	private syncIndex(): void {
+	private syncIndex(modified?: number): void {
 		if (this.externalSessionId === undefined) {
 			return;
 		}
@@ -954,6 +956,7 @@ export class AcpAgent implements ManagedAgent {
 			externalSessionId: this.externalSessionId,
 			cwd: this.cwd,
 			name: this.name,
+			...(modified === undefined ? {} : { modified }),
 			firstMessage: this.builder.firstUserText(),
 		});
 	}

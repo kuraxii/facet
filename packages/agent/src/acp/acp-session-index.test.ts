@@ -45,6 +45,24 @@ describe("ACP 轻量会话索引", () => {
 		const reloaded = new AcpSessionIndex(dir);
 		expect(reloaded.summaryOf(locator)?.name).toBe("Antigravity 会话");
 
+		// 已有记录未传 modified 时保持原活跃时刻，显式传 modified 时更新
+		await index.upsert({
+			agentId: "antigravity",
+			externalSessionId: "s1",
+			cwd: "/work/a",
+			firstMessage: "分析日志",
+		});
+		expect(index.summaryOf(locator)?.modified).toBe(100);
+
+		await index.upsert({
+			agentId: "antigravity",
+			externalSessionId: "s1",
+			cwd: "/work/a",
+			modified: 300,
+			firstMessage: "分析日志",
+		});
+		expect(index.summaryOf(locator)?.modified).toBe(300);
+
 		expect(await reloaded.remove(locator)).toBe(true);
 		expect(reloaded.list(undefined, "antigravity")).toEqual([]);
 	});

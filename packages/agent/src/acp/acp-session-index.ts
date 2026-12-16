@@ -112,7 +112,8 @@ export class AcpSessionIndex {
 			cwd: normalizeProjectPath(input.cwd),
 			name: input.name !== undefined ? input.name : existing?.name,
 			created: existing?.created ?? input.created ?? now,
-			modified: input.modified ?? now,
+			// 已有记录未显式给出 modified 时沿用原值，避免打开或重命名旧会话改写排序时间
+			modified: input.modified ?? existing?.modified ?? now,
 			firstMessage:
 				existing !== undefined && existing.firstMessage.length > 0
 					? existing.firstMessage

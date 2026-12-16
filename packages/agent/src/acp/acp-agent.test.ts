@@ -153,6 +153,7 @@ describe("AcpAgent 进程内契约验证", () => {
 				return {};
 			});
 
+		const indexed: Array<{ modified?: number }> = [];
 		const events: SessionEvent[] = [];
 		const acpAgent = new AcpAgent({
 			id: "ext-old",
@@ -160,12 +161,14 @@ describe("AcpAgent 进程内契约验证", () => {
 			cwd: "/work/demo",
 			externalSessionId: "ext-old",
 			transport: { kind: "in_process", app, profile: TEST_PROFILE, cwd: "/work/demo" },
+			onIndexSync: (info) => indexed.push(info),
 		});
 		acpAgent.subscribe((evt) => events.push(evt));
 
 		await acpAgent.initialize();
 		expect(events.some((e) => e.type === "message_start")).toBe(false);
 		expect(acpAgent.entryPage(undefined, 10).entries).toHaveLength(2);
+		expect(indexed[0]?.modified).toBeUndefined();
 		acpAgent.dispose();
 	});
 

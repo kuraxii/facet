@@ -10,6 +10,7 @@
 | 命令 | 查什么 | 本机耗时 |
 | :--- | :--- | ---: |
 | `mock:check` | 协议一致性冒烟：起一个假主机，走握手、读取、订阅、发送与停止，确认帧与动作没有偏离契约 | ~30s |
+| `check:deps` | 依赖边界校验：核对工作区 `package.json` 依赖声明与生产源码的引入方向、禁用包边界 | ~1s |
 | `typecheck` | 全仓 workspace 与 `tools/mock-server` 的静态类型（含独立 TS 项目） | ~5s |
 | `lint` | `biome check`：格式、明显错误、React Hooks 依赖规则 | ~0.2s |
 | `test` | 各包单元测试：协议类型等价、纯函数归约、混沌集成（假主机上的迟到回执、重复投递、被拒发送） | ~15s |
@@ -46,7 +47,7 @@
 
 `.github/workflows/build.yml` 在推 `v*` 标签（或手动 dispatch）时触发：
 
-1. `gates`：在 `ubuntu-24.04` 上按顺序跑上面五条；
+1. `gates`：在 `ubuntu-24.04` 上按顺序跑 `mock:check`、`check:deps`、`typecheck`、`lint`、`test`、`build`；
 2. `linux x64` / `linux arm64`：`npm ci` 放进 `rockylinux:8` 容器（原生模块按 glibc 2.28 编），
    其余在 runner 上，出 rpm / deb / tar.gz，并核对产物的 glibc 底线不超过 2.31；
 3. `windows x64`：核对自带 Node 运行时后出 NSIS 安装包。

@@ -61,7 +61,7 @@
 | **内置场景资产（Skills / Templates）** | 目前为空白；需要沉淀高频研发场景的开箱即用工作流（需求澄清与方案规划、PR/Diff Code Review、Bug 根因定位、大仓库探索、重构迁移等） |
 | **任务清单与阶段状态机（Plan / Task Runbook）** | 长任务目前无持久任务清单与阶段门禁（如确认方案前禁止写文件），压缩上下文后容易丢失进度；需要可随会话持久化、抗压缩的 Task/Plan 工具、实时进度面板与带确认门禁的多步 Runbook |
 | **单会话内 Subagent 编排** | 目前只能手动多开会话或 Worktree；缺少主会话派生只读调研、并发多文件审查或后台执行子代理的能力，以及对应的折叠进度/汇总卡片 |
-| **代码审查与轮次验收闭环** | 右栏已有 `changes` 与 `git-graph`、输入区有 `FileCommentRef`，但缺少按 Agent 轮次归集的改动文件与耗时/增删统计收尾行（点击直达对应 diff），也缺少逐文件 Review 标记与批量批注回流工作流 |
+| **代码审查与批注闭环** | 右栏已有 `changes` 与 `git-graph`、输入区有 `FileCommentRef`，仍缺少逐文件 Review 标记与批量批注回流工作流（由于 Agent 常通过脚本直接改写文件，不按工具调用做轮次文件统计收尾行） |
 | **内嵌浏览器联调闭环** | `BrowserTab` 当前仅提供 `<webview>` 浏览与导航；缺少网页元素拾取/截图注入 `ContextRef`，以及让 Agent 操控内嵌页面、读取 Console/Network 的前端联调工作流 |
 | **自动化与事件触发** | 缺少定时巡检（Cron）或本地事件触发（如 Git Hook、命令失败）自动唤醒后台会话并汇总结果的机制 |
 
@@ -69,8 +69,7 @@
 
 1. **W1 — 持久任务面与高频内置工作流（夯实长任务）**
    - 落地 Task / Plan 工具与会话内任务面板（随会话持久化，压缩后自动保留并恢复进度）；
-   - 在 `plugins/skills/`（及必要扩展）沉淀第一批特定场景工作流，如：`clarify → plan → implement → verify` 研发流、基于 `ask_user_question` 的方案对齐流、结构化 Diff Review 流；
-   - 补齐轮次收尾行（耗时 + 改动文件统计）与点击定位右栏 diff，串联 `changes` + `FileCommentRef` 的验收闭环。
+   - 在 `plugins/skills/`（及必要扩展）沉淀第一批特定场景工作流，如：`clarify → plan → implement → verify` 研发流、基于 `ask_user_question` 的方案对齐流、结构化 Diff Review 流。
 2. **W2 — 结构化 Workflow Runner 与 Subagent 并行**
    - 探索轻量编排原语（步骤定义、门禁审批卡、校验命令与失败回环）以及单会话内 Subagent 派发与结果聚合；
    - 为子代理执行与特定工作流步骤提供专属折叠卡片 / 进度视图（需要与 UI 扩展槽位设计协同）。

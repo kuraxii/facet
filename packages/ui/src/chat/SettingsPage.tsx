@@ -29,7 +29,12 @@ import { GeneralSection } from "./settings-general-section.tsx";
 import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts-section.tsx";
 import { InputSection } from "./settings-input-section.tsx";
 import { StatusNote } from "./settings-layout.tsx";
-import { SettingsNav, type SettingsSection, sectionLabelKey } from "./settings-nav.tsx";
+import {
+	isHostSettingsSection,
+	SettingsNav,
+	type SettingsSection,
+	sectionLabelKey,
+} from "./settings-nav.tsx";
 import { normalizeLoadedSettings, type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
@@ -68,6 +73,8 @@ export interface SettingsPageProps {
 	languageSetting?: LanguageSetting;
 	/** 修改本机语言 */
 	onLanguageChange?: (setting: LanguageSetting) => void;
+	/** 读取本机已安装的系统字体族名；不传时只展示预置字体与手输 */
+	loadSystemFonts?: () => Promise<readonly string[]>;
 	/** 本机优先的外观配置；提供后直接本地读写，不受主机权限与切换影响 */
 	localAppearance?: FacetSettings["appearance"];
 	/** 更新本机外观配置 */
@@ -136,6 +143,7 @@ export function SettingsPage({
 	onUiScaleChange,
 	languageSetting,
 	onLanguageChange,
+	loadSystemFonts,
 	localAppearance,
 	onLocalAppearanceChange,
 	localInput,
@@ -161,6 +169,20 @@ export function SettingsPage({
 	const [saveError, setSaveError] = useState<string | undefined>(undefined);
 	const [providers, setProviders] = useState<readonly ProviderInfo[] | undefined>(undefined);
 	const [providersError, setProvidersError] = useState<string | undefined>(undefined);
+	const contentRef = useRef<HTMLDivElement>(null);
+	const [isScrolled, setIsScrolled] = useState(false);
+
+	// 切换分类后回到顶部并清除顶栏分隔线，对齐 Orca 的滚动发丝线体验
+	const handleSectionChange = useCallback(
+		(next: SettingsSection): void => {
+			if (contentRef.current !== null) {
+				contentRef.current.scrollTop = 0;
+			}
+			setIsScrolled(false);
+			onSectionChange(next);
+		},
+		[onSectionChange],
+	);
 
 	const loadSettings = useCallback(async () => {
 		setIsLoading(true);
@@ -298,6 +320,9 @@ export function SettingsPage({
 	);
 
 	const activeLabelKey = sectionLabelKey(section);
+	const scopeLabel = isHostSettingsSection(section)
+		? (activeTargetHost?.label ?? t("settings.group.host"))
+		: t("settings.group.app");
 
 	return (
 		<Modal open={open} onClose={onClose} label={t("settings.title")} className="set-page">
@@ -307,7 +332,7 @@ export function SettingsPage({
 				</div>
 				<SettingsNav
 					section={section}
-					onSectionChange={onSectionChange}
+					onSectionChange={handleSectionChange}
 					targetHosts={targetHosts}
 					selectedHostEndpoint={selectedHostEndpoint ?? activeTargetHost?.endpoint}
 					onSelectTargetHost={handleSelectTargetHost}
@@ -315,8 +340,24 @@ export function SettingsPage({
 			</aside>
 
 			<div className="set-main">
-				<header className="set-main-head">
-					<h2 className="set-main-title">{t(activeLabelKey)}</h2>
+				<header className={isScrolled ? "set-main-head is-scrolled" : "set-main-head"}>
+					<nav className="set-main-crumbs" aria-label={t("settings.categories")}>
+						<span className="set-main-crumb">{t("settings.title")}</span>
+						<span className="set-main-crumb-sep" aria-hidden="true">
+							/
+						</span>
+						<span className={isScrolled ? "set-main-crumb ell" : "set-main-crumb is-current ell"}>
+							{scopeLabel}
+						</span>
+						{isScrolled ? (
+							<>
+								<span className="set-main-crumb-sep" aria-hidden="true">
+									/
+								</span>
+								<span className="set-main-crumb is-current ell">{t(activeLabelKey)}</span>
+							</>
+						) : null}
+					</nav>
 					<IconButton
 						variant="ghost"
 						size="sm"
@@ -328,133 +369,153 @@ export function SettingsPage({
 					</IconButton>
 				</header>
 
-				<div className="set-content">
-					{section === "general" ? (
-						<GeneralSection
-							uiScale={uiScale}
-							onUiScaleChange={onUiScaleChange}
-							languageSetting={languageSetting}
-							onLanguageChange={onLanguageChange}
-							localNotifications={localNotifications}
-							onLocalNotificationsChange={onLocalNotificationsChange}
-						/>
-					) : null}
-
-					{section === "appearance" && appearanceLocal ? (
-						<section className="set-section">
-							<AppearanceSection
-								draft={{ ...DEFAULT_SETTINGS, appearance: localAppearance }}
-								patch={(change) => {
-									const next = change({ ...DEFAULT_SETTINGS, appearance: localAppearance });
-									onLocalAppearanceChange(next.appearance);
-								}}
-								onPreview={onAppearancePreview}
-							/>
-						</section>
-					) : null}
-
-					{section === "input" && inputLocal ? (
-						<section className="set-section">
-							<InputSection
-								draft={{ ...DEFAULT_SETTINGS, input: localInput }}
-								patch={(change) => {
-									const next = change({ ...DEFAULT_SETTINGS, input: localInput });
-									onLocalInputChange(next.input);
-								}}
-							/>
-						</section>
-					) : null}
-
-					{section === "terminal" && terminalLocal ? (
-						<section className="set-section">
-							<TerminalLocalSection terminal={localTerminal} onChange={onLocalTerminalChange} />
-						</section>
-					) : null}
-
-					{section === "hosts" && hostManager !== undefined ? (
-						<SettingsHostsSection hostManager={hostManager} />
-					) : null}
-
-					{isHostScopedSection &&
-					!targetHostOnline &&
-					activeTargetHost !== undefined &&
-					onConnectTargetHost !== undefined ? (
-						<div className="set-host-offline">
-							<Button variant="primary" onClick={() => onConnectTargetHost(activeTargetHost.endpoint)}>
-								{`${t("host.connect")} · ${activeTargetHost.label}`}
-							</Button>
+				<div
+					ref={contentRef}
+					className="set-content"
+					onScroll={(event) => {
+						const scrolled = event.currentTarget.scrollTop > 0;
+						setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
+					}}
+				>
+					<div className="set-content-inner">
+						<div className="set-page-head">
+							<h2 className="set-main-title">{t(activeLabelKey)}</h2>
 						</div>
-					) : null}
+						{section === "general" ? (
+							<GeneralSection
+								uiScale={uiScale}
+								onUiScaleChange={onUiScaleChange}
+								languageSetting={languageSetting}
+								onLanguageChange={onLanguageChange}
+								localNotifications={localNotifications}
+								onLocalNotificationsChange={onLocalNotificationsChange}
+							/>
+						) : null}
 
-					{section === "agents" && targetHostOnline ? (
-						<fieldset className="set-lock" disabled={!canEdit}>
+						{section === "appearance" && appearanceLocal ? (
 							<section className="set-section">
-								<SettingsAgentsSection data={data} />
+								<AppearanceSection
+									draft={{ ...DEFAULT_SETTINGS, appearance: localAppearance }}
+									patch={(change) => {
+										const next = change({ ...DEFAULT_SETTINGS, appearance: localAppearance });
+										onLocalAppearanceChange(next.appearance);
+									}}
+									onPreview={onAppearancePreview}
+									loadSystemFonts={loadSystemFonts}
+								/>
 							</section>
-						</fieldset>
-					) : null}
+						) : null}
 
-					{section === "about" ? <AboutSection about={about} data={data} /> : null}
-
-					{needsHostSettings ? (
-						<fieldset className="set-lock" disabled={!canEdit}>
+						{section === "input" && inputLocal ? (
 							<section className="set-section">
-								{loadError === undefined ? null : (
-									<StatusNote
-										message={t("settings.readFailed", { error: loadError })}
-										onRetry={loadSettings}
-									/>
-								)}
-								{isLoading ? <p className="set-hint">{t("settings.loading")}</p> : null}
-								{/* 归档清单不依赖设置是否读到，所以不放在 draft 判空之后 */}
-								{section === "archived" ? (
-									<ArchivedSection
-										sessions={archived?.sessions ?? []}
-										isLoading={archived?.isLoading ?? false}
-										error={archived?.error}
-										onRefresh={archived?.onRefresh ?? (() => {})}
-										onRestore={archived?.onRestore ?? (async () => {})}
-										onDelete={archived?.onDelete ?? (async () => {})}
-										retentionDays={draft?.session?.retentionDays}
-										onRetentionDaysChange={(days) =>
-											patch((current) => ({
-												...current,
-												session: { ...DEFAULT_SETTINGS.session, ...current.session, retentionDays: days },
-											}))
-										}
-									/>
-								) : null}
-								{draft === undefined ? null : (
-									<>
-										{section === "models" ? (
-											<ModelsSection
-												data={data}
-												providers={providers}
-												providersError={providersError}
-												onReloadProviders={() => void loadProviders()}
-											/>
-										) : null}
-										{section === "appearance" && !appearanceLocal ? (
-											<AppearanceSection draft={draft} patch={patch} onPreview={onAppearancePreview} />
-										) : null}
-										{section === "input" && !inputLocal ? <InputSection draft={draft} patch={patch} /> : null}
-										{section === "terminal" && !terminalLocal ? (
-											<TerminalSection draft={draft} patch={patch} data={data} />
-										) : null}
-										{section === "hostTerminal" ? (
-											<TerminalSection draft={draft} patch={patch} data={data} />
-										) : null}
-										{saveError === undefined ? null : (
-											<StatusNote
-												message={t("settings.saveFailed", { error: saveError })}
-												onRetry={() => void save(draft)}
-											/>
-										)}
-									</>
-								)}
+								<InputSection
+									draft={{ ...DEFAULT_SETTINGS, input: localInput }}
+									patch={(change) => {
+										const next = change({ ...DEFAULT_SETTINGS, input: localInput });
+										onLocalInputChange(next.input);
+									}}
+								/>
 							</section>
-						</fieldset>
-					) : null}
+						) : null}
+
+						{section === "terminal" && terminalLocal ? (
+							<section className="set-section">
+								<TerminalLocalSection terminal={localTerminal} onChange={onLocalTerminalChange} />
+							</section>
+						) : null}
+
+						{section === "hosts" && hostManager !== undefined ? (
+							<SettingsHostsSection hostManager={hostManager} />
+						) : null}
+
+						{isHostScopedSection &&
+						!targetHostOnline &&
+						activeTargetHost !== undefined &&
+						onConnectTargetHost !== undefined ? (
+							<div className="set-host-offline">
+								<Button variant="primary" onClick={() => onConnectTargetHost(activeTargetHost.endpoint)}>
+									{`${t("host.connect")} · ${activeTargetHost.label}`}
+								</Button>
+							</div>
+						) : null}
+
+						{section === "agents" && targetHostOnline ? (
+							<fieldset className="set-lock" disabled={!canEdit}>
+								<section className="set-section">
+									<SettingsAgentsSection data={data} />
+								</section>
+							</fieldset>
+						) : null}
+
+						{section === "about" ? <AboutSection about={about} data={data} /> : null}
+
+						{needsHostSettings ? (
+							<fieldset className="set-lock" disabled={!canEdit}>
+								<section className="set-section">
+									{loadError === undefined ? null : (
+										<StatusNote
+											message={t("settings.readFailed", { error: loadError })}
+											onRetry={loadSettings}
+										/>
+									)}
+									{isLoading ? <p className="set-hint">{t("settings.loading")}</p> : null}
+									{/* 归档清单不依赖设置是否读到，所以不放在 draft 判空之后 */}
+									{section === "archived" ? (
+										<ArchivedSection
+											sessions={archived?.sessions ?? []}
+											isLoading={archived?.isLoading ?? false}
+											error={archived?.error}
+											onRefresh={archived?.onRefresh ?? (() => {})}
+											onRestore={archived?.onRestore ?? (async () => {})}
+											onDelete={archived?.onDelete ?? (async () => {})}
+											retentionDays={draft?.session?.retentionDays}
+											onRetentionDaysChange={(days) =>
+												patch((current) => ({
+													...current,
+													session: { ...DEFAULT_SETTINGS.session, ...current.session, retentionDays: days },
+												}))
+											}
+										/>
+									) : null}
+									{draft === undefined ? null : (
+										<>
+											{section === "models" ? (
+												<ModelsSection
+													data={data}
+													providers={providers}
+													providersError={providersError}
+													onReloadProviders={() => void loadProviders()}
+												/>
+											) : null}
+											{section === "appearance" && !appearanceLocal ? (
+												<AppearanceSection
+													draft={draft}
+													patch={patch}
+													onPreview={onAppearancePreview}
+													loadSystemFonts={loadSystemFonts}
+												/>
+											) : null}
+											{section === "input" && !inputLocal ? (
+												<InputSection draft={draft} patch={patch} />
+											) : null}
+											{section === "terminal" && !terminalLocal ? (
+												<TerminalSection draft={draft} patch={patch} data={data} />
+											) : null}
+											{section === "hostTerminal" ? (
+												<TerminalSection draft={draft} patch={patch} data={data} />
+											) : null}
+											{saveError === undefined ? null : (
+												<StatusNote
+													message={t("settings.saveFailed", { error: saveError })}
+													onRetry={() => void save(draft)}
+												/>
+											)}
+										</>
+									)}
+								</section>
+							</fieldset>
+						) : null}
+					</div>
 				</div>
 			</div>
 		</Modal>

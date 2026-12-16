@@ -81,14 +81,17 @@ describe("设置窗", () => {
 		expect(markup).not.toContain("set-host-bar");
 	});
 
-	it("标题栏带关闭按钮，右侧头部展示当前分类标题", () => {
+	it("标题栏带关闭按钮，顶部展示面包屑并在内容区展示当前分类标题", () => {
 		expect(markup).toContain('aria-label="关闭设置"');
+		expect(markup).toContain("set-main-crumb");
+		expect(markup).toContain(">应用<");
 		expect(markup).toContain('<h2 class="set-main-title">通用</h2>');
 	});
 
-	it("通用页提供语言选择与桌面通知开关", () => {
+	it("通用页提供语言下拉选择与桌面通知开关", () => {
+		expect(markup).toContain("set-select");
 		expect(markup).toContain('aria-label="语言"');
-		expect(markup).toContain("跟随系统");
+		expect(markup).toContain(">系统</option>");
 		expect(markup).toContain('aria-label="桌面通知"');
 	});
 
@@ -230,6 +233,68 @@ describe("设置窗", () => {
 		const modal = document.body.querySelector("dialog.set-page");
 		expect(modal?.textContent).toContain("远端归档");
 		expect(modal?.textContent).toContain("app");
+
+		act(() => root.unmount());
+		container.remove();
+		for (const slot of document.querySelectorAll(".modal-slot")) {
+			slot.remove();
+		}
+		pageLayerStack.clear();
+	});
+
+	it("左侧搜索框可过滤设置项、键盘跳转到目标分节，Esc 清空搜索而不关闭弹窗", async () => {
+		(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+		const container = document.createElement("div");
+		document.body.append(container);
+		const root = createRoot(container);
+		const sections: string[] = [];
+		let closed = false;
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsPage
+						section="general"
+						onSectionChange={(next) => sections.push(next)}
+						onClose={() => {
+							closed = true;
+						}}
+						languageSetting="auto"
+						onLanguageChange={() => {}}
+						data={dummyData}
+						about={{ appVersion: "0.0.0", runtime: "test", endpoint: "local" }}
+					/>
+				</I18nProvider>,
+			);
+		});
+
+		const modal = document.body.querySelector("dialog.set-page");
+		const search = modal?.querySelector<HTMLInputElement>('input[aria-label="搜索设置…"]');
+		expect(search).not.toBeNull();
+		if (search !== null && search !== undefined) {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			await act(async () => {
+				setter?.call(search, "字体");
+				search.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+			expect(modal?.querySelectorAll(".set-search-hit").length).toBeGreaterThan(0);
+
+			await act(async () => {
+				search.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+			});
+			expect(search.value).toBe("");
+			expect(closed).toBe(false);
+
+			await act(async () => {
+				setter?.call(search, "字体");
+				search.dispatchEvent(new Event("input", { bubbles: true }));
+			});
+			await act(async () => {
+				search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+			});
+			expect(sections).toEqual(["appearance"]);
+			expect(search.value).toBe("");
+		}
 
 		act(() => root.unmount());
 		container.remove();

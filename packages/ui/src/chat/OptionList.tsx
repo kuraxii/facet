@@ -10,48 +10,9 @@
  * 与目录。
  */
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import { scrollChildIntoView, scrollTopToReveal } from "../common/scroll-reveal.ts";
 
-/**
- * 让高亮那一行落进可视范围，返回容器应有的 `scrollTop`。
- *
- * 只算容器自己的滚动，不调 `scrollIntoView`：那会把页面一起滚，而输入区贴在窗口底部，
- * 页面一动对话正文就跟着走。`row` 的上下沿相对的是容器可视区的原点（当前滚动之后的位置），
- * 所以换算成新的 `scrollTop` 时加上当前值即可。
- */
-export function scrollTopToReveal(
-	row: { readonly top: number; readonly bottom: number },
-	viewport: { readonly height: number; readonly scrollTop: number },
-): number {
-	if (row.top < 0) {
-		return Math.max(0, viewport.scrollTop + row.top);
-	}
-	if (row.bottom > viewport.height) {
-		return Math.max(0, viewport.scrollTop + row.bottom - viewport.height);
-	}
-	return viewport.scrollTop;
-}
-
-/** 把高亮那一行带进可视范围；没有高亮、下标越界或没有布局时什么都不做。 */
-function scrollActiveIntoView(box: HTMLElement | null, activeIndex: number | null): void {
-	if (box === null || activeIndex === null) {
-		return;
-	}
-	const row = box.children[activeIndex];
-	if (!(row instanceof HTMLElement)) {
-		return;
-	}
-	const boxRect = box.getBoundingClientRect();
-	const rowRect = row.getBoundingClientRect();
-	// 换算到容器可视区的原点：边框之外才是滚动的起点
-	const top = rowRect.top - boxRect.top - box.clientTop;
-	const next = scrollTopToReveal(
-		{ top, bottom: top + rowRect.height },
-		{ height: box.clientHeight, scrollTop: box.scrollTop },
-	);
-	if (next !== box.scrollTop) {
-		box.scrollTop = next;
-	}
-}
+export { scrollTopToReveal };
 
 /** 一行在列表里的位置，交给调用方渲染内容。 */
 export interface OptionRowState {
@@ -113,7 +74,7 @@ export function OptionList<T>({
 		if (items.length === 0 || activeIndex === null || activeIndex >= items.length) {
 			return;
 		}
-		scrollActiveIntoView(listRef.current, activeIndex);
+		scrollChildIntoView(listRef.current, activeIndex);
 	}, [activeIndex, items]);
 
 	return (

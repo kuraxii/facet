@@ -42,85 +42,81 @@ export function GeneralSection({
 	const hasNotificationGroup = localNotifications !== undefined && onLocalNotificationsChange !== undefined;
 
 	return (
-		<>
+		<section className="set-section">
 			{hasLocalGroup ? (
-				<section className="set-section">
-					<SettingsGroup label={t("settings.local")}>
-						{languageSetting === undefined || onLanguageChange === undefined ? null : (
-							<SettingsRow title={t("settings.language")}>
-								<Select
-									value={languageSetting}
-									options={[
-										{ value: "auto", label: t("language.system") },
-										{ value: "en", label: t("language.en") },
-										{ value: "zh-CN", label: t("language.zh-CN") },
-									]}
-									onChange={(value) => onLanguageChange(value as LanguageSetting)}
-									ariaLabel={t("settings.language")}
-								/>
-							</SettingsRow>
-						)}
-						{uiScale === undefined || onUiScaleChange === undefined ? null : (
-							<SettingsRow title={t("settings.uiScale")}>
-								<Select
-									value={String(uiScale)}
-									options={UI_SCALE_STEPS.map((step) => ({ value: String(step), label: `${step}%` }))}
-									onChange={(value) => onUiScaleChange(Number(value))}
-									ariaLabel={t("settings.uiScale")}
-								/>
-							</SettingsRow>
-						)}
-					</SettingsGroup>
-				</section>
+				<SettingsGroup label={t("settings.local")}>
+					{languageSetting === undefined || onLanguageChange === undefined ? null : (
+						<SettingsRow title={t("settings.language")}>
+							<Select
+								value={languageSetting}
+								options={[
+									{ value: "auto", label: t("language.system") },
+									{ value: "en", label: t("language.en") },
+									{ value: "zh-CN", label: t("language.zh-CN") },
+								]}
+								onChange={(value) => onLanguageChange(value as LanguageSetting)}
+								ariaLabel={t("settings.language")}
+							/>
+						</SettingsRow>
+					)}
+					{uiScale === undefined || onUiScaleChange === undefined ? null : (
+						<SettingsRow title={t("settings.uiScale")}>
+							<Select
+								value={String(uiScale)}
+								options={UI_SCALE_STEPS.map((step) => ({ value: String(step), label: `${step}%` }))}
+								onChange={(value) => onUiScaleChange(Number(value))}
+								ariaLabel={t("settings.uiScale")}
+							/>
+						</SettingsRow>
+					)}
+				</SettingsGroup>
 			) : null}
 
 			{hasNotificationGroup ? (
-				<section className="set-section">
-					<SettingsGroup label={t("settings.generalPage.notifications")}>
-						<SettingsRow title={t("settings.generalPage.notifyEnabled")}>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={localNotifications.enabled}
-								className="set-switch"
-								checked={localNotifications.enabled}
-								onChange={(event) =>
-									onLocalNotificationsChange({ ...localNotifications, enabled: event.target.checked })
-								}
-								aria-label={t("settings.generalPage.notifyEnabled")}
-							/>
-						</SettingsRow>
-						<SettingsRow title={t("settings.generalPage.notifySettled")}>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={localNotifications.onSettled}
-								className="set-switch"
-								disabled={!localNotifications.enabled}
-								checked={localNotifications.onSettled}
-								onChange={(event) =>
-									onLocalNotificationsChange({ ...localNotifications, onSettled: event.target.checked })
-								}
-								aria-label={t("settings.generalPage.notifySettled")}
-							/>
-						</SettingsRow>
-						<SettingsRow title={t("settings.generalPage.notifyNeedsInput")}>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={localNotifications.onNeedsInput}
-								className="set-switch"
-								disabled={!localNotifications.enabled}
-								checked={localNotifications.onNeedsInput}
-								onChange={(event) =>
-									onLocalNotificationsChange({ ...localNotifications, onNeedsInput: event.target.checked })
-								}
-								aria-label={t("settings.generalPage.notifyNeedsInput")}
-							/>
-						</SettingsRow>
-					</SettingsGroup>
-				</section>
+				<SettingsGroup label={t("settings.generalPage.notifications")}>
+					<SettingsRow title={t("settings.generalPage.notifyEnabled")}>
+						<input
+							type="checkbox"
+							role="switch"
+							aria-checked={localNotifications.enabled}
+							className="set-switch"
+							checked={localNotifications.enabled}
+							onChange={(event) =>
+								onLocalNotificationsChange({ ...localNotifications, enabled: event.target.checked })
+							}
+							aria-label={t("settings.generalPage.notifyEnabled")}
+						/>
+					</SettingsRow>
+					<SettingsRow title={t("settings.generalPage.notifySettled")}>
+						<input
+							type="checkbox"
+							role="switch"
+							aria-checked={localNotifications.onSettled}
+							className="set-switch"
+							disabled={!localNotifications.enabled}
+							checked={localNotifications.onSettled}
+							onChange={(event) =>
+								onLocalNotificationsChange({ ...localNotifications, onSettled: event.target.checked })
+							}
+							aria-label={t("settings.generalPage.notifySettled")}
+						/>
+					</SettingsRow>
+					<SettingsRow title={t("settings.generalPage.notifyNeedsInput")}>
+						<input
+							type="checkbox"
+							role="switch"
+							aria-checked={localNotifications.onNeedsInput}
+							className="set-switch"
+							disabled={!localNotifications.enabled}
+							checked={localNotifications.onNeedsInput}
+							onChange={(event) =>
+								onLocalNotificationsChange({ ...localNotifications, onNeedsInput: event.target.checked })
+							}
+							aria-label={t("settings.generalPage.notifyNeedsInput")}
+						/>
+					</SettingsRow>
+				</SettingsGroup>
 			) : null}
-		</>
+		</section>
 	);
 }

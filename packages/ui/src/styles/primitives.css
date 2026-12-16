@@ -82,14 +82,17 @@
 	background: var(--accent-fill-active);
 }
 
-/* 次按钮：描边 + 悬停浅底 */
+/* 次按钮：对齐 Orca outlineButtonClasses 的净底、描边、轻抬升投影与居中字重 */
 .ui-btn:where([data-variant="secondary"]) {
 	border-color: var(--border-default);
+	background: var(--seg-active-bg);
 	color: var(--fg-default);
+	font-weight: 500;
+	box-shadow: var(--shadow-control);
 }
 
 .ui-btn:where([data-variant="secondary"]):hover:not(:disabled) {
-	border-color: var(--border-default);
+	border-color: color-mix(in srgb, var(--fg-muted) 35%, var(--border-default));
 	background: var(--bg-hover);
 }
 

@@ -88,6 +88,7 @@ export function ArchivedSection({
 						<Input
 							type="number"
 							size="sm"
+							className="set-number mono"
 							min={SESSION_RETENTION_DAYS.min}
 							max={SESSION_RETENTION_DAYS.max}
 							step={1}
@@ -134,7 +135,9 @@ export function ArchivedSection({
 		return (
 			<>
 				{retentionRow}
-				<p className="archived-empty">{t("settings.archivedPage.empty")}</p>
+				<SettingsGroup>
+					<p className="archived-empty">{t("settings.archivedPage.empty")}</p>
+				</SettingsGroup>
 			</>
 		);
 	}
@@ -142,58 +145,60 @@ export function ArchivedSection({
 	return (
 		<>
 			{retentionRow}
-			<ul className="archived-list">
-				{sessions.map((session) => {
-					const cwd = session.cwd ?? "";
-					const cwdLabel = cwd.length > 0 ? baseName(cwd) || cwd : "";
-					return (
-						<ListRow as="li" key={session.path} className="archived-row" interactive={false}>
-							<span className="archived-icon">
-								<FolderOpen size={ICON_SIZE.md} />
-							</span>
-							<span className="archived-text">
-								<span className="archived-title ell">{session.title ?? ""}</span>
-								<span className="archived-meta ell">{cwdLabel}</span>
-							</span>
-							{pendingDelete === session.path ? (
-								<span className="archived-actions">
-									<Button
-										variant="danger"
-										size="sm"
-										disabled={busyPath !== undefined}
-										onClick={() => void run(session.path, async () => await onDelete(session.path))}
-									>
-										{t("common.delete")}
-									</Button>
-									<Button variant="ghost" size="sm" onClick={() => setPendingDelete(undefined)}>
-										{t("common.cancel")}
-									</Button>
+			<SettingsGroup>
+				<ul className="archived-list">
+					{sessions.map((session) => {
+						const cwd = session.cwd ?? "";
+						const cwdLabel = cwd.length > 0 ? baseName(cwd) || cwd : "";
+						return (
+							<ListRow as="li" key={session.path} className="archived-row" interactive={false}>
+								<span className="archived-icon">
+									<FolderOpen size={ICON_SIZE.md} />
 								</span>
-							) : (
-								<span className="archived-actions">
-									<Button
-										variant="secondary"
-										size="sm"
-										disabled={busyPath !== undefined}
-										onClick={() => void run(session.path, async () => await onRestore(session.path))}
-									>
-										<ArchiveRestore size={ICON_SIZE.sm} />
-										{t("settings.archivedPage.restore")}
-									</Button>
-									<IconButton
-										size="sm"
-										aria-label={t("common.delete")}
-										disabled={busyPath !== undefined}
-										onClick={() => setPendingDelete(session.path)}
-									>
-										<Trash2 size={ICON_SIZE.sm} />
-									</IconButton>
+								<span className="archived-text">
+									<span className="archived-title ell">{session.title ?? ""}</span>
+									<span className="archived-meta ell">{cwdLabel}</span>
 								</span>
-							)}
-						</ListRow>
-					);
-				})}
-			</ul>
+								{pendingDelete === session.path ? (
+									<span className="archived-actions">
+										<Button
+											variant="danger"
+											size="sm"
+											disabled={busyPath !== undefined}
+											onClick={() => void run(session.path, async () => await onDelete(session.path))}
+										>
+											{t("common.delete")}
+										</Button>
+										<Button variant="ghost" size="sm" onClick={() => setPendingDelete(undefined)}>
+											{t("common.cancel")}
+										</Button>
+									</span>
+								) : (
+									<span className="archived-actions">
+										<Button
+											variant="secondary"
+											size="sm"
+											disabled={busyPath !== undefined}
+											onClick={() => void run(session.path, async () => await onRestore(session.path))}
+										>
+											<ArchiveRestore size={ICON_SIZE.sm} />
+											{t("settings.archivedPage.restore")}
+										</Button>
+										<IconButton
+											size="sm"
+											aria-label={t("common.delete")}
+											disabled={busyPath !== undefined}
+											onClick={() => setPendingDelete(session.path)}
+										>
+											<Trash2 size={ICON_SIZE.sm} />
+										</IconButton>
+									</span>
+								)}
+							</ListRow>
+						);
+					})}
+				</ul>
+			</SettingsGroup>
 			{actionError === undefined ? null : (
 				<div className="set-note is-error">
 					<span>{actionError}</span>

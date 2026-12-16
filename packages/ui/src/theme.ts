@@ -1,9 +1,9 @@
 /**
  * 配色方案的选择与解析。
  *
- * 配色是同一套语义色板的三种取值：GitHub Copilot 浅色与深色两套默认主题，外加 Claude
- * 暖棕深色变体。这里给出每套的显示名与色板，并负责把设置里的取值解析成实际生效的那套
- * （system 按系统的深浅取向挑一边）。
+ * 配色是同一套语义色板的三种取值：Orca 极简浅色（light）、GitHub Copilot 默认深色
+ * （dark），外加 Claude 暖棕深色变体（claude）。这里给出每套的显示名与色板，并负责把设置里的
+ * 取值解析成实际生效的那套（system 按系统的深浅取向挑一边）。
  */
 import { type CodeTheme, type ThemeMode, UI_THEMES, type UiTheme } from "@facet/protocol";
 

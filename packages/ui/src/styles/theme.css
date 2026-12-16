@@ -1,7 +1,7 @@
 /*
  * 界面配色。
  *
- * 同一套语义色板的三种取值：GitHub Copilot 默认浅色（light）、GitHub Copilot 默认深色
+ * 同一套语义色板的三种取值：Orca 中性极简浅色（light）、GitHub Copilot 默认深色
  * （dark），以及暖棕深色变体（claude）。所有主题用同一组变量名，组件只读变量，不关心当前
  * 是哪一套。缺省是深色的 dark，`:root` 与它一致，脚本跑起来之前也不会闪。
  *
@@ -21,53 +21,54 @@
 :root[data-theme="light"] {
 	color-scheme: light;
 	--bg-canvas: #ffffff;
-	--bg-subtle: #f6f8fa;
+	--bg-subtle: #f5f5f5;
 	--bg-surface: #ffffff;
-	--bg-elevated: #f6f8fa;
-	/* 悬停与选中：白底上往深里混，6% 刚好看出层次、不脏 */
-	--bg-hover: color-mix(in srgb, var(--fg-default) 6%, transparent);
-	--bg-active: color-mix(in srgb, var(--fg-default) 12%, transparent);
-	--fg-default: #1f2328;
-	--fg-muted: #59636e;
-	--fg-subtle: #6e7781;
-	--border-subtle: #e0e6eb;
-	--border-default: #d1d9e0;
-	/* Primer 浅色强调蓝 */
+	--bg-elevated: #f5f5f5;
+	/* 悬停与选中：中性灰底上按前景色 5% / 10% 混出，克制干净、无蓝灰脏感 */
+	--bg-hover: color-mix(in srgb, var(--fg-default) 5%, transparent);
+	--bg-active: color-mix(in srgb, var(--fg-default) 10%, transparent);
+	--seg-active-bg: #ffffff;
+	--fg-default: #0a0a0a;
+	--fg-muted: #595959;
+	--fg-subtle: #737373;
+	--border-subtle: #e5e5e5;
+	--border-default: #dcdcdc;
+	/* 浅色强调蓝 */
 	--accent-fg: #0969da;
 	--accent-fill: #0969da;
 	/* 悬停与按下朝前景方向混：浅色主题里越点越深 */
 	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
 	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
 	--accent-on-fill: #ffffff;
-	--status-ok-fg: #1a7f37;
+	--status-ok-fg: #147638;
 	--status-warn-fg: #9a6700;
-	--status-err-fg: #d1242f;
-	--status-warn-bg: #fff8c5;
-	--status-err-bg: #ffebe9;
-	--status-warn-border: #d4a72c66;
-	--dot-ok: #1f883d;
-	--dot-warn: #bf8700;
-	--dot-err: #cf222e;
+	--status-err-fg: #dc2626;
+	--status-warn-bg: #fef3c6;
+	--status-err-bg: #fee2e2;
+	--status-warn-border: #ca8a0440;
+	--dot-ok: #16a34a;
+	--dot-warn: #ca8a04;
+	--dot-err: #dc2626;
 	--dot-run: #0969da;
 	--proj-violet: #8250df;
-	--diff-add-fg: #1a7f37;
-	--diff-del-fg: #cf222e;
-	--diff-add-bg: #dafbe1;
-	--diff-del-bg: #ffebe9;
+	--diff-add-fg: #147638;
+	--diff-del-fg: #dc2626;
+	--diff-add-bg: #e6f4ea;
+	--diff-del-bg: #fee2e2;
 	/* 增删行的 3px 左缘条：不透明实色，深色主题更亮、浅色主题不掺灰 */
 	--diff-add-bar: var(--diff-add-fg);
 	--diff-del-bar: var(--diff-del-fg);
-	--code-block-bg: #f6f8fa;
-	--code-block-fg: #1f2328;
+	--code-block-bg: #fafafa;
+	--code-block-fg: #0a0a0a;
 	/* 浅底靠一条压边撑起层次，不用大 alpha 的投影 */
-	--shadow-control: 0 1px 2px 0 rgb(31 35 40 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%);
-	--bubble-rim: linear-gradient(to bottom, #e5eaef, #d5dde5);
-	--shadow-bubble: 0 2px 6px -1px rgb(10 10 12 / 5%), 0 1px 2px 0 rgb(10 10 12 / 4%);
-	--shadow-popover: 0 6px 18px 0 rgb(37 41 46 / 12%), 0 0 0 1px var(--border-default);
-	--shadow-modal: 0 24px 64px 0 rgb(37 41 46 / 20%), 0 0 0 1px var(--border-subtle);
+	--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%);
+	--bubble-rim: linear-gradient(to bottom, #ebebeb, #dcdcdc);
+	--shadow-bubble: 0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%);
+	--shadow-popover: 0 6px 18px 0 rgb(0 0 0 / 10%), 0 0 0 1px var(--border-default);
+	--shadow-modal: 0 24px 64px 0 rgb(0 0 0 / 18%), 0 0 0 1px var(--border-subtle);
 	--selection-bg: color-mix(in srgb, var(--accent-fill) 22%, transparent);
 	/* 模态遮罩：叠在正文上的那一层暗幕，深浅各按底色给透明度 */
-	--scrim-bg: rgb(31 35 40 / 28%);
+	--scrim-bg: rgb(10 10 10 / 24%);
 }
 
 :root,
@@ -80,6 +81,7 @@
 	/* 深底上往白里混：7% 与 14% 刚好撑开悬停与选中层次 */
 	--bg-hover: color-mix(in srgb, var(--fg-default) 7%, transparent);
 	--bg-active: color-mix(in srgb, var(--fg-default) 14%, transparent);
+	--seg-active-bg: var(--bg-elevated);
 	--fg-default: #f0f6fc;
 	--fg-muted: #9198a1;
 	--fg-subtle: #767e88;
@@ -134,6 +136,7 @@
 	--bg-elevated: #2f2d2b;
 	--bg-hover: color-mix(in srgb, var(--fg-default) 7%, transparent);
 	--bg-active: color-mix(in srgb, var(--fg-default) 14%, transparent);
+	--seg-active-bg: var(--bg-elevated);
 	--fg-default: #fafafa;
 	--fg-muted: #ada9a5;
 	--fg-subtle: #78746f;

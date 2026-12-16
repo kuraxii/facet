@@ -432,7 +432,7 @@ const COLOR_LITERAL_ALLOWLIST: readonly string[] = [
 	"mask-image: linear-gradient(to bottom, transparent 0, #000 6px, #000 100%);",
 	"mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--sb-title-fade)), transparent 100%);",
 	// 「跟随系统」色片：深浅两半同时出现，天然是两个字面色
-	"background: linear-gradient(135deg, #f6f8fa 0 50%, #0d1117 50% 100%);",
+	"background: linear-gradient(135deg, #f5f5f5 0 50%, #0d1117 50% 100%);",
 ];
 
 describe("颜色只从主题来", () => {

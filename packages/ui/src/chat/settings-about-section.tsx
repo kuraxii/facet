@@ -55,15 +55,15 @@ export function AboutSection({
 				<SettingsRow title={t("settings.aboutPage.endpoint")}>
 					<span className="set-item-key mono selectable">{about.endpoint}</span>
 				</SettingsRow>
-				<div className="set-actions">
-					<Button variant="primary" size="md" disabled={isExporting} onClick={() => void exportDiagnostics()}>
+				<SettingsRow title={t("settings.aboutPage.diagnostics")}>
+					<Button variant="primary" size="sm" disabled={isExporting} onClick={() => void exportDiagnostics()}>
 						{isExporting ? t("settings.aboutPage.exporting") : t("settings.aboutPage.export")}
 					</Button>
-				</div>
-				{result === undefined ? null : (
-					<p className={result.tone === "error" ? "set-row-error" : "set-hint"}>{result.message}</p>
-				)}
+				</SettingsRow>
 			</SettingsGroup>
+			{result === undefined ? null : (
+				<p className={result.tone === "error" ? "set-row-error" : "set-hint"}>{result.message}</p>
+			)}
 		</section>
 	);
 }

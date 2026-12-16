@@ -6,10 +6,12 @@
  * 立刻作用到界面上，关掉设置页而不保存时由宿主恢复。
  */
 import type { FacetSettings } from "@facet/protocol";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FontAutocomplete } from "../common/FontAutocomplete.tsx";
+import { buildFontSuggestions } from "../common/font-suggestions.ts";
 import { Input } from "../common/Input.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { MONO_FONT_FAMILY } from "../styles/font-families.ts";
 import { CODE_THEME_OPTIONS, UI_THEME_OPTIONS } from "../theme.ts";
 import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
 
@@ -18,20 +20,65 @@ export function AppearanceSection({
 	draft,
 	patch,
 	onPreview,
+	loadSystemFonts,
 }: {
 	draft: FacetSettings;
 	patch: (change: (current: FacetSettings) => FacetSettings) => void;
 	onPreview: ((appearance: FacetSettings["appearance"]) => void) | undefined;
+	/** 按需读取本机已安装的字体族名称列表；缺失时退回预置等宽候选 */
+	loadSystemFonts?: (() => Promise<readonly string[]>) | undefined;
 }) {
 	const { t } = useI18n();
 	const appearance = draft.appearance;
-	/**
-	 * 编辑器与终端留空时实际用的字体。
-	 *
-	 * 两者在样式表里是 `var(--font-mono)`，所以代码字体填了就跟着它走，没填就是随包的那一个；
-	 * 占位提示写这个，不写「跟代码字体」这种说法。
-	 */
-	const monoFallback = appearance.codeFont.trim().length > 0 ? appearance.codeFont.trim() : MONO_FONT_FAMILY;
+	const [systemFonts, setSystemFonts] = useState<readonly string[]>([]);
+	const fontsLoadedRef = useRef(false);
+	const fontsLoadingRef = useRef(false);
+	const mountedRef = useRef(true);
+
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	const requestSystemFonts = useCallback(() => {
+		if (loadSystemFonts === undefined || fontsLoadedRef.current || fontsLoadingRef.current) {
+			return;
+		}
+		fontsLoadingRef.current = true;
+		void loadSystemFonts()
+			.then((fonts) => {
+				fontsLoadedRef.current = true;
+				if (mountedRef.current && fonts.length > 0) {
+					setSystemFonts(fonts);
+				}
+			})
+			.catch(() => {
+				// 读取失败时静默保持平台预置字体候选，不弹额外错误提示
+			})
+			.finally(() => {
+				fontsLoadingRef.current = false;
+			});
+	}, [loadSystemFonts]);
+
+	// 切入外观页时预热一次系统字库，避免首次点击下拉闪烁替换列表
+	useEffect(() => {
+		requestSystemFonts();
+	}, [requestSystemFonts]);
+
+	const codeSuggestions = useMemo(
+		() => buildFontSuggestions(systemFonts, appearance.codeFont),
+		[appearance.codeFont, systemFonts],
+	);
+	const editorSuggestions = useMemo(
+		() => buildFontSuggestions(systemFonts, appearance.editorFont),
+		[appearance.editorFont, systemFonts],
+	);
+	const terminalSuggestions = useMemo(
+		() => buildFontSuggestions(systemFonts, appearance.terminalFont),
+		[appearance.terminalFont, systemFonts],
+	);
 	const themeLabel = (id: FacetSettings["appearance"]["theme"]): string => {
 		switch (id) {
 			case "light":
@@ -50,10 +97,17 @@ export function AppearanceSection({
 		patch((current) => ({ ...current, appearance: next }));
 		onPreview?.(next);
 	};
+	const previewFont = (field: "codeFont" | "editorFont" | "terminalFont", font: string | null): void => {
+		if (onPreview === undefined) {
+			return;
+		}
+		onPreview(font === null ? appearance : { ...appearance, [field]: font });
+	};
 	/** 字号输入的公共写法：留空或越界时保持原值。 */
 	const sizeInput = (value: number, name: keyof FacetSettings["appearance"]): React.JSX.Element => (
 		<Input
 			size="md"
+			className="set-number mono"
 			type="number"
 			min={11}
 			max={20}
@@ -114,36 +168,41 @@ export function AppearanceSection({
 			</SettingsGroup>
 
 			<SettingsGroup label={t("settings.appearancePage.fonts")}>
-				{/* 占位提示写「留空时实际用的那个字体」：代码字体留空是随包的那一个，编辑器与终端
-				    留空是跟着代码字体走，所以它们的提示就是代码字体当前的值 */}
+				{/* 三处字体均不可自由编辑输入，列表首项为「默认」且对应空串（代码字体走内建，编辑器/终端跟随代码字体） */}
 				<SettingsRow title={t("settings.appearancePage.codeFont")}>
-					<Input
-						size="md"
+					<FontAutocomplete
 						value={appearance.codeFont}
-						onChange={(event) => patchAppearance({ codeFont: event.target.value })}
-						placeholder={MONO_FONT_FAMILY}
-						aria-label={t("settings.appearancePage.codeFont")}
+						suggestions={codeSuggestions}
+						defaultOptionLabel={t("settings.appearancePage.defaultFont")}
+						onChange={(codeFont) => patchAppearance({ codeFont })}
+						onRequestSuggestions={requestSystemFonts}
+						onPreviewFontFamily={(font) => previewFont("codeFont", font)}
+						ariaLabel={t("settings.appearancePage.codeFont")}
 					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.editorFont")}>
-					<Input
-						size="md"
+					<FontAutocomplete
 						value={appearance.editorFont}
-						onChange={(event) => patchAppearance({ editorFont: event.target.value })}
-						placeholder={monoFallback}
-						aria-label={t("settings.appearancePage.editorFont")}
+						suggestions={editorSuggestions}
+						defaultOptionLabel={t("settings.appearancePage.defaultFont")}
+						onChange={(editorFont) => patchAppearance({ editorFont })}
+						onRequestSuggestions={requestSystemFonts}
+						onPreviewFontFamily={(font) => previewFont("editorFont", font)}
+						ariaLabel={t("settings.appearancePage.editorFont")}
 					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.editorFontSize")}>
 					{sizeInput(appearance.editorFontSize, "editorFontSize")}
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.terminalFont")}>
-					<Input
-						size="md"
+					<FontAutocomplete
 						value={appearance.terminalFont}
-						onChange={(event) => patchAppearance({ terminalFont: event.target.value })}
-						placeholder={monoFallback}
-						aria-label={t("settings.appearancePage.terminalFont")}
+						suggestions={terminalSuggestions}
+						defaultOptionLabel={t("settings.appearancePage.defaultFont")}
+						onChange={(terminalFont) => patchAppearance({ terminalFont })}
+						onRequestSuggestions={requestSystemFonts}
+						onPreviewFontFamily={(font) => previewFont("terminalFont", font)}
+						ariaLabel={t("settings.appearancePage.terminalFont")}
 					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.terminalFontSize")}>

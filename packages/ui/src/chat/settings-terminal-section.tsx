@@ -42,6 +42,7 @@ export function TerminalLocalSection({
 			<SettingsRow title={t("settings.terminalPage.scrollback")}>
 				<Input
 					size="md"
+					className="set-number mono"
 					type="number"
 					min={500}
 					max={50000}

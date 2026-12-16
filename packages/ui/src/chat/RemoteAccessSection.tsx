@@ -197,7 +197,9 @@ export function RemoteAccessSection({
 
 	return (
 		<div className="set-group">
-			<h3 className="set-group-title">{t("settings.hostsPage.remoteAccessTitle")}</h3>
+			<div className="set-group-head">
+				<h3 className="set-group-title">{t("settings.hostsPage.remoteAccessTitle")}</h3>
+			</div>
 			<div className="set-card">
 				<div className="set-item">
 					<div className="set-item-text">
@@ -225,7 +227,7 @@ export function RemoteAccessSection({
 							</div>
 							<div className="set-item-control remote-port-control">
 								<Input
-									size="sm"
+									size="md"
 									className="mono host-add-port"
 									aria-label={t("settings.hostsPage.remoteAccessPort")}
 									value={portDraft}

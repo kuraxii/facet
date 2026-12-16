@@ -121,194 +121,196 @@ export function SettingsHostsSection({
 
 	return (
 		<section className="set-section">
-			<div className="set-hosts-head">
-				<h3 className="set-group-title">{t("host.list")}</h3>
-				<Button variant="ghost" size="sm" onClick={() => setDialogMode({ kind: "add" })}>
-					<Plus size={ICON_SIZE.sm} />
-					{t("host.addHost")}
-				</Button>
-			</div>
-
-			<div className="set-hosts-cards">
-				<div className="set-host-card">
-					<div className="set-host-card-row">
-						<span className="set-host-card-icon" aria-hidden="true">
-							<Monitor size={ICON_SIZE.md} />
-						</span>
-						<div className="set-host-card-info">
-							<div className="set-host-card-title-row">
-								<span className="set-host-card-title ell">{localName}</span>
-								<i className={hostDotClassOf(localState)} aria-hidden="true" />
-							</div>
-							<span className="set-host-card-meta mono ell">{localEndpoint}</span>
-						</div>
-					</div>
-					{localState?.phase === "failed" && localState.failure !== undefined ? (
-						<div className="set-note is-error">
-							<span>{localState.failure}</span>
-						</div>
-					) : null}
+			<div className="set-group">
+				<div className="set-group-head">
+					<h3 className="set-group-title">{t("host.list")}</h3>
+					<Button variant="secondary" size="sm" onClick={() => setDialogMode({ kind: "add" })}>
+						<Plus size={ICON_SIZE.sm} />
+						{t("host.addHost")}
+					</Button>
 				</div>
 
-				{hosts.map((host) => {
-					const state = statuses.get(host.endpoint);
-					const phase = state?.phase ?? "idle";
-					const authPrompt = state?.sshAuthPrompt;
-					const switchChecked = isHostSwitchOn(state);
-					const isRenaming = renaming?.id === host.id;
-					const isSsh = host.endpoint.startsWith(SSH_PREFIX);
-					const Icon = isSsh ? Laptop : Server;
+				<div className="set-hosts-cards">
+					<div className="set-host-card">
+						<div className="set-host-card-row">
+							<span className="set-host-card-icon" aria-hidden="true">
+								<Monitor size={ICON_SIZE.md} />
+							</span>
+							<div className="set-host-card-info">
+								<div className="set-host-card-title-row">
+									<span className="set-host-card-title ell">{localName}</span>
+									<i className={hostDotClassOf(localState)} aria-hidden="true" />
+								</div>
+								<span className="set-host-card-meta mono ell">{localEndpoint}</span>
+							</div>
+						</div>
+						{localState?.phase === "failed" && localState.failure !== undefined ? (
+							<div className="set-note is-error">
+								<span>{localState.failure}</span>
+							</div>
+						) : null}
+					</div>
 
-					return (
-						<div key={host.id} className="set-host-card">
-							{isRenaming ? (
-								<div className="set-host-card-row">
-									<span className="set-host-card-icon" aria-hidden="true">
-										<Terminal size={ICON_SIZE.md} />
-									</span>
-									<Input
-										ref={renameRef}
-										size="md"
-										className="set-host-card-rename"
-										aria-label={t("host.newName")}
-										value={renaming.draft}
-										onChange={(event) => setRenaming({ id: host.id, draft: event.target.value })}
-										onKeyDown={(event) => {
-											if (event.key === "Enter" && !isComposingKey(event)) {
-												event.preventDefault();
-												commitRename(host.id, renaming.draft);
-											} else if (event.key === "Escape") {
-												event.preventDefault();
-												setRenaming(undefined);
+					{hosts.map((host) => {
+						const state = statuses.get(host.endpoint);
+						const phase = state?.phase ?? "idle";
+						const authPrompt = state?.sshAuthPrompt;
+						const switchChecked = isHostSwitchOn(state);
+						const isRenaming = renaming?.id === host.id;
+						const isSsh = host.endpoint.startsWith(SSH_PREFIX);
+						const Icon = isSsh ? Laptop : Server;
+
+						return (
+							<div key={host.id} className="set-host-card">
+								{isRenaming ? (
+									<div className="set-host-card-row">
+										<span className="set-host-card-icon" aria-hidden="true">
+											<Terminal size={ICON_SIZE.md} />
+										</span>
+										<Input
+											ref={renameRef}
+											size="md"
+											className="set-host-card-rename"
+											aria-label={t("host.newName")}
+											value={renaming.draft}
+											onChange={(event) => setRenaming({ id: host.id, draft: event.target.value })}
+											onKeyDown={(event) => {
+												if (event.key === "Enter" && !isComposingKey(event)) {
+													event.preventDefault();
+													commitRename(host.id, renaming.draft);
+												} else if (event.key === "Escape") {
+													event.preventDefault();
+													setRenaming(undefined);
+												}
+											}}
+										/>
+										<div className="set-host-card-actions">
+											<IconButton
+												size="sm"
+												aria-label={t("host.saveName")}
+												{...tip.handlers(t("common.save"))}
+												onClick={() => commitRename(host.id, renaming.draft)}
+											>
+												<Check size={ICON_SIZE.sm} />
+											</IconButton>
+											<IconButton
+												size="sm"
+												aria-label={t("host.cancelRename")}
+												{...tip.handlers(t("common.cancel"))}
+												onClick={() => setRenaming(undefined)}
+											>
+												<X size={ICON_SIZE.sm} />
+											</IconButton>
+										</div>
+									</div>
+								) : (
+									<div className="set-host-card-row">
+										<span className="set-host-card-icon" aria-hidden="true">
+											<Icon size={ICON_SIZE.md} />
+										</span>
+										<div className="set-host-card-info">
+											<div className="set-host-card-title-row">
+												<span className="set-host-card-title ell">{host.name}</span>
+												<i className={hostDotClassOf(state)} aria-hidden="true" />
+											</div>
+											<span className="set-host-card-meta mono ell">{formatHostSubtitle(host.endpoint)}</span>
+										</div>
+										<div className="set-host-card-actions">
+											<input
+												type="checkbox"
+												role="switch"
+												aria-checked={switchChecked}
+												className="set-switch"
+												checked={switchChecked}
+												aria-label={host.name}
+												onChange={(event) => {
+													if (event.target.checked) {
+														onToggleAutoConnect(host.id, true);
+														if (phase === "failed") {
+															onReconnect(host.endpoint);
+														} else {
+															onConnect(host.endpoint);
+														}
+													} else {
+														onToggleAutoConnect(host.id, false);
+														onDisconnect(host.endpoint);
+													}
+												}}
+											/>
+											<HostMoreMenu
+												hostId={host.id}
+												hostName={host.name}
+												onConfigure={isSsh ? () => setDialogMode({ kind: "edit", host }) : undefined}
+												onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
+												onRemove={() => onRemoveHost(host.id)}
+											/>
+										</div>
+									</div>
+								)}
+
+								{authPrompt === undefined ? null : (
+									<form
+										className="set-host-card-sub"
+										onSubmit={(event) => {
+											event.preventDefault();
+											const secret = passwords[host.endpoint] ?? "";
+											if (secret.length === 0) {
+												return;
 											}
+											onSubmitPassword(host.endpoint, secret);
+											setPasswords((cur) => {
+												const next = { ...cur };
+												delete next[host.endpoint];
+												return next;
+											});
 										}}
-									/>
-									<div className="set-host-card-actions">
+									>
+										<Input
+											type="password"
+											size="md"
+											className="set-host-card-rename"
+											placeholder={t("host.passwordPlaceholder")}
+											aria-label={t("host.passwordPlaceholder")}
+											value={passwords[host.endpoint] ?? ""}
+											onChange={(event) => {
+												const val = event.target.value;
+												setPasswords((cur) => ({ ...cur, [host.endpoint]: val }));
+											}}
+										/>
 										<IconButton
+											type="submit"
 											size="sm"
-											aria-label={t("host.saveName")}
+											aria-label={t("common.save")}
 											{...tip.handlers(t("common.save"))}
-											onClick={() => commitRename(host.id, renaming.draft)}
 										>
 											<Check size={ICON_SIZE.sm} />
 										</IconButton>
 										<IconButton
 											size="sm"
-											aria-label={t("host.cancelRename")}
+											aria-label={t("common.cancel")}
 											{...tip.handlers(t("common.cancel"))}
-											onClick={() => setRenaming(undefined)}
+											onClick={() => onCancelAuth(host.endpoint)}
 										>
 											<X size={ICON_SIZE.sm} />
 										</IconButton>
-									</div>
-								</div>
-							) : (
-								<div className="set-host-card-row">
-									<span className="set-host-card-icon" aria-hidden="true">
-										<Icon size={ICON_SIZE.md} />
-									</span>
-									<div className="set-host-card-info">
-										<div className="set-host-card-title-row">
-											<span className="set-host-card-title ell">{host.name}</span>
-											<i className={hostDotClassOf(state)} aria-hidden="true" />
-										</div>
-										<span className="set-host-card-meta mono ell">{formatHostSubtitle(host.endpoint)}</span>
-									</div>
-									<div className="set-host-card-actions">
-										<input
-											type="checkbox"
-											role="switch"
-											aria-checked={switchChecked}
-											className="set-switch"
-											checked={switchChecked}
-											aria-label={host.name}
-											onChange={(event) => {
-												if (event.target.checked) {
-													onToggleAutoConnect(host.id, true);
-													if (phase === "failed") {
-														onReconnect(host.endpoint);
-													} else {
-														onConnect(host.endpoint);
-													}
-												} else {
-													onToggleAutoConnect(host.id, false);
-													onDisconnect(host.endpoint);
-												}
-											}}
-										/>
-										<HostMoreMenu
-											hostId={host.id}
-											hostName={host.name}
-											onConfigure={isSsh ? () => setDialogMode({ kind: "edit", host }) : undefined}
-											onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
-											onRemove={() => onRemoveHost(host.id)}
-										/>
-									</div>
-								</div>
-							)}
+									</form>
+								)}
 
-							{authPrompt === undefined ? null : (
-								<form
-									className="set-host-card-sub"
-									onSubmit={(event) => {
-										event.preventDefault();
-										const secret = passwords[host.endpoint] ?? "";
-										if (secret.length === 0) {
-											return;
-										}
-										onSubmitPassword(host.endpoint, secret);
-										setPasswords((cur) => {
-											const next = { ...cur };
-											delete next[host.endpoint];
-											return next;
-										});
-									}}
-								>
-									<Input
-										type="password"
-										size="md"
-										className="set-host-card-rename"
-										placeholder={t("host.passwordPlaceholder")}
-										aria-label={t("host.passwordPlaceholder")}
-										value={passwords[host.endpoint] ?? ""}
-										onChange={(event) => {
-											const val = event.target.value;
-											setPasswords((cur) => ({ ...cur, [host.endpoint]: val }));
-										}}
-									/>
-									<IconButton
-										type="submit"
-										size="sm"
-										aria-label={t("common.save")}
-										{...tip.handlers(t("common.save"))}
-									>
-										<Check size={ICON_SIZE.sm} />
-									</IconButton>
-									<IconButton
-										size="sm"
-										aria-label={t("common.cancel")}
-										{...tip.handlers(t("common.cancel"))}
-										onClick={() => onCancelAuth(host.endpoint)}
-									>
-										<X size={ICON_SIZE.sm} />
-									</IconButton>
-								</form>
-							)}
+								{phase === "connecting" && state?.stage !== undefined ? (
+									<div className="set-note">
+										<span>{state.stage}</span>
+									</div>
+								) : null}
 
-							{phase === "connecting" && state?.stage !== undefined ? (
-								<div className="set-note">
-									<span>{state.stage}</span>
-								</div>
-							) : null}
-
-							{phase === "failed" && state?.failure !== undefined ? (
-								<div className="set-note is-error">
-									<span>{state.failure}</span>
-								</div>
-							) : null}
-						</div>
-					);
-				})}
+								{phase === "failed" && state?.failure !== undefined ? (
+									<div className="set-note is-error">
+										<span>{state.failure}</span>
+									</div>
+								) : null}
+							</div>
+						);
+					})}
+				</div>
 			</div>
 
 			{remoteAccess === undefined ? null : <RemoteAccessSection remoteAccess={remoteAccess} />}

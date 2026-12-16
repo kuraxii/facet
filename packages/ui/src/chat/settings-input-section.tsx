@@ -4,9 +4,8 @@
  * 发送键位改的是设置里的 `input`；快捷键一节只是把已经实现的按键列出来，不参与保存。
  */
 import type { FacetSettings } from "@facet/protocol";
-import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
+import { SettingsGroup, SettingsRow, SettingsSegmentedControl } from "./settings-layout.tsx";
 
 /** 输入设置。 */
 export function InputSection({
@@ -21,7 +20,7 @@ export function InputSection({
 		<>
 			<SettingsGroup label={t("settings.inputPage.sending")}>
 				<SettingsRow title={t("settings.inputPage.sendKey")}>
-					<Select
+					<SettingsSegmentedControl
 						value={draft.input.sendKey}
 						options={[
 							{ value: "enter", label: t("settings.inputPage.enter") },
@@ -41,13 +40,11 @@ export function InputSection({
 			<SettingsGroup label={t("settings.inputPage.shortcuts")}>
 				{SHORTCUTS.map((item) => (
 					<SettingsRow key={item.keys} title={t(item.actionKey)}>
-						<span className="set-item-key mono">{item.keys}</span>
+						<kbd className="kbd">{item.keys}</kbd>
 					</SettingsRow>
 				))}
 				<SettingsRow title={t("settings.inputPage.sendMessage")}>
-					<span className="set-item-key mono">
-						{draft.input.sendKey === "shiftEnter" ? "Shift+Enter" : "Enter"}
-					</span>
+					<kbd className="kbd">{draft.input.sendKey === "shiftEnter" ? "Shift+Enter" : "Enter"}</kbd>
 				</SettingsRow>
 			</SettingsGroup>
 		</>

@@ -142,9 +142,13 @@ export function SettingsAgentsSection({ data }: SettingsAgentsSectionProps): Rea
 								? t("settings.agentsPage.ready")
 								: t("settings.agentsPage.unavailable");
 						return (
-							<SettingsRow key={agent.id} title={agent.name} isStacked>
+							<SettingsRow
+								key={agent.id}
+								leading={<BackendIcon agentId={agent.id} size={ICON_SIZE.md} />}
+								title={agent.name}
+								isStacked={isLoggingIn || Boolean(agent.issue)}
+							>
 								<div className="set-item-control">
-									<BackendIcon agentId={agent.id} size={ICON_SIZE.md} />
 									<Badge>{badgeLabel}</Badge>
 									{agent.kind === "acp" && data.acpLoginStart !== undefined && !isLoggingIn ? (
 										<Button

@@ -207,6 +207,8 @@ export type {
 export { FileSelectionOverlays } from "./common/FileSelectionOverlays.tsx";
 export type { FloatingActionItem, FloatingActionMenuProps } from "./common/FloatingActionMenu.tsx";
 export { FloatingActionMenu } from "./common/FloatingActionMenu.tsx";
+export type { FontAutocompleteProps } from "./common/FontAutocomplete.tsx";
+export { FontAutocomplete } from "./common/FontAutocomplete.tsx";
 export {
 	FACET_FILE_DRAG_MIME,
 	isSupportedImageFile,
@@ -353,6 +355,12 @@ export type {
 export { WorkspaceTabBar } from "./panel/workspace-tab-bar.tsx";
 export type { WorkspaceTabMenuProps } from "./panel/workspace-tab-menu.tsx";
 export { WorkspaceTabMenu } from "./panel/workspace-tab-menu.tsx";
+export {
+	buildMonoFontFamily,
+	buildUiFontFamily,
+	MONO_FONT_FAMILY,
+	splitFontFamilyList,
+} from "./styles/font-families.ts";
 export { ICON_SIZE, ICON_STROKE_WIDTH, VISUAL_PX, VISUAL_SCALE } from "./styles/visual-contract.ts";
 export type { TextMenuProps } from "./text-menu.tsx";
 export { TextMenu } from "./text-menu.tsx";

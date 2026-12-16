@@ -347,4 +347,52 @@ describe("内存会话", () => {
 			agent.dispose();
 		}
 	});
+
+	it("扩展命令上下文支持 waitForIdle / reload / setStatus / setWidget", async () => {
+		const cwd = join(root, "ext-cmd-ctx");
+		await mkdir(cwd);
+		let captured:
+			| {
+					waitForIdle: boolean;
+					newSessionCancelled: boolean;
+					reloadCompleted: boolean;
+			  }
+			| undefined;
+		const agent = await factory.create({
+			cwd,
+			deferInitialization: true,
+			extensionFactories: [
+				(pi) => {
+					pi.registerCommand("probe-ctx", {
+						description: "测试命令上下文动作",
+						handler: async (_args, ctx) => {
+							await ctx.waitForIdle();
+							ctx.ui.setStatus("probe", "ready");
+							ctx.ui.setWidget("probe-box", ["line-a"]);
+							const res = await ctx.newSession();
+							await ctx.reload();
+							captured = {
+								waitForIdle: true,
+								newSessionCancelled: res.cancelled,
+								reloadCompleted: true,
+							};
+						},
+					});
+				},
+			],
+		});
+		try {
+			await agent.initialize();
+			await agent.prompt("/probe-ctx");
+			expect(captured).toEqual({
+				waitForIdle: true,
+				newSessionCancelled: true,
+				reloadCompleted: true,
+			});
+			expect(agent.snapshot().extensionUi?.statuses).toEqual({ probe: "ready" });
+			expect(agent.snapshot().extensionUi?.widgets).toEqual([{ key: "probe-box", lines: ["line-a"] }]);
+		} finally {
+			agent.dispose();
+		}
+	});
 });

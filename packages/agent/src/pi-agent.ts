@@ -723,14 +723,19 @@ export class PiAgent {
 	 * 只把分支指针挪到这条消息的前一条，会话文件仍然只追加：被放弃的那段留在文件里成为另一条
 	 * 分支。返回这条消息的文本，供界面放回输入框。
 	 */
+	/** 分支切换或回退后同步最新提交叶子与条目序号水位。 */
+	syncBranchNavigation(): void {
+		this.lastCommittedLeafId = this.session.sessionManager.getLeafId();
+		resetPendingEntrySeqTracker(this.pendingEntrySeqs);
+	}
+
 	async revertTo(entryId: string): Promise<string | undefined> {
 		this.ui?.resume();
 		const result = await this.session.navigateTree(entryId);
 		if (result.cancelled) {
 			throw new Error("Revert was cancelled");
 		}
-		this.lastCommittedLeafId = this.session.sessionManager.getLeafId();
-		resetPendingEntrySeqTracker(this.pendingEntrySeqs);
+		this.syncBranchNavigation();
 		return result.editorText;
 	}
 
@@ -901,14 +906,6 @@ export class PiAgent {
 			stats: this.stats(),
 			modelFallbackMessage: this.modelFallbackMessage,
 		};
-	}
-
-	async exportHtml(outputPath?: string): Promise<string> {
-		return await this.session.exportToHtml(outputPath);
-	}
-
-	exportJsonl(outputPath?: string): string {
-		return this.session.exportToJsonl(outputPath);
 	}
 
 	/** 释放会话，可重复调用。已完成的消息都已写盘，未完成的运行被中止。 */

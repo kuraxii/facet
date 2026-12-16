@@ -312,4 +312,33 @@ describe("扩展交互", () => {
 		ui.cancel();
 		await result;
 	});
+
+	it("setStatus 与 setWidget 支持更新、去噪、清除，并在 dispose 时回收", () => {
+		const ui = bridge();
+		const updates: Array<ReturnType<ExtensionUi["snapshot"]>> = [];
+		ui.subscribe((state) => updates.push(state));
+
+		ui.context.setStatus("\u001b[33mbuild", "\u001b[32mPASS\u001b[0m");
+		ui.context.setStatus("build", "PASS"); // 重复值不触发额外推送
+		expect(ui.snapshot().statuses).toEqual({ build: "PASS" });
+		expect(updates).toHaveLength(1);
+
+		ui.context.setWidget("hint", ["\u001b[36m第一行\u001b[0m", "第二行"], { placement: "belowEditor" });
+		expect(ui.snapshot().widgets).toEqual([
+			{ key: "hint", lines: ["第一行", "第二行"], placement: "belowEditor" },
+		]);
+
+		// 函数工厂小部件被忽略，并清除同名文本小部件
+		ui.context.setWidget("hint", (() => ({})) as never);
+		expect(ui.snapshot().widgets).toBeUndefined();
+
+		ui.context.setStatus("build", undefined);
+		expect(ui.snapshot().statuses).toBeUndefined();
+
+		ui.context.setStatus("sync", "active");
+		ui.context.setWidget("note", ["line-1"]);
+		ui.dispose();
+		expect(ui.snapshot().statuses).toBeUndefined();
+		expect(ui.snapshot().widgets).toBeUndefined();
+	});
 });

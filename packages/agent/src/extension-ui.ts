@@ -4,6 +4,7 @@ import { stripVTControlCharacters } from "node:util";
 import type { ExtensionUIContext, ExtensionUIDialogOptions } from "@earendil-works/pi-coding-agent";
 import type {
 	ExtensionUiState,
+	ExtensionUiWidget,
 	NoticeLevel,
 	UiFormAnswer,
 	UiFormQuestion,
@@ -39,6 +40,8 @@ export class ExtensionUi {
 	private readonly pending = new Map<string, PendingPrompt>();
 	private editor: ExtensionUiState["editor"];
 	private readonly notices: UiNotice[] = [];
+	private readonly statuses = new Map<string, string>();
+	private readonly widgets = new Map<string, ExtensionUiWidget>();
 	private readonly listeners = new Set<(state: ExtensionUiState) => void>();
 	private readonly recentNotices = new Map<string, number>();
 	private lifecycle: "active" | "cancelled" | "disposed" = "active";
@@ -101,6 +104,8 @@ export class ExtensionUi {
 				return result.kind === "form" ? result.answers : undefined;
 			},
 			notify: (message, level = "info") => this.notify(level, stripVTControlCharacters(message)),
+			setStatus: (key, text) => this.setStatus(key, text),
+			setWidget: (key, content, options) => this.setWidget(key, content, options),
 			setEditorText: (text) => this.setEditor(text),
 			pasteToEditor: (text) => this.setEditor(text),
 		};
@@ -117,6 +122,15 @@ export class ExtensionUi {
 			prompts: [...this.pending.values()].map((item) => item.prompt),
 			...(this.editor === undefined ? {} : { editor: this.editor }),
 			notices: [...this.notices],
+			...(this.statuses.size === 0 ? {} : { statuses: Object.fromEntries(this.statuses) }),
+			...(this.widgets.size === 0
+				? {}
+				: {
+						widgets: [...this.widgets.values()].map((widget) => ({
+							...widget,
+							lines: [...widget.lines],
+						})),
+					}),
 		};
 	}
 
@@ -192,6 +206,8 @@ export class ExtensionUi {
 		this.listeners.clear();
 		this.notices.length = 0;
 		this.recentNotices.clear();
+		this.statuses.clear();
+		this.widgets.clear();
 	}
 
 	private ask(input: PromptInput, opts?: ExtensionUIDialogOptions): Promise<UiResponse> {
@@ -260,6 +276,68 @@ export class ExtensionUi {
 		if (existing >= 0) this.notices.splice(existing, 1);
 		this.notices.push({ id: randomUUID(), level, message });
 		if (this.notices.length > 20) this.notices.shift();
+		this.publish();
+	}
+
+	private setStatus(key: string, text: string | undefined): void {
+		if (this.lifecycle === "disposed") return;
+		const normalizedKey = stripVTControlCharacters(key).trim();
+		if (normalizedKey.length === 0) return;
+		if (text === undefined) {
+			if (this.statuses.delete(normalizedKey)) this.publish();
+			return;
+		}
+		const cleanText = stripVTControlCharacters(text).trim();
+		if (cleanText.length === 0) {
+			if (this.statuses.delete(normalizedKey)) this.publish();
+			return;
+		}
+		if (!this.statuses.has(normalizedKey) && this.statuses.size >= 32) return;
+		if (this.statuses.get(normalizedKey) === cleanText) return;
+		this.statuses.set(normalizedKey, cleanText);
+		this.publish();
+	}
+
+	private setWidget(
+		key: string,
+		content: unknown,
+		options?: { placement?: "aboveEditor" | "belowEditor" },
+	): void {
+		if (this.lifecycle === "disposed") return;
+		const normalizedKey = stripVTControlCharacters(key).trim();
+		if (normalizedKey.length === 0) return;
+		// RPC 模式不承载终端组件，函数工厂小部件忽略并清理同名旧条目
+		if (!Array.isArray(content)) {
+			if (this.widgets.delete(normalizedKey)) this.publish();
+			return;
+		}
+		const lines = content
+			.slice(0, 64)
+			.filter((line): line is string => typeof line === "string")
+			.map((line) => stripVTControlCharacters(line));
+		if (lines.length === 0) {
+			if (this.widgets.delete(normalizedKey)) this.publish();
+			return;
+		}
+		if (!this.widgets.has(normalizedKey) && this.widgets.size >= 32) return;
+		const placement =
+			options?.placement === "belowEditor" || options?.placement === "aboveEditor"
+				? options.placement
+				: undefined;
+		const previous = this.widgets.get(normalizedKey);
+		if (
+			previous !== undefined &&
+			previous.placement === placement &&
+			previous.lines.length === lines.length &&
+			previous.lines.every((line, index) => line === lines[index])
+		) {
+			return;
+		}
+		this.widgets.set(normalizedKey, {
+			key: normalizedKey,
+			lines,
+			...(placement === undefined ? {} : { placement }),
+		});
 		this.publish();
 	}
 }

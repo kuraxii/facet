@@ -871,6 +871,21 @@ export class PiAgentFactory {
 				session.bindExtensions({
 					uiContext: ui?.context ?? options.uiContext,
 					mode: "rpc",
+					commandContextActions: {
+						waitForIdle: () => session.waitForIdle(),
+						reload: () => agent.reload(),
+						navigateTree: async (targetId, navigateOptions) => {
+							const result = await session.navigateTree(targetId, navigateOptions);
+							if (!result.cancelled) {
+								agent.syncBranchNavigation();
+							}
+							return result;
+						},
+						// 会话创建、分叉与切换由上层 hub / 客户端路由接管，不在扩展命令上下文里原地替换底层 session
+						newSession: async () => ({ cancelled: true }),
+						fork: async () => ({ cancelled: true }),
+						switchSession: async () => ({ cancelled: true }),
+					},
 					abortHandler: () => {
 						void agent.abort();
 					},

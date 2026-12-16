@@ -189,11 +189,29 @@ function singleton(item: TranscriptItem, kind: RowKind): DisplayRow {
  *
  * 分组每帧都会重建，内容没变的行沿用上一帧的对象，行组件才能按对象身份跳过重渲染；
  * 流式期间只有最后那几行会真的变化。
+ *
+ * 游离工具调用合并进助手消息后，组首项可能从 `tool:<callId>` 变成消息 `m*`，这里保留
+ * 原先的过程行 `id` 以避免 React 卸载重建导致扫光动画中途中断重播。
  */
 export function reuseRows(previous: readonly DisplayRow[], next: DisplayRow[]): DisplayRow[] {
 	return next.map((row, index) => {
 		const before = previous[index];
-		return before !== undefined && sameRow(before, row) ? before : row;
+		if (before === undefined) {
+			return row;
+		}
+		if (
+			before.kind === "meta" &&
+			row.kind === "meta" &&
+			before.id !== row.id &&
+			before.id.startsWith("tool:") &&
+			row.items.some((item) =>
+				item.parts.some((part) => part.kind === "toolCall" && part.partId === before.id),
+			)
+		) {
+			const stabilized = { ...row, id: before.id };
+			return sameRow(before, stabilized) ? before : stabilized;
+		}
+		return sameRow(before, row) ? before : row;
 	});
 }
 

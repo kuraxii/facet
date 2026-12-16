@@ -142,13 +142,10 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 				aria-expanded={isOpen}
 			>
 				<span className="tr-icon">{categoryIcon(kind.category)}</span>
-				{/* 运行中由短名与参数上的扫光表示，行尾不加状态标记 */}
+				{/* 运行中由短名上的动效表示，参数保持静态，行尾不加状态标记 */}
 				<span className={`tr-name${isRunning ? " is-live" : ""}`}>{kind.label}</span>
 				{target.length === 0 ? null : (
-					<span
-						className={`tr-arg${isRunning ? " is-live" : ""}`}
-						{...tip.handlers(hasDetail ? <pre>{detail}</pre> : undefined)}
-					>
+					<span className="tr-arg" {...tip.handlers(hasDetail ? <pre>{detail}</pre> : undefined)}>
 						{target}
 					</span>
 				)}
@@ -260,7 +257,13 @@ export function bodyOf(row: DisplayRow): ReactNode[] {
 				continue;
 			}
 			flush(item.isStreaming);
-			nodes.push(<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />);
+			nodes.push(
+				<PartView
+					key={part.kind === "toolCall" ? part.partId : `${item.id}-${part.partId}`}
+					part={part}
+					isStreaming={item.isStreaming}
+				/>,
+			);
 		}
 		flush(item.isStreaming);
 	}

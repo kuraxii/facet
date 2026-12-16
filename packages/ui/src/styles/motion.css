@@ -43,14 +43,12 @@ html[data-window-resizing] {
 /* 运行中文字的呼吸与扫光：停在最终形态，不再循环 */
 @media (prefers-reduced-motion: reduce) {
 	.tr-name.is-live,
-	.tr-arg.is-live,
 	.group-label.is-live {
 		animation: none;
 		opacity: 1;
 	}
 
 	[data-live-motion="shimmer"] .tr-name.is-live,
-	[data-live-motion="shimmer"] .tr-arg.is-live,
 	[data-live-motion="shimmer"] .group-label.is-live {
 		color: var(--fg-default);
 		-webkit-text-fill-color: currentColor;

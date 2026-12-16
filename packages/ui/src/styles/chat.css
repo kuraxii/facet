@@ -845,7 +845,6 @@
  * 设置里选「扫光」时改成文字填充上一道渐变带扫过，逐帧重绘，更费电。
  */
 .tr-name.is-live,
-.tr-arg.is-live,
 .group-label.is-live {
 	color: var(--fg-default);
 	animation: live-pulse var(--live-cycle) ease-in-out infinite;
@@ -862,7 +861,6 @@
 }
 
 [data-live-motion="shimmer"] .tr-name.is-live,
-[data-live-motion="shimmer"] .tr-arg.is-live,
 [data-live-motion="shimmer"] .group-label.is-live {
 	background-image: linear-gradient(
 		90deg,
@@ -872,7 +870,7 @@
 		var(--fg-muted) 65%,
 		var(--fg-muted) 100%
 	);
-	background-size: 220% 100%;
+	background-size: 200% 100%;
 	background-clip: text;
 	-webkit-background-clip: text;
 	color: transparent;
@@ -882,10 +880,10 @@
 
 @keyframes group-shimmer {
 	from {
-		background-position: 120% 0;
+		background-position: 135% 0;
 	}
 	to {
-		background-position: -120% 0;
+		background-position: -35% 0;
 	}
 }
 

@@ -310,7 +310,11 @@ export const RowView = memo(function RowView({
 						<div className="group-body" data-quote-source="message" data-quote-ref={row.id}>
 							{row.items.flatMap((item) =>
 								item.parts.map((part) => (
-									<PartView key={`${item.id}-${part.partId}`} part={part} isStreaming={item.isStreaming} />
+									<PartView
+										key={part.kind === "toolCall" ? part.partId : `${item.id}-${part.partId}`}
+										part={part}
+										isStreaming={item.isStreaming}
+									/>
 								)),
 							)}
 						</div>

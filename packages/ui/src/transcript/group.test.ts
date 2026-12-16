@@ -335,4 +335,25 @@ describe("行复用", () => {
 		expect(after[0]).toBe(before[0]);
 		expect(after[1]).not.toBe(before[1]);
 	});
+
+	it("游离工具调用并入消息后保留过程行 id，避免重挂载打断扫光", () => {
+		const runningTool = { ...tool("tool:c1", "c1"), name: "bash", status: "running" as const };
+		const orphan = item({
+			id: "tool:c1",
+			role: "tool",
+			parts: [runningTool],
+			isStreaming: true,
+		});
+		const before = groupRows([orphan], { running: true });
+		expect(before[0]?.id).toBe("tool:c1");
+
+		const merged = item({
+			id: "m1",
+			role: "assistant",
+			parts: [runningTool],
+			isStreaming: false,
+		});
+		const after = reuseRows(before, groupRows([merged], { running: true }));
+		expect(after[0]?.id).toBe("tool:c1");
+	});
 });

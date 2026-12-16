@@ -319,3 +319,31 @@ describe("旁路会话标识变化", () => {
 		expect(closed.state.sideSessionId).toBeUndefined();
 	});
 });
+
+describe("工具清单与扩展诊断变化", () => {
+	it("收到 session/toolsChanged 时更新工具清单、激活列表与扩展诊断，未变化时保持引用", () => {
+		const base = session();
+		const tools = [
+			{ name: "read", description: "Read", active: true },
+			{ name: "mcp_search", description: "Search", active: false },
+		];
+		const updated = reduceSession(base, {
+			type: "session/toolsChanged",
+			tools,
+			activeToolNames: ["read"],
+			extensionIssues: ["ext.ts: load failed"],
+		});
+		expect(updated.state.tools).toEqual(tools);
+		expect(updated.state.activeToolNames).toEqual(["read"]);
+		expect(updated.state.extensionIssues).toEqual(["ext.ts: load failed"]);
+
+		expect(
+			reduceSession(updated, {
+				type: "session/toolsChanged",
+				tools,
+				activeToolNames: ["read"],
+				extensionIssues: ["ext.ts: load failed"],
+			}),
+		).toBe(updated);
+	});
+});

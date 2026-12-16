@@ -98,6 +98,16 @@ class FakeTransport implements SessionTransport {
 					return { accepted: this.uiAccepted };
 				case "snapshot":
 					return sessionSnapshot();
+				case "reloadSession":
+					return {
+						...sessionSnapshot(),
+						activeToolNames: ["read"],
+						tools: [
+							{ name: "read", description: "Read", active: true },
+							{ name: "bash", description: "Shell", active: false },
+						],
+						extensionIssues: ["reloaded.ts: warning"],
+					};
 				case "availableModels":
 					return {
 						models: [
@@ -1511,5 +1521,28 @@ describe("扩展交互状态", () => {
 		transport.dispatchAck(CHAT, "chat/turnStarted", seq, { handled: true });
 		expect(client.hasPendingSend()).toBe(false);
 		expect(sent).toEqual(["确认消息"]);
+	});
+
+	it("setActiveTools 派发 session/configChanged，reloadSession 清空命令缓存并按最新快照对齐视图", async () => {
+		const { client, transport } = createClient(0);
+		await client.openSession("/tmp/s1.jsonl");
+		await client.listCommands();
+
+		client.setActiveTools(["read"]);
+		expect(transport.dispatched.at(-1)?.action).toEqual({
+			type: "session/configChanged",
+			activeToolNames: ["read"],
+		});
+
+		await client.reloadSession();
+		expect(client.sessionView()?.state.tools).toEqual([
+			{ name: "read", description: "Read", active: true },
+			{ name: "bash", description: "Shell", active: false },
+		]);
+		expect(client.sessionView()?.state.activeToolNames).toEqual(["read"]);
+		expect(client.sessionView()?.state.extensionIssues).toEqual(["reloaded.ts: warning"]);
+
+		await client.listCommands();
+		expect(transport.calls.filter((call) => call.method === "listCommands")).toHaveLength(2);
 	});
 });

@@ -135,6 +135,25 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 			return view.state.sideSessionId === action.sideSessionId
 				? view
 				: { ...view, state: { ...view.state, sideSessionId: action.sideSessionId } };
+		case "session/toolsChanged": {
+			const nextIssues = action.extensionIssues ?? view.state.extensionIssues;
+			if (
+				same(view.state.tools, action.tools) &&
+				same(view.state.activeToolNames, action.activeToolNames) &&
+				same(view.state.extensionIssues, nextIssues)
+			) {
+				return view;
+			}
+			return {
+				...view,
+				state: {
+					...view.state,
+					tools: action.tools,
+					activeToolNames: action.activeToolNames,
+					extensionIssues: nextIssues,
+				},
+			};
+		}
 		case "session/acpModeSet":
 		case "session/acpConfigOptionSet":
 		case "session/pendingMessageSet":
@@ -364,6 +383,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "session/followUpRemoved":
 		case "session/steeringDemoted":
 		case "session/compact":
+		case "session/toolsChanged":
 		case "session/usageChanged":
 		case "models/loginEvent":
 		case "sessions/changed":

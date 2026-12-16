@@ -26,6 +26,8 @@ export interface ChatSessionHandle {
 	compact(): number;
 	setModel(model: ModelRef, persist?: boolean): number;
 	setThinkingLevel(level: ThinkingLevel, persist?: boolean): number;
+	setActiveTools?(names: string[]): number;
+	reloadSession?(): Promise<void>;
 	setAcpMode(modeId: string): number;
 	setAcpConfigOption(configId: string, value: string): number;
 	demoteSteering(): number;

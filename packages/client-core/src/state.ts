@@ -25,6 +25,7 @@ import {
 	type SessionSnapshot,
 	type SessionStats,
 	type ThinkingLevel,
+	type ToolInfo,
 	type ToolOutput,
 	type TurnPhase,
 } from "@facet/protocol";
@@ -111,6 +112,12 @@ export interface SessionState {
 	readonly thinkingLevel: ThinkingLevel;
 	/** 当前模型可选的思考档位，换模型时随 session/modelChanged 一起更新 */
 	readonly availableThinkingLevels: ThinkingLevel[];
+	/** 已声明给模型的工具名 */
+	readonly activeToolNames: readonly string[];
+	/** 全部已注册工具的清单（含是否激活） */
+	readonly tools: readonly ToolInfo[];
+	/** 扩展与 MCP 加载/重载诊断 */
+	readonly extensionIssues: readonly string[];
 	/** 本轮的生命周期 */
 	readonly phase: TurnPhase;
 	/** 与本轮并行的维护动作 */
@@ -198,6 +205,9 @@ export function createSessionView(channel: Channel, snapshot?: SessionSnapshot):
 			model: snapshot?.model,
 			thinkingLevel: snapshot?.thinkingLevel ?? "off",
 			availableThinkingLevels: snapshot?.availableThinkingLevels ?? [],
+			activeToolNames: snapshot?.activeToolNames ?? [],
+			tools: snapshot?.tools ?? [],
+			extensionIssues: snapshot?.extensionIssues ?? [],
 			phase: snapshot?.phase ?? "idle",
 			maintenance: snapshot?.maintenance,
 			contextUsage: snapshot?.contextUsage,

@@ -255,6 +255,13 @@ export class SideSessionClient implements ChatSessionHandle {
 		});
 	}
 
+	setActiveTools(activeToolNames: string[]): number {
+		return this.transport.dispatch(this.requireOpened().sessionChannel, {
+			type: "session/configChanged",
+			activeToolNames: [...activeToolNames],
+		});
+	}
+
 	setAcpMode(modeId: string): number {
 		return this.transport.dispatch(this.requireOpened().sessionChannel, {
 			type: "session/acpModeSet",

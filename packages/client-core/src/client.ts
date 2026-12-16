@@ -1626,6 +1626,24 @@ export class SessionClient {
 		});
 	}
 
+	/** 调整当前会话声明给模型的工具集合，结果通过 session/toolsChanged 回到视图。 */
+	setActiveTools(activeToolNames: string[]): number {
+		return this.transport.dispatch(this.requireOpened().sessionChannel, {
+			type: "session/configChanged",
+			activeToolNames: [...activeToolNames],
+		});
+	}
+
+	/** 重载会话扩展、技能与 MCP 配置，刷新命令缓存并按最新快照对齐视图。 */
+	async reloadSession(): Promise<void> {
+		const runtime = this.requireRuntime();
+		const snapshot = await this.transport.request("reloadSession", { sessionId: runtime.opened.sessionId });
+		if (this.runtimes.get(runtime.opened.sessionId) === runtime) {
+			runtime.commands = undefined;
+			this.state.ensureSession(runtime.opened.sessionChannel, snapshot);
+		}
+	}
+
 	/**
 	 * 回退到某条用户消息之前。
 	 *

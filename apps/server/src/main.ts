@@ -105,6 +105,12 @@ process.stdin.on("data", (chunk: string) => {
 		shutdown("stdin_stop");
 	}
 });
+// 仅在桌面端通过 pipe 接管标准输入时监听 EOF/关闭：父进程异常崩溃或被强杀时内核会立刻关闭
+// 写端，服务端据此零延迟收尾；无头后台或 SSH 启动传的是 /dev/null，不会触发这一分支。
+if (process.env.FACET_PARENT_STDIN === "1") {
+	process.stdin.on("end", () => shutdown("parent_stdin_closed"));
+	process.stdin.on("close", () => shutdown("parent_stdin_closed"));
+}
 
 // 由桌面端拉起时，父进程被强制结束后子进程不该继续留在后台：定期确认它还在。
 const parentPid = Number(process.env.FACET_PARENT_PID ?? "");

@@ -134,6 +134,16 @@ export interface UiNotice {
 	message: string;
 }
 
+/** 扩展通过 `setWidget` 设置的纯文本展示块（不含函数工厂渲染的小部件）。 */
+export interface ExtensionUiWidget {
+	/** 小部件标识。 */
+	key: string;
+	/** 展示文本行。 */
+	lines: string[];
+	/** 放置位置；默认在输入框上方。 */
+	placement?: "aboveEditor" | "belowEditor";
+}
+
 /** 通过会话快照与 session/uiChanged 同步的扩展交互状态。 */
 export interface ExtensionUiState {
 	/** 按发起顺序排列的待答请求。 */
@@ -142,6 +152,10 @@ export interface ExtensionUiState {
 	editor?: UiEditorUpdate;
 	/** 有数量限制的通知列表；旧端可以缺省。 */
 	notices?: UiNotice[];
+	/** 扩展通过 `setStatus` 注册的状态条文本（key -> 文本）；旧端可以缺省。 */
+	statuses?: Record<string, string>;
+	/** 扩展通过 `setWidget` 注册的纯文本展示块；旧端可以缺省。 */
+	widgets?: ExtensionUiWidget[];
 }
 
 /** 扩展初始化状态，与本轮 phase 和 maintenance 分别维护。 */

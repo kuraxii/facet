@@ -1123,11 +1123,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		row.agent = agent;
 		row.phase = "open";
 		row.unsubscribe = agent.subscribe((event) => this.onAgentEvent(row, event));
-		// 打开的会话在此刻才有目录，记一笔基础事实；名字与首条消息等事件
+		// 打开已有会话只补路径与目录，不推进最后活动时刻，避免查看旧会话影响侧栏排序
 		this.recordBridge.noteIdentity(row, {
 			...(row.file === undefined ? {} : { path: row.file }),
 			cwd: agent.snapshot().cwd,
-			lastActivityAt: Date.now(),
 		});
 		this.startInitialization(row);
 		this.status.note(row);

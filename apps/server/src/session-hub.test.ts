@@ -378,13 +378,18 @@ describe("会话记录", () => {
 		return { records, patches, removed, revived };
 	}
 
-	it("登记时记下路径、目录与最后活动时刻", async () => {
+	it("新建会话记下路径、目录与最后活动时刻，打开旧会话不推进最后活动时刻", async () => {
 		const { records, patches } = recordsWith();
 		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
-		const snapshot = await local.openSession(at("rec.jsonl"));
-		expect(patches[snapshot.id]?.path).toBe(at("rec.jsonl"));
-		expect(patches[snapshot.id]?.cwd).toBe("/tmp");
-		expect(typeof patches[snapshot.id]?.lastActivityAt).toBe("number");
+		const created = await local.createSession({});
+		expect(patches[created.id]?.path).toBe(created.file);
+		expect(patches[created.id]?.cwd).toBe("/tmp");
+		expect(typeof patches[created.id]?.lastActivityAt).toBe("number");
+
+		const opened = await local.openSession(at("rec.jsonl"));
+		expect(patches[opened.id]?.path).toBe(at("rec.jsonl"));
+		expect(patches[opened.id]?.cwd).toBe("/tmp");
+		expect(patches[opened.id]?.lastActivityAt).toBeUndefined();
 		local.dispose();
 	});
 
@@ -393,11 +398,7 @@ describe("会话记录", () => {
 		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
 		const snapshot = await local.openSession(at("rec.jsonl"));
 		const agent = local.agent(snapshot.id) as unknown as FakeAgent;
-		const initialActivity = patches[snapshot.id]?.lastActivityAt;
-		expect(typeof initialActivity).toBe("number");
-
-		// 清空已记录的 lastActivityAt 以观察后续事件是否写入它
-		delete patches[snapshot.id]?.lastActivityAt;
+		expect(patches[snapshot.id]?.lastActivityAt).toBeUndefined();
 
 		agent.emit({ type: "name", name: "新名字" } as never);
 		expect(patches[snapshot.id]?.name).toBe("新名字");

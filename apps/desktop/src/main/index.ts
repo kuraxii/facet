@@ -4,6 +4,7 @@ import { hostname } from "node:os";
 import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
+import { isAllowedBrowserUrl } from "@facet/ui/browser-url";
 import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, screen, shell } from "electron";
 import { removeDesktopPid, writeDesktopPid } from "./desktop-pid.ts";
 import { registerExternalOpenIpc } from "./external-open.ts";
@@ -343,8 +344,35 @@ function createWindow(): BrowserWindow {
 	});
 
 	window.webContents.setWindowOpenHandler(({ url }) => {
-		void shell.openExternal(url);
+		if ((isAllowedBrowserUrl(url) && url !== "about:blank") || url.startsWith("mailto:")) {
+			void shell.openExternal(url);
+		}
 		return { action: "deny" };
+	});
+	// Markdown 消息里的普通外链点击默认触发页内导航，必须拦下转交系统浏览器
+	const prodRendererUrl = isDev
+		? undefined
+		: `file://${join(app.getAppPath(), "out/renderer/index.html").replace(/\\/g, "/")}`;
+	window.webContents.on("will-navigate", (event, url) => {
+		const devOrigin =
+			isDev && process.env.ELECTRON_RENDERER_URL
+				? new URL(process.env.ELECTRON_RENDERER_URL).origin
+				: undefined;
+		try {
+			const parsed = new URL(url);
+			if (devOrigin !== undefined && parsed.origin === devOrigin) {
+				return;
+			}
+			if (prodRendererUrl !== undefined && parsed.protocol === "file:" && url.startsWith(prodRendererUrl)) {
+				return;
+			}
+		} catch {
+			// 非法 URL 下面统一拦截
+		}
+		event.preventDefault();
+		if ((isAllowedBrowserUrl(url) && url !== "about:blank") || url.startsWith("mailto:")) {
+			void shell.openExternal(url);
+		}
 	});
 
 	window.webContents.on("did-fail-load", (_event, code, description, url) => {

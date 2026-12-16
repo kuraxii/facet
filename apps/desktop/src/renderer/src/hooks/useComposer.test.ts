@@ -499,14 +499,44 @@ describe("输入区的发送闸门", () => {
 			current.revertTo(
 				"entry-1",
 				"回到这一步",
-				[{ data: "BB==", mimeType: "image/png", id: "shot-2", name: "card.png" }],
-				[{ kind: "file", path: "README.md" }],
+				[
+					{ data: "BB==", mimeType: "image/png", id: "shot-2", name: "card.png" },
+					{ data: "BC==", mimeType: "image/png", id: "shot-2b", name: "card-2.png" },
+				],
+				[
+					{ id: "ref-readme", kind: "file", path: "README.md" },
+					{ id: "ref-design", kind: "file", path: "docs/design.md" },
+				],
 			);
 		});
 		expect(fake.state.reverted).toEqual(["entry-1"]);
 		expect(current.draft).toBe("回到这一步");
-		expect(current.pendingImages[0]).toMatchObject({ id: "shot-2", name: "card.png" });
-		expect(current.pendingRefs).toEqual([expect.objectContaining({ kind: "file", path: "README.md" })]);
+		expect(current.pendingImages.map((item) => ({ id: item.id, name: item.name }))).toEqual([
+			{ id: "shot-2", name: "card.png" },
+			{ id: "shot-2b", name: "card-2.png" },
+		]);
+		expect(current.pendingRefs).toEqual([
+			expect.objectContaining({ id: "ref-readme", kind: "file", path: "README.md" }),
+			expect.objectContaining({ id: "ref-design", kind: "file", path: "docs/design.md" }),
+		]);
+
+		// 重复回退同一批附件时按 id 去重，不重复堆积
+		await act(async () => {
+			current.revertTo(
+				"entry-1",
+				"回到这一步",
+				[
+					{ data: "BB==", mimeType: "image/png", id: "shot-2", name: "card.png" },
+					{ data: "BD==", mimeType: "image/png", id: "shot-2c", name: "card-3.png" },
+				],
+				[
+					{ id: "ref-readme", kind: "file", path: "README.md" },
+					{ id: "ref-app", kind: "file", path: "src/app.ts" },
+				],
+			);
+		});
+		expect(current.pendingImages.map((item) => item.id)).toEqual(["shot-2", "shot-2b", "shot-2c"]);
+		expect(current.pendingRefs.map((item) => item.id)).toEqual(["ref-app", "ref-readme", "ref-design"]);
 
 		await act(async () => {
 			current.retryTurn(

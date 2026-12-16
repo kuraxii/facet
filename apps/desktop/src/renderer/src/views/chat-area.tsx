@@ -15,6 +15,8 @@ import {
 	type ComposerHandle,
 	capabilitiesOf,
 	ExtensionPromptCard,
+	ExtensionStatusBar,
+	ExtensionWidgetList,
 	ICON_SIZE,
 	IconButton,
 	isScratchCwd,
@@ -414,7 +416,18 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 							}}
 						/>
 					)}
+					<ExtensionWidgetList
+						widgets={sessionView.state.extensionUi.widgets?.filter(
+							(widget) => widget.placement !== "belowEditor",
+						)}
+					/>
 					{composerElement}
+					<ExtensionWidgetList
+						widgets={sessionView.state.extensionUi.widgets?.filter(
+							(widget) => widget.placement === "belowEditor",
+						)}
+					/>
+					<ExtensionStatusBar statuses={sessionView.state.extensionUi.statuses} />
 				</div>
 			</div>
 		</>

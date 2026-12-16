@@ -77,8 +77,20 @@ export function useComposerImages(draftKey: string): UseComposerImagesResult {
 			return;
 		}
 		setDraftImages((current) => {
+			const currentItems = current.get(key) ?? [];
+			const seenIds = new Set(currentItems.map((item) => item.id));
+			const unique = items.filter((item) => {
+				if (seenIds.has(item.id)) {
+					return false;
+				}
+				seenIds.add(item.id);
+				return true;
+			});
+			if (unique.length === 0) {
+				return current;
+			}
 			const next = new Map(current);
-			next.set(key, [...(next.get(key) ?? []), ...items]);
+			next.set(key, [...currentItems, ...unique]);
 			return next;
 		});
 	}, []);
@@ -183,11 +195,19 @@ export function useComposerImages(draftKey: string): UseComposerImagesResult {
 			if (images.length === 0) {
 				return;
 			}
-			const restored: DraftImage[] = images.map((image) => {
+			const existingIds = new Set(pendingImages.map((image) => image.id));
+			const restored: DraftImage[] = [];
+			for (const image of images) {
+				const resolvedId = image.id !== undefined && image.id.length > 0 ? image.id : draftImageId();
+				// 回退/重试或重复回放同一条历史消息时按 id 去重，避免同一张图在草稿栏里堆叠重复副本
+				if (existingIds.has(resolvedId)) {
+					continue;
+				}
+				existingIds.add(resolvedId);
 				const blob = blobFromBase64(image.data, image.mimeType);
-				return {
+				restored.push({
 					// 回退与中止回收尽量保留原 id 与文件名，确保已恢复的浏览器标注引用不断链
-					id: image.id !== undefined && image.id.length > 0 ? image.id : draftImageId(),
+					id: resolvedId,
 					name:
 						image.name !== undefined && image.name.length > 0
 							? image.name
@@ -195,12 +215,14 @@ export function useComposerImages(draftKey: string): UseComposerImagesResult {
 					mimeType: image.mimeType,
 					blob,
 					previewUrl: URL.createObjectURL(blob),
-				};
-			});
-			appendForKey(draftKey, restored);
+				});
+			}
+			if (restored.length > 0) {
+				appendForKey(draftKey, restored);
+			}
 			dismissImageNotice(draftKey);
 		},
-		[appendForKey, dismissImageNotice, draftKey],
+		[appendForKey, dismissImageNotice, draftKey, pendingImages],
 	);
 
 	const forgetImages = useCallback(

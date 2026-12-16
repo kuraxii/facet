@@ -44,6 +44,8 @@ export interface FacetBridge extends HostChannelBridge {
 	language: SupportedLanguage;
 	/** 修改语言，返回实际使用的语言 */
 	setLanguage: (setting: LanguageSetting) => Promise<SupportedLanguage>;
+	/** 读取当前系统可用的字体族名称列表；Web 端没有 */
+	listSystemFonts?: () => Promise<readonly string[]>;
 	/** 本机持久化的初始快照 */
 	localState?: BridgeLocalState;
 	/** 写入或删除指定作用域下的持久化键值 */

@@ -103,6 +103,7 @@ import { applyAppearance } from "../hooks/useWorkspaceShell.ts";
 import { usePanelPresence } from "../hooks/workspace-shell/usePanelPresence.ts";
 import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
+import { loadInstalledSystemFonts } from "../local-fonts.ts";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
 import { type ActiveTarget, toSessionKey } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
@@ -1458,6 +1459,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							onUiScaleChange={bridge.platform === "web" ? undefined : shell.changeUiScale}
 							languageSetting={languageSetting}
 							onLanguageChange={onLanguageChange}
+							loadSystemFonts={loadInstalledSystemFonts}
 							localAppearance={localAppearance}
 							onLocalAppearanceChange={onLocalAppearanceChange}
 							localInput={localInput}

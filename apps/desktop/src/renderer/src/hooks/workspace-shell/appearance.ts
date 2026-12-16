@@ -4,7 +4,7 @@
  * 主题、字体与字号通过 CSS 变量下发，正文、代码块与差异视图都读同一组变量。
  */
 import type { FacetSettings } from "@facet/protocol";
-import { resolveUiTheme } from "@facet/ui";
+import { buildMonoFontFamily, resolveUiTheme } from "@facet/ui";
 
 /** 系统是否偏浅色。 */
 export function prefersLight(): boolean {
@@ -25,7 +25,7 @@ export function applyAppearance(appearance: FacetSettings["appearance"]): void {
 	const applyFont = (name: string, value: string): void => {
 		const trimmed = value.trim();
 		if (trimmed.length > 0) {
-			root.style.setProperty(name, trimmed);
+			root.style.setProperty(name, buildMonoFontFamily(trimmed));
 			return;
 		}
 		root.style.removeProperty(name);

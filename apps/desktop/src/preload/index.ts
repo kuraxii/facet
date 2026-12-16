@@ -169,6 +169,8 @@ const api = {
 	setLanguage: async (setting: LanguageSetting): Promise<SupportedLanguage> => {
 		return (await ipcRenderer.invoke("facet:language", setting)) as SupportedLanguage;
 	},
+	/** 读取本机已安装的系统字体族名列表 */
+	listSystemFonts: (): Promise<string[]> => ipcRenderer.invoke("facet:system-fonts"),
 	/** 启动时主进程注入的本机状态与分作用域存储快照 */
 	localState: initialLocalState ?? {},
 	/** 写入或删除本机持久化作用域键值 */

@@ -42,6 +42,7 @@ import { createNotifier } from "./notify.ts";
 import { acquireSingleInstance, focusWindow } from "./single-instance.ts";
 import { SshHostError, SshHosts } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
+import { listSystemFontFamilies } from "./system-fonts.ts";
 import { guardWebviews } from "./webview-guard.ts";
 
 // 用户配置目录按应用名落到 facet 下；桌面包名带作用域，不改名会建出 @facet 这样的目录
@@ -639,6 +640,9 @@ ipcMain.handle("facet:language", async (_event, value: unknown) => {
 	await mainI18n.changeLanguage(language);
 	return language;
 });
+
+/** 列出当前系统可用字体族名，供设置页外观字体选择器使用。 */
+ipcMain.handle("facet:system-fonts", () => listSystemFontFamilies());
 
 /** 预加载同步读取本机初始快照，避免渲染首帧异步等状态闪烁。 */
 ipcMain.on("facet:local-state-init", (event) => {

@@ -16,6 +16,7 @@ import {
 	capabilitiesOf,
 	ExtensionPromptCard,
 	ICON_SIZE,
+	IconButton,
 	isScratchCwd,
 	type MentionDirEntry,
 	outlineIsActive,
@@ -24,7 +25,8 @@ import {
 	SteeringMessages,
 	useI18n,
 } from "@facet/ui";
-import { type ReactNode, type RefObject, useMemo } from "react";
+import { X } from "lucide-react";
+import { type ReactNode, type RefObject, useMemo, useState } from "react";
 import type { Composer as ComposerState } from "../hooks/useComposer.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
@@ -142,6 +144,28 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	const client = clientProp ?? defaultClient;
 	const providerAuth = host.catalog.auth;
 	const capabilities = capabilitiesOf(sessionView.state.capabilities);
+	const [dismissedIssuesKey, setDismissedIssuesKey] = useState<string | undefined>(undefined);
+	const extensionIssues = sessionView.state.extensionIssues;
+	const issuesKey =
+		extensionIssues.length === 0 ? undefined : `${sessionView.channel}\n${extensionIssues.join("\n")}`;
+	const issuesBanner =
+		issuesKey !== undefined && dismissedIssuesKey !== issuesKey ? (
+			<div className="session-issues-banner" role="status">
+				<div className="session-issues-lines">
+					{extensionIssues.map((issue) => (
+						<span key={issue}>{issue}</span>
+					))}
+				</div>
+				<IconButton
+					variant="ghost"
+					size="xs"
+					aria-label={t("app.closeNotice")}
+					onClick={() => setDismissedIssuesKey(issuesKey)}
+				>
+					<X size={ICON_SIZE.sm} />
+				</IconButton>
+			</div>
+		) : null;
 	/** 已发消息按条记忆：流式期间每帧只有末尾那条换新，回溯用的列表不必重算 */
 	const sentHistory = useMemo(() => sentTexts(transcript.items), [transcript.items]);
 	const { sessionMessages, streamingChars } = useMemo(() => {
@@ -245,6 +269,22 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			isCompacting={activity === "compacting"}
 			canCompact={activity === "idle" && capabilities.canCompact}
 			onCompact={capabilities.canCompact ? () => client.compact() : undefined}
+			tools={sessionView.state.tools}
+			extensionIssues={sessionView.state.extensionIssues}
+			canToggleTools={!isBlocked}
+			onActiveToolsChange={
+				!isBlocked && client.setActiveTools !== undefined
+					? (names) => client.setActiveTools?.(names)
+					: undefined
+			}
+			canReloadSession={activity === "idle" && !isBlocked}
+			onReloadSession={
+				capabilities.hasToolsList && client.reloadSession !== undefined
+					? async () => {
+							await client.reloadSession?.();
+						}
+					: undefined
+			}
 			mentionFiles={mentionFiles}
 			onRefreshMentionFiles={onRefreshMentionFiles}
 			onListMentionDirectory={onListMentionDirectory}
@@ -271,6 +311,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		return (
 			<div className="empty-wrap">
 				{errorBar}
+				{issuesBanner}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -347,6 +388,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				)}
 				<div className="footer-column chat-grid">
 					{errorBar}
+					{issuesBanner}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

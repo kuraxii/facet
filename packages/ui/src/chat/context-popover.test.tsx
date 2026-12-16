@@ -52,7 +52,11 @@ describe("ContextPopover", () => {
 				},
 				{
 					id: "user-messages",
-					tokens: 5_000,
+					tokens: 3_000,
+				},
+				{
+					id: "assistant-messages",
+					tokens: 2_000,
 				},
 				{
 					id: "tool-output",
@@ -86,15 +90,16 @@ describe("ContextPopover", () => {
 		);
 
 		expect(container.textContent).toContain("已压缩 1 次");
-		expect(container.textContent).toContain("系统与指令");
-		expect(container.textContent).toContain("Skills");
+		expect(container.textContent).toContain("系统");
 		expect(container.textContent).toContain("工具定义");
+		expect(container.textContent).toContain("Skills");
 		expect(container.textContent).toContain("工具调用");
-		expect(container.textContent).toContain("对话消息");
+		expect(container.textContent).toContain("输入");
+		expect(container.textContent).toContain("输出");
 		expect(container.textContent).toContain("扩展与压缩摘要");
 		expect(container.textContent).toContain("隐藏声明工具 (1)");
 		const rowNames = [...container.querySelectorAll(".ctx-cat-name")].map((node) => node.textContent);
-		expect(rowNames).toEqual(["系统与指令", "Skills", "工具定义", "工具调用", "对话消息", "扩展与压缩摘要"]);
+		expect(rowNames).toEqual(["系统", "工具定义", "Skills", "工具调用", "输入", "输出", "扩展与压缩摘要"]);
 
 		// 不再包含可展开子项按钮、剩余空间与缓存分布
 		expect(container.querySelectorAll("button.ctx-cat-row")).toHaveLength(0);

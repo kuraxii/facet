@@ -149,7 +149,7 @@ describe("estimateStreamingTps 与格式化", () => {
 });
 
 describe("summarizeContextCategories", () => {
-	it("将 13 类明细整合为系统、工具定义与 3 类对话消息", () => {
+	it("将 13 类明细整合为系统、工具定义、Skills、工具调用、输入、输出与扩展摘要", () => {
 		const aligned = alignContextBreakdown({
 			contextWindow: 100_000,
 			reportedTokens: 20_000,
@@ -175,10 +175,11 @@ describe("summarizeContextCategories", () => {
 
 		expect(summarizeContextCategories(aligned)).toEqual([
 			{ id: "system", tone: "prompt", tokens: 4_000, percent: 4 },
-			{ id: "skills", tone: "skills", tokens: 1_000, percent: 1 },
 			{ id: "tools", tone: "tools", tokens: 3_000, percent: 3 },
+			{ id: "skills", tone: "skills", tokens: 1_000, percent: 1 },
 			{ id: "tool-calls", tone: "calls", tokens: 4_000, percent: 4 },
-			{ id: "messages", tone: "user", tokens: 6_000, percent: 6 },
+			{ id: "input", tone: "user", tokens: 2_000, percent: 2 },
+			{ id: "output", tone: "output", tokens: 4_000, percent: 4 },
 			{ id: "extensions", tone: "compacted", tokens: 2_000, percent: 2 },
 		]);
 	});

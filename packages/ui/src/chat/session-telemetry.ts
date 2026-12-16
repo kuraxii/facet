@@ -99,13 +99,14 @@ export function alignContextBreakdown(breakdown: ContextBreakdown): AlignedConte
 	};
 }
 
-/** 精简后的上下文分类标识（系统与指令、Skills、工具定义、工具调用、对话消息、扩展与压缩摘要）。 */
+/** 精简后的上下文分类标识（系统、工具定义、Skills、工具调用、输入、输出、扩展与压缩摘要）。 */
 export type SummaryContextCategoryId =
 	| "system"
-	| "skills"
 	| "tools"
+	| "skills"
 	| "tool-calls"
-	| "messages"
+	| "input"
+	| "output"
 	| "extensions";
 
 /** 合并后的单条上下文分类摘要。 */
@@ -123,14 +124,15 @@ const SUMMARY_CATEGORY_GROUPS: readonly {
 	readonly members: readonly ContextCategoryId[];
 }[] = [
 	{ id: "system", tone: "prompt", members: ["system-prompt", "context-files"] },
-	{ id: "skills", tone: "skills", members: ["skills"] },
 	{ id: "tools", tone: "tools", members: ["built-in-tools", "custom-tools", "mcp-tools"] },
+	{ id: "skills", tone: "skills", members: ["skills"] },
 	{ id: "tool-calls", tone: "calls", members: ["tool-calls", "tool-output"] },
-	{ id: "messages", tone: "user", members: ["user-messages", "assistant-messages", "assistant-thinking"] },
+	{ id: "input", tone: "user", members: ["user-messages"] },
+	{ id: "output", tone: "output", members: ["assistant-messages", "assistant-thinking"] },
 	{ id: "extensions", tone: "compacted", members: ["extensions", "compacted-data"] },
 ];
 
-/** 将细粒度上下文分类汇总为 5 个精简大类并重算百分比，过滤零值项。 */
+/** 将细粒度上下文分类汇总为精简大类并重算百分比，过滤零值项。 */
 export function summarizeContextCategories(
 	aligned: AlignedContextBreakdown,
 ): readonly SummarizedContextCategory[] {

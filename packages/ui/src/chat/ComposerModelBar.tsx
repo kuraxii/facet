@@ -2,10 +2,8 @@
  * 输入区底部工具栏的模型与思考档位选择芯片。
  */
 import type { ModelInfo, ThinkingLevel } from "@facet/protocol";
-import { Brain } from "lucide-react";
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 
 const LEVEL_LABELS: Record<ThinkingLevel, string> = {
@@ -203,7 +201,6 @@ export function ComposerModelBar({
 						level: thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel],
 					})}
 				>
-					<Brain size={ICON_SIZE.md} />
 					{thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel]}
 					{canPickLevel ? <ChevronIcon isOpen={openMenu === "level"} /> : null}
 				</button>

@@ -785,6 +785,11 @@ button.composer-mention.is-clickable {
 	background: var(--status-ok-fg);
 }
 
+.ctx-bar-seg.is-output,
+.ctx-dot.is-output {
+	background: var(--proj-violet);
+}
+
 .ctx-bar-seg.is-calls,
 .ctx-dot.is-calls {
 	background: color-mix(in srgb, var(--dot-warn) 72%, var(--fg-default));

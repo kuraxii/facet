@@ -685,14 +685,14 @@ describe("模型与思考档位芯片", () => {
 		unmount();
 	});
 
-	it("思考档位芯片用大脑图标加档位取值，不翻译", async () => {
+	it("思考档位芯片直接展示档位取值，不带图标与翻译前缀", async () => {
 		const { container, unmount } = await renderComposer({
 			thinkingLevel: "max",
 			onThinkingLevelChange: () => {},
 		});
 		const chip = container.querySelector<HTMLButtonElement>('button[aria-label="思考档位 Max"]');
 		expect(chip).not.toBeNull();
-		expect(chip?.querySelector(".lucide-brain")).not.toBeNull();
+		expect(chip?.querySelector(".lucide-brain")).toBeNull();
 		expect(chip?.textContent).toContain("Max");
 		expect(chip?.textContent).not.toContain("思考 ·");
 		unmount();

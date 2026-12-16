@@ -4833,20 +4833,10 @@
 													"kind": "number"
 												}
 											},
-											"liveMotion": {
+											"reduceMotion": {
 												"optional": false,
 												"type": {
-													"kind": "union",
-													"variants": [
-														{
-															"kind": "literal",
-															"value": "pulse"
-														},
-														{
-															"kind": "literal",
-															"value": "shimmer"
-														}
-													]
+													"kind": "boolean"
 												}
 											},
 											"terminalFont": {
@@ -12131,20 +12121,10 @@
 													"kind": "number"
 												}
 											},
-											"liveMotion": {
+											"reduceMotion": {
 												"optional": false,
 												"type": {
-													"kind": "union",
-													"variants": [
-														{
-															"kind": "literal",
-															"value": "pulse"
-														},
-														{
-															"kind": "literal",
-															"value": "shimmer"
-														}
-													]
+													"kind": "boolean"
 												}
 											},
 											"terminalFont": {
@@ -18960,20 +18940,10 @@
 													"kind": "number"
 												}
 											},
-											"liveMotion": {
+											"reduceMotion": {
 												"optional": false,
 												"type": {
-													"kind": "union",
-													"variants": [
-														{
-															"kind": "literal",
-															"value": "pulse"
-														},
-														{
-															"kind": "literal",
-															"value": "shimmer"
-														}
-													]
+													"kind": "boolean"
 												}
 											},
 											"terminalFont": {

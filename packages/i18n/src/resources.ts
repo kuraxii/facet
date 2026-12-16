@@ -268,7 +268,7 @@ export const en = {
 		light: "Light",
 		dark: "Dark",
 		claude: "Claude",
-		system: "Follow system",
+		system: "System",
 	},
 	editor: {
 		backToDirectory: "Back to directory",
@@ -494,13 +494,16 @@ export const en = {
 	},
 	language: {
 		label: "Language",
-		system: "Follow system",
+		system: "System",
 		en: "English",
 		"zh-CN": "简体中文",
 	},
 	settings: {
 		title: "Settings",
 		close: "Close settings",
+		searchPlaceholder: "Search settings…",
+		searchClear: "Clear search",
+		searchEmpty: "No matching settings",
 		targetHost: "Target Host",
 		categories: "Settings categories",
 		general: "General",
@@ -594,7 +597,7 @@ export const en = {
 		appearancePage: {
 			general: "General",
 			theme: "Theme",
-			followSystem: "Follow system",
+			followSystem: "System",
 			reduceMotion: "Reduce motion",
 			fonts: "Fonts",
 			codeFont: "Code font",
@@ -602,6 +605,7 @@ export const en = {
 			editorFontSize: "Editor font size",
 			terminalFont: "Terminal font",
 			terminalFontSize: "Terminal font size",
+			defaultFont: "Default",
 			codeTheme: "Code theme",
 		},
 		inputPage: {
@@ -632,6 +636,7 @@ export const en = {
 			appVersion: "App version",
 			runtime: "Runtime",
 			endpoint: "Host endpoint",
+			diagnostics: "Diagnostics",
 			exporting: "Exporting…",
 			export: "Export diagnostics",
 			exported: "Diagnostics exported",
@@ -954,7 +959,7 @@ export const zhCN = {
 		light: "浅色",
 		dark: "暗色",
 		claude: "Claude",
-		system: "跟随系统",
+		system: "系统",
 	},
 	editor: {
 		backToDirectory: "返回目录",
@@ -1173,13 +1178,16 @@ export const zhCN = {
 	},
 	language: {
 		label: "语言",
-		system: "跟随系统",
+		system: "系统",
 		en: "English",
 		"zh-CN": "简体中文",
 	},
 	settings: {
 		title: "设置",
 		close: "关闭设置",
+		searchPlaceholder: "搜索设置…",
+		searchClear: "清空搜索",
+		searchEmpty: "未找到匹配的设置项",
 		targetHost: "目标主机",
 		categories: "设置分类",
 		general: "通用",
@@ -1273,7 +1281,7 @@ export const zhCN = {
 		appearancePage: {
 			general: "通用",
 			theme: "主题",
-			followSystem: "跟随系统",
+			followSystem: "系统",
 			reduceMotion: "减少动画",
 			fonts: "字体",
 			codeFont: "代码字体",
@@ -1281,6 +1289,7 @@ export const zhCN = {
 			editorFontSize: "编辑器字号",
 			terminalFont: "终端字体",
 			terminalFontSize: "终端字号",
+			defaultFont: "默认",
 			codeTheme: "代码配色",
 		},
 		inputPage: {
@@ -1311,6 +1320,7 @@ export const zhCN = {
 			appVersion: "应用版本",
 			runtime: "运行时",
 			endpoint: "主机端点",
+			diagnostics: "诊断报告",
 			exporting: "导出中…",
 			export: "导出诊断",
 			exported: "诊断已导出",

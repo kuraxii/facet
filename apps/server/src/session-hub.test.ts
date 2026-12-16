@@ -1309,3 +1309,41 @@ describe("内存会话登记", () => {
 		}
 	});
 });
+
+describe("工具状态推送与会话重载", () => {
+	it("reloadSession 拒绝运行中的会话，空闲时执行 reload 并返回最新快照", async () => {
+		let reloads = 0;
+		const snap = await hub.openSession(at("reload.jsonl"));
+		const agent = hub.agent(snap.id) as unknown as FakeAgent & { reload?: () => Promise<void> };
+		agent.reload = async () => {
+			reloads += 1;
+		};
+		const frames: ActionFrame[] = [];
+		await hub.subscribe(makeChannel("session", snap.id), undefined, {
+			id: "c1",
+			send: (frame: ActionFrame) => void frames.push(frame),
+		});
+
+		agent.emit({
+			type: "tools",
+			tools: [{ name: "read", description: "Read", active: true }],
+			activeToolNames: ["read"],
+			extensionIssues: ["ext.ts: warn"],
+		});
+		expect(frames.at(-1)?.action).toEqual({
+			type: "session/toolsChanged",
+			tools: [{ name: "read", description: "Read", active: true }],
+			activeToolNames: ["read"],
+			extensionIssues: ["ext.ts: warn"],
+		});
+
+		agent.busy = true;
+		await expect(hub.reloadSession(snap.id)).rejects.toBeInstanceOf(SessionBusyError);
+		expect(reloads).toBe(0);
+
+		agent.busy = false;
+		const after = await hub.reloadSession(snap.id);
+		expect(reloads).toBe(1);
+		expect(after.id).toBe(snap.id);
+	});
+});

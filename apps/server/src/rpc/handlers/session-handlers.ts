@@ -49,6 +49,7 @@ type SessionMethod =
 	| "forkSession"
 	| "createSideSession"
 	| "releaseSession"
+	| "reloadSession"
 	| "snapshot"
 	| "contextDetails"
 	| "entries"
@@ -282,6 +283,14 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 			throw new RequestError("rejected", `Cannot release persisted session: ${params.sessionId}`);
 		}
 		return {};
+	},
+
+	reloadSession: async (params, context: RpcContext): Promise<RequestResults["reloadSession"]> => {
+		const agent = context.hub.agent(params.sessionId);
+		if (agent.reload === undefined) {
+			throw new RequestError("rejected", "Current session does not support reloading");
+		}
+		return await context.hub.reloadSession(params.sessionId);
 	},
 
 	forkSession: async (params, context: RpcContext): Promise<RequestResults["forkSession"]> =>

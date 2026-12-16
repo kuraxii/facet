@@ -681,6 +681,29 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.publish(row, row.projector.chatChannelFor(), { type: "chat/branchMoved", leafId });
 	}
 
+	/**
+	 * 重载会话扩展、技能、提示词模板与 MCP 配置并返回最新快照。
+	 *
+	 * 运行中或压缩中拒绝重载，避免打断正在执行的回合；仅 Pi 会话支持。
+	 */
+	async reloadSession(sessionId: string): Promise<SessionSnapshot> {
+		const row = await this.requireReady(sessionId);
+		if (row.agent === undefined) {
+			throw new SessionNotFoundError(sessionId);
+		}
+		if (row.agent.isBusy) {
+			throw new SessionBusyError(sessionId);
+		}
+		const reload = row.agent.reload?.bind(row.agent);
+		if (reload === undefined) {
+			throw new Error("Current session does not support reloading");
+		}
+		await this.withSession(sessionId, async () => {
+			await reload();
+		});
+		return this.snapshotRow(this.requireRow(sessionId));
+	}
+
 	/** 中止时将未消费的排队消息广播给触发端，回填到输入框。 */
 	reclaimQueue(
 		sessionId: string,

@@ -53,6 +53,7 @@ export type HubAgent = Pick<
 	| "leafEntryId"
 	| "dispose"
 > & {
+	reload?(): Promise<void>;
 	setAcpMode?(modeId: string): Promise<void>;
 	setAcpConfigOption?(configId: string, value: string): Promise<void>;
 };

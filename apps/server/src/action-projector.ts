@@ -141,6 +141,15 @@ export class ActionProjector {
 						...(event.configOptions === undefined ? {} : { configOptions: event.configOptions }),
 					}),
 				];
+			case "tools":
+				return [
+					session({
+						type: "session/toolsChanged",
+						tools: event.tools,
+						activeToolNames: event.activeToolNames,
+						...(event.extensionIssues === undefined ? {} : { extensionIssues: event.extensionIssues }),
+					}),
+				];
 			default:
 				return [];
 		}

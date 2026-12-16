@@ -204,6 +204,7 @@
 | 轻提示与撤销条 | `ToastHost` / `pushToast`（桌面端经 `useToast()`） | `packages/ui/src/toast-host.tsx`、`packages/ui/src/toast.ts` | 操作结果与错误反馈走轻提示队列，不手写页面级报错横幅 |
 | 贴边纵向滚动列表 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），确保滚动条贴紧容器右缘且不跳动 |
 | 原生语义下拉框 | `Select` | `packages/ui/src/common/select.tsx` | 带选中态单行省略号与统一高度，不裸写 `<select>` |
+| 字体选择框 | `FontAutocomplete` | `packages/ui/src/common/FontAutocomplete.tsx` | 读取系统可用字体并自带字体预览、只读选择、首项显示默认且无清除按钮；下拉层挂载 `document.body` 并接入 `mountPageLayer` |
 | 文件与目录图标 | `FileSymbolIcon` / `FolderSymbolIcon` | `packages/ui/src/common/FileSymbolIcon.tsx` | 文件树与变更列表按扩展名/文件名自动解析图标 |
 | 键盘跟随候选列表 | `OptionList` / `scrollTopToReveal` | `packages/ui/src/chat/OptionList.tsx` | `listbox` 候选上下键切换时只滚列表容器自身，不调 `scrollIntoView` |
 | 折叠与状态指示 | `ChevronIcon` / `TreeChevron`、`SessionStatusMark`、`ChangeMark` | `transcript/chevron.tsx`、`chat/session-status-mark.tsx`、`git/git-status-mark.tsx` | 折叠箭头、会话运行态与 Git 文件状态统一复用，不用文字代替状态 |

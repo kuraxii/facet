@@ -7,12 +7,12 @@
 ## 1. 设计系统基础 (Design Tokens)
 
 ### 1.1 颜色系统 (Color System)
-配色是同一套语义色板的三种取值：GitHub Copilot 默认浅色（`light`）、GitHub Copilot 默认深色（`dark`），外加一套暖棕深色（`claude`），全部以 CSS 变量定义在 `packages/ui/src/styles/theme.css`，组件只读变量。缺省为深色的 `dark`，`跟随系统` 在系统偏浅时用 `light`，否则用 `dark`。
+配色是同一套语义色板的三种取值：Orca 极简浅色（`light`）、GitHub Copilot 默认深色（`dark`），外加一套暖棕深色（`claude`），全部以 CSS 变量定义在 `packages/ui/src/styles/theme.css`，组件只读变量。缺省为深色的 `dark`，`系统` 在系统偏浅时用 `light`，否则用 `dark`。
 
 | 配色 | 取向 | 代表色 |
 |---|---|---|
 | `system` | 跟随系统（设置里排第一位，缺省行为） | 无固定色，按系统取向取 `light` / `dark` |
-| `light` | GitHub Copilot 浅色（Primer Light） | `#ffffff` |
+| `light` | Orca 极简浅色 | `#ffffff` |
 | `dark` | GitHub Copilot 深色（缺省，Primer Dark） | `#1f6feb` |
 | `claude` | 深色，暖棕 | `#d97757` |
 
@@ -20,19 +20,19 @@
 
 *   **表面海拔 (Elevation)**：四档，越靠近用户越靠前一档。
     *   `--bg-canvas`：最底层工作台与主区背景。dark `#0d1117` / light `#ffffff`
-    *   `--bg-subtle`：侧栏与次级结构区。dark `#151b23` / light `#f6f8fa`
+    *   `--bg-subtle`：侧栏与次级结构区。dark `#151b23` / light `#f5f5f5`
     *   `--bg-surface`：面板、卡片、输入区与气泡容器。dark `#151b23` / light `#ffffff`
-    *   `--bg-elevated`：弹层、下拉菜单、嵌套卡片，**必须不透明**。dark `#212830` / light `#f6f8fa`
+    *   `--bg-elevated`：弹层、下拉菜单、嵌套卡片，**必须不透明**。dark `#212830` / light `#f5f5f5`
 *   **交互态 (Interaction)**：全仓只有两个交互底色，由各主题自己的前景色按比例混出，不再为每处悬停各调一档。
-    *   `--bg-hover`：列表行与透明按钮的悬停底色（dark 7% / light 6%）
-    *   `--bg-active`：选中、按下与展开态（dark 14% / light 12%）；侧栏选中行、设置导航选中项、工具条 `is-on` 都用它
+    *   `--bg-hover`：列表行与透明按钮的悬停底色（dark 7% / light 5%）
+    *   `--bg-active`：选中、按下与展开态（dark 14% / light 10%）；侧栏选中行、设置导航选中项、工具条 `is-on` 都用它
 *   **前景文本 (Foreground)**：
-    *   `--fg-default`：主文本（标题、正文）。dark `#f0f6fc` / light `#1f2328`
-    *   `--fg-muted`：次文本（描述、次要信息）。dark `#9198a1` / light `#59636e`
-    *   `--fg-subtle`：弱文本（占位符、辅助时间/数据）。dark `#767e88` / light `#6e7781`
+    *   `--fg-default`：主文本（标题、正文）。dark `#f0f6fc` / light `#0a0a0a`
+    *   `--fg-muted`：次文本（描述、次要信息）。dark `#9198a1` / light `#595959`
+    *   `--fg-subtle`：弱文本（占位符、辅助时间/数据）。dark `#767e88` / light `#737373`
 *   **边框 (Borders)**：
-    *   `--border-subtle`：结构分割线、面板隔断，永远比控件边框淡一档。dark `#2a313c` / light `#e0e6eb`
-    *   `--border-default`：控件边框（按钮、输入框、卡片），浮层阴影里那条 1px 环也用它。dark `#3d444d` / light `#d1d9e0`
+    *   `--border-subtle`：结构分割线、面板隔断，永远比控件边框淡一档。dark `#2a313c` / light `#e5e5e5`
+    *   `--border-default`：控件边框（按钮、输入框、卡片），浮层阴影里那条 1px 环也用它。dark `#3d444d` / light `#dcdcdc`
     *   边框只有上面两档，没有状态色：聚焦、选中、拖入都不靠描边表达（见 §1.4）
 *   **强调色 (Accent)**：
     *   `--accent-fg`：强调色的文字版（链接、强调图标、指示条）。dark `#4493f8` / light `#0969da`
@@ -45,16 +45,16 @@
     *   `--status-warn-border`：警告类提示的描边
     *   `--dot-ok` / `--dot-warn` / `--dot-err` / `--dot-run`：列表行上的状态点。点只有 6pt，各配色按自身色板微调
 *   **Diff 差异色 (Code Diff)**：
-    *   `--diff-add-fg` / `--diff-del-fg`：差异文本色。dark `#3fb950` / `#f85149`，light `#1a7f37` / `#cf222e`
+    *   `--diff-add-fg` / `--diff-del-fg`：差异文本色。dark `#3fb950` / `#f85149`，light `#147638` / `#dc2626`
     *   `--diff-add-bg` / `--diff-del-bg`：差异行的底色
 *   **代码区 (Code)**：
-    *   `--code-block-bg`：代码块与行内代码的底色。dark `#151b23` / light `#f6f8fa`。不叫 `--code-bg`：`--code-*` 是 markstream 渲染器在自己根节点上自带的一整套变量，色板用同名会让「把主题值桥接进渲染器」变成自我引用
-    *   `--code-block-fg`：代码块与行内代码的文字色。dark `#f0f6fc` / light `#1f2328`
+    *   `--code-block-bg`：代码块与行内代码的底色。dark `#151b23` / light `#fafafa`。不叫 `--code-bg`：`--code-*` 是 markstream 渲染器在自己根节点上自带的一整套变量，色板用同名会让「把主题值桥接进渲染器」变成自我引用
+    *   `--code-block-fg`：代码块与行内代码的文字色。dark `#f0f6fc` / light `#0a0a0a`
 *   **阴影与遮罩 (Shadow & Scrim)**：明暗分治，组件不再自己写 alpha。
-    *   `--shadow-control`：内容卡片、输入区与气泡的极轻压边与顶部受光高光（浅色 `0 1px 2px 0 rgb(31 35 40 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%)`，深色 `inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%)`）
+    *   `--shadow-control`：内容卡片、输入区与气泡的极轻压边与顶部受光高光（浅色 `0 1px 2px 0 rgb(0 0 0 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%)`，深色 `inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%)`）
     *   `--shadow-popover`：菜单、悬浮提示、轻提示这一层的柔影；浅色轻透，深色叠一条 `1px` 轮廓环（`--border-default`）。浮层不再另写 `border`，否则边缘会叠成两圈
     *   `--shadow-modal`：搜索层、设置窗、对话框与抽屉这一层的大范围投影
-    *   `--scrim-bg`：模态遮罩。dark `rgb(1 4 9 / 56%)` / light `rgb(31 35 40 / 28%)`
+    *   `--scrim-bg`：模态遮罩。dark `rgb(1 4 9 / 56%)` / light `rgb(10 10 10 / 24%)`
     *   `--selection-bg`：选中文字的高亮，取 `--accent-fill`（`claude` 取 `--accent-fg`）混出
 *   **代码配色 (Code Highlight)**：代码块与差异视图的语法高亮另有一套配色，可选 GitHub、Catppuccin、Dracula、Tokyo Night、One、Nord、Gruvbox、Solarized，浅深跟随界面主题。
 

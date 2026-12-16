@@ -139,9 +139,7 @@ export function SettingsHostsSection({
 							<div className="set-host-card-info">
 								<div className="set-host-card-title-row">
 									<span className="set-host-card-title ell">{localName}</span>
-									<i className={hostDotClassOf(localState)} aria-hidden="true" />
 								</div>
-								<span className="set-host-card-meta mono ell">{localEndpoint}</span>
 							</div>
 						</div>
 						{localState?.phase === "failed" && localState.failure !== undefined ? (

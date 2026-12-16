@@ -108,7 +108,8 @@ async function bundle(entry, outfile) {
 			js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
 		},
 		logLevel: "warning",
-		define: { "process.env.NODE_ENV": '"production"' },
+		// 让 pi-coding-agent 走内置 VIRTUAL_MODULES 与 jiti/static，避免打包后按 __dirname 解析 ../../index.js 报找不到模块
+		define: { "process.env.NODE_ENV": '"production"', PI_BUNDLED_NODE: "true" },
 	});
 }
 

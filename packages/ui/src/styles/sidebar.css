@@ -399,10 +399,14 @@
 	flex: none;
 	align-items: center;
 	gap: var(--space-3);
-	margin-top: 6px;
-	padding: 8px var(--sidebar-edge) 0;
+	margin-top: var(--space-3);
+	padding: var(--space-4) var(--sidebar-edge) 0;
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);
+}
+
+.sb-settings {
+	padding-inline: var(--sb-row-inset);
 }
 
 .sb-foot-btn {

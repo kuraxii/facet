@@ -1,6 +1,6 @@
 /**
  * 侧栏页脚设置按钮的渲染：
- * 页脚只留设置按钮，按 `IconButton` 幽灵图标按钮几何渲染，与原主机按钮样式对齐。
+ * 页脚占整行的设置入口使用 `ListRow` 渲染（无悬浮提示浮层），并透传激活态。
  */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -31,9 +31,11 @@ describe("侧栏页脚设置按钮", () => {
 		expect(render()).not.toContain("is-open");
 	});
 
-	it("页脚使用 IconButton 渲染设置按钮且反映激活态", () => {
+	it("页脚渲染占据整行的设置按钮且不挂悬浮提示，并反映激活态", () => {
 		const idleHtml = render(false);
-		expect(idleHtml).toContain('class="ui-icon-btn"');
+		expect(idleHtml).toContain('class="ui-row sb-settings"');
+		expect(idleHtml).not.toContain("ui-icon-btn");
+		expect(idleHtml).not.toContain("pop-tip");
 		expect(idleHtml).not.toContain("sb-foot-btn");
 		expect(idleHtml).not.toContain('data-active="true"');
 

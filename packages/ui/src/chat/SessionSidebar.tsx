@@ -8,13 +8,12 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Plus, Settings } from "lucide-react";
 import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
-import { IconButton } from "../common/IconButton.tsx";
+import { ListRow } from "../common/ListRow.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SHELL_DATA_ATTRS } from "../layout/layout-contract.ts";
 import { PaneResizer } from "../panel/pane-resizer.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { useHoverTip } from "../tip.tsx";
 import { InboxCard } from "./InboxCard.tsx";
 import type { SidebarSettledItem, SidebarTaskCard } from "./inbox-model.ts";
 import { SettledDrawer } from "./SettledDrawer.tsx";
@@ -86,7 +85,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 	isSettingsOpen = false,
 }: SessionSidebarProps) {
 	const { t } = useI18n();
-	const tip = useHoverTip();
 	const [sessionMenu, setSessionMenu] = useState<
 		{ card: SidebarTaskCard; position: MenuPosition } | undefined
 	>(undefined);
@@ -252,17 +250,18 @@ export const SessionSidebar = memo(function SessionSidebar({
 			)}
 
 			<footer className="sb-foot">
-				<IconButton
+				<ListRow
+					as="button"
+					size="md"
 					active={isSettingsOpen}
-					aria-label={t("sidebar.settings")}
+					className="sb-settings"
 					aria-pressed={isSettingsOpen}
-					{...tip.handlers(t("sidebar.settings"))}
 					onClick={() => onOpenSettings?.()}
 				>
 					<Settings size={ICON_SIZE.md} />
-				</IconButton>
+					<span className="ell">{t("sidebar.settings")}</span>
+				</ListRow>
 			</footer>
-			{tip.render()}
 		</aside>
 	);
 });

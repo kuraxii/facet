@@ -147,13 +147,12 @@ describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
 		// 失败卡片只展示事实错误而不摆重试按钮；打开开关即开启自动连接并重连
 		expect(container.textContent).toContain("连接超时");
 		expect(container.textContent).not.toContain("重试");
+		expect(container.textContent).not.toContain("本机");
 		const cards = [...container.querySelectorAll<HTMLElement>(".set-host-card")];
-		const localCard = cards[0];
-		const remoteCard = cards[1];
-		expect(localCard?.querySelector(".dot")).toBeNull();
-		expect(localCard?.querySelector(".set-host-card-meta")).toBeNull();
-		expect(remoteCard?.querySelector(".dot")).not.toBeNull();
-		expect(remoteCard?.querySelector(".set-host-card-meta")?.textContent).toBe("SSH dev");
+		expect(cards).toHaveLength(3);
+		const firstRemote = cards[0];
+		expect(firstRemote?.querySelector(".dot")).not.toBeNull();
+		expect(firstRemote?.querySelector(".set-host-card-meta")?.textContent).toBe("SSH dev");
 		const devSwitch = container.querySelector<HTMLInputElement>('input[aria-label="dev"]');
 		expect(devSwitch?.checked).toBe(false);
 		act(() => devSwitch?.click());

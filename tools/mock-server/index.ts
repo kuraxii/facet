@@ -832,6 +832,15 @@ function createConnection(socket: Socket): void {
 			case "listCommands":
 				ok(id, { commands: [] });
 				return;
+			case "reloadSession": {
+				const session = sessions.find((item) => item.id === asString(params.sessionId));
+				if (session === undefined) {
+					fail(id, "unknown_session", "no such session");
+					return;
+				}
+				ok(id, sessionSnapshot(session));
+				return;
+			}
 			case "contextDetails":
 				ok(id, {
 					contextWindow: 200000,

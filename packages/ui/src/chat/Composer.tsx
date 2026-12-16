@@ -19,6 +19,7 @@ import {
 	type SlashCommand,
 	type TextMention,
 	type ThinkingLevel,
+	type ToolInfo,
 } from "@facet/protocol";
 import { type Ref, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
@@ -164,6 +165,18 @@ export interface ComposerProps {
 	onAcpConfigOptionChange?: (configId: string, value: string) => void;
 	/** 是否显示右下角的会话速度与上下文窗口芯片，默认显示 */
 	showStatusChips?: boolean;
+	/** 会话已注册工具清单 */
+	tools?: readonly ToolInfo[];
+	/** 扩展与 MCP 加载/重载诊断 */
+	extensionIssues?: readonly string[];
+	/** 是否允许切换启用工具 */
+	canToggleTools?: boolean;
+	/** 更新激活工具列表 */
+	onActiveToolsChange?: ((names: string[]) => void) | undefined;
+	/** 是否允许重载扩展与 MCP 配置 */
+	canReloadSession?: boolean;
+	/** 重载会话扩展与 MCP 配置 */
+	onReloadSession?: (() => Promise<void>) | undefined;
 }
 
 export function Composer({
@@ -223,6 +236,12 @@ export function Composer({
 	onAcpModeChange,
 	onAcpConfigOptionChange,
 	showStatusChips = true,
+	tools,
+	extensionIssues,
+	canToggleTools = true,
+	onActiveToolsChange,
+	canReloadSession = false,
+	onReloadSession,
 }: ComposerProps) {
 	const { t } = useI18n();
 	const tip = useHoverTip();
@@ -417,6 +436,13 @@ export function Composer({
 							isCompacting={isCompacting}
 							canCompact={canCompact}
 							onCompact={onCompact}
+							showToolsControl={caps.hasToolsList}
+							tools={tools}
+							extensionIssues={extensionIssues}
+							canToggleTools={canToggleTools}
+							onActiveToolsChange={onActiveToolsChange}
+							canReloadSession={canReloadSession}
+							onReloadSession={onReloadSession}
 						/>
 					) : null}
 					{showsStop ? (

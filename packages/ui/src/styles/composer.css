@@ -650,6 +650,105 @@ button.composer-mention.is-clickable {
 	max-height: 440px;
 }
 
+.composer-status-chip[data-has-issues="true"] {
+	color: var(--status-warn-fg);
+}
+
+/* 单会话工具清单与重载浮层 */
+.chip-pop.is-tools {
+	left: auto;
+	right: 0;
+	min-width: 280px;
+	max-width: 360px;
+	max-height: 420px;
+}
+
+.tools-pop-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.tools-pop-issues {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-1) var(--space-3);
+}
+
+.tools-pop-issue {
+	color: var(--status-warn-fg);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	overflow-wrap: anywhere;
+}
+
+.tools-pop-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	overflow-y: auto;
+}
+
+.chip-pop-item.is-tool-row {
+	height: auto;
+	min-height: var(--control-xs);
+	padding: var(--space-2) var(--space-3);
+}
+
+.tool-row-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.tool-row-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--fg-default);
+}
+
+.tool-row-desc {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+}
+
+.tool-row-check {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	color: var(--fg-default);
+}
+
+/* 扩展与 MCP 诊断横幅（只陈述事实文案） */
+.session-issues-banner {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: var(--space-2);
+	margin: 0 0 var(--space-3);
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius-md);
+	background: var(--bg-elevated);
+	color: var(--status-warn-fg);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.session-issues-lines {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 .ctx-pop-head {
 	display: flex;
 	align-items: center;

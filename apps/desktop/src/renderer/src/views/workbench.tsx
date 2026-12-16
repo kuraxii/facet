@@ -474,7 +474,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	const remoteAccess = useRemoteAccess({
 		runtime: hosts.localRuntime,
-		active: shell.view === "settings" && shell.settingsSection === "hosts",
+		active: shell.view === "settings" && shell.settingsSection === "remoteServers",
 	});
 
 	const hostManagerProps = useMemo(

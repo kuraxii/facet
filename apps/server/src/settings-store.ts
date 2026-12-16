@@ -11,8 +11,6 @@ import {
 	type CodeTheme,
 	DEFAULT_SETTINGS,
 	type FacetSettings,
-	LIVE_MOTIONS,
-	type LiveMotion,
 	SESSION_RETENTION_DAYS,
 	type SendKey,
 	type ThemeMode,
@@ -60,6 +58,11 @@ function readString(value: unknown, fallback: string): string {
 	return typeof value === "string" ? value : fallback;
 }
 
+/** 取一个布尔值，非布尔值时用缺省值。 */
+function readBoolean(value: unknown, fallback: boolean): boolean {
+	return typeof value === "boolean" ? value : fallback;
+}
+
 /**
  * 把读进来的内容收成一份设置。
  *
@@ -104,11 +107,7 @@ export function parseSettings(value: unknown): FacetSettings {
 				MAX_FONT_SIZE,
 				0.5,
 			),
-			liveMotion: readChoice<LiveMotion>(
-				appearance.liveMotion,
-				LIVE_MOTIONS,
-				DEFAULT_SETTINGS.appearance.liveMotion,
-			),
+			reduceMotion: readBoolean(appearance.reduceMotion, DEFAULT_SETTINGS.appearance.reduceMotion),
 		},
 		input: {
 			sendKey: readChoice<SendKey>(input.sendKey, ["enter", "shiftEnter"], DEFAULT_SETTINGS.input.sendKey),

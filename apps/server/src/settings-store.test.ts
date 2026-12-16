@@ -53,7 +53,8 @@ describe("设置读取", () => {
 				appearance: {
 					theme: "紫色",
 					reducedMotion: true,
-					liveMotion: "旋转",
+					reduceMotion: "yes",
+					liveMotion: "pulse",
 					outlineScale: 1000,
 				},
 				input: { sendKey: "??? " },
@@ -63,15 +64,16 @@ describe("设置读取", () => {
 		);
 		const settings = (await SettingsStore.open({ file })).get();
 		expect(settings).not.toHaveProperty("defaultModel");
-		// 模型可见性已经去掉，旧文件里留下的这个字段直接丢掉
+		// 模型可见性与旧运行动效字段已去掉，旧文件里留下的这些字段直接忽略
 		expect(settings).not.toHaveProperty("hiddenModels");
 		expect(settings.appearance).not.toHaveProperty("outlineScale");
 		expect(settings.appearance).not.toHaveProperty("reducedMotion");
+		expect(settings.appearance).not.toHaveProperty("liveMotion");
 		expect(settings.appearance.theme).toBe(DEFAULT_SETTINGS.appearance.theme);
 		expect(settings.input.sendKey).toBe(DEFAULT_SETTINGS.input.sendKey);
 		expect(settings.layout.sidebarWidth).toBe(200);
 		expect(settings.appearance.codeTheme).toBe(DEFAULT_SETTINGS.appearance.codeTheme);
-		expect(settings.appearance.liveMotion).toBe("pulse");
+		expect(settings.appearance.reduceMotion).toBe(false);
 	});
 
 	it("终端 shell 的标识原样留着，没有时是自动", async () => {

@@ -1,28 +1,25 @@
 /**
- * 设置页「应用 → 主机管理」分节。
+ * 设置页「远程主机 → SSH 主机 / 远程 Facet 服务器」两个分离分页。
  *
- * 采用「顶部清单标题 + 右侧 + 添加主机 + 独立主机卡片行」的布局：
- * - 右侧开关开启即同时写入「启动自动连接」并连接（失败态时再次打开即重试）；关闭即取消自动连接并断开；
- * - `...` 菜单只留「配置（SSH 参数）/ 改名 / 删除」三项。
+ * 将 SSH 隧道主机与基于配对 Token 直连的远程 Facet 服务器拆到独立分页管理：
+ * - `SettingsSshHostsSection`：只展示与新增/配置 `ssh://...` 主机；
+ * - `SettingsRemoteServersSection`：只展示与配对直连远程 Facet 服务器，并承接本机「远程接入」配置；
+ * 两者底层共用同一套列表与 `HostCard` 交互，不重复实现开关、改名与弹窗生命周期。
  */
-import { Check, Laptop, Plus, Server, Terminal, X } from "lucide-react";
+import { Plus } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
-import { IconButton } from "../common/IconButton.tsx";
-import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { isComposingKey } from "../keys.ts";
 import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
-import { AddHostDialog } from "./AddHostDialog.tsx";
-import { HostMoreMenu } from "./HostMoreMenu.tsx";
-import { formatHostSubtitle, isHostSwitchOn } from "./host-entry-meta.ts";
+import { AddHostDialog, type AddHostMode } from "./AddHostDialog.tsx";
+import { HostCard } from "./HostCard.tsx";
 import { type SavedHost, SSH_PREFIX } from "./host-list.ts";
-import { type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
+import type { HostNodeState } from "./host-node-dot.ts";
 import { type RemoteAccessControllerProps, RemoteAccessSection } from "./RemoteAccessSection.tsx";
 
-/** 传给「应用 → 主机管理」页的主机状态与操作回调。 */
+/** 传给「远程主机」分页的主机状态与操作回调。 */
 export interface SettingsHostManager {
 	/** 本机端点 */
 	localEndpoint: string;
@@ -65,13 +62,21 @@ export interface SettingsHostManager {
 
 type HostDialogMode = { kind: "add" } | { kind: "edit"; host: SavedHost } | undefined;
 
-export function SettingsHostsSection({
-	hostManager,
-}: {
-	/** 主机清单状态与操作集合 */
+interface RemoteHostGroupViewProps {
 	hostManager: SettingsHostManager;
-}): ReactNode {
-	const { t } = useI18n();
+	mode: AddHostMode;
+	groupTitle: string;
+	addButtonLabel: string | undefined;
+	children?: ReactNode;
+}
+
+function RemoteHostGroupView({
+	hostManager,
+	mode,
+	groupTitle,
+	addButtonLabel,
+	children,
+}: RemoteHostGroupViewProps): ReactNode {
 	const tip = useHoverTip();
 	const {
 		hosts,
@@ -87,8 +92,11 @@ export function SettingsHostsSection({
 		onRemoveHost,
 		onRenameHost,
 		onToggleAutoConnect,
-		remoteAccess,
 	} = hostManager;
+
+	const visibleHosts = hosts.filter((host) =>
+		mode === "ssh" ? host.endpoint.startsWith(SSH_PREFIX) : !host.endpoint.startsWith(SSH_PREFIX),
+	);
 
 	const [dialogMode, setDialogMode] = useState<HostDialogMode>(undefined);
 	const isDialogOpen = dialogMode !== undefined;
@@ -116,189 +124,66 @@ export function SettingsHostsSection({
 		setRenaming(undefined);
 	};
 
+	const updatePasswordDraft = (endpoint: string, value: string): void => {
+		setPasswords((cur) => {
+			if (value.length === 0) {
+				const next = { ...cur };
+				delete next[endpoint];
+				return next;
+			}
+			return { ...cur, [endpoint]: value };
+		});
+	};
+
 	return (
 		<section className="set-section">
 			<div className="set-group">
 				<div className="set-group-head">
-					<h3 className="set-group-title">{t("host.list")}</h3>
-					<Button variant="secondary" size="sm" onClick={() => setDialogMode({ kind: "add" })}>
-						<Plus size={ICON_SIZE.sm} />
-						{t("host.addHost")}
-					</Button>
+					<h3 className="set-group-title">{groupTitle}</h3>
+					{addButtonLabel === undefined ? null : (
+						<Button variant="secondary" size="sm" onClick={() => setDialogMode({ kind: "add" })}>
+							<Plus size={ICON_SIZE.sm} />
+							{addButtonLabel}
+						</Button>
+					)}
 				</div>
 
-				{hosts.length === 0 ? null : (
+				{visibleHosts.length === 0 ? null : (
 					<div className="set-hosts-cards">
-						{hosts.map((host) => {
-							const state = statuses.get(host.endpoint);
-							const phase = state?.phase ?? "idle";
-							const authPrompt = state?.sshAuthPrompt;
-							const switchChecked = isHostSwitchOn(state);
-							const isRenaming = renaming?.id === host.id;
-							const isSsh = host.endpoint.startsWith(SSH_PREFIX);
-							const Icon = isSsh ? Laptop : Server;
-
-							return (
-								<div key={host.id} className="set-host-card">
-									{isRenaming ? (
-										<div className="set-host-card-row">
-											<span className="set-host-card-icon" aria-hidden="true">
-												<Terminal size={ICON_SIZE.md} />
-											</span>
-											<Input
-												ref={renameRef}
-												size="md"
-												className="set-host-card-rename"
-												aria-label={t("host.newName")}
-												value={renaming.draft}
-												onChange={(event) => setRenaming({ id: host.id, draft: event.target.value })}
-												onKeyDown={(event) => {
-													if (event.key === "Enter" && !isComposingKey(event)) {
-														event.preventDefault();
-														commitRename(host.id, renaming.draft);
-													} else if (event.key === "Escape") {
-														event.preventDefault();
-														setRenaming(undefined);
-													}
-												}}
-											/>
-											<div className="set-host-card-actions">
-												<IconButton
-													size="sm"
-													aria-label={t("host.saveName")}
-													{...tip.handlers(t("common.save"))}
-													onClick={() => commitRename(host.id, renaming.draft)}
-												>
-													<Check size={ICON_SIZE.sm} />
-												</IconButton>
-												<IconButton
-													size="sm"
-													aria-label={t("host.cancelRename")}
-													{...tip.handlers(t("common.cancel"))}
-													onClick={() => setRenaming(undefined)}
-												>
-													<X size={ICON_SIZE.sm} />
-												</IconButton>
-											</div>
-										</div>
-									) : (
-										<div className="set-host-card-row">
-											<span className="set-host-card-icon" aria-hidden="true">
-												<Icon size={ICON_SIZE.md} />
-											</span>
-											<div className="set-host-card-info">
-												<div className="set-host-card-title-row">
-													<span className="set-host-card-title ell">{host.name}</span>
-													<i className={hostDotClassOf(state)} aria-hidden="true" />
-												</div>
-												<span className="set-host-card-meta mono ell">
-													{formatHostSubtitle(host.endpoint)}
-												</span>
-											</div>
-											<div className="set-host-card-actions">
-												<input
-													type="checkbox"
-													role="switch"
-													aria-checked={switchChecked}
-													className="set-switch"
-													checked={switchChecked}
-													aria-label={host.name}
-													onChange={(event) => {
-														if (event.target.checked) {
-															onToggleAutoConnect(host.id, true);
-															if (phase === "failed") {
-																onReconnect(host.endpoint);
-															} else {
-																onConnect(host.endpoint);
-															}
-														} else {
-															onToggleAutoConnect(host.id, false);
-															onDisconnect(host.endpoint);
-														}
-													}}
-												/>
-												<HostMoreMenu
-													hostId={host.id}
-													hostName={host.name}
-													onConfigure={isSsh ? () => setDialogMode({ kind: "edit", host }) : undefined}
-													onStartRename={() => setRenaming({ id: host.id, draft: host.name })}
-													onRemove={() => onRemoveHost(host.id)}
-												/>
-											</div>
-										</div>
-									)}
-
-									{authPrompt === undefined ? null : (
-										<form
-											className="set-host-card-sub"
-											onSubmit={(event) => {
-												event.preventDefault();
-												const secret = passwords[host.endpoint] ?? "";
-												if (secret.length === 0) {
-													return;
-												}
-												onSubmitPassword(host.endpoint, secret);
-												setPasswords((cur) => {
-													const next = { ...cur };
-													delete next[host.endpoint];
-													return next;
-												});
-											}}
-										>
-											<Input
-												type="password"
-												size="md"
-												className="set-host-card-rename"
-												placeholder={t("host.passwordPlaceholder")}
-												aria-label={t("host.passwordPlaceholder")}
-												value={passwords[host.endpoint] ?? ""}
-												onChange={(event) => {
-													const val = event.target.value;
-													setPasswords((cur) => ({ ...cur, [host.endpoint]: val }));
-												}}
-											/>
-											<IconButton
-												type="submit"
-												size="sm"
-												aria-label={t("common.save")}
-												{...tip.handlers(t("common.save"))}
-											>
-												<Check size={ICON_SIZE.sm} />
-											</IconButton>
-											<IconButton
-												size="sm"
-												aria-label={t("common.cancel")}
-												{...tip.handlers(t("common.cancel"))}
-												onClick={() => onCancelAuth(host.endpoint)}
-											>
-												<X size={ICON_SIZE.sm} />
-											</IconButton>
-										</form>
-									)}
-
-									{phase === "connecting" && state?.stage !== undefined ? (
-										<div className="set-note">
-											<span>{state.stage}</span>
-										</div>
-									) : null}
-
-									{phase === "failed" && state?.failure !== undefined ? (
-										<div className="set-note is-error">
-											<span>{state.failure}</span>
-										</div>
-									) : null}
-								</div>
-							);
-						})}
+						{visibleHosts.map((host) => (
+							<HostCard
+								key={host.id}
+								host={host}
+								state={statuses.get(host.endpoint)}
+								renameDraft={renaming?.id === host.id ? renaming.draft : undefined}
+								renameRef={renameRef}
+								onRenameDraftChange={(draft) => setRenaming({ id: host.id, draft })}
+								onCommitRename={commitRename}
+								onCancelRename={() => setRenaming(undefined)}
+								onStartRename={(target) => setRenaming({ id: target.id, draft: target.name })}
+								onEditSsh={(target) => setDialogMode({ kind: "edit", host: target })}
+								onRemoveHost={onRemoveHost}
+								onToggleAutoConnect={onToggleAutoConnect}
+								onConnect={onConnect}
+								onReconnect={onReconnect}
+								onDisconnect={onDisconnect}
+								passwordDraft={passwords[host.endpoint] ?? ""}
+								onPasswordDraftChange={updatePasswordDraft}
+								onSubmitPassword={onSubmitPassword}
+								onCancelAuth={onCancelAuth}
+								tip={tip}
+							/>
+						))}
 					</div>
 				)}
 			</div>
 
-			{remoteAccess === undefined ? null : <RemoteAccessSection remoteAccess={remoteAccess} />}
+			{children}
 
 			{isDialogMounted ? (
 				<AddHostDialog
 					open={isDialogOpen}
+					mode={mode}
 					initialHost={editingHostRef.current}
 					onClose={() => setDialogMode(undefined)}
 					onAddHost={onAddHost}
@@ -308,5 +193,47 @@ export function SettingsHostsSection({
 			) : null}
 			{tip.render()}
 		</section>
+	);
+}
+
+/** 「远程主机 → SSH 主机」分页。 */
+export function SettingsSshHostsSection({
+	hostManager,
+}: {
+	/** 主机清单状态与操作集合 */
+	hostManager: SettingsHostManager;
+}): ReactNode {
+	const { t } = useI18n();
+	return (
+		<RemoteHostGroupView
+			hostManager={hostManager}
+			mode="ssh"
+			groupTitle={t("host.list")}
+			addButtonLabel={t("host.addHost")}
+		/>
+	);
+}
+
+/** 「远程主机 → 远程 Facet 服务器」分页。 */
+export function SettingsRemoteServersSection({
+	hostManager,
+}: {
+	/** 主机清单状态与操作集合 */
+	hostManager: SettingsHostManager;
+}): ReactNode {
+	const { t } = useI18n();
+	return (
+		<RemoteHostGroupView
+			hostManager={hostManager}
+			mode="pair"
+			groupTitle={t("settings.hostsPage.remoteServersList")}
+			addButtonLabel={
+				hostManager.onPairHost === undefined ? undefined : t("settings.hostsPage.addRemoteServer")
+			}
+		>
+			{hostManager.remoteAccess === undefined ? null : (
+				<RemoteAccessSection remoteAccess={hostManager.remoteAccess} />
+			)}
+		</RemoteHostGroupView>
 	);
 }

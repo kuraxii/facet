@@ -71,11 +71,13 @@ describe("设置窗", () => {
 		expect(markup).toContain("modal-scrim");
 	});
 
-	it("左侧分应用与主机两组展示导航，并在主机组顶部放入统一主机选择器", () => {
+	it("左侧分应用、远程主机与主机三组展示导航，并在主机组顶部放入统一主机选择器", () => {
 		expect(markup).toContain("set-nav-group-title");
 		expect(markup).toContain(">应用<");
+		expect(markup).toContain(">远程主机<");
+		expect(markup).toContain("SSH 主机");
+		expect(markup).toContain("远程 Facet 服务器");
 		expect(markup).toContain(">主机<");
-		expect(markup).toContain("主机管理");
 		expect(markup).toContain('aria-label="目标主机"');
 		expect(markup).toContain('aria-haspopup="listbox"');
 		expect(markup).not.toContain("set-host-bar");
@@ -123,11 +125,35 @@ describe("设置窗", () => {
 		expect(localMarkup).not.toContain('<fieldset class="set-lock" disabled');
 	});
 
-	it("应用侧主机管理页渲染本机、远程主机清单与新增主机表单", () => {
-		const hostsMarkup = renderToStaticMarkup(
+	it("远程主机按 SSH 主机与远程 Facet 服务器两页分别过滤展示", () => {
+		const manager = {
+			localEndpoint: "local",
+			localName: "本机",
+			hosts: [
+				{ id: "h1", name: "远端开发机", endpoint: "ssh://dev", autoConnect: true },
+				{ id: "h2", name: "算力集群", endpoint: "192.168.1.20:6767", autoConnect: false },
+			],
+			statuses: new Map([
+				["local", { phase: "ready", isOnline: true, isReconnecting: false }] as const,
+				["ssh://dev", { phase: "idle", isOnline: false, isReconnecting: false }] as const,
+				["192.168.1.20:6767", { phase: "ready", isOnline: true, isReconnecting: false }] as const,
+			]),
+			onConnect: () => {},
+			onDisconnect: () => {},
+			onReconnect: () => {},
+			onSubmitPassword: () => {},
+			onCancelAuth: () => {},
+			onAddHost: () => undefined,
+			onPairHost: async () => undefined,
+			onRemoveHost: () => {},
+			onRenameHost: () => {},
+			onToggleAutoConnect: () => {},
+		};
+
+		const sshMarkup = renderToStaticMarkup(
 			<I18nProvider language="zh-CN">
 				<SettingsPage
-					section="hosts"
+					section="sshHosts"
 					onSectionChange={() => {}}
 					onClose={() => {}}
 					targetHosts={[
@@ -136,35 +162,44 @@ describe("设置窗", () => {
 					]}
 					selectedHostEndpoint="local"
 					onSelectTargetHost={() => {}}
-					hostManager={{
-						localEndpoint: "local",
-						localName: "本机",
-						hosts: [{ id: "h1", name: "远端开发机", endpoint: "ssh://dev", autoConnect: true }],
-						statuses: new Map([
-							["local", { phase: "ready", isOnline: true, isReconnecting: false }],
-							["ssh://dev", { phase: "idle", isOnline: false, isReconnecting: false }],
-						]),
-						onConnect: () => {},
-						onDisconnect: () => {},
-						onReconnect: () => {},
-						onSubmitPassword: () => {},
-						onCancelAuth: () => {},
-						onAddHost: () => undefined,
-						onRemoveHost: () => {},
-						onRenameHost: () => {},
-						onToggleAutoConnect: () => {},
-					}}
+					hostManager={manager}
 					data={dummyData}
 					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "local" }}
 				/>
 			</I18nProvider>,
 		);
-		expect(hostsMarkup).toContain('<h2 class="set-main-title">主机管理</h2>');
-		expect(hostsMarkup).toContain("set-host-card");
-		expect(hostsMarkup).toContain("远端开发机");
-		expect(hostsMarkup).toContain("SSH dev");
-		expect(hostsMarkup).toContain("添加主机");
-		expect(hostsMarkup).toContain('aria-label="主机 远端开发机 的操作"');
+		expect(sshMarkup).toContain(">远程主机<");
+		expect(sshMarkup).toContain('<h2 class="set-main-title">SSH 主机</h2>');
+		expect(sshMarkup).toContain("远端开发机");
+		expect(sshMarkup).toContain("SSH dev");
+		expect(sshMarkup).not.toContain("算力集群");
+		expect(sshMarkup).toContain("添加主机");
+		expect(sshMarkup).toContain('aria-label="主机 远端开发机 的操作"');
+
+		const serversMarkup = renderToStaticMarkup(
+			<I18nProvider language="zh-CN">
+				<SettingsPage
+					section="remoteServers"
+					onSectionChange={() => {}}
+					onClose={() => {}}
+					targetHosts={[
+						{ endpoint: "local", label: "本机", isOnline: true },
+						{ endpoint: "192.168.1.20:6767", label: "算力集群", isOnline: true },
+					]}
+					selectedHostEndpoint="local"
+					onSelectTargetHost={() => {}}
+					hostManager={manager}
+					data={dummyData}
+					about={{ appVersion: "0.0.0", runtime: "test", endpoint: "local" }}
+				/>
+			</I18nProvider>,
+		);
+		expect(serversMarkup).toContain(">远程主机<");
+		expect(serversMarkup).toContain('<h2 class="set-main-title">远程 Facet 服务器</h2>');
+		expect(serversMarkup).toContain("算力集群");
+		expect(serversMarkup).toContain("192.168.1.20:6767");
+		expect(serversMarkup).not.toContain("远端开发机");
+		expect(serversMarkup).toContain("添加服务器");
 	});
 
 	it("归档页选中离线主机时显示连接入口，不再留成空白", () => {

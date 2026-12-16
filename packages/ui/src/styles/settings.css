@@ -455,40 +455,6 @@ dialog.dialog.is-host-add[open] {
 	justify-content: center;
 }
 
-/* 添加主机弹窗方式切换（SSH / 配对直连） */
-.host-add-modes {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: var(--space-1);
-	padding: var(--space-1);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-md);
-	background: var(--bg-subtle);
-}
-
-.host-add-mode {
-	height: var(--control-sm);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-ui);
-	cursor: pointer;
-	transition:
-		background-color var(--dur-fast) var(--ease-standard),
-		color var(--dur-fast) var(--ease-standard);
-}
-
-.host-add-mode:hover {
-	color: var(--fg-default);
-}
-
-.host-add-mode.is-active {
-	background: var(--bg-canvas);
-	color: var(--fg-default);
-	font-weight: 500;
-}
-
 /* 远程接入区块：端口输入、一次性配对链接与已配对设备清单 */
 .remote-port-control {
 	gap: var(--space-2);

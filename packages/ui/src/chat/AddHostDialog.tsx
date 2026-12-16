@@ -1,11 +1,10 @@
 /**
  * 设置页「添加 / 配置远程主机」弹窗。
  *
- * 新增时支持「SSH」与「配对直连」两种方式切换：
- * - SSH：填写主机/别名、用户名、端口与可选显示名；
- * - 配对直连：粘贴 `facet://<ip>:<port>?code=<code>` 自动拆分，或手动输入地址与配对码，
+ * 按调用方传入的 `mode` 固定展示对应表单，不再在弹窗内部切页：
+ * - `ssh`：填写主机/别名、用户名、端口与可选显示名（编辑既有 SSH 主机时回填原值）；
+ * - `pair`：粘贴 `facet://<ip>:<port>?code=<code>` 自动拆分，或手动输入地址与配对码，
  *   提交后由主进程完成一次配对握手并落盘设备 Token。
- * 配置既有 SSH 主机时只展示 SSH 表单并回填原值。
  */
 import { Link2, Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -20,11 +19,13 @@ import type { SavedHost } from "./host-list.ts";
 import { parsePairingLink } from "./pairing-link.ts";
 
 /** 新增主机弹窗的接入方式。 */
-type AddHostMode = "ssh" | "pair";
+export type AddHostMode = "ssh" | "pair";
 
 export interface AddHostDialogProps {
 	/** 是否展开弹窗 */
 	open: boolean;
+	/** 当前弹窗对应的接入方式 */
+	mode: AddHostMode;
 	/** 关闭弹窗 */
 	onClose: () => void;
 	/** 传入时进入「配置 SSH 参数」编辑模式 */
@@ -44,6 +45,7 @@ export interface AddHostDialogProps {
 
 export function AddHostDialog({
 	open,
+	mode,
 	onClose,
 	initialHost,
 	onAddHost,
@@ -52,8 +54,7 @@ export function AddHostDialog({
 }: AddHostDialogProps): ReactNode {
 	const { t } = useI18n();
 	const isEditing = initialHost !== undefined;
-	const supportsPairing = !isEditing && onPairHost !== undefined;
-	const [mode, setMode] = useState<AddHostMode>("ssh");
+	const activeMode: AddHostMode = isEditing ? "ssh" : mode;
 	const [sshHost, setSshHost] = useState("");
 	const [sshUser, setSshUser] = useState("");
 	const [sshPort, setSshPort] = useState("");
@@ -74,13 +75,11 @@ export function AddHostDialog({
 		}
 		if (initialHost !== undefined) {
 			const draft = parseSshHostDraft(initialHost);
-			setMode("ssh");
 			setSshHost(draft.sshHost);
 			setSshUser(draft.sshUser);
 			setSshPort(draft.sshPort);
 			setDisplayName(draft.displayName);
 		} else {
-			setMode("ssh");
 			setSshHost("");
 			setSshUser("");
 			setSshPort("");
@@ -110,7 +109,7 @@ export function AddHostDialog({
 		if (isSubmitting) {
 			return;
 		}
-		if (mode === "pair" && onPairHost !== undefined) {
+		if (activeMode === "pair" && onPairHost !== undefined) {
 			const fromLink = parsePairingLink(pairLink);
 			const endpoint = pairAddress.trim() || fromLink?.endpoint || "";
 			const code = pairCode.trim() || fromLink?.code || "";
@@ -149,7 +148,11 @@ export function AddHostDialog({
 		onClose();
 	};
 
-	const title = isEditing ? t("settings.hostsPage.configureSsh") : t("host.addHost");
+	const title = isEditing
+		? t("settings.hostsPage.configureSsh")
+		: activeMode === "pair"
+			? t("settings.hostsPage.addRemoteServerTitle")
+			: t("host.addHost");
 
 	return (
 		<Modal open={open} onClose={onClose} label={title} className="dialog is-host-add">
@@ -161,36 +164,7 @@ export function AddHostDialog({
 			</div>
 
 			<form className="prov-body" onSubmit={(event) => void submit(event)}>
-				{supportsPairing ? (
-					<div className="host-add-modes" role="tablist" aria-label={title}>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={mode === "ssh"}
-							className={mode === "ssh" ? "host-add-mode is-active" : "host-add-mode"}
-							onClick={() => {
-								setMode("ssh");
-								setError(undefined);
-							}}
-						>
-							{t("settings.hostsPage.modeSsh")}
-						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={mode === "pair"}
-							className={mode === "pair" ? "host-add-mode is-active" : "host-add-mode"}
-							onClick={() => {
-								setMode("pair");
-								setError(undefined);
-							}}
-						>
-							{t("settings.hostsPage.modePair")}
-						</button>
-					</div>
-				) : null}
-
-				{mode === "pair" && supportsPairing ? (
+				{activeMode === "pair" ? (
 					<>
 						<label className="set-field">
 							<span className="set-label">{t("settings.hostsPage.pairLink")}</span>
@@ -309,7 +283,7 @@ export function AddHostDialog({
 				<Button type="submit" variant="primary" size="md" className="host-add-submit" disabled={isSubmitting}>
 					{isEditing ? (
 						t("common.save")
-					) : mode === "pair" && supportsPairing ? (
+					) : activeMode === "pair" ? (
 						<>
 							<Link2 size={ICON_SIZE.sm} />
 							{t("settings.hostsPage.pairSubmit")}

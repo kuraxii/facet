@@ -1,13 +1,14 @@
 /**
  * 设置页的左侧两段式分类导航。
  *
- * 按作用域拆成「应用」与「主机」两组：应用侧管本机显示、主机清单与软件信息，主机侧顶部
- * 挂统一的主机下拉选择器，下面依次列出跟选中主机走的设置分节；顶部提供实时设置搜索框，
- * 匹配分节或具体设置项后直接跳转并定位。
+ * 按作用域拆成「应用」、「远程主机」与「主机」三组：应用侧管本机显示与软件信息，远程主机侧把
+ * SSH 主机与远程 Facet 服务器拆开管理，主机侧顶部挂统一的主机下拉选择器，下面依次列出
+ * 跟选中主机走的设置分节；顶部提供实时设置搜索框，匹配分节或具体设置项后直接跳转并定位。
  */
 import {
 	Archive,
 	Bot,
+	Cable,
 	Cpu,
 	Info,
 	Keyboard,
@@ -36,7 +37,8 @@ export type SettingsSection =
 	| "appearance"
 	| "input"
 	| "terminal"
-	| "hosts"
+	| "sshHosts"
+	| "remoteServers"
 	| "about"
 	| "models"
 	| "agents"
@@ -51,7 +53,8 @@ interface SectionEntry {
 		| "settings.appearance"
 		| "settings.input"
 		| "settings.terminal"
-		| "settings.hosts"
+		| "settings.sshHosts"
+		| "settings.remoteServers"
 		| "settings.about"
 		| "settings.models"
 		| "settings.agents"
@@ -64,8 +67,12 @@ const APP_SECTIONS: readonly SectionEntry[] = [
 	{ key: "appearance", labelKey: "settings.appearance", icon: Palette },
 	{ key: "input", labelKey: "settings.input", icon: Keyboard },
 	{ key: "terminal", labelKey: "settings.terminal", icon: Terminal },
-	{ key: "hosts", labelKey: "settings.hosts", icon: Server },
 	{ key: "about", labelKey: "settings.about", icon: Info },
+];
+
+const REMOTE_HOST_SECTIONS: readonly SectionEntry[] = [
+	{ key: "sshHosts", labelKey: "settings.sshHosts", icon: Cable },
+	{ key: "remoteServers", labelKey: "settings.remoteServers", icon: Server },
 ];
 
 const HOST_SECTIONS: readonly SectionEntry[] = [
@@ -75,12 +82,17 @@ const HOST_SECTIONS: readonly SectionEntry[] = [
 	{ key: "archived", labelKey: "settings.archived", icon: Archive },
 ];
 
-const ALL_SECTIONS: readonly SectionEntry[] = [...APP_SECTIONS, ...HOST_SECTIONS];
+const ALL_SECTIONS: readonly SectionEntry[] = [...APP_SECTIONS, ...REMOTE_HOST_SECTIONS, ...HOST_SECTIONS];
 
 /** 按分节键查对应的标题文案键。 */
 export function sectionLabelKey(section: SettingsSection): SectionEntry["labelKey"] {
 	const entry = ALL_SECTIONS.find((item) => item.key === section);
 	return entry === undefined ? "settings.general" : entry.labelKey;
+}
+
+/** 判断指定分节是否属于远程主机管理分组。 */
+export function isRemoteHostsSection(section: SettingsSection): boolean {
+	return REMOTE_HOST_SECTIONS.some((item) => item.key === section);
 }
 
 /** 判断指定分节是否属于主机作用域。 */
@@ -225,6 +237,13 @@ export function SettingsNav({
 					<div className="set-nav-group">
 						<div className="set-nav-group-title">{t("settings.group.app")}</div>
 						{APP_SECTIONS.map(renderEntry)}
+					</div>
+
+					<hr className="set-nav-divider" />
+
+					<div className="set-nav-group">
+						<div className="set-nav-group-title">{t("settings.group.remoteHosts")}</div>
+						{REMOTE_HOST_SECTIONS.map(renderEntry)}
 					</div>
 
 					<hr className="set-nav-divider" />

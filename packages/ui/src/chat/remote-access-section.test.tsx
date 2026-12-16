@@ -1,5 +1,5 @@
 /**
- * 设置页「远程接入」区块与新增主机弹窗「配对直连」模式的交互测试。
+ * 设置页「远程 Facet 服务器」分页（已配对远程服务器清单、配对直连弹窗与本机远程接入区块）的交互测试。
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { pageLayerStack } from "../layer-stack.ts";
 import type { RemoteAccessControllerProps } from "./RemoteAccessSection.tsx";
-import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts-section.tsx";
+import { type SettingsHostManager, SettingsRemoteServersSection } from "./settings-hosts-section.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -56,8 +56,8 @@ function createManager(overrides?: Partial<SettingsHostManager>): SettingsHostMa
 	};
 }
 
-describe("RemoteAccessSection & AddHostDialog 配对直连", () => {
-	it("开启远程接入后可生成配对链接并吊销已配对设备", async () => {
+describe("SettingsRemoteServersSection 远程 Facet 服务器与远程接入", () => {
+	it("只展示非 SSH 远程服务器并在开启远程接入后支持生成配对链接与吊销设备", async () => {
 		const onSetConfig = vi.fn(async () => undefined);
 		const onCreatePairingCode = vi.fn(async () => ({
 			code: "pair-secret-1",
@@ -95,11 +95,21 @@ describe("RemoteAccessSection & AddHostDialog 配对直连", () => {
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsHostsSection hostManager={createManager({ remoteAccess })} />
+					<SettingsRemoteServersSection
+						hostManager={createManager({
+							hosts: [
+								{ id: "h1", name: "ssh-box", endpoint: "ssh://dev", autoConnect: true },
+								{ id: "h2", name: "remote-mac", endpoint: "192.168.1.50:6767", autoConnect: true },
+							],
+							remoteAccess,
+						})}
+					/>
 				</I18nProvider>,
 			);
 		});
 
+		expect(container.textContent).toContain("remote-mac");
+		expect(container.textContent).not.toContain("ssh-box");
 		expect(container.textContent).toContain("远程接入");
 		expect(container.textContent).toContain("MacBook Pro");
 
@@ -124,31 +134,26 @@ describe("RemoteAccessSection & AddHostDialog 配对直连", () => {
 		expect(onRevokeDevice).toHaveBeenCalledWith("dev-1");
 	});
 
-	it("添加主机弹窗切换到配对直连后，粘贴 facet:// 链接自动拆分地址与配对码并提交", async () => {
+	it("点击添加服务器直接弹出配对直连表单，粘贴 facet:// 链接自动拆分地址与配对码并提交", async () => {
 		const onPairHost = vi.fn(async () => undefined);
 		const manager = createManager({ onPairHost });
 
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsHostsSection hostManager={manager} />
+					<SettingsRemoteServersSection hostManager={manager} />
 				</I18nProvider>,
 			);
 		});
 
 		const openAddBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find((btn) =>
-			btn.textContent?.includes("添加主机"),
+			btn.textContent?.includes("添加服务器"),
 		);
 		act(() => openAddBtn?.click());
 
 		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.is-host-add");
 		expect(dialog).not.toBeNull();
-
-		const pairTab = [...(dialog?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ?? [])].find((btn) =>
-			btn.textContent?.includes("配对直连"),
-		);
-		expect(pairTab).toBeDefined();
-		act(() => pairTab?.click());
+		expect(dialog?.querySelector('[role="tablist"]')).toBeNull();
 
 		const inputs = [...(dialog?.querySelectorAll<HTMLInputElement>("input") ?? [])];
 		const linkInput = inputs[0];

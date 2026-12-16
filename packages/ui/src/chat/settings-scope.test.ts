@@ -10,7 +10,8 @@ const SECTIONS: readonly SettingsSection[] = [
 	"appearance",
 	"input",
 	"terminal",
-	"hosts",
+	"sshHosts",
+	"remoteServers",
 	"about",
 	"models",
 	"agents",
@@ -60,8 +61,8 @@ describe("设置分节的取数要求", () => {
 		});
 	});
 
-	it("通用、主机管理与关于始终留在应用侧不碰主机设置", () => {
-		for (const section of ["general", "hosts", "about"] as const) {
+	it("通用、远程主机与关于始终留在应用/远程管理侧不碰主机设置", () => {
+		for (const section of ["general", "sshHosts", "remoteServers", "about"] as const) {
 			expect(sectionScopeOf(section, ONLINE)).toEqual({ hostScoped: false, needsHostSettings: false });
 		}
 	});

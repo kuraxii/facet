@@ -1,7 +1,7 @@
 /**
  * 设置页的纯逻辑搜索索引与排序。
  *
- * 覆盖全部 10 个分节及核心设置项，不依赖 React 或 DOM，供左侧搜索框与单元测共用。
+ * 覆盖全部 11 个分节及核心设置项，不依赖 React 或 DOM，供左侧搜索框与单元测共用。
  */
 import type { TranslationKey } from "@facet/i18n";
 import type { SettingsSection } from "./settings-nav.tsx";
@@ -109,16 +109,23 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		keywords: ["scrollback", "buffer", "lines", "回滚", "缓冲区"],
 	},
 	{
-		id: "hosts.list",
-		section: "hosts",
-		sectionLabelKey: "settings.hosts",
+		id: "sshHosts.list",
+		section: "sshHosts",
+		sectionLabelKey: "settings.sshHosts",
 		labelKey: "host.list",
-		keywords: ["ssh", "host", "remote", "pair", "主机", "远程", "配对"],
+		keywords: ["ssh", "host", "remote", "主机", "远程"],
 	},
 	{
-		id: "hosts.remoteAccess",
-		section: "hosts",
-		sectionLabelKey: "settings.hosts",
+		id: "remoteServers.list",
+		section: "remoteServers",
+		sectionLabelKey: "settings.remoteServers",
+		labelKey: "settings.hostsPage.remoteServersList",
+		keywords: ["remote", "server", "facet", "pair", "服务器", "远程", "配对"],
+	},
+	{
+		id: "remoteServers.remoteAccess",
+		section: "remoteServers",
+		sectionLabelKey: "settings.remoteServers",
 		labelKey: "settings.hostsPage.remoteAccessTitle",
 		keywords: ["token", "port", "pairing", "remote access", "远程接入", "端口", "配对"],
 	},

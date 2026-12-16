@@ -26,11 +26,16 @@ import { AppearanceSection } from "./settings-appearance-section.tsx";
 import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { GeneralSection } from "./settings-general-section.tsx";
-import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts-section.tsx";
+import {
+	type SettingsHostManager,
+	SettingsRemoteServersSection,
+	SettingsSshHostsSection,
+} from "./settings-hosts-section.tsx";
 import { InputSection } from "./settings-input-section.tsx";
 import { StatusNote } from "./settings-layout.tsx";
 import {
 	isHostSettingsSection,
+	isRemoteHostsSection,
 	SettingsNav,
 	type SettingsSection,
 	sectionLabelKey,
@@ -322,7 +327,9 @@ export function SettingsPage({
 	const activeLabelKey = sectionLabelKey(section);
 	const scopeLabel = isHostSettingsSection(section)
 		? (activeTargetHost?.label ?? t("settings.group.host"))
-		: t("settings.group.app");
+		: isRemoteHostsSection(section)
+			? t("settings.group.remoteHosts")
+			: t("settings.group.app");
 
 	return (
 		<Modal open={open} onClose={onClose} label={t("settings.title")} className="set-page">
@@ -424,8 +431,12 @@ export function SettingsPage({
 							</section>
 						) : null}
 
-						{section === "hosts" && hostManager !== undefined ? (
-							<SettingsHostsSection hostManager={hostManager} />
+						{section === "sshHosts" && hostManager !== undefined ? (
+							<SettingsSshHostsSection hostManager={hostManager} />
+						) : null}
+
+						{section === "remoteServers" && hostManager !== undefined ? (
+							<SettingsRemoteServersSection hostManager={hostManager} />
 						) : null}
 
 						{isHostScopedSection &&

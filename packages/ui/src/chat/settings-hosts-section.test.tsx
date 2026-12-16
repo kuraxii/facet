@@ -1,5 +1,5 @@
 /**
- * 设置页主机选择器、「应用 → 主机管理」卡片列表与添加/配置 SSH 主机弹窗的交互测试。
+ * 设置页主机选择器、「远程主机 → SSH 主机」卡片列表与添加/配置 SSH 主机弹窗的交互测试。
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { pageLayerStack } from "../layer-stack.ts";
 import { SettingsHostSelect } from "./settings-host-select.tsx";
-import { type SettingsHostManager, SettingsHostsSection } from "./settings-hosts-section.tsx";
+import { type SettingsHostManager, SettingsSshHostsSection } from "./settings-hosts-section.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -112,13 +112,14 @@ describe("SettingsHostSelect 侧栏主机选择器", () => {
 	});
 });
 
-describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
-	it("开关统一掌管自动连接、连接/断开与失败重试，且不再渲染重试按钮", () => {
+describe("SettingsSshHostsSection SSH 主机卡片与弹窗", () => {
+	it("只展示 SSH 主机且开关统一掌管自动连接、连接/断开与失败重试", () => {
 		const manager = createManager({
 			hosts: [
 				{ id: "h1", name: "dev", endpoint: "ssh://dev", autoConnect: false },
 				{ id: "h2", name: "gpu", endpoint: "ssh://gpu", autoConnect: true },
 				{ id: "h3", name: "box", endpoint: "ssh://box", autoConnect: true },
+				{ id: "h4", name: "pair-server", endpoint: "192.168.1.30:6767", autoConnect: true },
 			],
 			statuses: new Map([
 				["local", { phase: "ready", isOnline: true, isReconnecting: false }],
@@ -133,21 +134,23 @@ describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
 					},
 				],
 				["ssh://box", { phase: "ready", isOnline: true, isReconnecting: false }],
+				["192.168.1.30:6767", { phase: "ready", isOnline: true, isReconnecting: false }],
 			]),
 		});
 
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsHostsSection hostManager={manager} />
+					<SettingsSshHostsSection hostManager={manager} />
 				</I18nProvider>,
 			);
 		});
 
-		// 失败卡片只展示事实错误而不摆重试按钮；打开开关即开启自动连接并重连
+		// 失败卡片只展示事实错误而不摆重试按钮；不混入远程 Facet 服务器或本机卡片
 		expect(container.textContent).toContain("连接超时");
 		expect(container.textContent).not.toContain("重试");
 		expect(container.textContent).not.toContain("本机");
+		expect(container.textContent).not.toContain("pair-server");
 		const cards = [...container.querySelectorAll<HTMLElement>(".set-host-card")];
 		expect(cards).toHaveLength(3);
 		const firstRemote = cards[0];
@@ -192,7 +195,7 @@ describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsHostsSection hostManager={manager} />
+					<SettingsSshHostsSection hostManager={manager} />
 				</I18nProvider>,
 			);
 		});
@@ -250,13 +253,13 @@ describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
 		expect(manager.onRenameHost).toHaveBeenCalledWith("h1", "prod");
 	});
 
-	it("点击 + 添加主机弹出 SSH 表单，提交主机、用户名、端口与显示名", () => {
+	it("点击 + 添加主机直接弹出 SSH 表单（不显示模式切换），提交主机、用户名、端口与显示名", () => {
 		const manager = createManager();
 
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsHostsSection hostManager={manager} />
+					<SettingsSshHostsSection hostManager={manager} />
 				</I18nProvider>,
 			);
 		});
@@ -271,6 +274,7 @@ describe("SettingsHostsSection 应用侧主机卡片与 SSH 弹窗", () => {
 
 		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.is-host-add");
 		expect(dialog).not.toBeNull();
+		expect(dialog?.querySelector('[role="tablist"]')).toBeNull();
 
 		const inputs = [...(dialog?.querySelectorAll<HTMLInputElement>("input") ?? [])];
 		const sshHostInput = inputs[0];

@@ -15,6 +15,7 @@
 		"mock": "node tools/mock-server/index.ts",
 		"dev:split": "node scripts/dev-split.mjs",
 		"build": "npm run build --workspaces --if-present",
+		"check:deps": "node scripts/check-deps.mjs",
 		"typecheck": "node scripts/typecheck.mjs",
 		"test": "npm run test --workspaces --if-present",
 		"lint": "biome check .",

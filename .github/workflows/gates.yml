@@ -25,6 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run mock:check
+      - run: npm run check:deps
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test

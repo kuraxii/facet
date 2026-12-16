@@ -9,7 +9,7 @@ import type { ToolOutput } from "./content.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ThinkingLevel } from "./model.ts";
-import type { Entry, EntryKind, Maintenance, TurnPhase } from "./session.ts";
+import type { Entry, EntryKind, Maintenance, ToolInfo, TurnPhase } from "./session.ts";
 
 /** 提示级别，用于扩展或主机侧发出的通知。 */
 export type NoticeLevel = "info" | "warning" | "error";
@@ -69,6 +69,13 @@ export type SessionEvent =
 	| { type: "bash_output"; id: string | undefined; delta: string }
 	/** ACP 会话模式或动态配置项发生变更 */
 	| { type: "acp_state"; mode?: AcpModeState; configOptions?: AcpConfigOption[] }
+	/** 工具清单、激活集合或扩展诊断发生变化 */
+	| {
+			type: "tools";
+			tools: ToolInfo[];
+			activeToolNames: string[];
+			extensionIssues?: string[];
+	  }
 	/** 扩展或主机侧发出的通知 */
 	| { type: "notice"; level: NoticeLevel; message: string };
 

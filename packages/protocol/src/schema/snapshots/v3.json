@@ -1182,6 +1182,21 @@
 			},
 			"nonEmpty": ["sessionId"]
 		},
+		"reloadSession": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"sessionId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["sessionId"]
+		},
 		"removeCustomProvider": {
 			"auth": "admin",
 			"params": {
@@ -4093,6 +4108,17 @@
 					}
 				}
 			},
+			"reloadSession": {
+				"kind": "object",
+				"properties": {
+					"sessionId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"removeCustomProvider": {
 				"kind": "object",
 				"properties": {
@@ -5912,6 +5938,15 @@
 							"kind": "boolean"
 						}
 					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
 					"extensionUi": {
 						"optional": true,
 						"type": {
@@ -6789,6 +6824,35 @@
 									"value": "xhigh"
 								}
 							]
+						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
 						}
 					}
 				}
@@ -7101,6 +7165,15 @@
 							"kind": "boolean"
 						}
 					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
 					"extensionUi": {
 						"optional": true,
 						"type": {
@@ -7978,6 +8051,35 @@
 									"value": "xhigh"
 								}
 							]
+						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
 						}
 					}
 				}
@@ -10829,6 +10931,15 @@
 							"kind": "boolean"
 						}
 					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
 					"extensionUi": {
 						"optional": true,
 						"type": {
@@ -11706,6 +11817,35 @@
 									"value": "xhigh"
 								}
 							]
+						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
 						}
 					}
 				}
@@ -14344,6 +14484,15 @@
 							"kind": "boolean"
 						}
 					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
 					"extensionUi": {
 						"optional": true,
 						"type": {
@@ -15222,6 +15371,35 @@
 								}
 							]
 						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
 					}
 				}
 			},
@@ -15512,6 +15690,1233 @@
 				"properties": {},
 				"stringIndex": {
 					"kind": "never"
+				}
+			},
+			"reloadSession": {
+				"kind": "object",
+				"properties": {
+					"acpConfigOptions": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"category": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"currentValue": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"description": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"options": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"description": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"group": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"name": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"value": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					},
+					"acpMode": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"availableModes": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"name": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"currentModeId": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"activeToolNames": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"agentId": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"availableThinkingLevels": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "union",
+								"variants": [
+									{
+										"kind": "literal",
+										"value": "high"
+									},
+									{
+										"kind": "literal",
+										"value": "low"
+									},
+									{
+										"kind": "literal",
+										"value": "max"
+									},
+									{
+										"kind": "literal",
+										"value": "medium"
+									},
+									{
+										"kind": "literal",
+										"value": "minimal"
+									},
+									{
+										"kind": "literal",
+										"value": "off"
+									},
+									{
+										"kind": "literal",
+										"value": "xhigh"
+									}
+								]
+							}
+						}
+					},
+					"capabilities": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"canCompact": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"canFork": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"canRevert": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"configStyle": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "acp"
+											},
+											{
+												"kind": "literal",
+												"value": "pi"
+											}
+										]
+									}
+								},
+								"hasContextBreakdown": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"hasToolsList": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"supportsFollowUp": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"supportsHistoryLoad": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"supportsImages": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"supportsSteering": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								}
+							}
+						}
+					},
+					"contextUsage": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"contextWindow": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"percent": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "null"
+											},
+											{
+												"kind": "number"
+											}
+										]
+									}
+								},
+								"tokens": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "null"
+											},
+											{
+												"kind": "number"
+											}
+										]
+									}
+								}
+							}
+						}
+					},
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"cwdExists": {
+						"optional": true,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"extensionUi": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"editor": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"id": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"text": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"notices": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"level": {
+													"optional": false,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "error"
+															},
+															{
+																"kind": "literal",
+																"value": "info"
+															},
+															{
+																"kind": "literal",
+																"value": "warning"
+															}
+														]
+													}
+												},
+												"message": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"prompts": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "object",
+													"properties": {
+														"expiresAt": {
+															"optional": true,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "confirm"
+															}
+														},
+														"message": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"requestId": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"title": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"expiresAt": {
+															"optional": true,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "editor"
+															}
+														},
+														"prefill": {
+															"optional": true,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"requestId": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"title": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"expiresAt": {
+															"optional": true,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "form"
+															}
+														},
+														"questions": {
+															"optional": false,
+															"type": {
+																"kind": "array",
+																"element": {
+																	"kind": "object",
+																	"properties": {
+																		"allowCustom": {
+																			"optional": true,
+																			"type": {
+																				"kind": "boolean"
+																			}
+																		},
+																		"body": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"choices": {
+																			"optional": false,
+																			"type": {
+																				"kind": "array",
+																				"element": {
+																					"kind": "object",
+																					"properties": {
+																						"description": {
+																							"optional": true,
+																							"type": {
+																								"kind": "string"
+																							}
+																						},
+																						"label": {
+																							"optional": false,
+																							"type": {
+																								"kind": "string"
+																							}
+																						},
+																						"preview": {
+																							"optional": true,
+																							"type": {
+																								"kind": "string"
+																							}
+																						}
+																					}
+																				}
+																			}
+																		},
+																		"header": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"id": {
+																			"optional": false,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"multiple": {
+																			"optional": true,
+																			"type": {
+																				"kind": "boolean"
+																			}
+																		},
+																		"title": {
+																			"optional": false,
+																			"type": {
+																				"kind": "string"
+																			}
+																		}
+																	}
+																}
+															}
+														},
+														"requestId": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"title": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"expiresAt": {
+															"optional": true,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "input"
+															}
+														},
+														"placeholder": {
+															"optional": true,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"requestId": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"title": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"expiresAt": {
+															"optional": true,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "select"
+															}
+														},
+														"options": {
+															"optional": false,
+															"type": {
+																"kind": "array",
+																"element": {
+																	"kind": "string"
+																}
+															}
+														},
+														"requestId": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"title": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												}
+											]
+										}
+									}
+								}
+							}
+						}
+					},
+					"file": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"id": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"inheritFrom": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"leafId": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"sessionId": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"initialization": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "object",
+									"properties": {
+										"kind": {
+											"optional": false,
+											"type": {
+												"kind": "literal",
+												"value": "failed"
+											}
+										},
+										"message": {
+											"optional": false,
+											"type": {
+												"kind": "string"
+											}
+										}
+									}
+								},
+								{
+									"kind": "object",
+									"properties": {
+										"kind": {
+											"optional": false,
+											"type": {
+												"kind": "literal",
+												"value": "ready"
+											}
+										}
+									}
+								},
+								{
+									"kind": "object",
+									"properties": {
+										"kind": {
+											"optional": false,
+											"type": {
+												"kind": "literal",
+												"value": "starting"
+											}
+										}
+									}
+								}
+							]
+						}
+					},
+					"maintenance": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "object",
+									"properties": {
+										"attempt": {
+											"optional": false,
+											"type": {
+												"kind": "number"
+											}
+										},
+										"delayMs": {
+											"optional": false,
+											"type": {
+												"kind": "number"
+											}
+										},
+										"kind": {
+											"optional": false,
+											"type": {
+												"kind": "literal",
+												"value": "retry"
+											}
+										},
+										"maxAttempts": {
+											"optional": false,
+											"type": {
+												"kind": "number"
+											}
+										}
+									}
+								},
+								{
+									"kind": "object",
+									"properties": {
+										"estimatedTokensAfter": {
+											"optional": true,
+											"type": {
+												"kind": "number"
+											}
+										},
+										"kind": {
+											"optional": false,
+											"type": {
+												"kind": "literal",
+												"value": "compaction"
+											}
+										},
+										"reason": {
+											"optional": false,
+											"type": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "manual"
+													},
+													{
+														"kind": "literal",
+														"value": "overflow"
+													},
+													{
+														"kind": "literal",
+														"value": "threshold"
+													}
+												]
+											}
+										},
+										"tokensBefore": {
+											"optional": true,
+											"type": {
+												"kind": "number"
+											}
+										}
+									}
+								}
+							]
+						}
+					},
+					"model": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"api": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"contextWindow": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"cost": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"cacheRead": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"cacheWrite": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"input": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"output": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											}
+										}
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"input": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "image"
+												},
+												{
+													"kind": "literal",
+													"value": "text"
+												}
+											]
+										}
+									}
+								},
+								"maxTokens": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"provider": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"reasoning": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"thinkingLevels": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
+									}
+								}
+							}
+						}
+					},
+					"modelFallbackMessage": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"phase": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "idle"
+								},
+								{
+									"kind": "literal",
+									"value": "running"
+								},
+								{
+									"kind": "literal",
+									"value": "starting"
+								},
+								{
+									"kind": "literal",
+									"value": "stopping"
+								}
+							]
+						}
+					},
+					"queued": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"followUp": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
+									}
+								},
+								"steering": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"sideSessionId": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"stats": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"assistantMessages": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"contextUsage": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"contextWindow": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"percent": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "null"
+														},
+														{
+															"kind": "number"
+														}
+													]
+												}
+											},
+											"tokens": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "null"
+														},
+														{
+															"kind": "number"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"cost": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"sessionFile": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"sessionId": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"tokens": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"cacheRead": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"cacheWrite": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"input": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"output": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"total": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											}
+										}
+									}
+								},
+								"toolCalls": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"toolResults": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"totalMessages": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"userMessages": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								}
+							}
+						}
+					},
+					"thinkingLevel": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "high"
+								},
+								{
+									"kind": "literal",
+									"value": "low"
+								},
+								{
+									"kind": "literal",
+									"value": "max"
+								},
+								{
+									"kind": "literal",
+									"value": "medium"
+								},
+								{
+									"kind": "literal",
+									"value": "minimal"
+								},
+								{
+									"kind": "literal",
+									"value": "off"
+								},
+								{
+									"kind": "literal",
+									"value": "xhigh"
+								}
+							]
+						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
 				}
 			},
 			"removeCustomProvider": {
@@ -16735,6 +18140,15 @@
 							"kind": "boolean"
 						}
 					},
+					"extensionIssues": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
 					"extensionUi": {
 						"optional": true,
 						"type": {
@@ -17613,6 +19027,35 @@
 								}
 							]
 						}
+					},
+					"tools": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"active": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
 					}
 				}
 			},
@@ -17939,6 +19382,15 @@
 									"optional": true,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"extensionIssues": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
 									}
 								},
 								"extensionUi": {
@@ -18818,6 +20270,35 @@
 												"value": "xhigh"
 											}
 										]
+									}
+								},
+								"tools": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"active": {
+													"optional": false,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"description": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"name": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
 									}
 								}
 							}
@@ -19931,6 +21412,65 @@
 												"type": {
 													"kind": "literal",
 													"value": "chat/turnFinished"
+												}
+											}
+										}
+									},
+									{
+										"kind": "object",
+										"properties": {
+											"activeToolNames": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "string"
+													}
+												}
+											},
+											"extensionIssues": {
+												"optional": true,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "string"
+													}
+												}
+											},
+											"tools": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "object",
+														"properties": {
+															"active": {
+																"optional": false,
+																"type": {
+																	"kind": "boolean"
+																}
+															},
+															"description": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"name": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												}
+											},
+											"type": {
+												"optional": false,
+												"type": {
+													"kind": "literal",
+													"value": "session/toolsChanged"
 												}
 											}
 										}
@@ -27111,6 +28651,65 @@
 							"type": {
 								"kind": "literal",
 								"value": "chat/turnFinished"
+							}
+						}
+					}
+				},
+				{
+					"kind": "object",
+					"properties": {
+						"activeToolNames": {
+							"optional": false,
+							"type": {
+								"kind": "array",
+								"element": {
+									"kind": "string"
+								}
+							}
+						},
+						"extensionIssues": {
+							"optional": true,
+							"type": {
+								"kind": "array",
+								"element": {
+									"kind": "string"
+								}
+							}
+						},
+						"tools": {
+							"optional": false,
+							"type": {
+								"kind": "array",
+								"element": {
+									"kind": "object",
+									"properties": {
+										"active": {
+											"optional": false,
+											"type": {
+												"kind": "boolean"
+											}
+										},
+										"description": {
+											"optional": false,
+											"type": {
+												"kind": "string"
+											}
+										},
+										"name": {
+											"optional": false,
+											"type": {
+												"kind": "string"
+											}
+										}
+									}
+								}
+							}
+						},
+						"type": {
+							"optional": false,
+							"type": {
+								"kind": "literal",
+								"value": "session/toolsChanged"
 							}
 						}
 					}

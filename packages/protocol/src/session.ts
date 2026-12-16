@@ -376,6 +376,10 @@ export interface SessionSnapshot {
 	availableThinkingLevels: ThinkingLevel[];
 	/** 已声明给模型的工具名 */
 	activeToolNames: string[];
+	/** 全部已注册工具的清单（含是否激活）；旧 server 缺省时按未提供处理 */
+	tools?: ToolInfo[];
+	/** 扩展与 MCP 加载或重载期的异常与警告；无异常时为空 */
+	extensionIssues?: string[];
 	queued: QueuedInput;
 	contextUsage: ContextUsage | undefined;
 	stats: SessionStats;

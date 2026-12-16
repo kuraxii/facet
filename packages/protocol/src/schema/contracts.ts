@@ -237,6 +237,11 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ sessionId: SessionId }),
 		nonEmpty: ["sessionId"],
 	},
+	reloadSession: {
+		auth: "write",
+		params: Type.Object({ sessionId: SessionId }),
+		nonEmpty: ["sessionId"],
+	},
 	snapshot: {
 		auth: "public",
 		params: Type.Object({ sessionId: SessionId }),

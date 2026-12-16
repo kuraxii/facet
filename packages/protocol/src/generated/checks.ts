@@ -171,6 +171,25 @@ function buildRequestReleaseSession(): (value: unknown) => boolean {
 const checkRequestReleaseSession = buildRequestReleaseSession();
 
 /**
+ * reloadSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestReloadSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionId" in value && typeof value.sessionId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionId === "string" && source.sessionId.length > 0
+		);
+	};
+}
+
+const checkRequestReloadSession = buildRequestReloadSession();
+
+/**
  * snapshot 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1674,6 +1693,7 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"forkSession": { auth: "write", check: checkRequestForkSession },
 	"createSideSession": { auth: "write", check: checkRequestCreateSideSession },
 	"releaseSession": { auth: "write", check: checkRequestReleaseSession },
+	"reloadSession": { auth: "write", check: checkRequestReloadSession },
 	"snapshot": { auth: "public", check: checkRequestSnapshot },
 	"contextDetails": { auth: "public", check: checkRequestContextDetails },
 	"entries": { auth: "public", check: checkRequestEntries },

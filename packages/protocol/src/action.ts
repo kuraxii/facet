@@ -15,6 +15,7 @@ import type {
 	SessionStatus,
 	SessionSummary,
 	SessionTierInfo,
+	ToolInfo,
 	TurnPhase,
 } from "./session.ts";
 import type { TerminalAction } from "./terminal.ts";
@@ -98,6 +99,13 @@ export type SessionAction =
 	| { type: "session/steeringDemoted" }
 	/** 客户端可派发:手动压缩上下文 */
 	| { type: "session/compact" }
+	/** 主机侧:工具清单、激活状态或扩展加载诊断变化 */
+	| {
+			type: "session/toolsChanged";
+			tools: ToolInfo[];
+			activeToolNames: string[];
+			extensionIssues?: string[];
+	  }
 	/** 主机侧:上下文用量变化，一轮结束或压缩之后重新估算，同时可附带全会话累计统计 */
 	| { type: "session/usageChanged"; usage: ContextUsage | undefined; stats?: SessionStats }
 	/** 客户端可派发:变更模型、思考档位或激活的工具 */

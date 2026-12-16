@@ -362,6 +362,8 @@ export interface RequestResults {
 	createSideSession: SessionSnapshot;
 	/** 只销毁会话、不动会话文件：内存会话靠它回收 */
 	releaseSession: Record<string, never>;
+	/** 重载会话扩展与 MCP 配置并返回最新快照 */
+	reloadSession: SessionSnapshot;
 	snapshot: SessionSnapshot;
 	contextDetails: ContextBreakdown;
 	entries: { entries: Entry[]; nextCursor: string | undefined };

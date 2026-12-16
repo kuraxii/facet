@@ -63,6 +63,12 @@ export {
 export type { EmptyStateProps } from "./chat/EmptyState.tsx";
 export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";
+export {
+	ExtensionStatusBar,
+	type ExtensionStatusBarProps,
+	ExtensionWidgetList,
+	type ExtensionWidgetListProps,
+} from "./chat/ExtensionSurface.tsx";
 export type { HostListState, HostListStorage, SavedHost } from "./chat/host-list.ts";
 export {
 	endpointLabel,

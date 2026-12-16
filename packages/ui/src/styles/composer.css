@@ -1316,6 +1316,50 @@ button.composer-mention.is-clickable {
 	white-space: nowrap;
 }
 
+/* 扩展小部件与状态条：严格按现有视觉刻度取值 */
+.extension-widget-list {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.extension-widget-card {
+	user-select: text;
+	cursor: text;
+	display: grid;
+	gap: var(--space-1);
+	padding: var(--space-2) var(--space-3);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-elevated);
+	color: var(--fg-default);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.extension-widget-line {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.extension-status-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.extension-status-chip {
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-pill);
+	background: var(--bg-elevated);
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	overflow-wrap: anywhere;
+}
+
 /* 窄档：输入区下沿收一档 */
 .app.is-narrow .footer {
 	padding: 0 0 var(--space-5);

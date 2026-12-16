@@ -15,10 +15,9 @@
 ### 1.1 当前基线
 
 - **运行时已内置**：`packages/agent/src/runtime.ts` 的 `BUILTIN_EXTENSIONS` 已注入 pi SDK 的 `createMcpExtension()`、`createCodemodeExtension()` 与 `createToolSearchExtension()`，会话启动时会自动读取 `<agentDir>/mcp.json` 与项目 `.pi/mcp.json`。
-- **上层状态已有半截**：
+- **单会话可观测与工具控制已打通（M1）**：
   - `ContextPopover.tsx` 已支持按 token 统计展示 `mcp-tools` 分类；
-  - `PiAgent.issues` 与 `PiAgent.tools()` 已实现但无上游消费者；
-  - `apps/server/src/rpc/handlers/chat-handlers.ts` 已处理 `session/configChanged.activeToolNames` 并调用 `agent.setActiveTools()`，但 `client-core` 与 UI 尚未接入。
+  - `SessionSnapshot` 与 `session/toolsChanged` 已承载 `tools` 与 `extensionIssues`，`client-core` 与 `ComposerToolsPopover` 支持单会话勾选启停工具、`reloadSession` 热重载及会话内诊断横幅。
 
 ### 1.2 核心缺口
 
@@ -27,16 +26,16 @@
 | **配置与管理界面缺失** | 无设置页入口与 RPC 契约，用户只能手改 `mcp.json`；无法在界面增删改 Server（stdio / Streamable HTTP）、启停、配置环境变量/请求头或调整 `exposure`（`codemode` / `deferred` / `direct` / `hidden`） |
 | **`/mcp` 内置命令不可用** | pi SDK 自带的 `/mcp` 依赖 `ctx.ui.custom(...)` 渲染 `pi-tui` 视图，而 `packages/agent/src/extension-ui.ts` 不支持 `custom`，导致 GUI 中无法使用 `/mcp` 的重连、切换 exposure 与 **MCP OAuth 授权**流程 |
 | **连接状态与故障不可见** | Server 连接失败、鉴权过期、配置错误以及各 Server 暴露的 tools / resources 清单未进 `SessionSnapshot` 或设置状态面板 |
-| **单会话工具控制未接通** | 缺乏在会话内查看并勾选启用/禁用工具（含 MCP 工具）的交互入口，也未接入 `session.reload()` 实现改完配置热重载 |
+| **单会话工具控制已接通（M1 达成）** | 会话内支持查看与逐项勾选启停工具、触发 `reloadSession` 热重载并展示扩展诊断；仍缺按 Server 分组与全局默认持久化配置 |
 | **ACP 后端未接入 MCP** | `packages/agent/src/acp/acp-agent.ts` 与 `acp-probe-session.ts` 调 `session/new` / `session/load` 时硬编码 `mcpServers: []`，外部 ACP Agent 无法复用主机配好的 MCP Server |
 | **项目级加载信任门禁缺失** | `runtime.ts` 当前固定传入 `resolveProjectTrust: async () => true`，目录一打开即直接加载 `.pi/mcp.json` 与 `.pi/extensions`，缺少显式信任确认与高危工具确认机制 |
 
 ### 1.3 分阶段路线
 
-1. **M1 — 可观测与单会话工具控制（打通已有底座）**
-   - 把 `PiAgent.issues` 与 `tools()` 接入协议（`SessionSnapshot` 或按需 RPC）及界面，MCP/扩展启动异常在会话内给出事实提示；
-   - 补全 `client-core` 与 UI 的单会话工具开关（`session/configChanged.activeToolNames`），支持按类别/Server 勾选激活；
-   - 接入 `session.reload()`，配置变更后支持会话级热重载。
+1. **M1 — 可观测与单会话工具控制（已完成）**
+   - 已将 `extensionIssues` 与 `tools` 接入 `SessionSnapshot` / `session/toolsChanged` 与界面诊断条；
+   - 已接通 `client-core` 与 `ComposerToolsPopover` 的单会话工具勾选（`session/configChanged.activeToolNames`）；
+   - 已接入 `reloadSession`（`session.reload()`）实现会话级配置热重载。
 2. **M2 — GUI MCP 管理中心与 OAuth 闭环（替代 `/mcp` TUI）**
    - 在协议与服务端补齐 MCP 配置读写、连接探测、重连/断开、工具与资源列表查询接口；
    - 设置页（主机级）与会话入口（项目级 `.pi/mcp.json`）提供图形化管理，支持 stdio / HTTP Server 配置、`exposure` 策略切换与单个工具覆盖；

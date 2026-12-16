@@ -174,20 +174,20 @@ function toolPart(call: ToolCallView): ToolCallPart {
 
 /** 流式片段转成渲染段,按内容块下标排序。 */
 function streamParts(streaming: Readonly<Record<number, StreamedPart>>): Part[] {
-	return (
-		Object.keys(streaming)
-			.map(Number)
-			.sort((left, right) => left - right)
-			.map((index) => streaming[index])
-			.filter((part): part is StreamedPart => part !== undefined)
+	return Object.keys(streaming)
+		.map(Number)
+		.sort((left, right) => left - right)
+		.flatMap((partIndex) => {
+			const part = streaming[partIndex];
 			// 工具调用的增量是参数 JSON 片段，工具行在调用开始时才出现；这类增量不能当正文渲染，
 			// 否则输入框里没写完的 `{"command": …` 会漏到 Markdown 里
-			.filter((part) => part.kind !== "toolCall")
-			.map((part, index) => {
-				const kind = part.kind === "thinking" ? "thinking" : "text";
-				return { kind, partId: `${kind}:${index}`, text: part.text } as Part;
-			})
-	);
+			if (part === undefined || part.kind === "toolCall") {
+				return [];
+			}
+			const kind = part.kind === "thinking" ? "thinking" : "text";
+			// 保留原始 contentIndex，确保流式转已提交块时 partId 不发生漂移
+			return [{ kind, partId: `${kind}:${partIndex}`, text: part.text } as Part];
+		});
 }
 
 /** 用户消息的正文段:文本按原样,图片单独成段,顺序跟内容块一致。 */

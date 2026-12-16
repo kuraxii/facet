@@ -622,4 +622,22 @@ describe("投影缓存", () => {
 		});
 		expect(toTranscript(done, cache)[0]?.parts).toMatchObject([{ status: "done", output: "结果" }]);
 	});
+
+	it("流式增量过滤 toolCall 后仍保留原始 contentIndex 作为 partId", () => {
+		const items = toTranscript(
+			viewWith([
+				{
+					id: "m1",
+					entry: undefined,
+					message: assistant([]),
+					streaming: {
+						0: { kind: "toolCall", text: '{"command":"ls"}' },
+						1: { kind: "thinking", text: "思考中" },
+					},
+					isStreaming: true,
+				},
+			]),
+		);
+		expect(items[0]?.parts).toEqual([{ kind: "thinking", partId: "thinking:1", text: "思考中" }]);
+	});
 });

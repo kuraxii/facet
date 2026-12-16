@@ -2,7 +2,7 @@
 
 本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`；**MCP 全链路闭环**与 **Workflow（特定场景工作流）** 的分阶段规划见 `docs/roadmap.md`。
 
-已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext })` 的选择与确认与输入与多行编辑、通知与输入框写入、图片附件（`prompt` 的 `images` 一路到输入区的添加图片）。
+已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext, commandContextActions })` 的选择与确认与输入与多行编辑、通知与输入框写入、`setStatus` / 文本型 `setWidget`、`waitForIdle` / `reload` / `navigateTree` 命令上下文动作、图片与引用附件恢复去重、主窗口外链拦截与分支切换前脏工作区确认，以及独立 server 产物中外部扩展的 `pi` SDK 导入。
 
 ## 一、与 pi SDK 的对接缺口
 
@@ -12,9 +12,8 @@
 
 | 项 | 说明 |
 |---|---|
-| 扩展的命令上下文 | `commandContextActions`（`waitForIdle` / `newSession` / `fork` / `navigateTree` / `reload`）与 `shutdownHandler` 都没提供,扩展发不起这些动作 |
-| 扩展导入 pi SDK | server 把 pi SDK 打进单文件后，加载器把别名算成 `path.resolve(__dirname, "../..", "index.js")`，打包后 `__dirname` 就是 `lib/`，于是指向 `<产物>/index.js`；实测 `apps/desktop/dist-server/` 下只有 `bin/`、`dist/`、`lib/`、`package.json`，没有这个文件。导入 SDK 运行值的扩展（例如 `pi-web-access`）会在加载时报 `Cannot find module` |
-| 扩展界面只接了一部分 | facet 只替换了 8 个方法：`select`、`confirm`、`input`、`editor`、`askForm`、`notify`、`setEditorText`、`pasteToEditor`（`packages/agent/src/extension-ui.ts`）。`ExtensionUIContext` 其余方法沿用 SDK 基座的实现，界面上一概看不到：`setStatus`、`setWorkingMessage`、`setWorkingVisible`、`setWorkingIndicator`、`setHiddenThinkingLabel`、`setWidget`、`setTitle`、`setHeader`、`setFooter`、`custom`、`onTerminalInput`、`addAutocompleteProvider`、`setEditorComponent`、`getAllThemes`；其中组件式 `setWidget` 与 `setHeader` / `setFooter` 还需要 TUI 组件 |
+| 扩展的命令上下文 | 已接入 `waitForIdle` / `reload` / `navigateTree`（`newSession` / `fork` / `switchSession` 在多频道 hub 模式下固定返回 `{ cancelled: true }`）；若后续需要支持由扩展主动发起会话切换或退出钩子，再按需补 `shutdownHandler` 与路由回调 |
+| 扩展界面只接了一部分 | 已接入 10 个高频能力：`select`、`confirm`、`input`、`editor`、`askForm`、`notify`、`setEditorText`、`pasteToEditor`、`setStatus` 与纯文本数组型 `setWidget`（`packages/agent/src/extension-ui.ts`）。`ExtensionUIContext` 其余纯 TUI 能力仍未接入：`setWorkingMessage`、`setWorkingVisible`、`setWorkingIndicator`、`setHiddenThinkingLabel`、组件工厂型 `setWidget`、`setTitle`、`setHeader`、`setFooter`、`custom`、`onTerminalInput`、`addAutocompleteProvider`、`setEditorComponent`、`getAllThemes` |
 | OAuth 登录 | `credential-store` 认识 `type: "oauth"`,但唯一写入路径固定写 `{ type: "api_key" }`;`resetApiProviders` 未用。界面侧要补浏览器授权、回调输入与多步提示，允许取消，失败时说明原因并可重试 |
 | MCP 配置管理 | 只从 agent 目录的 `mcp.json` 读,没有界面,也没有单个 Server 的连接探测与资源状态 |
 
@@ -22,7 +21,6 @@
 
 | 入口 | 位置 | 说明 |
 |---|---|---|
-| `exportToHtml` / `exportToJsonl` | `pi-agent.ts` | 会话导出已移除,这两个方法成了死代码,要么删要么接回界面 |
 | `summarizeForBugReport` | SDK | 未使用 |
 | `getLastAssistantText` | SDK | 未使用 |
 | `setScopedModels` | SDK | 未使用,模型选择器直接列全部 |
@@ -38,9 +36,7 @@ facet 只读写自己的 `~/.local/share/facet-dev/settings.json`,从不碰 pi �
 
 | 项 | 说明 |
 |---|---|
-| 路径动作与 Git 分支 | 路径的复制与打开已经通了；还缺打开链接，以及项目菜单里的 Git 分支展示与切换前的工作区检查 |
 | 设置界面 UI 优化 | 梳理设置页（`SettingsPage` / 各分组卡片、表单对齐、主机作用域导航、窄屏与视觉层次）交互与布局体验 |
-| 撤回时图片与引用块恢复 | 撤回、消息/终端/文件选中引用（`quote`）与 Diff/文件评论（`file-comment`）已接通；仍需核对撤回时多附件的完整恢复体验 |
 | 任务工具与任务面板 | agent 可维护的任务清单与实时进度，会话任务状态随会话保存，压缩后恢复 |
 | 多终端与分屏 | 终端分组、横向与纵向分屏，字体、光标与回滚设置随终端保存 |
 | UI 插件 | 工具卡、子代理卡与任务面板的槽位与宿主 API；插件的构建、启用、配置保存、错误隔离与示例 |
@@ -61,5 +57,4 @@ facet 只读写自己的 `~/.local/share/facet-dev/settings.json`,从不碰 pi �
 ## 建议顺序
 
 1. **设置界面 UI 优化**：梳理设置页各分组交互、表单层级与视觉一致性。
-2. **打包后扩展导入 pi SDK 路径修复**：保证独立 server 产物中外部扩展可正常加载。
-3. **OAuth** 与 **MCP 配置管理（M2）**：体量较大，排在后面。
+2. **OAuth** 与 **MCP 配置管理（M2）**：体量较大，排在后面。

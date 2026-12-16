@@ -13,8 +13,6 @@ import {
 	type CodeTheme,
 	DEFAULT_SETTINGS,
 	type InputSettings,
-	LIVE_MOTIONS,
-	type LiveMotion,
 	type SendKey,
 	type ThemeMode,
 	UI_THEMES,
@@ -164,7 +162,7 @@ export function readAppearanceSettings(value: unknown): AppearanceSettings | und
 		editorFontSize: readSteppedNumber(value.editorFontSize, def.editorFontSize, 11, 20, 0.5),
 		terminalFont: typeof value.terminalFont === "string" ? value.terminalFont : def.terminalFont,
 		terminalFontSize: readSteppedNumber(value.terminalFontSize, def.terminalFontSize, 11, 20, 0.5),
-		liveMotion: readChoice<LiveMotion>(value.liveMotion, LIVE_MOTIONS, def.liveMotion),
+		reduceMotion: typeof value.reduceMotion === "boolean" ? value.reduceMotion : def.reduceMotion,
 	};
 }
 

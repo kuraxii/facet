@@ -92,6 +92,19 @@ export function useSettingsData(
 					return agent;
 				}),
 			acpLoginCancel: (loginId) => client.acpLoginCancel(loginId),
+			loadMcpConfig: (cwd) => client.getMcpConfig(cwd),
+			saveMcpServer: (input) => client.saveMcpServer(input),
+			setMcpProjectOverride: (cwd, name, patch) => client.setMcpProjectOverride(cwd, name, patch),
+			removeMcpServer: (name, options) => client.removeMcpServer(name, options),
+			probeMcpServer: (name, cwd) => client.probeMcpServer(name, cwd),
+			importMcpServers: (input) => client.importMcpServers(input),
+			getProjectTrust: (cwd) => client.getProjectTrust(cwd),
+			setProjectTrust: (cwd, trusted) => client.setProjectTrust(cwd, trusted),
+			mcpOAuthStart: (name, cwd) => client.mcpOAuthStart(name, cwd),
+			mcpOAuthStatus: (loginId) => client.mcpOAuthStatus(loginId),
+			mcpOAuthSubmitRedirect: (loginId, redirectUrl) => client.mcpOAuthSubmitRedirect(loginId, redirectUrl),
+			mcpOAuthCancel: (loginId) => client.mcpOAuthCancel(loginId),
+			mcpOAuthLogout: (name, cwd) => client.mcpOAuthLogout(name, cwd),
 		};
 	}, [client, onAgentsChanged, onDefaultsChanged, runtime]);
 }

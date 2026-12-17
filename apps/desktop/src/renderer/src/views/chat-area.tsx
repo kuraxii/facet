@@ -76,6 +76,8 @@ export interface ChatAreaProps {
 	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** 会话错误条 */
 	errorBar: ReactNode;
+	/** 项目资源信任提示条 */
+	projectTrustBanner?: ReactNode;
 	/** 标签菜单与文本的复制动作 */
 	copyText: (text: string) => void;
 	/** 输入区的命令式句柄：引用之后把结构插进去、光标放回末尾 */
@@ -130,6 +132,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		isBlocked,
 		queued,
 		errorBar,
+		projectTrustBanner,
 		copyText,
 		composerInput,
 		mentionFiles,
@@ -271,22 +274,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			isCompacting={activity === "compacting"}
 			canCompact={activity === "idle" && capabilities.canCompact}
 			onCompact={capabilities.canCompact ? () => client.compact() : undefined}
-			tools={sessionView.state.tools}
-			extensionIssues={sessionView.state.extensionIssues}
-			canToggleTools={!isBlocked}
-			onActiveToolsChange={
-				!isBlocked && client.setActiveTools !== undefined
-					? (names) => client.setActiveTools?.(names)
-					: undefined
-			}
-			canReloadSession={activity === "idle" && !isBlocked}
-			onReloadSession={
-				capabilities.hasToolsList && client.reloadSession !== undefined
-					? async () => {
-							await client.reloadSession?.();
-						}
-					: undefined
-			}
 			mentionFiles={mentionFiles}
 			onRefreshMentionFiles={onRefreshMentionFiles}
 			onListMentionDirectory={onListMentionDirectory}
@@ -314,6 +301,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			<div className="empty-wrap">
 				{errorBar}
 				{issuesBanner}
+				{projectTrustBanner}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -391,6 +379,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				<div className="footer-column chat-grid">
 					{errorBar}
 					{issuesBanner}
+					{projectTrustBanner}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

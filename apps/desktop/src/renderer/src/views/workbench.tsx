@@ -43,6 +43,7 @@ import {
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
+	type McpProjectChoice,
 	type MentionDirEntry,
 	matchDraftContext,
 	normalizeEndpoint,
@@ -91,7 +92,9 @@ import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
+import { useProjectTrustPrompt } from "../hooks/useProjectTrustPrompt.ts";
 import { useRemoteAccess } from "../hooks/useRemoteAccess.ts";
+import { useRuntimeProjects } from "../hooks/useRuntimeProjects.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import { useSessionLoadState } from "../hooks/useSessionLoadState.ts";
@@ -109,6 +112,7 @@ import { type ActiveTarget, toSessionKey } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
+import { ProjectTrustBanner } from "./project-trust-banner.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
@@ -385,6 +389,16 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		setDefaultsRevision((version) => version + 1);
 	}, []);
 	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback, refreshDefaultsCallback);
+	const settingsProjects = useRuntimeProjects(settingsRuntime);
+	const mcpProjects = useMemo<readonly McpProjectChoice[]>(
+		() =>
+			settingsProjects.map((project) => ({
+				path: project.path,
+				name: resolveProjectDisplayName(project.path, settingsProjects) ?? project.path,
+			})),
+		[settingsProjects],
+	);
+	const settingsCwd = settingsEndpoint === host.endpoint ? (sessionCwd ?? draftCwd) : undefined;
 
 	const hostNodeStatuses = useMemo(() => {
 		const map = new Map<string, HostNodeState>();
@@ -531,6 +545,21 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	);
 
 	const capabilities = capabilitiesOf(sessionView?.state.capabilities);
+	const trustPrompt = useProjectTrustPrompt({
+		client,
+		cwd: sessionCwd,
+		enabled: host.isOnline && host.host?.role !== "viewer",
+		canReload: sessionView !== undefined && capabilities.hasToolsList,
+	});
+	const projectTrustBanner =
+		trustPrompt.cwd === undefined ? undefined : (
+			<ProjectTrustBanner
+				path={trustPrompt.cwd}
+				busy={trustPrompt.busy}
+				onTrust={() => void trustPrompt.accept()}
+				onDecline={() => void trustPrompt.decline()}
+			/>
+		);
 	const providerAuth = host.catalog.auth;
 	const draftCommand = parseCommand(composer.draft.trim());
 	const isExtensionCommand =
@@ -1200,6 +1229,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			isBlocked={isBlocked}
 			queued={queued}
 			errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
+			projectTrustBanner={projectTrustBanner}
 			copyText={copyText}
 			composerInput={composerInput}
 			mentionFiles={mentionFiles}
@@ -1471,6 +1501,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							// 浏览器入口改不了主机配置，桌面与 SSH 通道可以
 							canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
 							archived={archived}
+							mcpProjects={mcpProjects}
+							initialMcpCwd={settingsCwd}
 						/>
 					) : null}
 				</div>

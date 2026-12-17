@@ -260,4 +260,39 @@ describe("AcpAgent 进程内契约验证", () => {
 		}
 		replayed.dispose();
 	});
+
+	it("初始化后按后端 mcpCapabilities.http 能力透传 mcpServers 到 session/new", async () => {
+		let receivedServers: unknown[] | undefined;
+		const app = agent({ name: "mock-acp-mcp" })
+			.onRequest("initialize", () => ({
+				protocolVersion: PROTOCOL_VERSION,
+				agentCapabilities: {
+					mcpCapabilities: { http: true },
+				},
+			}))
+			.onRequest("session/new", ({ params }) => {
+				receivedServers = params.mcpServers;
+				return { sessionId: "ext-mcp" };
+			});
+
+		const acpAgent = new AcpAgent({
+			id: "ext-mcp",
+			profile: TEST_PROFILE,
+			cwd: "/work/demo",
+			transport: { kind: "in_process", app, profile: TEST_PROFILE, cwd: "/work/demo" },
+			resolveMcpServers: ({ supportsHttp }) =>
+				supportsHttp
+					? [
+							{ name: "fs", command: "npx", args: ["-y", "fs-mcp"], env: [] },
+							{ type: "http", name: "docs", url: "https://example.com/mcp", headers: [] },
+						]
+					: [],
+		});
+		await acpAgent.initialize();
+		expect(receivedServers).toEqual([
+			{ name: "fs", command: "npx", args: ["-y", "fs-mcp"], env: [] },
+			{ type: "http", name: "docs", url: "https://example.com/mcp", headers: [] },
+		]);
+		acpAgent.dispose();
+	});
 });

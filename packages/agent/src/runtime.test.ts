@@ -41,7 +41,7 @@ async function projectWithExtension(name: string): Promise<string> {
 }
 
 describe("内置插件", () => {
-	it("同名用户扩展不覆盖内置 ask_user_question", async () => {
+	it("已信任项目下同名用户扩展不覆盖内置 ask_user_question，未信任项目不加载项目扩展", async () => {
 		const cwd = await projectWithExtension("override-plugin");
 		await writeFile(
 			join(cwd, ".pi", "extensions", "probe.ts"),
@@ -52,17 +52,35 @@ describe("内置插件", () => {
 					description: "user version",
 					parameters: { type: "object", properties: {} },
 				});
+				pi.registerTool({
+					name: "project_only_tool",
+					label: "Project Tool",
+					description: "from project",
+					parameters: { type: "object", properties: {} },
+				});
 			};`,
 			"utf8",
 		);
-		const agent = await factory.create({ cwd });
+		expect(factory.getProjectTrust(cwd).requiresTrust).toBe(true);
+		expect(factory.getProjectTrust(cwd).decision).toBeNull();
+
+		const untrusted = await factory.create({ cwd });
 		try {
-			expect(agent.tools().find((tool) => tool.name === "ask_user_question")?.description).toContain(
+			expect(untrusted.tools().some((tool) => tool.name === "project_only_tool")).toBe(false);
+		} finally {
+			untrusted.dispose();
+		}
+
+		factory.setProjectTrust(cwd, true);
+		const trusted = await factory.create({ cwd });
+		try {
+			expect(trusted.tools().some((tool) => tool.name === "project_only_tool")).toBe(true);
+			expect(trusted.tools().find((tool) => tool.name === "ask_user_question")?.description).toContain(
 				"structured questions",
 			);
-			expect(agent.issues).toEqual([]);
+			expect(trusted.issues).toEqual([]);
 		} finally {
-			agent.dispose();
+			trusted.dispose();
 		}
 	});
 

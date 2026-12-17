@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import { Readable, Writable } from "node:stream";
-import { client, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
+import { client, type McpServer, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability } from "@facet/protocol";
 import { AcpAgent, formatAcpInitFailure } from "./acp-agent.ts";
 import { AcpLoginManager } from "./acp-login.ts";
@@ -27,6 +27,8 @@ export interface AcpAgentRuntimeOptions {
 	acpDir?: string;
 	/** 测试可注入自定义命令探测环境 */
 	probeEnv?: CommandProbeEnv;
+	/** 按工作目录与后端能力解析应透传给 ACP 会话的 MCP 服务器列表 */
+	resolveMcpServers?: (options: { cwd: string; supportsHttp: boolean }) => McpServer[];
 	onError?: (error: unknown) => void;
 }
 
@@ -36,6 +38,7 @@ export class AcpAgentRuntime {
 	readonly index: AcpSessionIndex;
 	private readonly probeStore: AcpProbeSessionStore;
 	private readonly loginManager = new AcpLoginManager();
+	private readonly resolveMcpServers?: AcpAgentRuntimeOptions["resolveMcpServers"];
 	private readonly onError?: (error: unknown) => void;
 
 	constructor(options: AcpAgentRuntimeOptions) {
@@ -47,6 +50,7 @@ export class AcpAgentRuntime {
 		});
 		this.index = new AcpSessionIndex(acpDir);
 		this.probeStore = new AcpProbeSessionStore(acpDir);
+		this.resolveMcpServers = options.resolveMcpServers;
 		this.onError = options.onError;
 	}
 
@@ -60,6 +64,10 @@ export class AcpAgentRuntime {
 			cwd,
 			name: options.name,
 			adapter: getAcpAgentAdapter(profile.id),
+			resolveMcpServers:
+				this.resolveMcpServers === undefined
+					? undefined
+					: (caps) => this.resolveMcpServers?.({ cwd, supportsHttp: caps.supportsHttp }) ?? [],
 			onIndexSync: (info) => {
 				void this.index.upsert(info).catch((error) => this.onError?.(error));
 			},
@@ -74,13 +82,18 @@ export class AcpAgentRuntime {
 			throw new Error(`ACP session not found in index: ${locator}`);
 		}
 		const profile = this.requireEnabledProfile(record.agentId);
+		const cwd = cwdOverride ?? record.cwd;
 		return new AcpAgent({
 			id: record.externalSessionId,
 			profile,
-			cwd: cwdOverride ?? record.cwd,
+			cwd,
 			externalSessionId: record.externalSessionId,
 			name: record.name,
 			adapter: getAcpAgentAdapter(profile.id),
+			resolveMcpServers:
+				this.resolveMcpServers === undefined
+					? undefined
+					: (caps) => this.resolveMcpServers?.({ cwd, supportsHttp: caps.supportsHttp }) ?? [],
 			onIndexSync: (info) => {
 				void this.index.upsert(info).catch((error) => this.onError?.(error));
 			},

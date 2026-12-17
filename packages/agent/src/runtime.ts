@@ -5,7 +5,9 @@
  * 每个会话自己的资源加载器按工作目录单独构造。这里不登记建好的会话，
  * 谁活着、何时回收由主机侧决定。
  */
+import { existsSync } from "node:fs";
 import { join } from "node:path";
+import type { McpServer as AcpMcpServer } from "@agentclientprotocol/sdk";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
 import { registerBunOAuthFlows } from "@earendil-works/pi-ai/bun-oauth";
 import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
@@ -17,9 +19,11 @@ import {
 	DefaultResourceLoader,
 	type ExtensionAPI,
 	type ExtensionUIContext,
+	hasTrustRequiringProjectResources,
 	type InlineExtension,
 	type LoadExtensionsResult,
 	ModelRuntime,
+	ProjectTrustStore,
 	type SessionEntry,
 	SessionManager,
 	SettingsManager,
@@ -28,6 +32,16 @@ import { facetAskUserQuestion } from "@facet/plugin-ask-user-question";
 import sessionNames from "@facet/plugin-session-names";
 import type {
 	AgentDefaults,
+	McpConfigScope,
+	McpConfigState,
+	McpImportResult,
+	McpOAuthStatus,
+	McpOverridePatch,
+	McpProbeResult,
+	McpProjectTrustDecision,
+	McpProjectTrustStatus,
+	McpServerConfig,
+	McpServerRecord,
 	ModelInfo,
 	ModelRef,
 	ProviderInfo,
@@ -39,6 +53,17 @@ import type { ContextObserverState } from "./context-breakdown/index.ts";
 import { toModelInfo } from "./convert.ts";
 import { FileCredentialStore } from "./credential-store.ts";
 import { ExtensionUi } from "./extension-ui.ts";
+import { McpAuthFileStore } from "./mcp-auth-store.ts";
+import {
+	importMcpServersFromJson,
+	loadFacetMcpConfig,
+	removeMcpServerConfig,
+	resolveAcpMcpServers,
+	saveMcpServerConfig,
+	setMcpProjectOverrideConfig,
+} from "./mcp-config.ts";
+import { McpOAuthService } from "./mcp-oauth.ts";
+import { probeMcpServer as runMcpProbe } from "./mcp-probe.ts";
 import {
 	type CustomProviderEntry,
 	InvalidProviderError,
@@ -257,6 +282,12 @@ export class PiAgentFactory {
 	private readonly sessionCatalog: SessionCatalog;
 	/** 提供方登录的编排，与具体会话无关 */
 	private readonly providerLogin: ProviderLoginService;
+	/** MCP HTTP OAuth 凭据存储（`<agentDir>/mcp-auth.json`） */
+	private readonly mcpAuth: McpAuthFileStore;
+	/** MCP OAuth 浏览器授权流程编排 */
+	private readonly mcpOAuth: McpOAuthService;
+	/** 项目级 `.pi/` 资源的信任决策存储 */
+	private readonly projectTrust: ProjectTrustStore;
 	private disposed = false;
 
 	private constructor(
@@ -281,6 +312,9 @@ export class PiAgentFactory {
 			// OpenAI 的账号登录要一个稳定的安装标识，pi 把它存在自己的设置文件里
 			getDeviceId: () => this.piSettings().getOrCreateDeviceId(),
 		});
+		this.mcpAuth = new McpAuthFileStore(agentDir);
+		this.mcpOAuth = new McpOAuthService(this.mcpAuth);
+		this.projectTrust = new ProjectTrustStore(agentDir);
 	}
 
 	/** 建立共享资源。凭证与模型配置的路径由 agentDir 推出。 */
@@ -764,11 +798,195 @@ export class PiAgentFactory {
 		return await this.open({ ...options, sessionFile: forked });
 	}
 
+	/** 查询指定目录是否包含需要信任确认的 `.pi/` 资源及当前决策。 */
+	getProjectTrust(cwd: string): McpProjectTrustStatus {
+		const normalized = normalizeProjectPath(cwd);
+		const decision = this.projectTrust.get(normalized);
+		return {
+			cwd: normalized,
+			requiresTrust: hasTrustRequiringProjectResources(normalized),
+			hasProjectMcp: existsSync(join(normalized, ".pi", "mcp.json")),
+			decision,
+		};
+	}
+
+	/** 写入或重置指定目录的项目级资源信任决策。 */
+	setProjectTrust(cwd: string, trusted: boolean | null): McpProjectTrustStatus {
+		const normalized = normalizeProjectPath(cwd);
+		this.projectTrust.set(normalized, trusted);
+		return this.getProjectTrust(normalized);
+	}
+
+	/** 读取全局（及可选已信任项目的 `.pi/mcp.json`）MCP 服务器配置状态。 */
+	getMcpConfig(cwd?: string): McpConfigState {
+		const normalizedCwd = cwd !== undefined && cwd.length > 0 ? normalizeProjectPath(cwd) : undefined;
+		const decisionRaw = normalizedCwd === undefined ? null : this.projectTrust.get(normalizedCwd);
+		const trustDecision: McpProjectTrustDecision =
+			decisionRaw === true ? "trusted" : decisionRaw === false ? "untrusted" : "unset";
+		const requiresTrust = normalizedCwd !== undefined && hasTrustRequiringProjectResources(normalizedCwd);
+		return loadFacetMcpConfig({
+			agentDir: this.agentDir,
+			cwd: normalizedCwd,
+			projectTrusted: decisionRaw === true,
+			trustDecision,
+			requiresTrust,
+			authStore: this.mcpAuth,
+		});
+	}
+
+	/** 新增、更新或重命名单个 MCP 服务器条目并落盘到 `mcp.json`。 */
+	async saveMcpServer(input: {
+		name: string;
+		config: McpServerConfig;
+		scope?: McpConfigScope;
+		cwd?: string;
+		previousName?: string;
+	}): Promise<McpConfigState> {
+		const scope = input.scope ?? "global";
+		const normalizedCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		await saveMcpServerConfig({
+			agentDir: this.agentDir,
+			scope,
+			cwd: normalizedCwd,
+			name: input.name,
+			previousName: input.previousName,
+			config: input.config,
+		});
+		return this.getMcpConfig(normalizedCwd);
+	}
+
+	/** 在项目 `<cwd>/.pi/mcp.json` 写入或清除轻量化覆写。 */
+	async setMcpProjectOverride(input: {
+		cwd: string;
+		name: string;
+		patch: McpOverridePatch | null;
+	}): Promise<McpConfigState> {
+		const normalizedCwd = normalizeProjectPath(input.cwd);
+		await setMcpProjectOverrideConfig({
+			agentDir: this.agentDir,
+			cwd: normalizedCwd,
+			name: input.name,
+			patch: input.patch,
+		});
+		return this.getMcpConfig(normalizedCwd);
+	}
+
+	/** 从指定作用域 `mcp.json` 删除服务器条目。 */
+	async removeMcpServer(input: {
+		name: string;
+		scope?: McpConfigScope;
+		cwd?: string;
+	}): Promise<McpConfigState> {
+		const scope = input.scope ?? "global";
+		const normalizedCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		await removeMcpServerConfig({
+			agentDir: this.agentDir,
+			scope,
+			cwd: normalizedCwd,
+			name: input.name,
+		});
+		return this.getMcpConfig(normalizedCwd);
+	}
+
+	/** 探测单个已配置 MCP 服务器的连接、资源能力与工具列表。 */
+	async probeMcpServer(input: { name: string; cwd?: string }): Promise<McpProbeResult> {
+		const record = this.findMcpRecord(input.name, input.cwd);
+		const probeCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : process.cwd();
+		return await runMcpProbe({
+			record,
+			cwd: probeCwd,
+			authStore: this.mcpAuth,
+			providerToken: async (provider) => {
+				const auth = await this.providerAuth(provider);
+				return auth?.apiKey;
+			},
+		});
+	}
+
+	/** 从 JSON 文本批量导入 MCP 服务器定义。 */
+	async importMcpServers(input: {
+		jsonText: string;
+		scope?: McpConfigScope;
+		cwd?: string;
+		overwrite?: boolean;
+	}): Promise<McpImportResult> {
+		const scope = input.scope ?? "global";
+		const normalizedCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		const { imported, skipped } = await importMcpServersFromJson({
+			agentDir: this.agentDir,
+			scope,
+			cwd: normalizedCwd,
+			jsonText: input.jsonText,
+			overwrite: input.overwrite,
+		});
+		return {
+			state: this.getMcpConfig(normalizedCwd),
+			imported,
+			skipped,
+		};
+	}
+
+	/** 启动指定 HTTP MCP 服务器的 OAuth 授权流程。 */
+	async mcpOAuthStart(input: { name: string; cwd?: string }): Promise<McpOAuthStatus> {
+		const record = this.findMcpRecord(input.name, input.cwd);
+		return await this.mcpOAuth.start(record);
+	}
+
+	/** 查询一次 MCP OAuth 授权流程的状态。 */
+	mcpOAuthStatus(loginId: string): McpOAuthStatus {
+		return this.mcpOAuth.status(loginId);
+	}
+
+	/** 提交用户从浏览器复制的重定向 URL，完成远端/无法回环时的 MCP OAuth 授权。 */
+	async mcpOAuthSubmitRedirect(loginId: string, redirectUrl: string): Promise<McpOAuthStatus> {
+		return await this.mcpOAuth.submitRedirect(loginId, redirectUrl);
+	}
+
+	/** 取消进行中的 MCP OAuth 授权。 */
+	mcpOAuthCancel(loginId: string): boolean {
+		return this.mcpOAuth.cancel(loginId);
+	}
+
+	/** 清除指定 MCP 服务器的 OAuth Token。 */
+	async mcpOAuthLogout(input: { name: string; cwd?: string }): Promise<McpConfigState> {
+		const record = this.findMcpRecord(input.name, input.cwd);
+		if (record.config.url !== undefined) {
+			await this.mcpAuth.remove(record.name, record.config.url);
+		}
+		return this.getMcpConfig(input.cwd);
+	}
+
+	/** 解析传给外部 ACP Agent 的启用 MCP 服务器列表。 */
+	resolveAcpMcpServers(options: { cwd: string; supportsHttp: boolean }): AcpMcpServer[] {
+		const normalizedCwd = normalizeProjectPath(options.cwd);
+		return resolveAcpMcpServers({
+			agentDir: this.agentDir,
+			cwd: normalizedCwd,
+			projectTrusted: this.projectTrust.get(normalizedCwd) === true,
+			supportsHttp: options.supportsHttp,
+			authStore: this.mcpAuth,
+		});
+	}
+
+	private findMcpRecord(name: string, cwd?: string): McpServerRecord {
+		const state = this.getMcpConfig(cwd);
+		const record = state.servers.find((item) => item.name === name);
+		if (record === undefined) {
+			throw new Error(`Unknown MCP server: ${name}`);
+		}
+		return record;
+	}
+
 	/** 关闭工厂，之后不再建会话。已建会话的回收由调用方负责。 */
 	dispose(): void {
 		this.disposed = true;
 		// 登录可能正卡在等浏览器回调上，没跑完的随工厂一起收掉
 		this.providerLogin.dispose();
+		this.mcpOAuth.dispose();
 	}
 
 	private assertAlive(): void {
@@ -826,9 +1044,10 @@ export class PiAgentFactory {
 			extensionsOverride: prioritizeBuiltinExtensions,
 			noExtensions: options.noExtensions,
 		});
-		// 项目级扩展与 MCP 配置按目录内容直接加载：facet 把「用户在引导页选了这个目录、并在里面
-		// 开了会话」当成同意，不再另存一份信任决定。
-		await resourceLoader.reload({ resolveProjectTrust: async () => true });
+		// 项目级 `.pi/` 资源按 ProjectTrustStore 记录决定是否加载，不再盲信未确认目录
+		await resourceLoader.reload({
+			resolveProjectTrust: async () => this.projectTrust.get(normalizeProjectPath(cwd)) === true,
+		});
 
 		const { session, modelFallbackMessage } = await createAgentSession({
 			cwd,

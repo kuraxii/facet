@@ -12,6 +12,7 @@ import {
 	type AgentApp,
 	type ClientConnection,
 	client,
+	type McpServer,
 	ndJsonStream,
 	PROTOCOL_VERSION,
 	type RequestPermissionRequest,
@@ -100,6 +101,8 @@ export interface AcpAgentOptions {
 	transport?: AcpTransportTarget;
 	/** 后端专属行为适配器（可选） */
 	adapter?: AcpAgentAdapter;
+	/** 根据后端初始化声明的 MCP 能力解析应透传的服务器配置 */
+	resolveMcpServers?: (capabilities: { supportsHttp: boolean }) => McpServer[];
 	/** 会话建好、用户发消息或改名后通知上层刷新轻量索引 */
 	onIndexSync?: (info: {
 		agentId: string;
@@ -135,6 +138,7 @@ export class AcpAgent implements ManagedAgent {
 	private readonly profile: AcpAgentProfile;
 	private readonly transportTarget: AcpTransportTarget;
 	private readonly adapter?: AcpAgentAdapter;
+	private readonly resolveMcpServers?: AcpAgentOptions["resolveMcpServers"];
 	private readonly onIndexSync?: AcpAgentOptions["onIndexSync"];
 	private readonly onError?: (error: unknown) => void;
 
@@ -176,6 +180,7 @@ export class AcpAgent implements ManagedAgent {
 			cwd: options.cwd,
 		};
 		this.adapter = options.adapter;
+		this.resolveMcpServers = options.resolveMcpServers;
 		this.onIndexSync = options.onIndexSync;
 		this.onError = options.onError;
 		this.builder = new AcpStreamBuilder(this.agentId, this.adapter?.toCanonicalModeId);
@@ -249,17 +254,21 @@ export class AcpAgent implements ManagedAgent {
 				});
 			}
 
+			const mcpServers =
+				this.resolveMcpServers?.({ supportsHttp: Boolean(agentCaps?.mcpCapabilities?.http) }) ?? [];
+
 			if (this.externalSessionId !== undefined) {
 				await this.attachExistingSession(
 					connection,
 					this.externalSessionId,
 					supportsHistoryLoad,
 					Boolean(agentCaps?.sessionCapabilities?.resume),
+					mcpServers,
 				);
 			} else {
 				const created = await connection.agent.request("session/new", {
 					cwd: this.cwd,
-					mcpServers: [],
+					mcpServers,
 				});
 				this.externalSessionId = created.sessionId;
 				const normalized = normalizeAcpSessionState(
@@ -296,6 +305,7 @@ export class AcpAgent implements ManagedAgent {
 		externalSessionId: string,
 		supportsHistoryLoad: boolean,
 		supportsResume: boolean,
+		mcpServers: McpServer[],
 	): Promise<void> {
 		if (supportsHistoryLoad) {
 			this.replayingHistory = true;
@@ -303,7 +313,7 @@ export class AcpAgent implements ManagedAgent {
 				const loaded = await connection.agent.request("session/load", {
 					sessionId: externalSessionId,
 					cwd: this.cwd,
-					mcpServers: [],
+					mcpServers,
 				});
 				await this.updateChain;
 				this.builder.finishTurn({ replay: true });
@@ -338,7 +348,7 @@ export class AcpAgent implements ManagedAgent {
 		// 后端既不支持 loadSession 也不支持 resume 时退回新建外部会话并继承定位记录
 		const created = await connection.agent.request("session/new", {
 			cwd: this.cwd,
-			mcpServers: [],
+			mcpServers,
 		});
 		this.externalSessionId = created.sessionId;
 		const normalized = normalizeAcpSessionState(

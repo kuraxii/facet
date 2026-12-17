@@ -75,6 +75,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		agentDir: factory.agentDir,
 		configDir: config.configDir,
 		acpDir: config.acpDir,
+		resolveMcpServers: (opts) => factory.resolveAcpMcpServers(opts),
 		onError: (error) => errorLog("acp", "ACP runtime error", error),
 	});
 	const hostIdentity = await loadOrCreateHostId({ dataDir: config.dataDir });

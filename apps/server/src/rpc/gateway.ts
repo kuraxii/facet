@@ -35,6 +35,7 @@ import { DispatchLog } from "./dispatch-log.ts";
 import { agentHandlers } from "./handlers/agent-handlers.ts";
 import type { DispatchHandlerMap } from "./handlers/chat-handlers.ts";
 import { chatHandlers } from "./handlers/chat-handlers.ts";
+import { mcpHandlers } from "./handlers/mcp-handlers.ts";
 import { remoteAccessHandlers } from "./handlers/remote-access-handlers.ts";
 import { sessionHandlers } from "./handlers/session-handlers.ts";
 import { systemHandlers } from "./handlers/system-handlers.ts";
@@ -61,6 +62,7 @@ export const REQUEST_HANDLERS: RequestHandlerMap = {
 	...terminalHandlers,
 	...systemHandlers,
 	...agentHandlers,
+	...mcpHandlers,
 	...remoteAccessHandlers,
 };
 

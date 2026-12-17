@@ -9,6 +9,14 @@ import type {
 	AgentDefaults,
 	CustomProviderInfo,
 	FacetSettings,
+	McpConfigScope,
+	McpConfigState,
+	McpImportResult,
+	McpOAuthStatus,
+	McpOverridePatch,
+	McpProbeResult,
+	McpProjectTrustStatus,
+	McpServerConfig,
 	ModelInfo,
 	ModelRef,
 	ProviderInfo,
@@ -81,4 +89,48 @@ export interface SettingsDataSource {
 	acpLoginSubmit?: (loginId: string, code: string) => Promise<AgentAvailability>;
 	/** 取消 ACP 登录流程 */
 	acpLoginCancel?: (loginId: string) => Promise<void>;
+	/** 读取主机（及可选项目目录）下的 MCP 配置状态 */
+	loadMcpConfig?: (cwd?: string) => Promise<McpConfigState>;
+	/** 新增、修改或重命名 MCP 服务器 */
+	saveMcpServer?: (input: {
+		name: string;
+		config: McpServerConfig;
+		scope?: McpConfigScope;
+		cwd?: string;
+		previousName?: string;
+	}) => Promise<McpConfigState>;
+	/** 在项目目录为全局服务器设置或清除轻量化覆写 */
+	setMcpProjectOverride?: (
+		cwd: string,
+		name: string,
+		patch: McpOverridePatch | null,
+	) => Promise<McpConfigState>;
+	/** 移除 MCP 服务器 */
+	removeMcpServer?: (
+		name: string,
+		options?: { scope?: McpConfigScope; cwd?: string },
+	) => Promise<McpConfigState>;
+	/** 探测单个 MCP 服务器的连接与工具清单 */
+	probeMcpServer?: (name: string, cwd?: string) => Promise<McpProbeResult>;
+	/** 批量导入 mcpServers JSON */
+	importMcpServers?: (input: {
+		jsonText: string;
+		scope?: McpConfigScope;
+		cwd?: string;
+		overwrite?: boolean;
+	}) => Promise<McpImportResult>;
+	/** 查询项目目录信任状态 */
+	getProjectTrust?: (cwd: string) => Promise<McpProjectTrustStatus>;
+	/** 设置或清除项目目录信任状态 */
+	setProjectTrust?: (cwd: string, trusted: boolean | null) => Promise<McpProjectTrustStatus>;
+	/** 启动 HTTP MCP 服务器的 OAuth 登录 */
+	mcpOAuthStart?: (name: string, cwd?: string) => Promise<McpOAuthStatus>;
+	/** 轮询查询 MCP OAuth 登录状态 */
+	mcpOAuthStatus?: (loginId: string) => Promise<McpOAuthStatus>;
+	/** 提交重定向 URL 完成 MCP OAuth 登录 */
+	mcpOAuthSubmitRedirect?: (loginId: string, redirectUrl: string) => Promise<McpOAuthStatus>;
+	/** 取消 MCP OAuth 登录 */
+	mcpOAuthCancel?: (loginId: string) => Promise<{ cancelled: boolean }>;
+	/** 清除 MCP 服务器的 OAuth Token */
+	mcpOAuthLogout?: (name: string, cwd?: string) => Promise<McpConfigState>;
 }

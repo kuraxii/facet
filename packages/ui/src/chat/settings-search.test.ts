@@ -21,6 +21,9 @@ describe("settings-search", () => {
 
 		const pairMatches = filterSettingsSearch("远程接入", tZh);
 		expect(pairMatches.some((item) => item.section === "remoteServers")).toBe(true);
+
+		const mcpMatches = filterSettingsSearch("mcp", tZh);
+		expect(mcpMatches.some((item) => item.section === "mcp")).toBe(true);
 	});
 
 	it("英文界面下同样能匹配目标设置项", () => {
@@ -28,7 +31,7 @@ describe("settings-search", () => {
 		expect(matches[0]).toMatchObject({ id: "appearance.reduceMotion", section: "appearance" });
 	});
 
-	it("索引目录涵盖所有十一个设置分节", () => {
+	it("索引目录涵盖所有十二个设置分节", () => {
 		const sections = new Set(SETTINGS_SEARCH_CATALOG.map((item) => item.section));
 		expect(sections).toEqual(
 			new Set([
@@ -41,6 +44,7 @@ describe("settings-search", () => {
 				"about",
 				"models",
 				"agents",
+				"mcp",
 				"hostTerminal",
 				"archived",
 			]),

@@ -15,6 +15,7 @@ const SECTIONS: readonly SettingsSection[] = [
 	"about",
 	"models",
 	"agents",
+	"mcp",
 	"hostTerminal",
 	"archived",
 ];

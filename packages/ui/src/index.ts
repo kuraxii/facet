@@ -130,6 +130,7 @@ export type { SessionSidebarProps } from "./chat/SessionSidebar.tsx";
 export { SessionSidebar } from "./chat/SessionSidebar.tsx";
 export type { SessionStatsChipProps } from "./chat/SessionStatsPopover.tsx";
 export { SessionStatsChip } from "./chat/SessionStatsPopover.tsx";
+export type { McpProjectChoice } from "./chat/SettingsMcpSection.tsx";
 export type {
 	SettingsDataSource,
 	SettingsHostManager,

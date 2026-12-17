@@ -1,7 +1,7 @@
 /**
  * 设置页的纯逻辑搜索索引与排序。
  *
- * 覆盖全部 11 个分节及核心设置项，不依赖 React 或 DOM，供左侧搜索框与单元测共用。
+ * 覆盖全部 12 个分节及核心设置项，不依赖 React 或 DOM，供左侧搜索框与单元测共用。
  */
 import type { TranslationKey } from "@facet/i18n";
 import type { SettingsSection } from "./settings-nav.tsx";
@@ -163,6 +163,13 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		sectionLabelKey: "settings.agents",
 		labelKey: "settings.agentsPage.available",
 		keywords: ["agent", "acp", "pi", "claude", "codex", "antigravity", "login", "认证"],
+	},
+	{
+		id: "mcp.servers",
+		section: "mcp",
+		sectionLabelKey: "settings.mcp",
+		labelKey: "settings.mcpPage.serversTitle",
+		keywords: ["mcp", "stdio", "http", "oauth", "codemode", "tool search", "服务器", "工具", "授权"],
 	},
 	{
 		id: "hostTerminal.shell",

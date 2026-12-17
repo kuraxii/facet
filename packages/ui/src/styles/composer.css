@@ -678,6 +678,19 @@ button.composer-mention.is-clickable {
 	overflow-wrap: anywhere;
 }
 
+.session-issues-title {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.session-issues-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-2);
+}
+
 .ctx-pop-head {
 	display: flex;
 	align-items: center;

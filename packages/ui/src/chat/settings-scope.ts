@@ -56,6 +56,7 @@ const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	about: { hostScoped: false, needsHostSettings: false },
 	models: { hostScoped: true, needsHostSettings: true },
 	agents: { hostScoped: true, needsHostSettings: false },
+	mcp: { hostScoped: true, needsHostSettings: false },
 	hostTerminal: { hostScoped: true, needsHostSettings: true },
 	archived: { hostScoped: true, needsHostSettings: true },
 };

@@ -20,6 +20,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ModelsSection } from "./ModelsSection.tsx";
+import { type McpProjectChoice, SettingsMcpSection } from "./SettingsMcpSection.tsx";
 import { AboutSection } from "./settings-about-section.tsx";
 import { SettingsAgentsSection } from "./settings-agents-section.tsx";
 import { AppearanceSection } from "./settings-appearance-section.tsx";
@@ -132,6 +133,10 @@ export interface SettingsPageProps {
 		/** 物理删除会话文件 */
 		onDelete: (path: string) => Promise<void>;
 	};
+	/** MCP 页可选的项目目录列表 */
+	mcpProjects?: readonly McpProjectChoice[];
+	/** 打开设置时预选的 MCP 项目目录 */
+	initialMcpCwd?: string;
 }
 
 export function SettingsPage({
@@ -163,6 +168,8 @@ export function SettingsPage({
 	onConnectTargetHost,
 	hostManager,
 	archived,
+	mcpProjects,
+	initialMcpCwd,
 }: SettingsPageProps) {
 	const { t } = useI18n();
 	/** 已加载的设置；为空表示还没读到 */
@@ -454,6 +461,14 @@ export function SettingsPage({
 							<fieldset className="set-lock" disabled={!canEdit}>
 								<section className="set-section">
 									<SettingsAgentsSection data={data} />
+								</section>
+							</fieldset>
+						) : null}
+
+						{section === "mcp" && targetHostOnline ? (
+							<fieldset className="set-lock" disabled={!canEdit}>
+								<section className="set-section">
+									<SettingsMcpSection data={data} projects={mcpProjects} initialCwd={initialMcpCwd} />
 								</section>
 							</fieldset>
 						) : null}

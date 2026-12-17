@@ -7,6 +7,7 @@
  */
 import {
 	Archive,
+	Blocks,
 	Bot,
 	Cable,
 	Cpu,
@@ -42,6 +43,7 @@ export type SettingsSection =
 	| "about"
 	| "models"
 	| "agents"
+	| "mcp"
 	| "hostTerminal"
 	| "archived";
 
@@ -58,6 +60,7 @@ interface SectionEntry {
 		| "settings.about"
 		| "settings.models"
 		| "settings.agents"
+		| "settings.mcp"
 		| "settings.archived";
 	icon: LucideIcon;
 }
@@ -78,6 +81,7 @@ const REMOTE_HOST_SECTIONS: readonly SectionEntry[] = [
 const HOST_SECTIONS: readonly SectionEntry[] = [
 	{ key: "models", labelKey: "settings.models", icon: Cpu },
 	{ key: "agents", labelKey: "settings.agents", icon: Bot },
+	{ key: "mcp", labelKey: "settings.mcp", icon: Blocks },
 	{ key: "hostTerminal", labelKey: "settings.terminal", icon: Terminal },
 	{ key: "archived", labelKey: "settings.archived", icon: Archive },
 ];

@@ -6,6 +6,7 @@
  * 谁活着、何时回收由主机侧决定。
  */
 import { existsSync } from "node:fs";
+import { readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { McpServer as AcpMcpServer } from "@agentclientprotocol/sdk";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
@@ -48,6 +49,7 @@ import type {
 	SessionSummary,
 	ThinkingLevel,
 } from "@facet/protocol";
+import { writeFileAtomic } from "./atomic-write.ts";
 import type { ContextObserverState } from "./context-breakdown/index.ts";
 import { toModelInfo } from "./convert.ts";
 import { FileCredentialStore } from "./credential-store.ts";
@@ -77,7 +79,7 @@ import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
-import { FACET_SYSTEM_PROMPT } from "./system-prompt.ts";
+import { FACET_APPEND_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import { facetToolConfirm } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
@@ -658,12 +660,32 @@ export class PiAgentFactory {
 	 * 免得每次读取都重新解析一遍文件。
 	 */
 	private piSettingsManager: SettingsManager | undefined;
-	/** 追加到系统提示词末尾的自定义内容，空串表示不追加 */
-	private appendSystemPrompt = "";
 
-	/** 设置追加到系统提示词末尾的自定义内容；新会话与重载后的会话生效。 */
-	setAppendSystemPrompt(text: string): void {
-		this.appendSystemPrompt = text;
+	/** 用户级 AGENTS.md 的路径（facet 的 pi 数据目录下）。 */
+	get agentsPromptFile(): string {
+		return join(this.agentDir, "AGENTS.md");
+	}
+
+	/** 读取用户级 AGENTS.md；文件不存在时返回空串。 */
+	async readAgentsPrompt(): Promise<string> {
+		try {
+			return await readFile(this.agentsPromptFile, "utf8");
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+				return "";
+			}
+			throw error;
+		}
+	}
+
+	/** 写入用户级 AGENTS.md；内容为空时删除文件，避免留下空指令块。 */
+	async saveAgentsPrompt(content: string): Promise<string> {
+		if (content.trim().length === 0) {
+			await rm(this.agentsPromptFile, { force: true });
+			return "";
+		}
+		await writeFileAtomic(this.agentsPromptFile, content);
+		return content;
 	}
 
 	private piSettings(): SettingsManager {
@@ -1068,13 +1090,8 @@ export class PiAgentFactory {
 			],
 			extensionsOverride: prioritizeBuiltinExtensions,
 			noExtensions: options.noExtensions,
-			// 默认用 facet 自己的系统提示词取代 pi 的默认提示词；用户手写 SYSTEM.md 仍然优先
-			systemPromptOverride: (base) => base ?? FACET_SYSTEM_PROMPT,
-			// APPEND_SYSTEM.md 的追加槽位：保留磁盘上的追加内容，再接上设置里配置的系统提示词
-			appendSystemPromptOverride: (base) => {
-				const extra = this.appendSystemPrompt.trim();
-				return extra.length === 0 ? base : [...base, extra];
-			},
+			// 追加 facet 的桌面端说明，同时保留 pi 默认的 tools/rules/docs 与 SDK 发现的 APPEND_SYSTEM.md
+			appendSystemPromptOverride: (base) => [FACET_APPEND_PROMPT, ...base],
 		});
 		// 项目级 `.pi/` 资源按 ProjectTrustStore 记录决定是否加载，不再盲信未确认目录
 		await resourceLoader.reload({

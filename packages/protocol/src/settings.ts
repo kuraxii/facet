@@ -126,12 +126,6 @@ export interface SessionSettings {
 /** 保留天数的取值范围，主机与端读设置时都按它夹紧。 */
 export const SESSION_RETENTION_DAYS = { min: 1, max: 90 } as const;
 
-/** 提示词设置。 */
-export interface PromptSettings {
-	/** 追加到系统提示词末尾的自定义内容，空串表示不追加 */
-	append: string;
-}
-
 /** 一整份设置。 */
 export interface FacetSettings {
 	/** 文件格式版本 */
@@ -146,8 +140,6 @@ export interface FacetSettings {
 	terminal: TerminalSettings;
 	/** 会话 */
 	session: SessionSettings;
-	/** 提示词 */
-	prompt: PromptSettings;
 }
 
 /** 缺省设置。 */
@@ -167,5 +159,4 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	layout: { sidebarWidth: 272 },
 	terminal: { profile: "" },
 	session: { retentionDays: 7 },
-	prompt: { append: "" },
 };

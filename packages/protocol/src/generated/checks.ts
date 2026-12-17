@@ -880,6 +880,32 @@ function buildRequestUpdateSettings(): (value: unknown) => boolean {
 const checkRequestUpdateSettings = buildRequestUpdateSettings();
 
 /**
+ * getAgentsPrompt 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetAgentsPrompt(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestGetAgentsPrompt = buildRequestGetAgentsPrompt();
+
+/**
+ * setAgentsPrompt 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetAgentsPrompt(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("content" in value && typeof value.content === "string")));
+	return check_0;
+}
+
+const checkRequestSetAgentsPrompt = buildRequestSetAgentsPrompt();
+
+/**
  * getRemoteAccess 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1976,6 +2002,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"removeWorktree": { auth: "write", check: checkRequestRemoveWorktree },
 	"getSettings": { auth: "public", check: checkRequestGetSettings },
 	"updateSettings": { auth: "admin", check: checkRequestUpdateSettings },
+	"getAgentsPrompt": { auth: "public", check: checkRequestGetAgentsPrompt },
+	"setAgentsPrompt": { auth: "admin", check: checkRequestSetAgentsPrompt },
 	"getRemoteAccess": { auth: "admin", check: checkRequestGetRemoteAccess },
 	"setRemoteAccess": { auth: "admin", check: checkRequestSetRemoteAccess },
 	"createPairingCode": { auth: "admin", check: checkRequestCreatePairingCode },

@@ -412,6 +412,10 @@ export interface RequestResults {
 	removeWorktree: { worktrees: WorktreeRecord[]; removedBranch?: string };
 	getSettings: { settings: FacetSettings };
 	updateSettings: { settings: FacetSettings };
+	/** 用户级 AGENTS.md 所在路径 */
+	getAgentsPrompt: { content: string; path: string };
+	/** 写入用户级 AGENTS.md，返回实际写入的内容与路径 */
+	setAgentsPrompt: { content: string; path: string };
 	/** 获取本机远程 TCP 接入状态、本机网卡地址与已配对设备列表 */
 	getRemoteAccess: RemoteAccessStatus;
 	/** 热启停本机远程 TCP 监听或更新端口 */

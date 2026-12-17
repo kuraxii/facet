@@ -555,6 +555,13 @@
 				"properties": {}
 			}
 		},
+		"getAgentsPrompt": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"getMcpConfig": {
 			"auth": "public",
 			"params": {
@@ -2154,6 +2161,20 @@
 							]
 						},
 						"optional": true
+					}
+				}
+			}
+		},
+		"setAgentsPrompt": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
 					}
 				}
 			}
@@ -4083,6 +4104,13 @@
 					"kind": "never"
 				}
 			},
+			"getAgentsPrompt": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"getMcpConfig": {
 				"kind": "object",
 				"properties": {
@@ -5583,6 +5611,17 @@
 					}
 				}
 			},
+			"setAgentsPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"setMcpProjectOverride": {
 				"kind": "object",
 				"properties": {
@@ -6006,20 +6045,6 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
-												}
-											}
-										}
-									}
-								},
-								"prompt": {
-									"optional": false,
-									"type": {
-										"kind": "object",
-										"properties": {
-											"append": {
-												"optional": false,
-												"type": {
-													"kind": "string"
 												}
 											}
 										}
@@ -13609,6 +13634,23 @@
 					}
 				}
 			},
+			"getAgentsPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"path": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"getMcpConfig": {
 				"kind": "object",
 				"properties": {
@@ -14316,20 +14358,6 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
-												}
-											}
-										}
-									}
-								},
-								"prompt": {
-									"optional": false,
-									"type": {
-										"kind": "object",
-										"properties": {
-											"append": {
-												"optional": false,
-												"type": {
-													"kind": "string"
 												}
 											}
 										}
@@ -22105,6 +22133,23 @@
 					}
 				}
 			},
+			"setAgentsPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"path": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"setMcpProjectOverride": {
 				"kind": "object",
 				"properties": {
@@ -25623,20 +25668,6 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
-												}
-											}
-										}
-									}
-								},
-								"prompt": {
-									"optional": false,
-									"type": {
-										"kind": "object",
-										"properties": {
-											"append": {
-												"optional": false,
-												"type": {
-													"kind": "string"
 												}
 											}
 										}

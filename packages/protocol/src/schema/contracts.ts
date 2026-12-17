@@ -472,6 +472,11 @@ export const REQUEST_SCHEMAS = {
 		auth: "admin",
 		params: Unsafe<{ settings: FacetSettings }>(Type.Object({ settings: Type.Object({}) })),
 	},
+	getAgentsPrompt: { auth: "public", params: NoParams },
+	setAgentsPrompt: {
+		auth: "admin",
+		params: Type.Object({ content: Type.String() }),
+	},
 	getRemoteAccess: { auth: "admin", params: NoParams },
 	setRemoteAccess: {
 		auth: "admin",

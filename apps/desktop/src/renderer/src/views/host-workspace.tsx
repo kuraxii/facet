@@ -249,9 +249,7 @@ export function HostWorkspace({
 		activity,
 		host: host.host,
 		storage: wsStorage,
-		setSessionError: session.setSessionError,
 		runSessionAction: session.runSessionAction,
-		refreshSessions: session.refreshSessions,
 		onWillSend: () => transcript.scrollToBottom("smooth"),
 	});
 

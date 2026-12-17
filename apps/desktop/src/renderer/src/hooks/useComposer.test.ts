@@ -147,9 +147,7 @@ function Probe({ client, view, sink, onWillSend }: ProbeProps): null {
 			activeFile: view.file,
 			activity: "idle",
 			host: undefined,
-			setSessionError: () => {},
 			runSessionAction: (action, onDone) => void action().then(onDone),
-			refreshSessions: async () => {},
 			onWillSend,
 		}),
 	);

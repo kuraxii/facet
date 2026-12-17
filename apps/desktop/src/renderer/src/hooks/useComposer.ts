@@ -12,7 +12,7 @@ import {
 	type TextMention,
 	trimTextWithMentions,
 } from "@facet/protocol";
-import { parseCommand, useI18n } from "@facet/ui";
+import { parseCommand } from "@facet/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type Composer, type ComposerOptions, executeFacetCommand } from "./composer-commands.ts";
 import { NEW_DRAFT_KEY, prependDraftWithMentions } from "./composer-drafts.ts";
@@ -35,12 +35,9 @@ export function useComposer(options: ComposerOptions): Composer {
 		activity,
 		host,
 		storage,
-		setSessionError,
 		runSessionAction,
-		refreshSessions,
 		onWillSend,
 	} = options;
-	const { t } = useI18n();
 	const [commands, setCommands] = useState<SlashCommand[]>([]);
 	const draftKey = activeFile ?? NEW_DRAFT_KEY;
 
@@ -122,10 +119,7 @@ export function useComposer(options: ComposerOptions): Composer {
 		void client.listCommands().then(
 			(list) => {
 				if (!cancelled) {
-					// 不支持改名的临时会话过滤 `/name`，避免下拉候选列出却无反应
-					setCommands(
-						client.renameSession === undefined ? list.filter((item) => item.name !== "name") : list,
-					);
+					setCommands(list);
 				}
 			},
 			() => {
@@ -140,18 +134,8 @@ export function useComposer(options: ComposerOptions): Composer {
 	}, [client, openedSessionId, session?.state.initialization.kind]);
 
 	const runFacetCommand = useCallback(
-		(name: string, args: string): boolean =>
-			executeFacetCommand({
-				name,
-				args,
-				client,
-				activeFile,
-				availableThinkingLevels: session?.state.availableThinkingLevels ?? [],
-				setSessionError,
-				refreshSessions,
-				t,
-			}),
-		[activeFile, client, refreshSessions, session?.state.availableThinkingLevels, setSessionError, t],
+		(name: string): boolean => executeFacetCommand({ name, client }),
+		[client],
 	);
 
 	const send = useCallback(() => {
@@ -178,7 +162,7 @@ export function useComposer(options: ComposerOptions): Composer {
 			commands.some((item) => item.name === command.name && item.handler === "facet")
 		) {
 			ticket.close();
-			if (runFacetCommand(command.name, command.args)) {
+			if (runFacetCommand(command.name)) {
 				updateDraftContent("", []);
 			}
 			return;

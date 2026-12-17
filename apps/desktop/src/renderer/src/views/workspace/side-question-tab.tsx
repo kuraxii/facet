@@ -21,20 +21,11 @@ import {
 	type QuoteSelectionInput,
 	useI18n,
 } from "@facet/ui";
-import {
-	type ReactNode,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-	useSyncExternalStore,
-} from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { isComposerBlocked } from "../../hooks/composer-commands.ts";
 import { useComposer } from "../../hooks/useComposer.ts";
 import type { HostConnection } from "../../hooks/useHostConnection.ts";
 import { useNoticeBridge } from "../../hooks/useNoticeBridge.ts";
-import type { SessionErrorNotice } from "../../hooks/useSessionLifecycle.ts";
 import { useTranscript } from "../../hooks/useTranscript.ts";
 import { useHostRuntime } from "../../host-context.tsx";
 import type { ScopedStorage } from "../../local-storage.ts";
@@ -142,7 +133,6 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 			? `${openedSessionId}#side:${sideSessionId}`
 			: sideSessionId;
 	const storage = useMemo(() => memoryStorageFor(sideClient), [sideClient]);
-	const [sideError, setSideError] = useState<SessionErrorNotice | undefined>(undefined);
 	const composerInput = useRef<ComposerHandle | null>(null);
 
 	useNoticeBridge({ chat, session: sessionView, sessionId: sideSessionId, show: toast.show });
@@ -162,11 +152,9 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		activity,
 		host: host.host,
 		storage,
-		setSessionError: setSideError,
 		runSessionAction: (action, onDone) => {
 			void action().then(onDone);
 		},
-		refreshSessions: async () => undefined,
 		onWillSend: () => transcript.scrollToBottom("smooth"),
 	});
 
@@ -207,15 +195,6 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		isExtensionCommand,
 	});
 	const queued = sessionView.state.queued;
-	const errorBar =
-		sideError === undefined ? null : (
-			<div className="session-error">
-				<span className="session-error-text">{sideError.message}</span>
-				<Button variant="secondary" size="md" onClick={() => setSideError(undefined)}>
-					{t("common.close")}
-				</Button>
-			</div>
-		);
 
 	return (
 		<div className="side-question" data-quote-composer="side">
@@ -235,7 +214,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 				emptyTitle={t("panel.sideQuestion")}
 				isBlocked={isBlocked}
 				queued={queued}
-				errorBar={errorBar}
+				errorBar={null}
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}

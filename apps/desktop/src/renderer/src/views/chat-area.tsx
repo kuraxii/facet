@@ -285,8 +285,8 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			sentHistory={sentHistory}
 			onOpenMentionFile={onOpenMentionFile}
 			commands={composer.commands}
-			onRunCommand={(command, args) => {
-				composer.runFacetCommand(command.name, args);
+			onRunCommand={(command) => {
+				composer.runFacetCommand(command.name);
 			}}
 		/>
 	);

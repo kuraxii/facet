@@ -706,11 +706,11 @@ export const en = {
 		quit: {
 			title: "Sessions are still running",
 			detail_one:
-				"{{count}} session is running a task. The host keeps running in the background after the window closes, and the task is not interrupted.",
+				"{{count}} session is running a task. Quitting stops the local background service and interrupts the task.",
 			detail_other:
-				"{{count}} sessions are running tasks. The host keeps running in the background after the window closes, and the tasks are not interrupted.",
+				"{{count}} sessions are running tasks. Quitting stops the local background service and interrupts the tasks.",
 			cancel: "Cancel",
-			close: "Close window",
+			quit: "Quit",
 		},
 		pickDirectory: {
 			title: "Choose project folder",
@@ -731,6 +731,11 @@ export const en = {
 			trust: "Trust project",
 			reject: "Keep untrusted",
 		},
+	},
+	tray: {
+		show: "Show window",
+		quit: "Quit Facet",
+		tooltip: "Facet",
 	},
 	host: {
 		notReady: "Host channel is not ready",
@@ -1455,10 +1460,9 @@ export const zhCN = {
 	dialog: {
 		quit: {
 			title: "有会话还在运行",
-			detail_other:
-				"{{count}} 个会话上有任务正在运行。关闭窗口后主机继续在后台运行，任务不受影响，下次打开应用回到这里。",
+			detail_other: "{{count}} 个会话上有任务正在运行。退出会停止本机后台服务，任务会被中断。",
 			cancel: "取消",
-			close: "关闭窗口",
+			quit: "退出",
 		},
 		pickDirectory: {
 			title: "选择项目文件夹",
@@ -1478,6 +1482,11 @@ export const zhCN = {
 			trust: "信任项目",
 			reject: "暂不信任",
 		},
+	},
+	tray: {
+		show: "显示窗口",
+		quit: "退出 Facet",
+		tooltip: "Facet",
 	},
 	host: {
 		notReady: "主机通道还没准备好",

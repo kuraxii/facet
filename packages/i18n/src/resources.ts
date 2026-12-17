@@ -359,10 +359,6 @@ export const en = {
 		sshStageStarting: "Starting remote server…",
 		invalidAddress: "Enter an address as host:port or ws://host:port/endpoint",
 		duplicateHost: "This host is already in the list",
-		usageModel: "Usage: /model <provider>/<model>, for example /model openai/gpt-5",
-		usageName: "Usage: /name <name>",
-		noThinkingLevels: "The current model has no thinking levels",
-		availableLevels: "Available levels: {{levels}}",
 	},
 	providers: {
 		configured: "Configured providers",
@@ -1119,10 +1115,6 @@ export const zhCN = {
 		sshStageStarting: "正在启动远端服务…",
 		invalidAddress: "地址看不懂，写 host:port 或 ws://host:port/endpoint",
 		duplicateHost: "这台主机已经在清单里",
-		usageModel: "用法：/model <提供方>/<模型>，例如 /model openai/gpt-5",
-		usageName: "用法：/name <名字>",
-		noThinkingLevels: "当前模型没有可选的思考档位",
-		availableLevels: "可选档位：{{levels}}",
 	},
 	providers: {
 		configured: "已配置的提供方",

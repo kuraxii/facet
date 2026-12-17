@@ -212,6 +212,7 @@ export const en = {
 		queue: "Queue",
 		send: "Send",
 		insertTurn: "Add to current turn",
+		more: "More input tools",
 	},
 	context: {
 		noData: "Context window: no data",
@@ -968,6 +969,7 @@ export const zhCN = {
 		queue: "排队",
 		send: "发送",
 		insertTurn: "插入当前轮次",
+		more: "输入区工具",
 	},
 	context: {
 		noData: "上下文窗口：暂无数据",

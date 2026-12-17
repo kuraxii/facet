@@ -7,9 +7,8 @@
 import type { AppearanceSettings } from "@facet/protocol";
 import {
 	type CodeThemeValue,
-	isDarkTheme,
 	normalizeUiScale,
-	resolveUiTheme,
+	resolveAppearance,
 	type SettingsSection,
 	stepUiScale,
 } from "@facet/ui";
@@ -53,8 +52,17 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
 	const [uiScale, setUiScale] = useState(bridge.uiScale);
 	const [zoomBadge, setZoomBadge] = useState<number | undefined>(undefined);
+	const [systemLight, setSystemLight] = useState<boolean>(() => prefersLight());
 	/** 缩放浮层的定时器 */
 	const zoomBadgeTimer = useRef<number | undefined>(undefined);
+
+	// 系统深浅色切换时重新解析编辑器主题，代码块与代码编辑器跟着一起换
+	useEffect(() => {
+		const media = window.matchMedia("(prefers-color-scheme: light)");
+		const onChange = (): void => setSystemLight(media.matches);
+		media.addEventListener("change", onChange);
+		return () => media.removeEventListener("change", onChange);
+	}, []);
 
 	// ⌘K 打开会话搜索，与页脚提示的快捷键一致
 	useEffect(() => {
@@ -138,14 +146,11 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const openSettings = useCallback(() => setView("settings"), []);
 	const closeSettings = useCallback(() => setView("chat"), []);
 
-	/** 代码块主题跟着本机外观走，浅色与深色分别取一份。 */
-	const codeTheme = useMemo(
-		() => ({
-			theme: appearance.codeTheme,
-			isDark: isDarkTheme(resolveUiTheme(appearance.theme, prefersLight())),
-		}),
-		[appearance.codeTheme, appearance.theme],
-	);
+	/** 代码编辑器主题跟着本机外观走，解析后交给正文与代码块共用。 */
+	const codeTheme = useMemo<CodeThemeValue>(() => {
+		const resolved = resolveAppearance(appearance, systemLight);
+		return { editorThemeId: resolved.editorThemeId, base: resolved.editorBase };
+	}, [appearance, systemLight]);
 
 	return {
 		isSearchOpen,

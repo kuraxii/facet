@@ -6,6 +6,7 @@
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DEFAULT_SETTINGS } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
 import {
 	boundsVisibleOnScreen,
@@ -135,15 +136,21 @@ describe("读写本地设置", () => {
 	it("解析本机外观、输入偏好与分作用域存储表并过滤脏数据", () => {
 		expect(readAppearanceSettings(undefined)).toBeUndefined();
 		const parsed = readAppearanceSettings({
-			theme: "claude",
-			codeTheme: "nord",
+			theme: "system",
+			lightTheme: "orca-github-light-default",
+			darkTheme: "orca-github-dark-default",
+			lightEditorTheme: "orca-vs-code-light",
+			darkEditorTheme: "same",
 			editorFontSize: 99,
 			outlineScale: 123,
 			reducedMotion: true,
 		});
 		expect(parsed).toMatchObject({
-			theme: "claude",
-			codeTheme: "nord",
+			theme: "system",
+			lightTheme: "orca-github-light-default",
+			darkTheme: "orca-github-dark-default",
+			lightEditorTheme: "orca-vs-code-light",
+			darkEditorTheme: "same",
 			editorFontSize: 20,
 		});
 		expect(parsed).not.toHaveProperty("outlineScale");
@@ -162,10 +169,21 @@ describe("读写本地设置", () => {
 	});
 
 	it("按主题解析窗口底色并用矩形交集判断是否落入屏幕内", () => {
-		expect(resolveWindowBackgroundColor("light", true)).toBe("#ffffff");
-		expect(resolveWindowBackgroundColor("claude", false)).toBe("#1f1f1e");
-		expect(resolveWindowBackgroundColor("system", false)).toBe("#ffffff");
-		expect(resolveWindowBackgroundColor("system", true)).toBe("#0d1117");
+		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "light" }, true)).toBe(
+			"#ffffff",
+		);
+		expect(
+			resolveWindowBackgroundColor(
+				{ ...DEFAULT_SETTINGS.appearance, theme: "dark", darkTheme: "builtin-claude" },
+				false,
+			),
+		).toBe("#262523");
+		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "system" }, false)).toBe(
+			"#ffffff",
+		);
+		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "system" }, true)).toBe(
+			"#212830",
+		);
 
 		const areas = [{ x: 0, y: 0, width: 1920, height: 1080 }];
 		// 左上角有阴影负偏移的贴边窗口仍算可见

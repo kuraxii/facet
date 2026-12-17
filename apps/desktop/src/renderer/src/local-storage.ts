@@ -12,6 +12,7 @@ import {
 	DEFAULT_TERMINAL_LOCAL_SETTINGS,
 	type InputSettings,
 	type NotificationSettings,
+	normalizeAppearanceSettings,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
 import type { BridgeLocalState, FacetBridge } from "./bridge.ts";
@@ -164,9 +165,9 @@ export function hasLocalAppearance(): boolean {
 /** 读取本机优先的外观配置，未配置时回落到默认值。 */
 export function readLocalAppearance(): AppearanceSettings {
 	const bridge = currentBridge();
-	return bridge === undefined
-		? DEFAULT_SETTINGS.appearance
-		: (ensureLocalState(bridge).appearance ?? DEFAULT_SETTINGS.appearance);
+	return normalizeAppearanceSettings(
+		bridge === undefined ? DEFAULT_SETTINGS.appearance : ensureLocalState(bridge).appearance,
+	);
 }
 
 /** 保存本机优先的外观配置到本机持久化存储。 */

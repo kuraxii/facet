@@ -9,13 +9,11 @@ import { writeFileAtomic } from "@facet/agent";
 import { type LanguageSetting, readLanguageSetting } from "@facet/i18n";
 import {
 	type AppearanceSettings,
-	CODE_THEMES,
-	type CodeTheme,
 	DEFAULT_SETTINGS,
 	type InputSettings,
+	normalizeAppearanceSettings,
+	resolveAppearance,
 	type SendKey,
-	type ThemeMode,
-	UI_THEMES,
 } from "@facet/protocol";
 
 /** 窗口位置与尺寸。x、y 缺省时由系统决定位置。 */
@@ -140,30 +138,12 @@ function readChoice<T extends string>(value: unknown, allowed: readonly T[], fal
 		: fallback;
 }
 
-function readSteppedNumber(value: unknown, fallback: number, min: number, max: number, step: number): number {
-	if (typeof value !== "number" || !Number.isFinite(value)) {
-		return fallback;
-	}
-	const stepped = Math.round(value / step) * step;
-	return Math.min(max, Math.max(min, stepped));
-}
-
 /** 读取本机外观设置；未落盘时返回 undefined，供首次运行从本机主机迁移。 */
 export function readAppearanceSettings(value: unknown): AppearanceSettings | undefined {
 	if (!isPlainRecord(value)) {
 		return undefined;
 	}
-	const def = DEFAULT_SETTINGS.appearance;
-	return {
-		theme: readChoice<ThemeMode>(value.theme, [...UI_THEMES, "system"], def.theme),
-		codeTheme: readChoice<CodeTheme>(value.codeTheme, CODE_THEMES, def.codeTheme),
-		codeFont: typeof value.codeFont === "string" ? value.codeFont : def.codeFont,
-		editorFont: typeof value.editorFont === "string" ? value.editorFont : def.editorFont,
-		editorFontSize: readSteppedNumber(value.editorFontSize, def.editorFontSize, 11, 20, 0.5),
-		terminalFont: typeof value.terminalFont === "string" ? value.terminalFont : def.terminalFont,
-		terminalFontSize: readSteppedNumber(value.terminalFontSize, def.terminalFontSize, 11, 20, 0.5),
-		reduceMotion: typeof value.reduceMotion === "boolean" ? value.reduceMotion : def.reduceMotion,
-	};
+	return normalizeAppearanceSettings(value);
 }
 
 /** 读取本机输入设置；未落盘时返回 undefined。 */
@@ -217,21 +197,12 @@ export function readScopedStorage(value: unknown): ScopedStorageData | undefined
 	};
 }
 
-/** 根据主题与系统深浅色给出首屏窗口底色（对应 `theme.css` 中的 `--bg-canvas`），避免启动闪黑或闪白。 */
+/** 根据外观设置与系统深浅色给出首屏窗口底色（对应主题元数据里的 canvas），避免启动闪黑或闪白。 */
 export function resolveWindowBackgroundColor(
-	theme: ThemeMode | undefined,
+	appearance: AppearanceSettings | undefined,
 	systemShouldUseDark: boolean,
 ): string {
-	const resolved =
-		theme === undefined || theme === "system" ? (systemShouldUseDark ? "dark" : "light") : theme;
-	switch (resolved) {
-		case "light":
-			return "#ffffff";
-		case "claude":
-			return "#1f1f1e";
-		case "dark":
-			return "#0d1117";
-	}
+	return resolveAppearance(normalizeAppearanceSettings(appearance), !systemShouldUseDark).canvas;
 }
 
 /** 屏幕矩形，与 Electron `Display.workArea` 对齐。 */

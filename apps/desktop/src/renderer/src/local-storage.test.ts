@@ -151,8 +151,8 @@ describe("local-storage 分作用域适配", () => {
 		expect(appStorage.getItem("facet.sidebar.collapsed")).toBe("1");
 		workspaceStorage("local").setItem("facet.panel.open", "1");
 		expect(workspaceStorage("local").getItem("facet.panel.open")).toBe("1");
-		writeLocalAppearance({ ...DEFAULT_SETTINGS.appearance, theme: "claude" });
-		expect(readLocalAppearance().theme).toBe("claude");
+		writeLocalAppearance({ ...DEFAULT_SETTINGS.appearance, darkTheme: "builtin-claude" });
+		expect(readLocalAppearance().darkTheme).toBe("builtin-claude");
 		writeLocalInput({ sendKey: "shiftEnter" });
 		expect(readLocalInput().sendKey).toBe("shiftEnter");
 		expect(frozenBridge.setScopedStorage).toHaveBeenCalledTimes(2);

@@ -53,7 +53,7 @@ export class LocalStateStore {
 
 	/** 返回与当前主题及系统深浅色匹配的窗口初始背景色。 */
 	backgroundColor(systemShouldUseDark: boolean): string {
-		return resolveWindowBackgroundColor(this.state.appearance?.theme, systemShouldUseDark);
+		return resolveWindowBackgroundColor(this.state.appearance, systemShouldUseDark);
 	}
 
 	/** 更新状态并在非关闭态下安排防抖落盘。 */

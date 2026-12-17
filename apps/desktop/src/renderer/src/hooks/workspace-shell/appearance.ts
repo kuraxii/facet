@@ -1,10 +1,17 @@
 /**
  * 外观设置写到根节点。
  *
- * 主题、字体与字号通过 CSS 变量下发，正文、代码块与差异视图都读同一组变量。
+ * 界面主题通过根节点的 `data-theme` / `data-theme-base` 选中生成好的样式块；编辑器主题另外
+ * 把语法色与显式选择的编辑器表面写到根节点，代码块与代码编辑器跟着同一组变量取色。
  */
 import type { FacetSettings } from "@facet/protocol";
-import { buildMonoFontFamily, resolveUiTheme } from "@facet/ui";
+import {
+	buildMonoFontFamily,
+	editorSurfaceColors,
+	editorSyntaxColors,
+	resolveAppearance,
+	SYNTAX_ROLES,
+} from "@facet/ui";
 
 /** 系统是否偏浅色。 */
 export function prefersLight(): boolean {
@@ -13,7 +20,10 @@ export function prefersLight(): boolean {
 
 export function applyAppearance(appearance: FacetSettings["appearance"]): void {
 	const root = document.documentElement;
-	root.dataset.theme = resolveUiTheme(appearance.theme, prefersLight());
+	const resolved = resolveAppearance(appearance, prefersLight());
+	root.dataset.theme = resolved.appThemeId;
+	root.dataset.themeBase = resolved.base;
+	root.dataset.editorThemeBase = resolved.editorBase;
 	if (appearance.reduceMotion) {
 		root.dataset.reduceMotion = "true";
 	} else {
@@ -35,6 +45,29 @@ export function applyAppearance(appearance: FacetSettings["appearance"]): void {
 	applyFont("--font-terminal", appearance.terminalFont);
 	root.style.setProperty("--editor-size", `${appearance.editorFontSize}px`);
 	root.style.setProperty("--terminal-size", `${appearance.terminalFontSize}px`);
+
+	if (resolved.editorThemeId === resolved.appThemeId) {
+		root.style.removeProperty("--editor-surface");
+		root.style.removeProperty("--editor-fg");
+		root.style.removeProperty("--code-block-bg");
+		root.style.removeProperty("--code-block-fg");
+	} else {
+		const surface = editorSurfaceColors(resolved.editorThemeId);
+		root.style.setProperty("--editor-surface", surface.background);
+		root.style.setProperty("--editor-fg", surface.foreground);
+		root.style.setProperty("--code-block-bg", surface.background);
+		root.style.setProperty("--code-block-fg", surface.foreground);
+	}
+	const syntax = editorSyntaxColors(resolved.editorThemeId);
+	for (const role of SYNTAX_ROLES) {
+		const value = syntax?.[role];
+		if (value === undefined) {
+			root.style.removeProperty(`--syntax-${role}`);
+		} else {
+			root.style.setProperty(`--syntax-${role}`, value);
+		}
+	}
+
 	// 编辑器与终端读的是计算后的变量值，换外观时要显式告诉它们重新取
 	window.dispatchEvent(new Event("facet:appearance-changed"));
 }

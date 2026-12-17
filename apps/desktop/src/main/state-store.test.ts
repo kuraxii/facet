@@ -18,7 +18,11 @@ describe("LocalStateStore", () => {
 		store.update((current) => ({ ...current, uiScale: 110 }));
 		store.setScopedItem("app", "facet.sidebar.collapsed", "1");
 		store.setScopedItem("ssh://dev", "facet.panel.open", "1");
-		store.setAppearance({ theme: "claude", codeTheme: "nord" });
+		store.setAppearance({
+			theme: "dark",
+			darkTheme: "builtin-claude",
+			lightEditorTheme: "orca-vs-code-light",
+		});
 		store.setInput({ sendKey: "shiftEnter" });
 
 		// 即使防抖未到期，close() 也必须立即把完整最新状态冲刷到盘
@@ -26,8 +30,9 @@ describe("LocalStateStore", () => {
 
 		const saved = await readLocalSettings(file);
 		expect(saved.uiScale).toBe(110);
-		expect(saved.appearance?.theme).toBe("claude");
-		expect(saved.appearance?.codeTheme).toBe("nord");
+		expect(saved.appearance?.theme).toBe("dark");
+		expect(saved.appearance?.darkTheme).toBe("builtin-claude");
+		expect(saved.appearance?.lightEditorTheme).toBe("orca-vs-code-light");
 		expect(saved.input?.sendKey).toBe("shiftEnter");
 		expect(saved.storage?.app?.["facet.sidebar.collapsed"]).toBe("1");
 		expect(saved.storage?.workspaces?.["ssh://dev"]?.["facet.panel.open"]).toBe("1");

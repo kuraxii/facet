@@ -6011,6 +6011,20 @@
 										}
 									}
 								},
+								"prompt": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"append": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
 								"session": {
 									"optional": false,
 									"type": {
@@ -14302,6 +14316,20 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											}
+										}
+									}
+								},
+								"prompt": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"append": {
+												"optional": false,
+												"type": {
+													"kind": "string"
 												}
 											}
 										}
@@ -25595,6 +25623,20 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											}
+										}
+									}
+								},
+								"prompt": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"append": {
+												"optional": false,
+												"type": {
+													"kind": "string"
 												}
 											}
 										}

@@ -75,7 +75,8 @@ flowchart BT
 ### 4.2 Agent 防腐层与状态机（`packages/agent`）
 
 - **单一状态转移函数**：`TurnPhase` 只由 `packages/agent/src/events.ts` 的纯函数 `reduceTurnState(current, input)` 驱动。命令侧意图（请求启动、preflight 失败、请求中止、finally 收尾）与底层 SDK 事件都作为标准 `TurnInput` 喂入，`pi-agent.ts` 的异步方法里不直接给状态字段赋值。
-- **项目级资源按目录直接加载**：facet 把「用户在引导页选了这个目录、并在里面开了会话」当成同意，`DefaultResourceLoader` 的 `resolveProjectTrust` 恒为真，不再另存一份信任决定也不弹询问。代价是 clone 下来的 `.pi/extensions`、`.pi/mcp.json` 与祖先目录的 `.agents/skills` 在被打开时就会生效，这是有意取舍，不当成遗漏补回。
+- **系统提示词三段来源**：facet 自己的默认提示词经 `systemPromptOverride` 注入；用户手写的 `<agentDir>/SYSTEM.md` 或受信任项目 `.pi/SYSTEM.md` 优先；`APPEND_SYSTEM.md` 的追加槽位保留磁盘文件内容，并接上设置里配置的系统提示词（`FacetSettings.prompt.append`）。
+- **项目级资源先确认信任**：`ProjectTrustStore` 按目录记录 `trusted` / `untrusted` / `unset` 三态，`DefaultResourceLoader` 的 `resolveProjectTrust` 只在记录为 `trusted` 时返回真。未确认的目录打开会话时给出信任横幅，确认并重载后才加载项目 `.pi/mcp.json`、`.pi/extensions` 等资源；设置页可以切换同一份决定。
 - **出队取消令牌**：`session-hub` 的会话串行队列（`withSession`）在任务出队、准备执行 `agent.prompt()` 之前，必须校验轮次取消令牌，避免「取消已经完成，排队任务随后拉起一次没人停的运行」。
 
 ### 4.3 通道定序与增量订阅（`apps/server`）

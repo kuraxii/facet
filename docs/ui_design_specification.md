@@ -20,9 +20,9 @@
 每套主题通过 `data-theme` 提供输入色，`data-theme-base` 提供明暗共用的状态、阴影与派生变量；合起来填满同一组变量。变量按**角色**分组，不按颜色分组：同一个组件在所有主题下读同一批名字，换主题只换取值。
 
 *   **表面海拔 (Elevation)**：四档，越靠近用户越靠前一档。
-    *   `--bg-canvas`：最底层工作台与主区背景。dark `#212830` / light `#ffffff`
-    *   `--bg-subtle`：侧栏与次级结构区，比内容画布更暗。dark `#0d1117` / light `#f5f5f5`
-    *   `--bg-surface`：面板、卡片、输入区与气泡容器，位于侧栏与画布之间。dark `#151b23` / light `#ffffff`
+    *   `--bg-canvas`：最底层工作台与主区背景。dark `#0d1117` / light `#ffffff`
+    *   `--bg-subtle`：侧栏与次级结构区。dark `#151b23` / light `#f5f5f5`
+    *   `--bg-surface`：面板、卡片、输入区与气泡容器。dark `#151b23` / light `#ffffff`
     *   `--bg-elevated`：弹层、下拉菜单、嵌套卡片，**必须不透明**。dark `#212830` / light `#f5f5f5`
 *   **交互态 (Interaction)**：全仓只有两个交互底色，由各主题自己的前景色按比例混出，不再为每处悬停各调一档。
     *   `--bg-hover`：列表行与透明按钮的悬停底色（dark 7% / light 5%）

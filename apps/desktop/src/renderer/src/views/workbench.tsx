@@ -108,10 +108,12 @@ import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
 import { loadInstalledSystemFonts } from "../local-fonts.ts";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
+import { mcpAttentionKey, mcpAttentionServers } from "../mcp-status.ts";
 import { type ActiveTarget, toSessionKey } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
+import { McpStatusBanner } from "./mcp-status-banner.tsx";
 import { ProjectTrustBanner } from "./project-trust-banner.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
@@ -551,6 +553,21 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		enabled: host.isOnline && host.host?.role !== "viewer",
 		canReload: sessionView !== undefined && capabilities.hasToolsList,
 	});
+	const mcpAttention = mcpAttentionServers(sessionView?.state.mcpServers ?? []);
+	const mcpAttentionSummary = mcpAttentionKey(mcpAttention);
+	const [dismissedMcpKey, setDismissedMcpKey] = useState<string | undefined>(undefined);
+	const mcpBanner =
+		mcpAttention.length === 0 || dismissedMcpKey === mcpAttentionSummary ? undefined : (
+			<McpStatusBanner
+				servers={mcpAttention}
+				onDismiss={() => setDismissedMcpKey(mcpAttentionSummary)}
+				onOpenSettings={() => {
+					setSettingsEndpoint(activeTarget?.endpoint ?? LOCAL_TARGET);
+					shell.setSettingsSection("mcp");
+					shell.openSettings();
+				}}
+			/>
+		);
 	const projectTrustBanner =
 		trustPrompt.cwd === undefined ? undefined : (
 			<ProjectTrustBanner
@@ -1230,6 +1247,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			queued={queued}
 			errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
 			projectTrustBanner={projectTrustBanner}
+			mcpBanner={mcpBanner}
 			copyText={copyText}
 			composerInput={composerInput}
 			mentionFiles={mentionFiles}

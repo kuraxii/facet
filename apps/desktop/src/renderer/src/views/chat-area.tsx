@@ -78,6 +78,8 @@ export interface ChatAreaProps {
 	errorBar: ReactNode;
 	/** 项目资源信任提示条 */
 	projectTrustBanner?: ReactNode;
+	/** 会话内 MCP 服务器状态提示条 */
+	mcpBanner?: ReactNode;
 	/** 标签菜单与文本的复制动作 */
 	copyText: (text: string) => void;
 	/** 输入区的命令式句柄：引用之后把结构插进去、光标放回末尾 */
@@ -133,6 +135,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		queued,
 		errorBar,
 		projectTrustBanner,
+		mcpBanner,
 		copyText,
 		composerInput,
 		mentionFiles,
@@ -302,6 +305,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				{errorBar}
 				{issuesBanner}
 				{projectTrustBanner}
+				{mcpBanner}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -380,6 +384,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 					{errorBar}
 					{issuesBanner}
 					{projectTrustBanner}
+					{mcpBanner}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

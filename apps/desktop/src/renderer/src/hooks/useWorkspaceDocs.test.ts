@@ -33,6 +33,7 @@ function createSessionView(cwd: string, cwdExists: boolean): SessionView {
 			activeToolNames: [],
 			tools: [],
 			extensionIssues: [],
+			mcpServers: [],
 			phase: "idle",
 			maintenance: undefined,
 			contextUsage: undefined,

@@ -150,6 +150,8 @@ export class ActionProjector {
 						...(event.extensionIssues === undefined ? {} : { extensionIssues: event.extensionIssues }),
 					}),
 				];
+			case "mcp":
+				return [session({ type: "session/mcpChanged", servers: event.servers })];
 			default:
 				return [];
 		}

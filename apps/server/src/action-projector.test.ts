@@ -47,6 +47,14 @@ describe("ActionProjector", () => {
 		]);
 	});
 
+	it("MCP 服务器状态事件投影到会话通道", () => {
+		const projector = new ActionProjector("s1");
+		const servers = [{ name: "docs", state: "connected" as const, toolCount: 2, hasResources: true }];
+		expect(projector.project({ type: "mcp", servers })).toEqual([
+			{ channel: "session:/s1", action: { type: "session/mcpChanged", servers } },
+		]);
+	});
+
 	it("对话级事件投影到对话通道", () => {
 		const projector = new ActionProjector("s1");
 		const projected = projector.project({ type: "turnFinished", aborted: false, failure: undefined });

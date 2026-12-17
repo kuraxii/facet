@@ -555,6 +555,35 @@
 				"properties": {}
 			}
 		},
+		"getMcpConfig": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					}
+				}
+			}
+		},
+		"getProjectTrust": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["cwd"]
+		},
 		"getRemoteAccess": {
 			"auth": "admin",
 			"params": {
@@ -834,6 +863,49 @@
 			},
 			"nonEmpty": ["cwd"]
 		},
+		"importMcpServers": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"jsonText": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"overwrite": {
+						"type": {
+							"kind": "boolean"
+						},
+						"optional": true
+					},
+					"scope": {
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
+						},
+						"optional": true
+					}
+				}
+			},
+			"nonEmpty": ["jsonText"]
+		},
 		"killTerminal": {
 			"auth": "write",
 			"params": {
@@ -987,6 +1059,99 @@
 				}
 			}
 		},
+		"mcpOAuthCancel": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["loginId"]
+		},
+		"mcpOAuthLogout": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["name"]
+		},
+		"mcpOAuthStart": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["name"]
+		},
+		"mcpOAuthStatus": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["loginId"]
+		},
+		"mcpOAuthSubmitRedirect": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"redirectUrl": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["loginId", "redirectUrl"]
+		},
 		"models": {
 			"auth": "public",
 			"params": {
@@ -1057,6 +1222,27 @@
 				}
 			},
 			"nonEmpty": ["agentId"]
+		},
+		"probeMcpServer": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["name"]
 		},
 		"providerLoginCancel": {
 			"auth": "admin",
@@ -1211,6 +1397,43 @@
 				}
 			},
 			"nonEmpty": ["providerId"]
+		},
+		"removeMcpServer": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"scope": {
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
+						},
+						"optional": true
+					}
+				}
+			},
+			"nonEmpty": ["name"]
 		},
 		"removeProject": {
 			"auth": "write",
@@ -1672,6 +1895,181 @@
 				}
 			}
 		},
+		"saveMcpServer": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"config": {
+						"type": {
+							"kind": "object",
+							"properties": {
+								"args": {
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
+									},
+									"optional": true
+								},
+								"auth": {
+									"type": {
+										"kind": "object",
+										"properties": {}
+									},
+									"optional": true
+								},
+								"command": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
+								"cwd": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
+								"description": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
+								"enabled": {
+									"type": {
+										"kind": "boolean"
+									},
+									"optional": true
+								},
+								"env": {
+									"type": {
+										"kind": "object",
+										"properties": {}
+									},
+									"optional": true
+								},
+								"exposure": {
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "codemode"
+											},
+											{
+												"kind": "literal",
+												"value": "deferred"
+											},
+											{
+												"kind": "literal",
+												"value": "direct"
+											},
+											{
+												"kind": "literal",
+												"value": "hidden"
+											}
+										]
+									},
+									"optional": true
+								},
+								"headers": {
+									"type": {
+										"kind": "object",
+										"properties": {}
+									},
+									"optional": true
+								},
+								"oauth": {
+									"type": {
+										"kind": "object",
+										"properties": {}
+									},
+									"optional": true
+								},
+								"timeout": {
+									"type": {
+										"kind": "number"
+									},
+									"optional": true
+								},
+								"toolExposure": {
+									"type": {
+										"kind": "object",
+										"properties": {}
+									},
+									"optional": true
+								},
+								"type": {
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "http"
+											},
+											{
+												"kind": "literal",
+												"value": "stdio"
+											},
+											{
+												"kind": "literal",
+												"value": "streamable-http"
+											}
+										]
+									},
+									"optional": true
+								},
+								"url": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								}
+							}
+						},
+						"optional": false
+					},
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"previousName": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					},
+					"scope": {
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
+						},
+						"optional": true
+					}
+				}
+			},
+			"nonEmpty": ["name"]
+		},
 		"serializeTerminal": {
 			"auth": "public",
 			"params": {
@@ -1759,6 +2157,109 @@
 					}
 				}
 			}
+		},
+		"setMcpProjectOverride": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"name": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"patch": {
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "null"
+								},
+								{
+									"kind": "object",
+									"properties": {
+										"enabled": {
+											"type": {
+												"kind": "boolean"
+											},
+											"optional": true
+										},
+										"exposure": {
+											"type": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "codemode"
+													},
+													{
+														"kind": "literal",
+														"value": "deferred"
+													},
+													{
+														"kind": "literal",
+														"value": "direct"
+													},
+													{
+														"kind": "literal",
+														"value": "hidden"
+													}
+												]
+											},
+											"optional": true
+										},
+										"toolExposure": {
+											"type": {
+												"kind": "object",
+												"properties": {}
+											},
+											"optional": true
+										}
+									}
+								}
+							]
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["cwd", "name"]
+		},
+		"setProjectTrust": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"trusted": {
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "boolean"
+								},
+								{
+									"kind": "null"
+								}
+							]
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["cwd"]
 		},
 		"setRemoteAccess": {
 			"auth": "admin",
@@ -3582,6 +4083,28 @@
 					"kind": "never"
 				}
 			},
+			"getMcpConfig": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"getProjectTrust": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {},
@@ -3816,6 +4339,45 @@
 					}
 				}
 			},
+			"importMcpServers": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"jsonText": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"overwrite": {
+						"optional": true,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"scope": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {
@@ -3948,6 +4510,79 @@
 					}
 				}
 			},
+			"mcpOAuthCancel": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthLogout": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthStart": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthStatus": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthSubmitRedirect": {
+				"kind": "object",
+				"properties": {
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"redirectUrl": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"models": {
 				"kind": "object",
 				"properties": {
@@ -3997,6 +4632,23 @@
 				"kind": "object",
 				"properties": {
 					"agentId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"probeMcpServer": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
 						"optional": false,
 						"type": {
 							"kind": "string"
@@ -4126,6 +4778,39 @@
 						"optional": false,
 						"type": {
 							"kind": "string"
+						}
+					}
+				}
+			},
+			"removeMcpServer": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"scope": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
 						}
 					}
 				}
@@ -4549,6 +5234,274 @@
 					}
 				}
 			},
+			"saveMcpServer": {
+				"kind": "object",
+				"properties": {
+					"config": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"args": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
+									}
+								},
+								"auth": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"provider": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"command": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"cwd": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"description": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"env": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {},
+										"stringIndex": {
+											"kind": "string"
+										}
+									}
+								},
+								"exposure": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "codemode"
+											},
+											{
+												"kind": "literal",
+												"value": "deferred"
+											},
+											{
+												"kind": "literal",
+												"value": "direct"
+											},
+											{
+												"kind": "literal",
+												"value": "hidden"
+											}
+										]
+									}
+								},
+								"headers": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {},
+										"stringIndex": {
+											"kind": "string"
+										}
+									}
+								},
+								"oauth": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"authServerMetadataUrl": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"callbackPort": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"callbackUrl": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"clientId": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"clientName": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"clientRegistration": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "auto"
+														},
+														{
+															"kind": "literal",
+															"value": "cimd"
+														},
+														{
+															"kind": "literal",
+															"value": "dcr"
+														}
+													]
+												}
+											},
+											"clientSecret": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"scope": {
+												"optional": true,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"timeout": {
+									"optional": true,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"toolExposure": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {},
+										"stringIndex": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									}
+								},
+								"type": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "http"
+											},
+											{
+												"kind": "literal",
+												"value": "stdio"
+											},
+											{
+												"kind": "literal",
+												"value": "streamable-http"
+											}
+										]
+									}
+								},
+								"url": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"previousName": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"scope": {
+						"optional": true,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "global"
+								},
+								{
+									"kind": "literal",
+									"value": "project"
+								}
+							]
+						}
+					}
+				}
+			},
 			"serializeTerminal": {
 				"kind": "object",
 				"properties": {
@@ -4621,6 +5574,122 @@
 								{
 									"kind": "literal",
 									"value": "xhigh"
+								},
+								{
+									"kind": "null"
+								}
+							]
+						}
+					}
+				}
+			},
+			"setMcpProjectOverride": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"patch": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "null"
+								},
+								{
+									"kind": "object",
+									"properties": {
+										"enabled": {
+											"optional": true,
+											"type": {
+												"kind": "boolean"
+											}
+										},
+										"exposure": {
+											"optional": true,
+											"type": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "codemode"
+													},
+													{
+														"kind": "literal",
+														"value": "deferred"
+													},
+													{
+														"kind": "literal",
+														"value": "direct"
+													},
+													{
+														"kind": "literal",
+														"value": "hidden"
+													}
+												]
+											}
+										},
+										"toolExposure": {
+											"optional": true,
+											"type": {
+												"kind": "object",
+												"properties": {},
+												"stringIndex": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "codemode"
+														},
+														{
+															"kind": "literal",
+															"value": "deferred"
+														},
+														{
+															"kind": "literal",
+															"value": "direct"
+														},
+														{
+															"kind": "literal",
+															"value": "hidden"
+														}
+													]
+												}
+											}
+										}
+									}
+								}
+							]
+						}
+					}
+				}
+			},
+			"setProjectTrust": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"trusted": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "boolean"
 								},
 								{
 									"kind": "null"
@@ -12253,6 +13322,471 @@
 					}
 				}
 			},
+			"getMcpConfig": {
+				"kind": "object",
+				"properties": {
+					"autoEnableCodemode": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"errors": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"globalPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasProjectMcpFile": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"projectPath": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"projectTrusted": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"servers": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"config": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"args": {
+													"optional": true,
+													"type": {
+														"kind": "array",
+														"element": {
+															"kind": "string"
+														}
+													}
+												},
+												"auth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"command": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"cwd": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"env": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"headers": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"oauth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"authServerMetadataUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"callbackPort": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"callbackUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientId": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientName": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientRegistration": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "auto"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "cimd"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "dcr"
+																		}
+																	]
+																}
+															},
+															"clientSecret": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"scope": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"timeout": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												},
+												"type": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "http"
+															},
+															{
+																"kind": "literal",
+																"value": "stdio"
+															},
+															{
+																"kind": "literal",
+																"value": "streamable-http"
+															}
+														]
+													}
+												},
+												"url": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"hasOAuthTokens": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"isOverride": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"override": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												}
+											}
+										}
+									},
+									"overrideSource": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "global"
+												},
+												{
+													"kind": "literal",
+													"value": "project"
+												}
+											]
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"trustDecision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "trusted"
+								},
+								{
+									"kind": "literal",
+									"value": "unset"
+								},
+								{
+									"kind": "literal",
+									"value": "untrusted"
+								}
+							]
+						}
+					}
+				}
+			},
+			"getProjectTrust": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"decision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "boolean"
+								},
+								{
+									"kind": "null"
+								}
+							]
+						}
+					},
+					"hasProjectMcp": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					}
+				}
+			},
 			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {
@@ -13305,6 +14839,460 @@
 					}
 				}
 			},
+			"importMcpServers": {
+				"kind": "object",
+				"properties": {
+					"imported": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"skipped": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"state": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"autoEnableCodemode": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"cwd": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"errors": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "string"
+										}
+									}
+								},
+								"globalPath": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"hasProjectMcpFile": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"projectPath": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"projectTrusted": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"requiresTrust": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"servers": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"config": {
+													"optional": false,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"args": {
+																"optional": true,
+																"type": {
+																	"kind": "array",
+																	"element": {
+																		"kind": "string"
+																	}
+																}
+															},
+															"auth": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {
+																		"provider": {
+																			"optional": false,
+																			"type": {
+																				"kind": "string"
+																			}
+																		}
+																	}
+																}
+															},
+															"command": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"cwd": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"description": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"enabled": {
+																"optional": true,
+																"type": {
+																	"kind": "boolean"
+																}
+															},
+															"env": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {},
+																	"stringIndex": {
+																		"kind": "string"
+																	}
+																}
+															},
+															"exposure": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "codemode"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "deferred"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "direct"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "hidden"
+																		}
+																	]
+																}
+															},
+															"headers": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {},
+																	"stringIndex": {
+																		"kind": "string"
+																	}
+																}
+															},
+															"oauth": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {
+																		"authServerMetadataUrl": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"callbackPort": {
+																			"optional": true,
+																			"type": {
+																				"kind": "number"
+																			}
+																		},
+																		"callbackUrl": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"clientId": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"clientName": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"clientRegistration": {
+																			"optional": true,
+																			"type": {
+																				"kind": "union",
+																				"variants": [
+																					{
+																						"kind": "literal",
+																						"value": "auto"
+																					},
+																					{
+																						"kind": "literal",
+																						"value": "cimd"
+																					},
+																					{
+																						"kind": "literal",
+																						"value": "dcr"
+																					}
+																				]
+																			}
+																		},
+																		"clientSecret": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		},
+																		"scope": {
+																			"optional": true,
+																			"type": {
+																				"kind": "string"
+																			}
+																		}
+																	}
+																}
+															},
+															"timeout": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"toolExposure": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {},
+																	"stringIndex": {
+																		"kind": "union",
+																		"variants": [
+																			{
+																				"kind": "literal",
+																				"value": "codemode"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "deferred"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "direct"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "hidden"
+																			}
+																		]
+																	}
+																}
+															},
+															"type": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "http"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "stdio"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "streamable-http"
+																		}
+																	]
+																}
+															},
+															"url": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"hasOAuthTokens": {
+													"optional": false,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"isOverride": {
+													"optional": false,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"name": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"override": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"enabled": {
+																"optional": true,
+																"type": {
+																	"kind": "boolean"
+																}
+															},
+															"exposure": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "codemode"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "deferred"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "direct"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "hidden"
+																		}
+																	]
+																}
+															},
+															"toolExposure": {
+																"optional": true,
+																"type": {
+																	"kind": "object",
+																	"properties": {},
+																	"stringIndex": {
+																		"kind": "union",
+																		"variants": [
+																			{
+																				"kind": "literal",
+																				"value": "codemode"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "deferred"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "direct"
+																			},
+																			{
+																				"kind": "literal",
+																				"value": "hidden"
+																			}
+																		]
+																	}
+																}
+															}
+														}
+													}
+												},
+												"overrideSource": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"scope": {
+													"optional": false,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "global"
+															},
+															{
+																"kind": "literal",
+																"value": "project"
+															}
+														]
+													}
+												},
+												"source": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"trustDecision": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "trusted"
+											},
+											{
+												"kind": "literal",
+												"value": "unset"
+											},
+											{
+												"kind": "literal",
+												"value": "untrusted"
+											}
+										]
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {},
@@ -14182,6 +16170,604 @@
 				"properties": {},
 				"stringIndex": {
 					"kind": "never"
+				}
+			},
+			"mcpOAuthCancel": {
+				"kind": "object",
+				"properties": {
+					"cancelled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					}
+				}
+			},
+			"mcpOAuthLogout": {
+				"kind": "object",
+				"properties": {
+					"autoEnableCodemode": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"errors": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"globalPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasProjectMcpFile": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"projectPath": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"projectTrusted": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"servers": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"config": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"args": {
+													"optional": true,
+													"type": {
+														"kind": "array",
+														"element": {
+															"kind": "string"
+														}
+													}
+												},
+												"auth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"command": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"cwd": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"env": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"headers": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"oauth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"authServerMetadataUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"callbackPort": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"callbackUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientId": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientName": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientRegistration": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "auto"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "cimd"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "dcr"
+																		}
+																	]
+																}
+															},
+															"clientSecret": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"scope": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"timeout": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												},
+												"type": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "http"
+															},
+															{
+																"kind": "literal",
+																"value": "stdio"
+															},
+															{
+																"kind": "literal",
+																"value": "streamable-http"
+															}
+														]
+													}
+												},
+												"url": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"hasOAuthTokens": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"isOverride": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"override": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												}
+											}
+										}
+									},
+									"overrideSource": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "global"
+												},
+												{
+													"kind": "literal",
+													"value": "project"
+												}
+											]
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"trustDecision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "trusted"
+								},
+								{
+									"kind": "literal",
+									"value": "unset"
+								},
+								{
+									"kind": "literal",
+									"value": "untrusted"
+								}
+							]
+						}
+					}
+				}
+			},
+			"mcpOAuthStart": {
+				"kind": "object",
+				"properties": {
+					"authUrl": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"error": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"phase": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "cancelled"
+								},
+								{
+									"kind": "literal",
+									"value": "done"
+								},
+								{
+									"kind": "literal",
+									"value": "failed"
+								},
+								{
+									"kind": "literal",
+									"value": "waiting_browser"
+								}
+							]
+						}
+					},
+					"serverName": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthStatus": {
+				"kind": "object",
+				"properties": {
+					"authUrl": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"error": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"phase": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "cancelled"
+								},
+								{
+									"kind": "literal",
+									"value": "done"
+								},
+								{
+									"kind": "literal",
+									"value": "failed"
+								},
+								{
+									"kind": "literal",
+									"value": "waiting_browser"
+								}
+							]
+						}
+					},
+					"serverName": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"mcpOAuthSubmitRedirect": {
+				"kind": "object",
+				"properties": {
+					"authUrl": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"error": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"loginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"phase": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "cancelled"
+								},
+								{
+									"kind": "literal",
+									"value": "done"
+								},
+								{
+									"kind": "literal",
+									"value": "failed"
+								},
+								{
+									"kind": "literal",
+									"value": "waiting_browser"
+								}
+							]
+						}
+					},
+					"serverName": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
 				}
 			},
 			"models": {
@@ -15688,6 +18274,124 @@
 									"optional": false,
 									"type": {
 										"kind": "string"
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"probeMcpServer": {
+				"kind": "object",
+				"properties": {
+					"error": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasResources": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"instructions": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"latencyMs": {
+						"optional": false,
+						"type": {
+							"kind": "number"
+						}
+					},
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"status": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "connected"
+								},
+								{
+									"kind": "literal",
+									"value": "disabled"
+								},
+								{
+									"kind": "literal",
+									"value": "failed"
+								},
+								{
+									"kind": "literal",
+									"value": "needs_auth"
+								}
+							]
+						}
+					},
+					"tools": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"description": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"destructive": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"effectiveExposure": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"readOnly": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
 									}
 								}
 							}
@@ -17312,6 +20016,434 @@
 					}
 				}
 			},
+			"removeMcpServer": {
+				"kind": "object",
+				"properties": {
+					"autoEnableCodemode": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"errors": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"globalPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasProjectMcpFile": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"projectPath": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"projectTrusted": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"servers": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"config": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"args": {
+													"optional": true,
+													"type": {
+														"kind": "array",
+														"element": {
+															"kind": "string"
+														}
+													}
+												},
+												"auth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"command": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"cwd": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"env": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"headers": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"oauth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"authServerMetadataUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"callbackPort": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"callbackUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientId": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientName": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientRegistration": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "auto"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "cimd"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "dcr"
+																		}
+																	]
+																}
+															},
+															"clientSecret": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"scope": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"timeout": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												},
+												"type": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "http"
+															},
+															{
+																"kind": "literal",
+																"value": "stdio"
+															},
+															{
+																"kind": "literal",
+																"value": "streamable-http"
+															}
+														]
+													}
+												},
+												"url": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"hasOAuthTokens": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"isOverride": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"override": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												}
+											}
+										}
+									},
+									"overrideSource": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "global"
+												},
+												{
+													"kind": "literal",
+													"value": "project"
+												}
+											]
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"trustDecision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "trusted"
+								},
+								{
+									"kind": "literal",
+									"value": "unset"
+								},
+								{
+									"kind": "literal",
+									"value": "untrusted"
+								}
+							]
+						}
+					}
+				}
+			},
 			"removeProject": {
 				"kind": "object",
 				"properties": {
@@ -17840,6 +20972,434 @@
 					}
 				}
 			},
+			"saveMcpServer": {
+				"kind": "object",
+				"properties": {
+					"autoEnableCodemode": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"errors": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"globalPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasProjectMcpFile": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"projectPath": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"projectTrusted": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"servers": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"config": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"args": {
+													"optional": true,
+													"type": {
+														"kind": "array",
+														"element": {
+															"kind": "string"
+														}
+													}
+												},
+												"auth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"command": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"cwd": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"env": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"headers": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"oauth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"authServerMetadataUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"callbackPort": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"callbackUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientId": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientName": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientRegistration": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "auto"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "cimd"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "dcr"
+																		}
+																	]
+																}
+															},
+															"clientSecret": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"scope": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"timeout": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												},
+												"type": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "http"
+															},
+															{
+																"kind": "literal",
+																"value": "stdio"
+															},
+															{
+																"kind": "literal",
+																"value": "streamable-http"
+															}
+														]
+													}
+												},
+												"url": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"hasOAuthTokens": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"isOverride": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"override": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												}
+											}
+										}
+									},
+									"overrideSource": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "global"
+												},
+												{
+													"kind": "literal",
+													"value": "project"
+												}
+											]
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"trustDecision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "trusted"
+								},
+								{
+									"kind": "literal",
+									"value": "unset"
+								},
+								{
+									"kind": "literal",
+									"value": "untrusted"
+								}
+							]
+						}
+					}
+				}
+			},
 			"serializeTerminal": {
 				"kind": "object",
 				"properties": {
@@ -17988,6 +21548,471 @@
 									"value": "xhigh"
 								}
 							]
+						}
+					}
+				}
+			},
+			"setMcpProjectOverride": {
+				"kind": "object",
+				"properties": {
+					"autoEnableCodemode": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"cwd": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"errors": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"globalPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"hasProjectMcpFile": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"projectPath": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"projectTrusted": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"servers": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"config": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"args": {
+													"optional": true,
+													"type": {
+														"kind": "array",
+														"element": {
+															"kind": "string"
+														}
+													}
+												},
+												"auth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"command": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"cwd": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"description": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"env": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"headers": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "string"
+														}
+													}
+												},
+												"oauth": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"authServerMetadataUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"callbackPort": {
+																"optional": true,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"callbackUrl": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientId": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientName": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"clientRegistration": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "auto"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "cimd"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "dcr"
+																		}
+																	]
+																}
+															},
+															"clientSecret": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"scope": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"timeout": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												},
+												"type": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "http"
+															},
+															{
+																"kind": "literal",
+																"value": "stdio"
+															},
+															{
+																"kind": "literal",
+																"value": "streamable-http"
+															}
+														]
+													}
+												},
+												"url": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"hasOAuthTokens": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"isOverride": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"override": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"enabled": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"toolExposure": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {},
+														"stringIndex": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "codemode"
+																},
+																{
+																	"kind": "literal",
+																	"value": "deferred"
+																},
+																{
+																	"kind": "literal",
+																	"value": "direct"
+																},
+																{
+																	"kind": "literal",
+																	"value": "hidden"
+																}
+															]
+														}
+													}
+												}
+											}
+										}
+									},
+									"overrideSource": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "global"
+												},
+												{
+													"kind": "literal",
+													"value": "project"
+												}
+											]
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"trustDecision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "literal",
+									"value": "trusted"
+								},
+								{
+									"kind": "literal",
+									"value": "unset"
+								},
+								{
+									"kind": "literal",
+									"value": "untrusted"
+								}
+							]
+						}
+					}
+				}
+			},
+			"setProjectTrust": {
+				"kind": "object",
+				"properties": {
+					"cwd": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"decision": {
+						"optional": false,
+						"type": {
+							"kind": "union",
+							"variants": [
+								{
+									"kind": "boolean"
+								},
+								{
+									"kind": "null"
+								}
+							]
+						}
+					},
+					"hasProjectMcp": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"requiresTrust": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
 						}
 					}
 				}

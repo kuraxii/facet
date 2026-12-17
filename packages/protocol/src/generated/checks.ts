@@ -1266,6 +1266,249 @@ function buildRequestAcpLoginCancel(): (value: unknown) => boolean {
 const checkRequestAcpLoginCancel = buildRequestAcpLoginCancel();
 
 /**
+ * getMcpConfig 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetMcpConfig(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))));
+	return check_0;
+}
+
+const checkRequestGetMcpConfig = buildRequestGetMcpConfig();
+
+/**
+ * saveMcpServer 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSaveMcpServer(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("name" in value && "config" in value) && ((((typeof value.name === "string" && ((typeof value.config === "object" && value.config !== null && !(Array.isArray(value.config))) && ((((((((((((((value.config.type === undefined || (!("type" in value.config) || (((typeof value.config.type === "string" && value.config.type === "stdio") || (typeof value.config.type === "string" && value.config.type === "http")) || (typeof value.config.type === "string" && value.config.type === "streamable-http")))) && (value.config.command === undefined || (!("command" in value.config) || typeof value.config.command === "string"))) && (value.config.args === undefined || (!("args" in value.config) || (Array.isArray(value.config.args) && value.config.args.every((element, index) => (typeof element === "string")))))) && (value.config.env === undefined || (!("env" in value.config) || ((typeof value.config.env === "object" && value.config.env !== null && !(Array.isArray(value.config.env))) && true)))) && (value.config.cwd === undefined || (!("cwd" in value.config) || typeof value.config.cwd === "string"))) && (value.config.url === undefined || (!("url" in value.config) || typeof value.config.url === "string"))) && (value.config.headers === undefined || (!("headers" in value.config) || ((typeof value.config.headers === "object" && value.config.headers !== null && !(Array.isArray(value.config.headers))) && true)))) && (value.config.oauth === undefined || (!("oauth" in value.config) || ((typeof value.config.oauth === "object" && value.config.oauth !== null && !(Array.isArray(value.config.oauth))) && true)))) && (value.config.auth === undefined || (!("auth" in value.config) || ((typeof value.config.auth === "object" && value.config.auth !== null && !(Array.isArray(value.config.auth))) && true)))) && (value.config.enabled === undefined || (!("enabled" in value.config) || typeof value.config.enabled === "boolean"))) && (value.config.timeout === undefined || (!("timeout" in value.config) || Number.isFinite(value.config.timeout)))) && (value.config.description === undefined || (!("description" in value.config) || typeof value.config.description === "string"))) && (value.config.exposure === undefined || (!("exposure" in value.config) || ((((typeof value.config.exposure === "string" && value.config.exposure === "codemode") || (typeof value.config.exposure === "string" && value.config.exposure === "deferred")) || (typeof value.config.exposure === "string" && value.config.exposure === "direct")) || (typeof value.config.exposure === "string" && value.config.exposure === "hidden"))))) && (value.config.toolExposure === undefined || (!("toolExposure" in value.config) || ((typeof value.config.toolExposure === "object" && value.config.toolExposure !== null && !(Array.isArray(value.config.toolExposure))) && true)))))) && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "global") || (typeof value.scope === "string" && value.scope === "project"))))) && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))) && (value.previousName === undefined || (!("previousName" in value) || typeof value.previousName === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestSaveMcpServer = buildRequestSaveMcpServer();
+
+/**
+ * setMcpProjectOverride 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetMcpProjectOverride(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ((("cwd" in value && "name" in value) && "patch" in value) && ((typeof value.cwd === "string" && typeof value.name === "string") && (((typeof value.patch === "object" && value.patch !== null && !(Array.isArray(value.patch))) && (((value.patch.enabled === undefined || (!("enabled" in value.patch) || typeof value.patch.enabled === "boolean")) && (value.patch.exposure === undefined || (!("exposure" in value.patch) || ((((typeof value.patch.exposure === "string" && value.patch.exposure === "codemode") || (typeof value.patch.exposure === "string" && value.patch.exposure === "deferred")) || (typeof value.patch.exposure === "string" && value.patch.exposure === "direct")) || (typeof value.patch.exposure === "string" && value.patch.exposure === "hidden"))))) && (value.patch.toolExposure === undefined || (!("toolExposure" in value.patch) || ((typeof value.patch.toolExposure === "object" && value.patch.toolExposure !== null && !(Array.isArray(value.patch.toolExposure))) && true))))) || value.patch === null)))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0 &&
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestSetMcpProjectOverride = buildRequestSetMcpProjectOverride();
+
+/**
+ * removeMcpServer 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemoveMcpServer(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("name" in value && ((typeof value.name === "string" && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "global") || (typeof value.scope === "string" && value.scope === "project"))))) && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestRemoveMcpServer = buildRequestRemoveMcpServer();
+
+/**
+ * probeMcpServer 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestProbeMcpServer(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("name" in value && (typeof value.name === "string" && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestProbeMcpServer = buildRequestProbeMcpServer();
+
+/**
+ * importMcpServers 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestImportMcpServers(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("jsonText" in value && (((typeof value.jsonText === "string" && (value.scope === undefined || (!("scope" in value) || ((typeof value.scope === "string" && value.scope === "global") || (typeof value.scope === "string" && value.scope === "project"))))) && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))) && (value.overwrite === undefined || (!("overwrite" in value) || typeof value.overwrite === "boolean"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.jsonText === "string" && source.jsonText.length > 0
+		);
+	};
+}
+
+const checkRequestImportMcpServers = buildRequestImportMcpServers();
+
+/**
+ * getProjectTrust 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetProjectTrust(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestGetProjectTrust = buildRequestGetProjectTrust();
+
+/**
+ * setProjectTrust 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetProjectTrust(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "trusted" in value) && (typeof value.cwd === "string" && (typeof value.trusted === "boolean" || value.trusted === null)))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.cwd === "string" && source.cwd.length > 0
+		);
+	};
+}
+
+const checkRequestSetProjectTrust = buildRequestSetProjectTrust();
+
+/**
+ * mcpOAuthStart 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestMcpOAuthStart(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("name" in value && (typeof value.name === "string" && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestMcpOAuthStart = buildRequestMcpOAuthStart();
+
+/**
+ * mcpOAuthStatus 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestMcpOAuthStatus(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("loginId" in value && typeof value.loginId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.loginId === "string" && source.loginId.length > 0
+		);
+	};
+}
+
+const checkRequestMcpOAuthStatus = buildRequestMcpOAuthStatus();
+
+/**
+ * mcpOAuthSubmitRedirect 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestMcpOAuthSubmitRedirect(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("loginId" in value && "redirectUrl" in value) && (typeof value.loginId === "string" && typeof value.redirectUrl === "string"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.loginId === "string" && source.loginId.length > 0 &&
+			typeof source.redirectUrl === "string" && source.redirectUrl.length > 0
+		);
+	};
+}
+
+const checkRequestMcpOAuthSubmitRedirect = buildRequestMcpOAuthSubmitRedirect();
+
+/**
+ * mcpOAuthCancel 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestMcpOAuthCancel(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("loginId" in value && typeof value.loginId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.loginId === "string" && source.loginId.length > 0
+		);
+	};
+}
+
+const checkRequestMcpOAuthCancel = buildRequestMcpOAuthCancel();
+
+/**
+ * mcpOAuthLogout 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestMcpOAuthLogout(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("name" in value && (typeof value.name === "string" && (value.cwd === undefined || (!("cwd" in value) || typeof value.cwd === "string"))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.name === "string" && source.name.length > 0
+		);
+	};
+}
+
+const checkRequestMcpOAuthLogout = buildRequestMcpOAuthLogout();
+
+/**
  * listTerminals 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -1756,6 +1999,19 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"acpLoginStart": { auth: "admin", check: checkRequestAcpLoginStart },
 	"acpLoginSubmit": { auth: "admin", check: checkRequestAcpLoginSubmit },
 	"acpLoginCancel": { auth: "admin", check: checkRequestAcpLoginCancel },
+	"getMcpConfig": { auth: "public", check: checkRequestGetMcpConfig },
+	"saveMcpServer": { auth: "admin", check: checkRequestSaveMcpServer },
+	"setMcpProjectOverride": { auth: "admin", check: checkRequestSetMcpProjectOverride },
+	"removeMcpServer": { auth: "admin", check: checkRequestRemoveMcpServer },
+	"probeMcpServer": { auth: "admin", check: checkRequestProbeMcpServer },
+	"importMcpServers": { auth: "admin", check: checkRequestImportMcpServers },
+	"getProjectTrust": { auth: "public", check: checkRequestGetProjectTrust },
+	"setProjectTrust": { auth: "admin", check: checkRequestSetProjectTrust },
+	"mcpOAuthStart": { auth: "admin", check: checkRequestMcpOAuthStart },
+	"mcpOAuthStatus": { auth: "admin", check: checkRequestMcpOAuthStatus },
+	"mcpOAuthSubmitRedirect": { auth: "admin", check: checkRequestMcpOAuthSubmitRedirect },
+	"mcpOAuthCancel": { auth: "admin", check: checkRequestMcpOAuthCancel },
+	"mcpOAuthLogout": { auth: "admin", check: checkRequestMcpOAuthLogout },
 	"listTerminals": { auth: "public", check: checkRequestListTerminals },
 	"listTerminalProfiles": { auth: "public", check: checkRequestListTerminalProfiles },
 	"createTerminal": { auth: "write", check: checkRequestCreateTerminal },

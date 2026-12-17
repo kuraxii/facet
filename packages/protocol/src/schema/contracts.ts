@@ -18,6 +18,7 @@ import type { TSchema } from "typebox";
 import { Type, Unsafe } from "typebox";
 import type { Channel } from "../channel.ts";
 import type { AuthTier } from "../contract.ts";
+import type { McpOverridePatch, McpServerConfig } from "../mcp.ts";
 import type { FacetSettings } from "../settings.ts";
 
 /** 一条请求方法的构建期描述。 */
@@ -62,6 +63,41 @@ const ThinkingLevel = Type.Union([
 
 /** 变更比较基准，与 `GitDiffScope` 同一组取值。 */
 const GitDiffScopeSchema = Type.Optional(Type.Union([Type.Literal("uncommitted"), Type.Literal("branch")]));
+
+const McpScopeSchema = Type.Union([Type.Literal("global"), Type.Literal("project")]);
+const McpExposureSchema = Type.Union([
+	Type.Literal("codemode"),
+	Type.Literal("deferred"),
+	Type.Literal("direct"),
+	Type.Literal("hidden"),
+]);
+const McpServerConfigSchema = Unsafe<McpServerConfig>(
+	Type.Object({
+		type: Type.Optional(
+			Type.Union([Type.Literal("stdio"), Type.Literal("http"), Type.Literal("streamable-http")]),
+		),
+		command: Type.Optional(Type.String()),
+		args: Type.Optional(Type.Array(Type.String())),
+		env: Type.Optional(Type.Object({})),
+		cwd: Type.Optional(Type.String()),
+		url: Type.Optional(Type.String()),
+		headers: Type.Optional(Type.Object({})),
+		oauth: Type.Optional(Type.Object({})),
+		auth: Type.Optional(Type.Object({})),
+		enabled: Type.Optional(Type.Boolean()),
+		timeout: Type.Optional(Type.Number()),
+		description: Type.Optional(Type.String()),
+		exposure: Type.Optional(McpExposureSchema),
+		toolExposure: Type.Optional(Type.Object({})),
+	}),
+);
+const McpOverridePatchSchema = Unsafe<McpOverridePatch>(
+	Type.Object({
+		enabled: Type.Optional(Type.Boolean()),
+		exposure: Type.Optional(McpExposureSchema),
+		toolExposure: Type.Optional(Type.Object({})),
+	}),
+);
 
 /** 输入模态，与 `InputModality` 同一组取值。 */
 const InputModality = Type.Union([Type.Literal("text"), Type.Literal("image")]);
@@ -572,6 +608,92 @@ export const REQUEST_SCHEMAS = {
 		auth: "admin",
 		params: Type.Object({ loginId: Id }),
 		nonEmpty: ["loginId"],
+	},
+	getMcpConfig: {
+		auth: "public",
+		params: Type.Object({ cwd: Type.Optional(Cwd) }),
+	},
+	saveMcpServer: {
+		auth: "admin",
+		params: Type.Object({
+			name: Id,
+			config: McpServerConfigSchema,
+			scope: Type.Optional(McpScopeSchema),
+			cwd: Type.Optional(Cwd),
+			previousName: Type.Optional(Id),
+		}),
+		nonEmpty: ["name"],
+	},
+	setMcpProjectOverride: {
+		auth: "admin",
+		params: Type.Object({
+			cwd: Cwd,
+			name: Id,
+			patch: Type.Union([McpOverridePatchSchema, Type.Null()]),
+		}),
+		nonEmpty: ["cwd", "name"],
+	},
+	removeMcpServer: {
+		auth: "admin",
+		params: Type.Object({
+			name: Id,
+			scope: Type.Optional(McpScopeSchema),
+			cwd: Type.Optional(Cwd),
+		}),
+		nonEmpty: ["name"],
+	},
+	probeMcpServer: {
+		auth: "admin",
+		params: Type.Object({ name: Id, cwd: Type.Optional(Cwd) }),
+		nonEmpty: ["name"],
+	},
+	importMcpServers: {
+		auth: "admin",
+		params: Type.Object({
+			jsonText: Type.String(),
+			scope: Type.Optional(McpScopeSchema),
+			cwd: Type.Optional(Cwd),
+			overwrite: Type.Optional(Type.Boolean()),
+		}),
+		nonEmpty: ["jsonText"],
+	},
+	getProjectTrust: {
+		auth: "public",
+		params: Type.Object({ cwd: Cwd }),
+		nonEmpty: ["cwd"],
+	},
+	setProjectTrust: {
+		auth: "admin",
+		params: Type.Object({
+			cwd: Cwd,
+			trusted: Type.Union([Type.Boolean(), Type.Null()]),
+		}),
+		nonEmpty: ["cwd"],
+	},
+	mcpOAuthStart: {
+		auth: "admin",
+		params: Type.Object({ name: Id, cwd: Type.Optional(Cwd) }),
+		nonEmpty: ["name"],
+	},
+	mcpOAuthStatus: {
+		auth: "admin",
+		params: Type.Object({ loginId: Id }),
+		nonEmpty: ["loginId"],
+	},
+	mcpOAuthSubmitRedirect: {
+		auth: "admin",
+		params: Type.Object({ loginId: Id, redirectUrl: Type.String() }),
+		nonEmpty: ["loginId", "redirectUrl"],
+	},
+	mcpOAuthCancel: {
+		auth: "admin",
+		params: Type.Object({ loginId: Id }),
+		nonEmpty: ["loginId"],
+	},
+	mcpOAuthLogout: {
+		auth: "admin",
+		params: Type.Object({ name: Id, cwd: Type.Optional(Cwd) }),
+		nonEmpty: ["name"],
 	},
 	listTerminals: { auth: "public", params: NoParams },
 	listTerminalProfiles: { auth: "public", params: NoParams },

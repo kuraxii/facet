@@ -18,6 +18,7 @@ export type * from "./file.ts";
 export * from "./framing.ts";
 export * from "./generated/checks.ts";
 export type * from "./git.ts";
+export * from "./mcp.ts";
 export type * from "./message.ts";
 export type * from "./model.ts";
 export type * from "./project.ts";

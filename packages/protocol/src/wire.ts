@@ -13,6 +13,13 @@ import type { Channel } from "./channel.ts";
 import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
+import type {
+	McpConfigState,
+	McpImportResult,
+	McpOAuthStatus,
+	McpProbeResult,
+	McpProjectTrustStatus,
+} from "./mcp.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
 import type { PairingCodeResult, RemoteAccessStatus } from "./remote-access.ts";
@@ -436,6 +443,19 @@ export interface RequestResults {
 	acpLoginStart: { loginId: string; authUrl?: string };
 	acpLoginSubmit: { agent: AgentAvailability };
 	acpLoginCancel: Record<string, never>;
+	getMcpConfig: McpConfigState;
+	saveMcpServer: McpConfigState;
+	setMcpProjectOverride: McpConfigState;
+	removeMcpServer: McpConfigState;
+	probeMcpServer: McpProbeResult;
+	importMcpServers: McpImportResult;
+	getProjectTrust: McpProjectTrustStatus;
+	setProjectTrust: McpProjectTrustStatus;
+	mcpOAuthStart: McpOAuthStatus;
+	mcpOAuthStatus: McpOAuthStatus;
+	mcpOAuthSubmitRedirect: McpOAuthStatus;
+	mcpOAuthCancel: { cancelled: boolean };
+	mcpOAuthLogout: McpConfigState;
 	listTerminals: { terminals: TerminalInfo[] };
 	/** 主机上可用的终端，顺序即「更可能是用户想要的」顺序 */
 	listTerminalProfiles: { profiles: TerminalProfileInfo[] };

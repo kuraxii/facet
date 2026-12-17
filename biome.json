@@ -57,6 +57,22 @@
 			"assist": {
 				"enabled": false
 			}
+		},
+		{
+			"includes": [
+				"packages/protocol/src/theme-meta.ts",
+				"packages/ui/src/styles/theme.css",
+				"packages/ui/src/theme/orca/**"
+			],
+			"linter": {
+				"enabled": false
+			},
+			"formatter": {
+				"enabled": false
+			},
+			"assist": {
+				"enabled": false
+			}
 		}
 	]
 }

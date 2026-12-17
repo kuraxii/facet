@@ -298,6 +298,8 @@ export function ChatTranscript({
 				continue;
 			}
 			if (row.kind === "user") {
+				// 新一轮开始：旧答复不再属于这一轮的收尾动作
+				lastAnswer = "";
 				lastUser = row;
 				continue;
 			}

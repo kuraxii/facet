@@ -147,13 +147,13 @@ export const RowView = memo(function RowView({
 			<Shell className="is-fork">
 				<div className="turn-foot">
 					<div className="turn-actions">
-						{onCopyText === undefined || forkText.length === 0 || row.isStreaming ? null : (
-							<CopyButton text={forkText} onCopy={onCopyText} />
+						{onCopyText === undefined ? null : (
+							<CopyButton text={forkText} onCopy={onCopyText} disabled={!canFork || forkText.length === 0} />
 						)}
 						<MessageAction
 							action="fork"
 							label={t("transcript.fork")}
-							disabled={fork.needsSettle && !canFork}
+							disabled={!canFork}
 							onClick={() => onFork(fork.beforeEntryId)}
 						>
 							<Split size={ICON_SIZE.md} />

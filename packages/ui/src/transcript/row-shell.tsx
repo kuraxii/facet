@@ -62,10 +62,12 @@ export function CopyButton({
 	text,
 	onCopy,
 	isReveal,
+	disabled = false,
 }: {
 	text: string;
 	onCopy: (text: string) => void;
 	isReveal?: boolean;
+	disabled?: boolean;
 }) {
 	const { t } = useI18n();
 	const [isDone, setIsDone] = useState(false);
@@ -82,6 +84,7 @@ export function CopyButton({
 			label={isDone ? t("transcript.copied") : t("transcript.copy")}
 			isDone={isDone}
 			isReveal={isReveal === true}
+			disabled={disabled}
 			onClick={() => {
 				onCopy(text);
 				setIsDone(true);

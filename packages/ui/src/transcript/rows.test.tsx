@@ -37,16 +37,17 @@ function render(
 	items: TranscriptItem[],
 	canRevert: boolean,
 	reverted: string[] = [],
-	options: { withCopy?: boolean; maintenance?: Maintenance } = {},
+	options: { withCopy?: boolean; maintenance?: Maintenance; canFork?: boolean; isRunning?: boolean } = {},
 ): string {
 	return renderToStaticMarkup(
 		createElement(ChatTranscript, {
 			items,
-			canFork: true,
+			canFork: options.canFork ?? true,
 			onFork: () => {},
 			canRevert,
 			onRevert: (entryId: string) => reverted.push(entryId),
 			maintenance: options.maintenance,
+			isRunning: options.isRunning === true,
 			...(options.withCopy === true ? { onCopyText: () => {} } : {}),
 		}),
 	);
@@ -236,6 +237,71 @@ describe("复制原文", () => {
 		const html = render(twoTurns, true, [], { withCopy: true });
 		const foot = html.slice(html.indexOf("user-foot"));
 		expect(foot.indexOf('data-action="copy"')).toBeLessThan(foot.indexOf('data-action="revert"'));
+	});
+
+	it("本轮没有答复时收尾处的复制按钮不可用，不沿用上一轮内容", () => {
+		const html = render(
+			[userItem("e:u1", "u1", "第一条"), assistantItem("e:a1", "答复一"), userItem("e:u2", "u2", "第二条")],
+			true,
+			[],
+			{ withCopy: true },
+		);
+		const copyTags = [...html.matchAll(/<button[^>]*data-action="copy"[^>]*>/g)].map((match) => match[0]);
+		// 两条用户消息 + 两轮收尾，第二轮的收尾复制按钮不可用
+		expect(copyTags.length).toBe(4);
+		const lastTurn = html.lastIndexOf("turn-actions");
+		const lastCopy = html.indexOf('data-action="copy"', lastTurn);
+		expect(lastCopy).toBeGreaterThan(-1);
+		const lastCopyTag = html.slice(html.lastIndexOf("<button", lastCopy), html.indexOf(">", lastCopy) + 1);
+		expect(lastCopyTag).toContain("disabled");
+	});
+
+	it("流式运行中最后一轮的复制按钮与全部分叉按钮一样不可点", () => {
+		const running: TranscriptItem = {
+			kind: "message",
+			id: "m:running",
+			entryId: undefined,
+			role: "assistant",
+			stopReason: undefined,
+			parts: [
+				{
+					kind: "toolCall",
+					partId: "tool:c9",
+					callId: "c9",
+					name: "bash",
+					input: undefined,
+					status: "running",
+					output: undefined,
+					durationMs: undefined,
+					details: undefined,
+					images: [],
+				},
+			],
+			isStreaming: true,
+			startedAt: 4,
+			endedAt: undefined,
+		};
+		const html = render(
+			[
+				userItem("e:u1", "u1", "第一条"),
+				assistantItem("e:a1", "答复一"),
+				userItem("e:u2", "u2", "第二条"),
+				running,
+			],
+			true,
+			[],
+			{ withCopy: true, canFork: false, isRunning: true },
+		);
+		const forkTags = [...html.matchAll(/<button[^>]*data-action="fork"[^>]*>/g)].map((match) => match[0]);
+		expect(forkTags.length).toBeGreaterThan(0);
+		for (const tag of forkTags) {
+			expect(tag).toContain("disabled");
+		}
+		const lastTurn = html.lastIndexOf("turn-actions");
+		const lastCopy = html.indexOf('data-action="copy"', lastTurn);
+		expect(lastCopy).toBeGreaterThan(-1);
+		const lastCopyTag = html.slice(html.lastIndexOf("<button", lastCopy), html.indexOf(">", lastCopy) + 1);
+		expect(lastCopyTag).toContain("disabled");
 	});
 
 	it("没有复制回调时不出现复制按钮", () => {

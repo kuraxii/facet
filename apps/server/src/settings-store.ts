@@ -7,14 +7,11 @@
 import { readFile, rename } from "node:fs/promises";
 import { writeFileAtomic } from "@facet/agent";
 import {
-	CODE_THEMES,
-	type CodeTheme,
 	DEFAULT_SETTINGS,
 	type FacetSettings,
+	normalizeAppearanceSettings,
 	SESSION_RETENTION_DAYS,
 	type SendKey,
-	type ThemeMode,
-	UI_THEMES,
 } from "@facet/protocol";
 
 /** 文件格式版本，读取时按它判断能否兼容。 */
@@ -26,9 +23,6 @@ export interface SettingsStoreOptions {
 	file: string;
 }
 
-/** 字号允许的范围，超出时按边界处理。 */
-const MIN_FONT_SIZE = 11;
-const MAX_FONT_SIZE = 20;
 /** 侧栏宽度允许的范围。 */
 const MIN_SIDEBAR_WIDTH = 200;
 const MAX_SIDEBAR_WIDTH = 520;
@@ -58,11 +52,6 @@ function readString(value: unknown, fallback: string): string {
 	return typeof value === "string" ? value : fallback;
 }
 
-/** 取一个布尔值，非布尔值时用缺省值。 */
-function readBoolean(value: unknown, fallback: boolean): boolean {
-	return typeof value === "boolean" ? value : fallback;
-}
-
 /**
  * 把读进来的内容收成一份设置。
  *
@@ -79,36 +68,7 @@ export function parseSettings(value: unknown): FacetSettings {
 	const session = isRecord(value.session) ? value.session : {};
 	return {
 		version: FILE_VERSION,
-		appearance: {
-			theme: readChoice<ThemeMode>(
-				appearance.theme,
-				[...UI_THEMES, "system"],
-				DEFAULT_SETTINGS.appearance.theme,
-			),
-			codeTheme: readChoice<CodeTheme>(
-				appearance.codeTheme,
-				CODE_THEMES,
-				DEFAULT_SETTINGS.appearance.codeTheme,
-			),
-			codeFont: readString(appearance.codeFont, DEFAULT_SETTINGS.appearance.codeFont),
-			editorFont: readString(appearance.editorFont, DEFAULT_SETTINGS.appearance.editorFont),
-			editorFontSize: readNumber(
-				appearance.editorFontSize,
-				DEFAULT_SETTINGS.appearance.editorFontSize,
-				MIN_FONT_SIZE,
-				MAX_FONT_SIZE,
-				0.5,
-			),
-			terminalFont: readString(appearance.terminalFont, DEFAULT_SETTINGS.appearance.terminalFont),
-			terminalFontSize: readNumber(
-				appearance.terminalFontSize,
-				DEFAULT_SETTINGS.appearance.terminalFontSize,
-				MIN_FONT_SIZE,
-				MAX_FONT_SIZE,
-				0.5,
-			),
-			reduceMotion: readBoolean(appearance.reduceMotion, DEFAULT_SETTINGS.appearance.reduceMotion),
-		},
+		appearance: normalizeAppearanceSettings(appearance),
 		input: {
 			sendKey: readChoice<SendKey>(input.sendKey, ["enter", "shiftEnter"], DEFAULT_SETTINGS.input.sendKey),
 		},

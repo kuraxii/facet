@@ -72,7 +72,8 @@ describe("设置读取", () => {
 		expect(settings.appearance.theme).toBe(DEFAULT_SETTINGS.appearance.theme);
 		expect(settings.input.sendKey).toBe(DEFAULT_SETTINGS.input.sendKey);
 		expect(settings.layout.sidebarWidth).toBe(200);
-		expect(settings.appearance.codeTheme).toBe(DEFAULT_SETTINGS.appearance.codeTheme);
+		expect(settings.appearance.darkTheme).toBe(DEFAULT_SETTINGS.appearance.darkTheme);
+		expect(settings.appearance.darkEditorTheme).toBe(DEFAULT_SETTINGS.appearance.darkEditorTheme);
 		expect(settings.appearance.reduceMotion).toBe(false);
 	});
 
@@ -118,15 +119,27 @@ describe("设置读取", () => {
 		);
 	});
 
-	it("主题与代码配色都只接受清单里的取值", async () => {
+	it("主题槽位与编辑器主题只接受清单里的取值", async () => {
 		await writeFile(
 			file,
-			JSON.stringify({ version: 1, appearance: { theme: "claude", codeTheme: "nord" } }),
+			JSON.stringify({
+				version: 1,
+				appearance: {
+					theme: "dark",
+					darkTheme: "orca-github-dark-dimmed",
+					lightTheme: "orca-github-dark-default",
+					darkEditorTheme: "orca-vs-code-dark",
+					lightEditorTheme: "nope",
+				},
+			}),
 			"utf8",
 		);
 		const settings = (await SettingsStore.open({ file })).get();
-		expect(settings.appearance.theme).toBe("claude");
-		expect(settings.appearance.codeTheme).toBe("nord");
+		expect(settings.appearance.theme).toBe("dark");
+		expect(settings.appearance.darkTheme).toBe("orca-github-dark-dimmed");
+		expect(settings.appearance.lightTheme).toBe("builtin-light");
+		expect(settings.appearance.darkEditorTheme).toBe("orca-vs-code-dark");
+		expect(settings.appearance.lightEditorTheme).toBe("same");
 	});
 
 	it("版本不认识时回到缺省值", () => {

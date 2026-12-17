@@ -5,44 +5,32 @@
  * 新建会话默认用哪个模型，这里管的是界面怎么显示与其它会话偏好。整份设置作为一个对象读写，
  * 避免逐字段合并带来的半新半旧。
  */
+import { APP_THEME_META, type AppThemeId, type ThemeBase } from "./theme-meta.ts";
 
-/**
- * 具体的界面配色方案。
- *
- * light 为 GitHub Copilot 浅色，dark 为缺省的 GitHub Copilot 深色，claude 为暖棕深色变体。
- */
-export const UI_THEMES = ["light", "dark", "claude"] as const;
+/** 主题应用模式。system 跟随系统深浅色。 */
+export const THEME_MODES = ["system", "light", "dark"] as const;
 
-/** 一个配色方案。 */
-export type UiTheme = (typeof UI_THEMES)[number];
+/** 界面主题的应用模式。 */
+export type ThemeMode = (typeof THEME_MODES)[number];
 
-/** 主题。system 表示跟随系统深浅色，深色一侧用缺省的 dark。 */
-export type ThemeMode = UiTheme | "system";
-
-/** 代码高亮配色，浅深两版跟随界面主题的深浅。 */
-export const CODE_THEMES = [
-	"github",
-	"catppuccin",
-	"dracula",
-	"tokyo-night",
-	"one",
-	"nord",
-	"gruvbox",
-	"solarized",
-] as const;
-
-/** 一套代码高亮配色。 */
-export type CodeTheme = (typeof CODE_THEMES)[number];
+/** 编辑器主题选择：same 表示跟随应用主题。 */
+export type EditorThemeChoice = "same" | AppThemeId;
 
 /** 发送键位。enter 为回车发送，shiftEnter 为回车换行、⌘/Ctrl+回车发送。 */
 export type SendKey = "enter" | "shiftEnter";
 
 /** 外观设置。 */
 export interface AppearanceSettings {
-	/** 主题 */
+	/** 界面主题的应用模式 */
 	theme: ThemeMode;
-	/** 代码块与差异视图的高亮配色 */
-	codeTheme: CodeTheme;
+	/** 浅色模式下使用的界面主题 */
+	lightTheme: AppThemeId;
+	/** 深色模式下使用的界面主题 */
+	darkTheme: AppThemeId;
+	/** 浅色模式下的编辑器主题 */
+	lightEditorTheme: EditorThemeChoice;
+	/** 深色模式下的编辑器主题 */
+	darkEditorTheme: EditorThemeChoice;
 	/** 聊天里代码块与补丁用的等宽字体，空串表示用内置的 Maple Mono NF */
 	codeFont: string;
 	/** 编辑器字体，空串表示跟代码字体走同一个字体栈 */
@@ -147,7 +135,10 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	version: 1,
 	appearance: {
 		theme: "dark",
-		codeTheme: "github",
+		lightTheme: "builtin-light",
+		darkTheme: "builtin-dark",
+		lightEditorTheme: "same",
+		darkEditorTheme: "same",
 		codeFont: "",
 		editorFont: "",
 		editorFontSize: 13,
@@ -160,3 +151,121 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	terminal: { profile: "" },
 	session: { retentionDays: 7 },
 };
+
+/** 外观字段的取值范围。 */
+const MIN_FONT_SIZE = 11;
+const MAX_FONT_SIZE = 20;
+
+/** 判断一个值是否是普通对象。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** 取一个受限字符串，不在允许集合里时回落。 */
+function readChoice<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+	return typeof value === "string" && (allowed as readonly string[]).includes(value)
+		? (value as T)
+		: fallback;
+}
+
+/** 取一个带步长的数字并夹紧到范围内。 */
+function readSteppedNumber(value: unknown, fallback: number, min: number, max: number, step: number): number {
+	if (typeof value !== "number" || !Number.isFinite(value)) {
+		return fallback;
+	}
+	const stepped = Math.round(value / step) * step;
+	return Math.min(max, Math.max(min, stepped));
+}
+
+/** 判断一个值是否是已登记的主题标识。 */
+export function isAppThemeId(value: unknown): value is AppThemeId {
+	return typeof value === "string" && Object.hasOwn(APP_THEME_META, value);
+}
+
+/** 读取某明暗基底对应的主题，基底不匹配或标识无效时回落内置主题。 */
+function readThemeSlot(value: unknown, base: ThemeBase): AppThemeId {
+	const fallback: AppThemeId = base === "light" ? "builtin-light" : "builtin-dark";
+	if (!isAppThemeId(value)) {
+		return fallback;
+	}
+	return APP_THEME_META[value].base === base ? value : fallback;
+}
+
+/** 读取编辑器主题选择，允许 same 或任意已登记主题。 */
+function readEditorThemeChoice(value: unknown): EditorThemeChoice {
+	if (value === "same" || isAppThemeId(value)) {
+		return value;
+	}
+	return "same";
+}
+
+/**
+ * 把读入的外观配置收成完整结构。
+ *
+ * 缺失字段与列表外取值回落到缺省值，旧字段直接忽略；字体与字号按外观设置的范围校验。
+ */
+export function normalizeAppearanceSettings(value: unknown): AppearanceSettings {
+	const record = isRecord(value) ? value : {};
+	const def = DEFAULT_SETTINGS.appearance;
+	return {
+		theme: readChoice<ThemeMode>(record.theme, THEME_MODES, def.theme),
+		lightTheme: readThemeSlot(record.lightTheme, "light"),
+		darkTheme: readThemeSlot(record.darkTheme, "dark"),
+		lightEditorTheme: readEditorThemeChoice(record.lightEditorTheme),
+		darkEditorTheme: readEditorThemeChoice(record.darkEditorTheme),
+		codeFont: typeof record.codeFont === "string" ? record.codeFont : def.codeFont,
+		editorFont: typeof record.editorFont === "string" ? record.editorFont : def.editorFont,
+		editorFontSize: readSteppedNumber(
+			record.editorFontSize,
+			def.editorFontSize,
+			MIN_FONT_SIZE,
+			MAX_FONT_SIZE,
+			0.5,
+		),
+		terminalFont: typeof record.terminalFont === "string" ? record.terminalFont : def.terminalFont,
+		terminalFontSize: readSteppedNumber(
+			record.terminalFontSize,
+			def.terminalFontSize,
+			MIN_FONT_SIZE,
+			MAX_FONT_SIZE,
+			0.5,
+		),
+		reduceMotion: typeof record.reduceMotion === "boolean" ? record.reduceMotion : def.reduceMotion,
+	};
+}
+
+/** 解析后的外观结果。 */
+export interface ResolvedAppearance {
+	/** 当前生效的界面主题标识 */
+	appThemeId: AppThemeId;
+	/** 当前生效的明暗基底 */
+	base: ThemeBase;
+	/** 窗口初始底色 */
+	canvas: string;
+	/** 当前生效的编辑器主题标识 */
+	editorThemeId: AppThemeId;
+	/** 编辑器主题的明暗基底 */
+	editorBase: ThemeBase;
+}
+
+/**
+ * 把外观设置解析成当前生效的主题。
+ *
+ * system 按系统的深浅偏好选择浅色或深色一侧；主题基底与所在槽位不匹配时回落内置主题。
+ */
+export function resolveAppearance(appearance: AppearanceSettings, prefersLight: boolean): ResolvedAppearance {
+	const mode: ThemeMode = THEME_MODES.includes(appearance.theme) ? appearance.theme : "dark";
+	const base: ThemeBase = mode === "system" ? (prefersLight ? "light" : "dark") : mode;
+	const slot = readThemeSlot(base === "light" ? appearance.lightTheme : appearance.darkTheme, base);
+	const meta = APP_THEME_META[slot];
+	const requestedEditor = base === "light" ? appearance.lightEditorTheme : appearance.darkEditorTheme;
+	const editorThemeId: AppThemeId =
+		requestedEditor === "same" || !isAppThemeId(requestedEditor) ? slot : requestedEditor;
+	return {
+		appThemeId: slot,
+		base,
+		canvas: meta.canvas,
+		editorThemeId,
+		editorBase: APP_THEME_META[editorThemeId].base,
+	};
+}

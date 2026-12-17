@@ -5915,42 +5915,118 @@
 													"kind": "string"
 												}
 											},
-											"codeTheme": {
+											"darkEditorTheme": {
 												"optional": false,
 												"type": {
 													"kind": "union",
 													"variants": [
 														{
 															"kind": "literal",
-															"value": "catppuccin"
+															"value": "builtin-claude"
 														},
 														{
 															"kind": "literal",
-															"value": "dracula"
+															"value": "builtin-dark"
 														},
 														{
 															"kind": "literal",
-															"value": "github"
+															"value": "builtin-light"
 														},
 														{
 															"kind": "literal",
-															"value": "gruvbox"
+															"value": "orca-github-dark-default"
 														},
 														{
 															"kind": "literal",
-															"value": "nord"
+															"value": "orca-github-dark-dimmed"
 														},
 														{
 															"kind": "literal",
-															"value": "one"
+															"value": "orca-github-dark-high-contrast"
 														},
 														{
 															"kind": "literal",
-															"value": "solarized"
+															"value": "orca-github-light-default"
 														},
 														{
 															"kind": "literal",
-															"value": "tokyo-night"
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"darkTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
 														}
 													]
 												}
@@ -5965,6 +6041,122 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											},
+											"lightEditorTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"lightTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														}
+													]
 												}
 											},
 											"reduceMotion": {
@@ -5990,10 +6182,6 @@
 												"type": {
 													"kind": "union",
 													"variants": [
-														{
-															"kind": "literal",
-															"value": "claude"
-														},
 														{
 															"kind": "literal",
 															"value": "dark"
@@ -14228,42 +14416,118 @@
 													"kind": "string"
 												}
 											},
-											"codeTheme": {
+											"darkEditorTheme": {
 												"optional": false,
 												"type": {
 													"kind": "union",
 													"variants": [
 														{
 															"kind": "literal",
-															"value": "catppuccin"
+															"value": "builtin-claude"
 														},
 														{
 															"kind": "literal",
-															"value": "dracula"
+															"value": "builtin-dark"
 														},
 														{
 															"kind": "literal",
-															"value": "github"
+															"value": "builtin-light"
 														},
 														{
 															"kind": "literal",
-															"value": "gruvbox"
+															"value": "orca-github-dark-default"
 														},
 														{
 															"kind": "literal",
-															"value": "nord"
+															"value": "orca-github-dark-dimmed"
 														},
 														{
 															"kind": "literal",
-															"value": "one"
+															"value": "orca-github-dark-high-contrast"
 														},
 														{
 															"kind": "literal",
-															"value": "solarized"
+															"value": "orca-github-light-default"
 														},
 														{
 															"kind": "literal",
-															"value": "tokyo-night"
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"darkTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
 														}
 													]
 												}
@@ -14278,6 +14542,122 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											},
+											"lightEditorTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"lightTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														}
+													]
 												}
 											},
 											"reduceMotion": {
@@ -14303,10 +14683,6 @@
 												"type": {
 													"kind": "union",
 													"variants": [
-														{
-															"kind": "literal",
-															"value": "claude"
-														},
 														{
 															"kind": "literal",
 															"value": "dark"
@@ -25538,42 +25914,118 @@
 													"kind": "string"
 												}
 											},
-											"codeTheme": {
+											"darkEditorTheme": {
 												"optional": false,
 												"type": {
 													"kind": "union",
 													"variants": [
 														{
 															"kind": "literal",
-															"value": "catppuccin"
+															"value": "builtin-claude"
 														},
 														{
 															"kind": "literal",
-															"value": "dracula"
+															"value": "builtin-dark"
 														},
 														{
 															"kind": "literal",
-															"value": "github"
+															"value": "builtin-light"
 														},
 														{
 															"kind": "literal",
-															"value": "gruvbox"
+															"value": "orca-github-dark-default"
 														},
 														{
 															"kind": "literal",
-															"value": "nord"
+															"value": "orca-github-dark-dimmed"
 														},
 														{
 															"kind": "literal",
-															"value": "one"
+															"value": "orca-github-dark-high-contrast"
 														},
 														{
 															"kind": "literal",
-															"value": "solarized"
+															"value": "orca-github-light-default"
 														},
 														{
 															"kind": "literal",
-															"value": "tokyo-night"
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"darkTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
 														}
 													]
 												}
@@ -25588,6 +26040,122 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											},
+											"lightEditorTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "same"
+														}
+													]
+												}
+											},
+											"lightTheme": {
+												"optional": false,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "builtin-claude"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "builtin-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-dimmed"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-dark-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-default"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-github-light-high-contrast"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-dark-modern"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light"
+														},
+														{
+															"kind": "literal",
+															"value": "orca-vs-code-light-modern"
+														}
+													]
 												}
 											},
 											"reduceMotion": {
@@ -25613,10 +26181,6 @@
 												"type": {
 													"kind": "union",
 													"variants": [
-														{
-															"kind": "literal",
-															"value": "claude"
-														},
 														{
 															"kind": "literal",
 															"value": "dark"

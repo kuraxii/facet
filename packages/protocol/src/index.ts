@@ -27,4 +27,5 @@ export type * from "./request.ts";
 export type * from "./session.ts";
 export * from "./settings.ts";
 export * from "./terminal.ts";
+export * from "./theme-meta.ts";
 export * from "./wire.ts";

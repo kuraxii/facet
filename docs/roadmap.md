@@ -56,7 +56,7 @@
 
 ### 2.1 当前基线
 
-- **已有基础积木**：`/` 菜单可触发本地命令（`/model`、`/thinking`、`/compact`、`/name`）以及 `.pi/prompts` 模板和 `skills`（`skill:<name>`）；内置 `ask-user-question` 扩展支持结构化多题表单（`askForm`）；支持分支回退、会话分叉（`forkSession`）、Worktree 隔离、右栏 `side-question` 旁路问答，以及结构化 `ContextRef`（`file` / `file-comment` / `quote` / `note`）。
+- **已有基础积木**：`/` 菜单可触发本地命令（`/compact`）以及 `.pi/prompts` 模板和 `skills`（`skill:<name>`）；内置 `ask-user-question` 扩展支持结构化多题表单（`askForm`）；支持分支回退、会话分叉（`forkSession`）、Worktree 隔离、右栏 `side-question` 旁路问答，以及结构化 `ContextRef`（`file` / `file-comment` / `quote` / `note`）。
 - **核心短板**：目前仍以「单会话自由对话 + 提示词文本展开」为主，`plugins/skills/` 尚未收录任何内置 skill，缺少长任务状态承接、多步编排、子代理协同以及高频工程场景的端到端界面闭环。
 
 ### 2.2 核心缺口

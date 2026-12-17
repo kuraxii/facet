@@ -62,7 +62,7 @@
 | 服务端 | `apps/server/src/rpc/handlers/session-handlers.ts` | 两个入口；`createSideSession` **不复用** `createSession`——后者耦合项目登记与 worktree 创建；`releaseSession` 经 `releaseInMemory` 守卫 |
 | 客户端 | `packages/client-core/src/session-handle.ts`、`side-session.ts`、`state.ts`、`reduce.ts` | `ChatSessionHandle` 抽象主栏与旁路共同契约；`reduceSession` 同步主会话 `sideSessionId`；`SideSessionClient` 走 `entriesAfter` 拉取新条目，分离只退订的 `detach()` 与主动销毁 `dispose()` |
 | 界面 | `packages/ui/src/panel/panel-state.ts`、`apps/desktop/.../workspace-tabs.ts`、`workspace-shortcuts.ts`、`side-sessions.ts`、`host-runtime.ts`、`workbench.tsx`、`workspace-body.tsx` | `RightPanelTab` 加 `"side-question"`；`SideSessionPool` 按主会话 `openedSessionId` 缓存本地订阅并与服务端 `sideSessionId` 对齐；欢迎屏与 ACP 会话禁开并拦快捷键 |
-| 界面 | `apps/desktop/src/renderer/src/views/workspace/side-question-tab.tsx` + `chat-area.tsx` | **直接复用 `useTranscript`、`useComposer`、`useNoticeBridge` 与 `ChatArea`**（关掉 `canFork` / `showOutline` / `canRetry` 与 `/name`，草稿走隔离内存存储，其余交互与主聊天区一致） |
+| 界面 | `apps/desktop/src/renderer/src/views/workspace/side-question-tab.tsx` + `chat-area.tsx` | **直接复用 `useTranscript`、`useComposer`、`useNoticeBridge` 与 `ChatArea`**（关掉 `canFork` / `showOutline` / `canRetry`，草稿走隔离内存存储，其余交互与主聊天区一致） |
 
 不动的部分（已核对，靠 `file === undefined` 早退覆盖）：`session-hub.ts` 的 `noteSessions`、
 `session-hub/record-bridge.ts` 的 `noteEvent`（含 `noteIdentity`）、`session-hub/status-reporter.ts`。

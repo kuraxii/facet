@@ -15,6 +15,7 @@ import {
 	type Entry,
 	type ExtensionUiState,
 	type Maintenance,
+	type McpSessionServerStatus,
 	type Message,
 	type ModelInfo,
 	type NoticeLevel,
@@ -118,6 +119,8 @@ export interface SessionState {
 	readonly tools: readonly ToolInfo[];
 	/** 扩展与 MCP 加载/重载诊断 */
 	readonly extensionIssues: readonly string[];
+	/** 会话内各 MCP 服务器的运行期状态 */
+	readonly mcpServers: readonly McpSessionServerStatus[];
 	/** 本轮的生命周期 */
 	readonly phase: TurnPhase;
 	/** 与本轮并行的维护动作 */
@@ -208,6 +211,7 @@ export function createSessionView(channel: Channel, snapshot?: SessionSnapshot):
 			activeToolNames: snapshot?.activeToolNames ?? [],
 			tools: snapshot?.tools ?? [],
 			extensionIssues: snapshot?.extensionIssues ?? [],
+			mcpServers: snapshot?.mcpServers ?? [],
 			phase: snapshot?.phase ?? "idle",
 			maintenance: snapshot?.maintenance,
 			contextUsage: snapshot?.contextUsage,

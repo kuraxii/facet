@@ -135,6 +135,11 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 			return view.state.sideSessionId === action.sideSessionId
 				? view
 				: { ...view, state: { ...view.state, sideSessionId: action.sideSessionId } };
+		case "session/mcpChanged":
+			if (same(view.state.mcpServers, action.servers)) {
+				return view;
+			}
+			return { ...view, state: { ...view.state, mcpServers: action.servers } };
 		case "session/toolsChanged": {
 			const nextIssues = action.extensionIssues ?? view.state.extensionIssues;
 			if (
@@ -384,6 +389,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "session/steeringDemoted":
 		case "session/compact":
 		case "session/toolsChanged":
+		case "session/mcpChanged":
 		case "session/usageChanged":
 		case "models/loginEvent":
 		case "sessions/changed":

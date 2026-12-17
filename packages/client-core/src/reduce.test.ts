@@ -346,4 +346,12 @@ describe("工具清单与扩展诊断变化", () => {
 			}),
 		).toBe(updated);
 	});
+
+	it("收到 session/mcpChanged 时更新 MCP 服务器状态，未变化时保持引用", () => {
+		const base = session();
+		const servers = [{ name: "docs", state: "connected" as const, toolCount: 3, hasResources: true }];
+		const updated = reduceSession(base, { type: "session/mcpChanged", servers });
+		expect(updated.state.mcpServers).toEqual(servers);
+		expect(reduceSession(updated, { type: "session/mcpChanged", servers })).toBe(updated);
+	});
 });

@@ -508,6 +508,7 @@ export const en = {
 		models: "Models",
 		agents: "Agents",
 		mcp: "MCP",
+		prompt: "System Prompt",
 		appearance: "Appearance",
 		input: "Input",
 		terminal: "Terminal",
@@ -578,6 +579,9 @@ export const en = {
 			probeUnavailable: "Unavailable",
 			test: "Test",
 			noModels: "No models available",
+		},
+		promptPage: {
+			append: "Appended system prompt",
 		},
 		agentsPage: {
 			loading: "Checking agent agents…",
@@ -1263,6 +1267,7 @@ export const zhCN = {
 		models: "模型",
 		agents: "Agents",
 		mcp: "MCP",
+		prompt: "系统提示词",
 		appearance: "外观",
 		input: "输入",
 		terminal: "终端",
@@ -1333,6 +1338,9 @@ export const zhCN = {
 			probeUnavailable: "不可用",
 			test: "测试",
 			noModels: "还没有可用的模型",
+		},
+		promptPage: {
+			append: "自定义系统提示词",
 		},
 		agentsPage: {
 			loading: "正在探测 Agent…",

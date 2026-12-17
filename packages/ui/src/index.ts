@@ -274,6 +274,8 @@ export type { MarkdownProps } from "./markdown/Markdown.tsx";
 export { Markdown } from "./markdown/Markdown.tsx";
 export { markdownImages } from "./markdown/markdown-images.ts";
 export { useModalPresence } from "./modal.tsx";
+export type { OverlayPresence } from "./overlay-presence.ts";
+export { useOverlayPresence } from "./overlay-presence.ts";
 export type { BrowserPaneProps, BrowserPaneState } from "./panel/BrowserPane.tsx";
 export { BrowserPane } from "./panel/BrowserPane.tsx";
 export { isAllowedBrowserUrl, normalizeBrowserUrl } from "./panel/browser-url.ts";

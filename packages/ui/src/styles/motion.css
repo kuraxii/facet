@@ -89,3 +89,54 @@ html[data-reduce-motion="true"] .session-loading-bar::before {
 	animation: none;
 	transform: none;
 }
+
+/*
+ * 菜单浮层统一进场与退场：淡入 + 轻微缩放与位移。退场由 useOverlayPresence 保留挂载，
+ * 播放结束后再卸载；`--menu-pop-origin` 让菜单从靠近触发器的角落展开。
+ */
+.menu-pop {
+	transform-origin: var(--menu-pop-origin, top right);
+}
+
+.menu-pop:not([data-closing="true"]) {
+	animation: menu-pop-in var(--dur-fast) var(--ease-enter);
+}
+
+.menu-pop[data-closing="true"] {
+	pointer-events: none;
+	animation: menu-pop-out var(--dur-fast) var(--ease-in) forwards;
+}
+
+@keyframes menu-pop-in {
+	from {
+		opacity: 0;
+		transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes menu-pop-out {
+	from {
+		opacity: 1;
+		transform: none;
+	}
+
+	to {
+		opacity: 0;
+		transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.menu-pop {
+		animation: none;
+	}
+}
+
+html[data-reduce-motion="true"] .menu-pop {
+	animation: none;
+}

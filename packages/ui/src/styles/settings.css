@@ -215,6 +215,10 @@ dialog.set-page[open] {
 	font-weight: 500;
 	text-align: left;
 	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		border-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
 }
 
 .set-host-trigger:hover {
@@ -243,6 +247,7 @@ dialog.set-page[open] {
 
 /* 主机切换弹层：按触发器下缘贴边，宽度不少于触发器自身，上方空间不足自动翻折 */
 .set-host-menu {
+	--menu-pop-origin: top left;
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);
@@ -278,6 +283,9 @@ dialog.set-page[open] {
 	font-size: var(--text-ui);
 	text-align: left;
 	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
 }
 
 .set-host-option:hover {
@@ -379,6 +387,7 @@ dialog.set-page[open] {
 
 /* 主机卡片右侧 `...` 溢出菜单：右缘对齐触发器，下方不足自动上翻 */
 .set-host-more-menu {
+	--menu-pop-origin: top right;
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);
@@ -411,6 +420,9 @@ dialog.set-page[open] {
 	font-size: var(--text-ui);
 	text-align: left;
 	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
 }
 
 .set-host-more-item:hover {
@@ -876,8 +888,9 @@ dialog.dialog.is-host-add[open] {
 	border-radius: var(--radius-pill);
 	background: var(--accent-on-fill);
 	box-shadow: var(--shadow-control);
+	translate: 0;
 	transition:
-		transform var(--dur-fast) var(--ease-standard),
+		translate var(--dur-fast) var(--ease-enter),
 		background-color var(--dur-fast) var(--ease-standard);
 }
 
@@ -887,9 +900,7 @@ dialog.dialog.is-host-add[open] {
 }
 
 .set-switch:checked::before {
-	transform: translateX(
-		calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px)
-	);
+	translate: calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px);
 	background: var(--accent-on-fill);
 }
 
@@ -1047,6 +1058,27 @@ select.ui-input::picker(select) {
 	 * 打开期间内容不会变，滚动条出现时也不需要靠沟槽防抖动。
 	 */
 	scrollbar-gutter: auto;
+	opacity: 0;
+	transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
+	transform-origin: top right;
+	transition:
+		display var(--dur-fast) var(--ease-standard),
+		overlay var(--dur-fast) var(--ease-standard),
+		opacity var(--dur-fast) var(--ease-enter),
+		transform var(--dur-fast) var(--ease-enter);
+	transition-behavior: allow-discrete;
+}
+
+select.ui-input:open::picker(select) {
+	opacity: 1;
+	transform: none;
+}
+
+@starting-style {
+	select.ui-input:open::picker(select) {
+		opacity: 0;
+		transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
+	}
 }
 
 select.ui-input option {
@@ -1138,6 +1170,7 @@ select.ui-input option::checkmark {
 }
 
 .set-font-menu {
+	--menu-pop-origin: top right;
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);
@@ -1287,6 +1320,7 @@ select.ui-input option::checkmark {
 }
 
 .set-theme-menu {
+	--menu-pop-origin: top right;
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);
@@ -1776,6 +1810,7 @@ dialog.dialog.is-provider[open] {
  * 接上，这里只给观感：与右键菜单同款——`--bg-elevated` 底、一层 `--shadow-popover`，不再另写描边。
  */
 .prov-levels-menu {
+	--menu-pop-origin: top left;
 	position: fixed;
 	inset: auto;
 	top: anchor(bottom);

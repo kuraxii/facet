@@ -12,6 +12,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
+import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
 export interface HostMoreMenuProps {
@@ -37,6 +38,7 @@ export function HostMoreMenu({
 	const { t } = useI18n();
 	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
+	const presence = useOverlayPresence(isOpen, "--dur-fast");
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
 	const layerIdRef = useRef<symbol>(Symbol(`host-more-${hostId}`));
@@ -85,12 +87,13 @@ export function HostMoreMenu({
 	const triggerStyle = { anchorName: safeAnchor } as CSSProperties;
 	const menuStyle = { positionAnchor: safeAnchor } as CSSProperties;
 
-	const menuNode = isOpen ? (
+	const menuNode = presence.mounted ? (
 		<div
 			ref={menuRef}
 			role="menu"
 			aria-label={t("settings.hostsPage.moreActions", { name: hostName })}
-			className="set-host-more-menu"
+			className="set-host-more-menu menu-pop"
+			data-closing={presence.closing ? "true" : undefined}
 			style={menuStyle}
 			onKeyDown={(event) => {
 				if (

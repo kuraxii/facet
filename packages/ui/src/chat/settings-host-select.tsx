@@ -11,6 +11,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
+import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { hostDotClassOf } from "./host-node-dot.ts";
 import type { SettingsHostOption } from "./settings-scope.ts";
@@ -37,6 +38,7 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 	const { t } = useI18n();
 	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
+	const presence = useOverlayPresence(isOpen, "--dur-fast");
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLDivElement>(null);
 	const layerIdRef = useRef<symbol>(Symbol("set-host-select"));
@@ -100,12 +102,13 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 	const triggerStyle = { anchorName: ANCHOR_NAME } as CSSProperties;
 	const menuStyle = { positionAnchor: ANCHOR_NAME } as CSSProperties;
 
-	const menuNode = isOpen ? (
+	const menuNode = presence.mounted ? (
 		<div
 			ref={menuRef}
 			role="listbox"
 			aria-label={t("settings.targetHost")}
-			className="set-host-menu"
+			className="set-host-menu menu-pop"
+			data-closing={presence.closing ? "true" : undefined}
 			style={menuStyle}
 			onKeyDown={(event) => {
 				if (

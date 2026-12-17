@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
+import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { Input } from "./Input.tsx";
 
@@ -117,6 +118,7 @@ export function ThemeSelect({
 	const modalDepth = useModalDepth();
 
 	const [open, setOpen] = useState(false);
+	const presence = useOverlayPresence(open, "--dur-fast");
 	const [query, setQuery] = useState("");
 	const [highlightedIndex, setHighlightedIndex] = useState(-1);
 
@@ -267,11 +269,12 @@ export function ThemeSelect({
 		open && highlightedIndex >= 0 ? `${listboxId}-option-${highlightedIndex}` : undefined;
 
 	const menuNode =
-		open && !disabled && typeof document !== "undefined"
+		presence.mounted && !disabled && typeof document !== "undefined"
 			? createPortal(
 					<div
 						ref={menuRef}
-						className="set-theme-menu"
+						className="set-theme-menu menu-pop"
+						data-closing={presence.closing ? "true" : undefined}
 						style={{ positionAnchor: anchorName } as CSSProperties}
 					>
 						<div className="set-theme-search">

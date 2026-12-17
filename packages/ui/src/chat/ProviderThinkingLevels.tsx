@@ -17,6 +17,7 @@ import { Button } from "../common/Button.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
+import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { THINKING_LEVELS, toggleThinkingLevel, topThinkingLevel } from "./provider-thinking-levels.ts";
 
@@ -41,6 +42,7 @@ export function ProviderThinkingLevels({
 }: ProviderThinkingLevelsProps): ReactNode {
 	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
+	const presence = useOverlayPresence(isOpen, "--dur-fast");
 	const triggerRef = useRef<HTMLButtonElement>(null);
 	const menuRef = useRef<HTMLFieldSetElement>(null);
 	const layerIdRef = useRef<symbol>(Symbol("prov-levels"));
@@ -87,12 +89,13 @@ export function ProviderThinkingLevels({
 		};
 	}, [close, depth, isOpen]);
 
-	const menuNode = isOpen ? (
+	const menuNode = presence.mounted ? (
 		<fieldset
 			ref={menuRef}
 			id={anchor}
 			aria-label={label}
-			className="prov-levels-menu"
+			className="prov-levels-menu menu-pop"
+			data-closing={presence.closing ? "true" : undefined}
 			style={{ positionAnchor: `--${anchor}` }}
 			onKeyDown={(event) => {
 				if (

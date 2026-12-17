@@ -142,4 +142,28 @@ describe("ThemeSelect", () => {
 		});
 		expect(document.querySelector('[role="listbox"]')).toBeNull();
 	});
+
+	it("带退场时长时保留菜单并标记 data-closing，播完后卸载", () => {
+		vi.useFakeTimers();
+		document.documentElement.style.setProperty("--dur-fast", "120ms");
+		renderSelect();
+		const trigger = document.querySelector('button[role="combobox"]') as HTMLButtonElement;
+		act(() => {
+			trigger.click();
+		});
+		const menu = document.querySelector(".set-theme-menu");
+		expect(menu?.classList.contains("menu-pop")).toBe(true);
+
+		act(() => {
+			trigger.click();
+		});
+		expect(document.querySelector(".set-theme-menu")?.getAttribute("data-closing")).toBe("true");
+
+		act(() => {
+			vi.advanceTimersByTime(150);
+		});
+		expect(document.querySelector(".set-theme-menu")).toBeNull();
+		vi.useRealTimers();
+		document.documentElement.style.removeProperty("--dur-fast");
+	});
 });

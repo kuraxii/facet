@@ -1,104 +1,199 @@
 // @vitest-environment node
 // 这份用例直接读仓库里的 CSS 文件，要有真实的文件系统与 `file:` URL。
 /**
- * 配色层的测试。
+ * 配色层与主题目录的测试。
  *
- * 三件事：解析出来的是不是预期的那套配色；三套配色的语义键集是否完全一致（少写一个变量会让
- * 某个主题下的元素透明或继承错误的颜色）；`theme.css` 里定义的每个变量在全仓是否真的有人读
- * （没人读的色彩变量等于一份要一直维护的死配置）。
+ * 覆盖设置规范化与解析、主题 CSS 的变量完整性、生成物同步和编辑器主题颜色提取。
  */
+import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import { CODE_THEMES, UI_THEMES } from "@facet/protocol";
-import { describe, expect, it } from "vitest";
+import { createI18n, translate } from "@facet/i18n";
 import {
-	CODE_THEME_OPTIONS,
-	codeThemeName,
-	DEFAULT_DARK_THEME,
-	isDarkTheme,
-	resolveUiTheme,
-	THEME_MODES,
-	UI_THEME_OPTIONS,
-} from "./theme.ts";
+	APP_THEME_IDS,
+	APP_THEME_META,
+	DEFAULT_SETTINGS,
+	normalizeAppearanceSettings,
+	resolveAppearance,
+} from "@facet/protocol";
+import { describe, expect, it } from "vitest";
+import { editorThemeDescriptor, extractSyntaxColors } from "./theme/editor-themes.ts";
+import { APP_THEME_OPTIONS, appThemeLabel, appThemesForBase, defaultThemeForBase } from "./theme.ts";
 
-describe("resolveUiTheme", () => {
-	it("系统偏浅时跟随系统取浅色，否则取缺省深色", () => {
-		expect(resolveUiTheme("system", true)).toBe("light");
-		expect(resolveUiTheme("system", false)).toBe(DEFAULT_DARK_THEME);
+describe("外观设置规范化与解析", () => {
+	it("缺失字段与列表外取值回落缺省值", () => {
+		const normalized = normalizeAppearanceSettings({
+			theme: "midnight",
+			lightTheme: "orca-github-dark-default",
+			darkTheme: "orca-github-light-default",
+			lightEditorTheme: "unknown",
+			darkEditorTheme: "orca-github-dark-dimmed",
+			editorFontSize: 99,
+		});
+		expect(normalized.theme).toBe(DEFAULT_SETTINGS.appearance.theme);
+		expect(normalized.lightTheme).toBe("builtin-light");
+		expect(normalized.darkTheme).toBe("builtin-dark");
+		expect(normalized.lightEditorTheme).toBe("same");
+		expect(normalized.darkEditorTheme).toBe("orca-github-dark-dimmed");
+		expect(normalized.editorFontSize).toBe(20);
 	});
 
-	it("具体配色原样使用，不受系统取向影响", () => {
-		expect(resolveUiTheme("claude", true)).toBe("claude");
-		expect(resolveUiTheme("light", false)).toBe("light");
+	it("没有外观对象时返回完整默认外观", () => {
+		expect(normalizeAppearanceSettings(undefined)).toEqual(DEFAULT_SETTINGS.appearance);
+	});
+
+	it("system 按系统深浅取对应槽位，显式模式忽略系统偏好", () => {
+		const settings = normalizeAppearanceSettings({
+			theme: "system",
+			lightTheme: "orca-github-light-default",
+			darkTheme: "orca-github-dark-dimmed",
+		});
+		const light = resolveAppearance(settings, true);
+		expect(light.appThemeId).toBe("orca-github-light-default");
+		expect(light.base).toBe("light");
+		expect(light.canvas).toBe(APP_THEME_META["orca-github-light-default"].canvas);
+		const dark = resolveAppearance(settings, false);
+		expect(dark.appThemeId).toBe("orca-github-dark-dimmed");
+		expect(dark.base).toBe("dark");
+
+		const explicit = resolveAppearance({ ...settings, theme: "light" }, false);
+		expect(explicit.base).toBe("light");
+		expect(explicit.appThemeId).toBe("orca-github-light-default");
+	});
+
+	it("编辑器主题 same 跟随应用主题，显式选择允许与应用主题明暗不同", () => {
+		const settings = normalizeAppearanceSettings({
+			theme: "light",
+			lightTheme: "orca-github-light-default",
+			lightEditorTheme: "same",
+			darkEditorTheme: "orca-vs-code-dark-modern",
+		});
+		const same = resolveAppearance(settings, false);
+		expect(same.editorThemeId).toBe("orca-github-light-default");
+		expect(same.editorBase).toBe("light");
+
+		const darkEditor = resolveAppearance({ ...settings, theme: "dark" }, true);
+		expect(darkEditor.editorThemeId).toBe("orca-vs-code-dark-modern");
+		expect(darkEditor.editorBase).toBe("dark");
+	});
+
+	it("槽位里出现基底不匹配的主题时回落内置主题", () => {
+		const settings = normalizeAppearanceSettings({
+			theme: "light",
+			lightTheme: "orca-github-dark-default",
+			darkTheme: "orca-github-light-default",
+		});
+		expect(settings.lightTheme).toBe("builtin-light");
+		expect(settings.darkTheme).toBe("builtin-dark");
 	});
 });
 
-describe("配色清单", () => {
-	it("清单覆盖设置里允许的全部取值，浅色只有一套", () => {
-		const ids = UI_THEME_OPTIONS.map((option) => option.id);
-		expect([...ids].sort()).toEqual([...UI_THEMES].sort());
-		expect(UI_THEME_OPTIONS.filter((option) => !option.dark)).toHaveLength(1);
-		expect(THEME_MODES).toContain("system");
+describe("主题清单", () => {
+	const t = translate(createI18n("zh-CN"));
+
+	it("展示清单覆盖 protocol 里的全部主题", () => {
+		expect(APP_THEME_OPTIONS.map((option) => option.id)).toEqual([...APP_THEME_IDS]);
+		expect(APP_THEME_OPTIONS.every((option) => option.canvas.startsWith("#"))).toBe(true);
 	});
 
-	it("深浅判定与色板的 dark 标记一致", () => {
-		for (const option of UI_THEME_OPTIONS) {
-			expect(isDarkTheme(option.id)).toBe(option.dark);
-		}
+	it("按基底筛选时只留下对应主题，缺省值属于该基底", () => {
+		expect(appThemesForBase("light").every((option) => option.base === "light")).toBe(true);
+		expect(appThemesForBase("dark").every((option) => option.base === "dark")).toBe(true);
+		expect(APP_THEME_META[defaultThemeForBase("light")].base).toBe("light");
+		expect(APP_THEME_META[defaultThemeForBase("dark")].base).toBe("dark");
 	});
 
-	it("代码配色清单覆盖全部取值", () => {
-		expect(CODE_THEME_OPTIONS.map((option) => option.id).sort()).toEqual([...CODE_THEMES].sort());
+	it("内置主题走界面文案，导入主题保留自身名称", () => {
+		expect(appThemeLabel("builtin-light", t)).toBe("内置浅色");
+		expect(appThemeLabel("builtin-claude", t)).toBe("Claude");
+		expect(appThemeLabel("orca-github-dark-default", t)).toBe("GitHub Dark Default");
 	});
 });
 
-describe("codeThemeName", () => {
-	it("有浅深两版的配色按界面深浅取版本", () => {
-		expect(codeThemeName("github", true)).toBe("github-dark");
-		expect(codeThemeName("github", false)).toBe("github-light");
-		expect(codeThemeName("gruvbox", true)).toBe("gruvbox-dark-medium");
-		expect(codeThemeName("gruvbox", false)).toBe("gruvbox-light-medium");
+describe("编辑器主题", () => {
+	it("Orca 主题带原始 Shiki 主题与提取出的语法色", () => {
+		const descriptor = editorThemeDescriptor("orca-github-dark-default");
+		expect(descriptor.shikiName).toBe("facet-orca-github-dark-default");
+		expect(descriptor.rawShikiTheme?.type).toBe("dark");
+		expect(descriptor.rawShikiTheme?.colors["editor.background"]).toBe("#0d1117");
+		expect(descriptor.syntax?.keyword).toBeDefined();
+		expect(descriptor.syntax?.comment).toBeDefined();
 	});
 
-	it("单版配色两边用同一份", () => {
-		expect(codeThemeName("dracula", true)).toBe(codeThemeName("dracula", false));
-		expect(codeThemeName("nord", true)).toBe(codeThemeName("nord", false));
-		expect(codeThemeName("tokyo-night", true)).toBe(codeThemeName("tokyo-night", false));
+	it("内置主题映射 shiki 自带主题，没有自定义语法色", () => {
+		const descriptor = editorThemeDescriptor("builtin-light");
+		expect(descriptor.shikiName).toBe("github-light");
+		expect(descriptor.rawShikiTheme).toBeUndefined();
+		expect(descriptor.syntax).toBeUndefined();
+	});
+
+	it("从 tokenColors 的 scope 列表中提取六个语法角色", () => {
+		const syntax = extractSyntaxColors([
+			{ scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#111111" } },
+			{ scope: ["keyword", "storage"], settings: { foreground: "#222222" } },
+			{ scope: "string", settings: { foreground: "#333333" } },
+			{ scope: "constant", settings: { foreground: "#444444" } },
+			{ scope: "entity.name.function", settings: { foreground: "#555555" } },
+			{ scope: "entity.name.tag", settings: { foreground: "#666666" } },
+		]);
+		expect(syntax).toEqual({
+			keyword: "#222222",
+			string: "#333333",
+			number: "#444444",
+			comment: "#111111",
+			function: "#555555",
+			type: "#666666",
+		});
 	});
 });
 
 describe("theme.css", () => {
 	const css = readFileSync(new URL("./styles/theme.css", import.meta.url), "utf8");
 
-	/** 取某个选择器块里声明的变量名。 */
-	function variablesIn(selector: string): string[] {
-		const start = css.indexOf(selector);
-		expect(start).toBeGreaterThanOrEqual(0);
+	function declarations(selector: string): Map<string, string> {
+		const start = css.indexOf(`${selector} {`);
+		expect(start, `缺少 ${selector}`).toBeGreaterThanOrEqual(0);
 		const open = css.indexOf("{", start);
 		const close = css.indexOf("\n}", open);
-		const body = css.slice(open, close);
-		return [...body.matchAll(/(--[a-z0-9-]+):/g)].map((match) => match[1] ?? "").sort();
+		const body = css.slice(open + 1, close);
+		const result = new Map<string, string>();
+		for (const line of body.split("\n")) {
+			const match = /^\s*(--[a-z0-9-]+|color-scheme):\s*(.+);$/.exec(line);
+			if (match?.[1] !== undefined && match[2] !== undefined) {
+				result.set(match[1], match[2]);
+			}
+		}
+		return result;
 	}
 
-	it("每套配色都有对应的样式块", () => {
-		for (const theme of UI_THEMES) {
-			const selector = `:root[data-theme="${theme}"]`;
-			expect(css.includes(selector), `缺少 ${selector}`).toBe(true);
-		}
+	function variableNames(selector: string): string[] {
+		return [...declarations(selector).keys()].filter((name) => name.startsWith("--")).sort();
+	}
+
+	it("根节点保留默认深色变量，两个明暗基底都有 color-scheme", () => {
+		const root = declarations(":root");
+		expect(root.size).toBeGreaterThan(30);
+		expect(root.get("color-scheme")).toBe("dark");
+		expect(declarations(':root[data-theme-base="light"]').get("color-scheme")).toBe("light");
+		expect(declarations(':root[data-theme-base="dark"]').get("color-scheme")).toBe("dark");
 	});
 
-	it("各套配色声明的变量完全一致", () => {
-		const reference = variablesIn(':root,\n:root[data-theme="dark"]');
-		expect(reference.length).toBeGreaterThan(20);
-		for (const theme of UI_THEMES) {
-			expect(variablesIn(`:root[data-theme="${theme}"]`), theme).toEqual(reference);
+	it("每套主题都有样式块，和基底块合起来与默认变量集一致", () => {
+		const reference = variableNames(":root");
+		for (const theme of APP_THEME_IDS) {
+			const base = APP_THEME_META[theme].base;
+			const selector = `:root[data-theme="${theme}"]`;
+			const combined = new Set([
+				...variableNames(`:root[data-theme-base="${base}"]`),
+				...variableNames(selector),
+			]);
+			expect([...combined].sort(), theme).toEqual(reference);
 		}
 	});
 
 	it("每个色彩变量在全仓都有人读，没有死配置", () => {
-		// 变量名出现在 `:root` 那一份声明里不算被引用：要的是 `var(--x)` 或者脚本里的读名字
 		const readers = sourceFiles().map((file) => readFileSync(file, "utf8"));
-		for (const name of variablesIn(':root,\n:root[data-theme="dark"]')) {
+		for (const name of variableNames(":root")) {
 			const pattern = new RegExp(`${name}(?![\\w-])`);
 			expect(
 				readers.some((source) => pattern.test(source)),
@@ -106,16 +201,18 @@ describe("theme.css", () => {
 			).toBe(true);
 		}
 	});
+
+	it("生成脚本输出与仓库文件一致", () => {
+		const script = join(import.meta.dirname, "..", "..", "..", "scripts", "gen-themes.mjs");
+		const result = spawnSync(process.execPath, [script, "--check"], { encoding: "utf8" });
+		expect(result.status, result.stderr).toBe(0);
+	});
 });
 
 /** 仓库根：`packages/ui/src/theme.test.ts` 往上四层。 */
 const REPO_ROOT = join(import.meta.dirname, "..", "..", "..");
 
-/**
- * 全仓的样式与脚本文件，`theme.css` 自己没有算进来。
- *
- * 只看源码：构建产物（`out` / `dist`）里留着上一版的样式，算进来等于什么都没检查。
- */
+/** 全仓的样式与脚本文件，`theme.css` 自己没有算进来。 */
 function sourceFiles(): string[] {
 	const found: string[] = [];
 	const walk = (directory: string): void => {

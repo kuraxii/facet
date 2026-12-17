@@ -2,7 +2,7 @@
  * 会话状态点的分档说明。
  *
  * 一档对应一种画法：运行中是环，等待输入是告警图标，需要关注是实心点，失败是带空隙的点，
- * 已完成是弱化的点。颜色在 `styles/chat.css` 里直接取 `--dot-*`，这里只管分档与读屏文案。
+ * 已完成是弱化的点。颜色在 `styles/chat.css` 里直接取 `--status-*`，这里只管分档与读屏文案。
  */
 import { createI18n, type Translate, translate } from "@facet/i18n";
 import type { SessionStatus } from "@facet/protocol";

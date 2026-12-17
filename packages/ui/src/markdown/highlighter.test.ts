@@ -1,7 +1,7 @@
 // @vitest-environment node
 // 高亮器是 WASM 引擎，只有 Node 环境给得出那套加载路径。
 import { describe, expect, it } from "vitest";
-import { CODE_DARK_THEME, getHighlighter, highlightLines } from "./highlighter.ts";
+import { CODE_DARK_THEME, getHighlighter, getHighlighterFor, highlightLines } from "./highlighter.ts";
 
 describe("语法高亮", () => {
 	it("按行输出带颜色的片段", async () => {
@@ -29,5 +29,12 @@ describe("语法高亮", () => {
 	it("不认识的语言返回空,由调用方退回纯文本", async () => {
 		const instance = await getHighlighter();
 		expect(highlightLines(instance, "x", "notalanguage", CODE_DARK_THEME)).toBeUndefined();
+	});
+
+	it("Orca 编辑器主题按原始 TextMate 主题加载并按行高亮", async () => {
+		const { instance, themeName } = await getHighlighterFor("orca-github-dark-default");
+		expect(themeName).toBe("facet-orca-github-dark-default");
+		const lines = highlightLines(instance, "const a = 1;", "typescript", themeName);
+		expect(lines?.[0]?.tokens.some((token) => token.color !== undefined)).toBe(true);
 	});
 });

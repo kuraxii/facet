@@ -5,15 +5,62 @@
  * 自己这一份里。改动的入口仍是父级给的 `patch`，外观另外多一条 `onPreview`——外观改动要
  * 立刻作用到界面上，关掉设置页而不保存时由宿主恢复。
  */
-import type { FacetSettings } from "@facet/protocol";
+
+import type { Translate } from "@facet/i18n";
+import type { AppThemeId, FacetSettings, ThemeBase } from "@facet/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAutocomplete } from "../common/FontAutocomplete.tsx";
 import { buildFontSuggestions } from "../common/font-suggestions.ts";
 import { Input } from "../common/Input.tsx";
-import { Select } from "../common/select.tsx";
+import { ThemeSelect, type ThemeSelectGroup, type ThemeSelectOption } from "../common/ThemeSelect.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { CODE_THEME_OPTIONS, UI_THEME_OPTIONS } from "../theme.ts";
-import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
+import { APP_THEME_OPTIONS, appThemeLabel, appThemesForBase } from "../theme.ts";
+import { SettingsGroup, SettingsRow, SettingsSegmentedControl } from "./settings-layout.tsx";
+
+function themeOption(option: (typeof APP_THEME_OPTIONS)[number], t: Translate): ThemeSelectOption {
+	return {
+		value: option.id,
+		label: appThemeLabel(option.id, t),
+		background: option.canvas,
+		accent: option.previewAccent,
+	};
+}
+
+function groupHeading(group: "builtin" | "github" | "vscode", t: Translate): string {
+	switch (group) {
+		case "builtin":
+			return t("theme.groupBuiltIn");
+		case "github":
+			return t("theme.groupGithub");
+		case "vscode":
+			return t("theme.groupVscode");
+	}
+}
+
+function appThemeGroups(base: ThemeBase, t: Translate): readonly ThemeSelectGroup[] {
+	const options = appThemesForBase(base);
+	return (["builtin", "github", "vscode"] as const).flatMap((group) => {
+		const items = options.filter((option) => option.group === group).map((option) => themeOption(option, t));
+		return items.length === 0 ? [] : [{ key: group, heading: groupHeading(group, t), options: items }];
+	});
+}
+
+function editorThemeGroups(t: Translate): readonly ThemeSelectGroup[] {
+	const same: ThemeSelectGroup = {
+		key: "same",
+		options: [{ value: "same", label: t("theme.sameAsApp") }],
+	};
+	const groups: ThemeSelectGroup[] = [same];
+	for (const group of ["builtin", "github", "vscode"] as const) {
+		const items = APP_THEME_OPTIONS.filter((option) => option.group === group).map((option) =>
+			themeOption(option, t),
+		);
+		if (items.length > 0) {
+			groups.push({ key: group, heading: groupHeading(group, t), options: items });
+		}
+	}
+	return groups;
+}
 
 /** 外观设置。 */
 export function AppearanceSection({
@@ -79,18 +126,10 @@ export function AppearanceSection({
 		() => buildFontSuggestions(systemFonts, appearance.terminalFont),
 		[appearance.terminalFont, systemFonts],
 	);
-	const themeLabel = (id: FacetSettings["appearance"]["theme"]): string => {
-		switch (id) {
-			case "light":
-				return t("theme.light");
-			case "dark":
-				return t("theme.dark");
-			case "claude":
-				return t("theme.claude");
-			case "system":
-				return t("theme.system");
-		}
-	};
+	const lightGroups = useMemo(() => appThemeGroups("light", t), [t]);
+	const darkGroups = useMemo(() => appThemeGroups("dark", t), [t]);
+	const editorGroups = useMemo(() => editorThemeGroups(t), [t]);
+
 	// 外观改动立刻作用到界面上，关掉设置页而不保存时由宿主恢复
 	const patchAppearance = (change: Partial<FacetSettings["appearance"]>): void => {
 		const next = { ...appearance, ...change };
@@ -126,33 +165,73 @@ export function AppearanceSection({
 	return (
 		<>
 			<SettingsGroup label={t("settings.appearancePage.general")}>
-				<SettingsRow title={t("settings.appearancePage.theme")} isStacked>
-					<div className="set-swatches">
-						{/* 跟随系统排最前：它是缺省行为，也是唯一不直接挑色板的选项 */}
-						<button
-							type="button"
-							className={appearance.theme === "system" ? "set-swatch is-active" : "set-swatch"}
-							aria-label={t("theme.system")}
-							aria-pressed={appearance.theme === "system"}
-							onClick={() => patchAppearance({ theme: "system" })}
-						>
-							<i className="set-swatch-chip is-system" />
-							<span className="set-swatch-name">{t("theme.system")}</span>
-						</button>
-						{UI_THEME_OPTIONS.map((option) => (
-							<button
-								key={option.id}
-								type="button"
-								className={appearance.theme === option.id ? "set-swatch is-active" : "set-swatch"}
-								aria-label={themeLabel(option.id)}
-								aria-pressed={appearance.theme === option.id}
-								onClick={() => patchAppearance({ theme: option.id })}
-							>
-								<i className="set-swatch-chip" style={{ background: option.swatch }} />
-								<span className="set-swatch-name">{themeLabel(option.id)}</span>
-							</button>
-						))}
-					</div>
+				<SettingsRow title={t("settings.appearancePage.theme")}>
+					<SettingsSegmentedControl
+						value={appearance.theme}
+						options={[
+							{ value: "system", label: t("theme.system") },
+							{ value: "dark", label: t("theme.dark") },
+							{ value: "light", label: t("theme.light") },
+						]}
+						onChange={(theme) => patchAppearance({ theme })}
+						ariaLabel={t("settings.appearancePage.theme")}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					title={t("settings.appearancePage.lightTheme")}
+					description={t("settings.appearancePage.themeSlotDescription")}
+				>
+					<ThemeSelect
+						value={appearance.lightTheme}
+						groups={lightGroups}
+						onChange={(value) => patchAppearance({ lightTheme: value as AppThemeId })}
+						ariaLabel={t("settings.appearancePage.lightTheme")}
+						searchPlaceholder={t("theme.searchPlaceholder")}
+						emptyText={t("theme.noMatches")}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					title={t("settings.appearancePage.darkTheme")}
+					description={t("settings.appearancePage.themeSlotDescription")}
+				>
+					<ThemeSelect
+						value={appearance.darkTheme}
+						groups={darkGroups}
+						onChange={(value) => patchAppearance({ darkTheme: value as AppThemeId })}
+						ariaLabel={t("settings.appearancePage.darkTheme")}
+						searchPlaceholder={t("theme.searchPlaceholder")}
+						emptyText={t("theme.noMatches")}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					title={t("settings.appearancePage.lightEditorTheme")}
+					description={t("settings.appearancePage.lightEditorThemeDescription")}
+				>
+					<ThemeSelect
+						value={appearance.lightEditorTheme}
+						groups={editorGroups}
+						onChange={(value) =>
+							patchAppearance({ lightEditorTheme: value as FacetSettings["appearance"]["lightEditorTheme"] })
+						}
+						ariaLabel={t("settings.appearancePage.lightEditorTheme")}
+						searchPlaceholder={t("theme.searchPlaceholder")}
+						emptyText={t("theme.noMatches")}
+					/>
+				</SettingsRow>
+				<SettingsRow
+					title={t("settings.appearancePage.darkEditorTheme")}
+					description={t("settings.appearancePage.darkEditorThemeDescription")}
+				>
+					<ThemeSelect
+						value={appearance.darkEditorTheme}
+						groups={editorGroups}
+						onChange={(value) =>
+							patchAppearance({ darkEditorTheme: value as FacetSettings["appearance"]["darkEditorTheme"] })
+						}
+						ariaLabel={t("settings.appearancePage.darkEditorTheme")}
+						searchPlaceholder={t("theme.searchPlaceholder")}
+						emptyText={t("theme.noMatches")}
+					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.reduceMotion")}>
 					<input
@@ -207,19 +286,6 @@ export function AppearanceSection({
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.terminalFontSize")}>
 					{sizeInput(appearance.terminalFontSize, "terminalFontSize")}
-				</SettingsRow>
-			</SettingsGroup>
-
-			<SettingsGroup label={t("settings.appearancePage.codeTheme")}>
-				<SettingsRow title={t("settings.appearancePage.codeTheme")}>
-					<Select
-						value={appearance.codeTheme}
-						options={CODE_THEME_OPTIONS.map((option) => ({ value: option.id, label: option.label }))}
-						onChange={(value) =>
-							patchAppearance({ codeTheme: value as FacetSettings["appearance"]["codeTheme"] })
-						}
-						ariaLabel={t("settings.appearancePage.codeTheme")}
-					/>
 				</SettingsRow>
 			</SettingsGroup>
 		</>

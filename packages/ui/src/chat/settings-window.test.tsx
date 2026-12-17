@@ -108,8 +108,11 @@ describe("设置窗", () => {
 					onClose={() => {}}
 					canEdit={false}
 					localAppearance={{
-						theme: "claude",
-						codeTheme: "github",
+						theme: "system",
+						lightTheme: "builtin-light",
+						darkTheme: "builtin-claude",
+						lightEditorTheme: "same",
+						darkEditorTheme: "same",
 						codeFont: "",
 						editorFont: "",
 						editorFontSize: 13,
@@ -124,6 +127,13 @@ describe("设置窗", () => {
 			</I18nProvider>,
 		);
 		expect(localMarkup).toContain("Claude");
+		expect(localMarkup).toContain("set-seg");
+		expect(localMarkup).toContain("浅色主题");
+		expect(localMarkup).toContain("深色主题");
+		expect(localMarkup).toContain("浅色编辑器主题");
+		expect(localMarkup).toContain("深色编辑器主题");
+		expect(localMarkup).toContain("与应用主题相同");
+		expect(localMarkup).toContain('aria-label="浅色主题"');
 		expect(localMarkup).not.toContain('<fieldset class="set-lock" disabled');
 	});
 

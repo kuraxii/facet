@@ -1,0 +1,152 @@
+{
+	"themes": [
+		{
+			"id": "builtin-light",
+			"base": "light",
+			"title": "Built-in Light",
+			"group": "builtin",
+			"tokens": {
+				"--background": "#ffffff",
+				"--card": "#ffffff",
+				"--sidebar": "#f5f5f5",
+				"--popover": "#f5f5f5",
+				"--foreground": "#0a0a0a",
+				"--muted-foreground": "#595959",
+				"--border": "#dcdcdc",
+				"--input": "#dcdcdc",
+				"--ring": "#0969da",
+				"--text-link": "#0969da",
+				"--primary": "#0969da",
+				"--primary-foreground": "#ffffff",
+				"--editor-surface": "#fafafa"
+			}
+		},
+		{
+			"id": "builtin-dark",
+			"base": "dark",
+			"title": "Built-in Dark",
+			"group": "builtin",
+			"tokens": {
+				"--background": "#212830",
+				"--card": "#151b23",
+				"--sidebar": "#0d1117",
+				"--popover": "#212830",
+				"--foreground": "#f0f6fc",
+				"--muted-foreground": "#9198a1",
+				"--border": "#3d444d",
+				"--input": "#3d444d",
+				"--ring": "#1f6feb",
+				"--text-link": "#4493f8",
+				"--primary": "#1f6feb",
+				"--primary-foreground": "#ffffff",
+				"--editor-surface": "#151b23"
+			}
+		},
+		{
+			"id": "builtin-claude",
+			"base": "dark",
+			"title": "Claude",
+			"group": "builtin",
+			"tokens": {
+				"--background": "#262523",
+				"--card": "#1f1f1e",
+				"--sidebar": "#1a1918",
+				"--popover": "#2f2d2b",
+				"--foreground": "#fafafa",
+				"--muted-foreground": "#ada9a5",
+				"--border": "#36332f",
+				"--input": "#36332f",
+				"--ring": "#d97757",
+				"--text-link": "#e89a7f",
+				"--primary": "#d97757",
+				"--primary-foreground": "#ffffff",
+				"--editor-surface": "#2a2826",
+				"--editor-fg": "#d4d4d8"
+			},
+			"overrides": {
+				"--status-ok-fg": "#6cb17b",
+				"--status-warn-fg": "#c09664",
+				"--status-err-fg": "#d8847b",
+				"--status-run-fg": "#6fa8e8",
+				"--status-warn-bg": "#c0966429",
+				"--status-err-bg": "#d8847b29",
+				"--status-warn-border": "#4a4029",
+				"--proj-violet": "#b89ef2",
+				"--diff-add-fg": "#4ade80",
+				"--diff-del-fg": "#ef4444",
+				"--diff-add-bg": "#4ade8029",
+				"--diff-del-bg": "#ef444429",
+				"--shadow-control": "inset 0 1px 0 0 rgb(255 255 255 / 5%), 0 1px 2px 0 rgb(0 0 0 / 24%)",
+				"--bubble-rim": "linear-gradient(to bottom, rgb(250 250 250 / 13%), rgb(250 250 250 / 5%))",
+				"--shadow-bubble": "0 2px 6px -1px rgb(0 0 0 / 28%), 0 1px 2px 0 rgb(0 0 0 / 18%)",
+				"--shadow-popover": "0 12px 32px rgb(0 0 0 / 40%), 0 0 0 1px var(--border-default)",
+				"--shadow-modal": "0 24px 64px rgb(0 0 0 / 45%), 0 0 0 1px var(--border-subtle)",
+				"--selection-bg": "color-mix(in srgb, var(--accent-fg) 22%, transparent)",
+				"--scrim-bg": "rgb(0 0 0 / 45%)"
+			}
+		},
+		{
+			"id": "orca-github-light-default",
+			"base": "light",
+			"title": "GitHub Light Default",
+			"group": "github",
+			"source": "orca/github-light-default.json"
+		},
+		{
+			"id": "orca-github-light-high-contrast",
+			"base": "light",
+			"title": "GitHub Light High Contrast",
+			"group": "github",
+			"source": "orca/github-light-high-contrast.json"
+		},
+		{
+			"id": "orca-github-dark-default",
+			"base": "dark",
+			"title": "GitHub Dark Default",
+			"group": "github",
+			"source": "orca/github-dark-default.json"
+		},
+		{
+			"id": "orca-github-dark-dimmed",
+			"base": "dark",
+			"title": "GitHub Dark Dimmed",
+			"group": "github",
+			"source": "orca/github-dark-dimmed.json"
+		},
+		{
+			"id": "orca-github-dark-high-contrast",
+			"base": "dark",
+			"title": "GitHub Dark High Contrast",
+			"group": "github",
+			"source": "orca/github-dark-high-contrast.json"
+		},
+		{
+			"id": "orca-vs-code-light",
+			"base": "light",
+			"title": "VS Code Light+",
+			"group": "vscode",
+			"source": "orca/vs-code-light.json"
+		},
+		{
+			"id": "orca-vs-code-light-modern",
+			"base": "light",
+			"title": "VS Code Light Modern",
+			"group": "vscode",
+			"source": "orca/vs-code-light-modern.json"
+		},
+		{
+			"id": "orca-vs-code-dark",
+			"base": "dark",
+			"title": "VS Code Dark+",
+			"group": "vscode",
+			"source": "orca/vs-code-dark.json"
+		},
+		{
+			"id": "orca-vs-code-dark-modern",
+			"base": "dark",
+			"title": "VS Code Dark Modern",
+			"group": "vscode",
+			"source": "orca/vs-code-dark-modern.json"
+		}
+	]
+}

@@ -623,7 +623,7 @@ html[data-reduce-motion="true"] .toast {
 }
 
 .toast.is-success {
-	border-left-color: var(--dot-ok);
+	border-left-color: var(--status-ok-fg);
 }
 
 .toast.is-warning {
@@ -641,7 +641,7 @@ html[data-reduce-motion="true"] .toast {
 }
 
 .toast.is-success .toast-icon {
-	color: var(--dot-ok);
+	color: var(--status-ok-fg);
 }
 
 .toast.is-warning .toast-icon {

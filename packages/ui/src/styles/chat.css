@@ -612,11 +612,11 @@
 	width: 7px;
 	height: 7px;
 	border-radius: var(--radius-pill);
-	background: var(--dot-ok);
+	background: var(--status-ok-fg);
 }
 
 .dot.is-run {
-	background: var(--dot-run);
+	background: var(--status-run-fg);
 }
 
 .dot.is-acc {
@@ -624,7 +624,7 @@
 }
 
 .dot.is-warn {
-	background: var(--dot-warn);
+	background: var(--status-warn-fg);
 }
 
 .dot.is-off {
@@ -659,11 +659,11 @@
 }
 
 .status-mark.is-attention {
-	color: var(--dot-ok);
+	color: var(--status-ok-fg);
 }
 
 .status-mark.is-attention .status-dot {
-	background: var(--dot-ok);
+	background: var(--status-ok-fg);
 }
 
 /*
@@ -674,7 +674,7 @@
 	width: calc(var(--status-dot) + 2 * var(--status-dot-gap));
 	height: calc(var(--status-dot) + 2 * var(--status-dot-gap));
 	padding: var(--status-dot-gap);
-	background: var(--dot-err);
+	background: var(--status-err-fg);
 	background-clip: content-box;
 }
 
@@ -683,7 +683,7 @@
  * 比一圈细线在同一尺寸下更清楚。
  */
 .status-mark.is-needs_input {
-	color: var(--dot-warn);
+	color: var(--status-warn-fg);
 }
 
 .status-mark.is-needs_input svg {
@@ -720,7 +720,7 @@
 .status-ring-track,
 .status-ring-arc {
 	r: var(--status-ring-radius);
-	stroke: var(--dot-run);
+	stroke: var(--status-run-fg);
 	stroke-width: var(--status-ring-stroke);
 }
 
@@ -739,7 +739,7 @@
 
 .status-ring-dot {
 	r: calc(var(--status-dot) / 2);
-	fill: var(--dot-run);
+	fill: var(--status-run-fg);
 	/* base.css 给所有 svg 一份描边缺省，点只需要一块填色 */
 	stroke: none;
 }

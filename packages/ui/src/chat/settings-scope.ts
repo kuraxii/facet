@@ -4,7 +4,7 @@
  * 左侧分「应用 / 主机」两组，这里是单一真值表：按 `SettingsSection` 声明式记录每节属于
  * 哪一组、是否跟随侧栏选中的目标主机，以及哪些分节被客户端本地配置接管后不再请求主机。
  */
-import { DEFAULT_SETTINGS, type FacetSettings } from "@facet/protocol";
+import { DEFAULT_SETTINGS, type FacetSettings, normalizeAppearanceSettings } from "@facet/protocol";
 import type { HostNodeState } from "./host-node-dot.ts";
 import type { SettingsSection } from "./settings-nav.tsx";
 
@@ -82,7 +82,7 @@ export function sectionScopeOf(section: SettingsSection, facts: SectionScopeFact
 export function normalizeLoadedSettings(loaded: Partial<FacetSettings> | undefined): FacetSettings {
 	return {
 		version: 1,
-		appearance: { ...DEFAULT_SETTINGS.appearance, ...loaded?.appearance },
+		appearance: normalizeAppearanceSettings(loaded?.appearance),
 		input: { ...DEFAULT_SETTINGS.input, ...loaded?.input },
 		layout: { ...DEFAULT_SETTINGS.layout, ...loaded?.layout },
 		terminal: { ...DEFAULT_SETTINGS.terminal, ...loaded?.terminal },

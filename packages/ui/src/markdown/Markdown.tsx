@@ -10,7 +10,6 @@ import "markstream-react/index.css";
 import "katex/dist/katex.min.css";
 import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
-import { codeThemeName } from "../theme.ts";
 import { useCodeTheme } from "./code-theme.tsx";
 import { MarkdownImagesProvider } from "./markdown-image.tsx";
 import { markdownImages } from "./markdown-images.ts";
@@ -102,11 +101,11 @@ export const Markdown = memo(function Markdown({ text, isStreaming, indexKey }: 
 	// 平滑只看挂载时的状态:历史消息挂载时不是流式,就不该重播一遍打字机
 	const smoothRef = useRef(isStreaming && !shouldSkipSmooth());
 	const codeTheme = useCodeTheme();
-	const isDark = codeTheme.isDark;
+	const isDark = codeTheme.base === "dark";
 	// 主题名变化时才换数组引用:库按身份比较,每次渲染新建数组会让整棵子树重渲
 	const blockThemes = useMemo<readonly [string, string]>(
-		() => [codeThemeName(codeTheme.theme, true), codeThemeName(codeTheme.theme, false)],
-		[codeTheme.theme],
+		() => (isDark ? ["github-dark", "github-light"] : ["github-light", "github-dark"]),
+		[isDark],
 	);
 
 	// 正文里的图片地址先收一遍：预览要能在这段正文的几张图之间翻

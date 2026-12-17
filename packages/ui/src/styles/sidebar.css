@@ -585,7 +585,7 @@
 }
 
 .inbox-proj-badge {
-	--badge-tone: var(--dot-run);
+	--badge-tone: var(--status-run-fg);
 	display: inline-flex;
 	flex: none;
 	align-items: center;
@@ -601,7 +601,7 @@
 }
 
 .inbox-proj-badge[data-tone="0"] {
-	--badge-tone: var(--dot-run);
+	--badge-tone: var(--status-run-fg);
 }
 
 .inbox-proj-badge[data-tone="1"] {
@@ -609,15 +609,15 @@
 }
 
 .inbox-proj-badge[data-tone="2"] {
-	--badge-tone: var(--dot-warn);
+	--badge-tone: var(--status-warn-fg);
 }
 
 .inbox-proj-badge[data-tone="3"] {
-	--badge-tone: var(--dot-ok);
+	--badge-tone: var(--status-ok-fg);
 }
 
 .inbox-proj-badge[data-tone="4"] {
-	--badge-tone: var(--dot-err);
+	--badge-tone: var(--status-err-fg);
 }
 
 .inbox-proj-badge.is-empty {

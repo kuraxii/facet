@@ -12,6 +12,13 @@
 	/* 编辑器与终端的字体默认跟代码字体，各自可以在设置里单列 */
 	--font-editor: var(--font-mono);
 	--font-terminal: var(--font-mono);
+	/* 没有自定义 tokenColors 的编辑器主题使用的语法色，显式主题切换时由根节点内联覆盖 */
+	--syntax-keyword: var(--accent-fg);
+	--syntax-string: var(--status-ok-fg);
+	--syntax-number: var(--status-warn-fg);
+	--syntax-comment: var(--fg-subtle);
+	--syntax-function: var(--fg-default);
+	--syntax-type: var(--status-warn-fg);
 	/*
 	 * 视觉刻度：字号、行高、间距、控件高度、圆角与图标。
 	 *
@@ -420,6 +427,8 @@
 	--set-input-width: 220px;
 	--set-font-menu-height: 256px;
 	--set-font-menu-max-width: 320px;
+	--set-theme-menu-height: 320px;
+	--set-theme-menu-max-width: 320px;
 	--set-number-width: 88px;
 	/* 设置页窗口尺寸、内容列最大宽与左栏导航宽度 */
 	--set-dialog-width: 960px;
@@ -573,6 +582,7 @@
 	.scroll,
 	.panel-body,
 	.set-font-menu,
+	.set-theme-list,
 	.prov-body,
 	.search-results,
 	.picker-list,

@@ -2,7 +2,7 @@
  * 会话行首的状态标记。
  *
  * 槽位尺寸固定，只有里面的画法随状态变，所以标题不会因为状态切换而左右跳动。
- * 颜色在 `styles/chat.css` 里取 `--dot-*`，这里只管画；`done` 不渲染占位点。
+ * 颜色在 `styles/chat.css` 里取 `--status-*`，这里只管画；`done` 不渲染占位点。
  */
 
 import { CircleAlert } from "lucide-react";

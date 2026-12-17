@@ -1,178 +1,337 @@
 /*
  * 界面配色。
  *
- * 同一套语义色板的三种取值：Orca 中性极简浅色（light）、GitHub Copilot 默认深色
- * （dark），以及暖棕深色变体（claude）。所有主题用同一组变量名，组件只读变量，不关心当前
- * 是哪一套。缺省是深色的 dark，`:root` 与它一致，脚本跑起来之前也不会闪。
+ * 由 scripts/gen-themes.mjs 从 packages/ui/src/theme/manifest.json 与 Orca 主题文件生成，
+ * 不要手改；修改主题定义后运行 npm run gen:themes。
  *
- * 变量按**角色**分五组，不按颜色分：
- *
- * 1. 表面海拔 `--bg-canvas` → `--bg-subtle` → `--bg-surface` → `--bg-elevated`：四档，各主题
- *    给死值，保证弹层不透明。
- * 2. 交互态 `--bg-hover` / `--bg-active`：悬停与选中，由各主题自己的前景色按比例混出来，
- *    跟着色相走。全仓只有这两个交互底色，别处不再各调一档。
- * 3. 前景 `--fg-*`：三档文字。
- * 4. 边框 `--border-*`：结构线与控件边框，没有状态色——选中与聚焦不靠描边表达。
- * 5. 语义 `--accent-*` `--status-*` `--dot-*` `--diff-*` `--code-block-*`。
- *
- * 阴影与选区也在这里：明暗两套的观感差得远，交给主题选，别在组件里各写一份 alpha。
+ * [data-theme-base] 放明暗两套共用的状态、阴影与派生值；[data-theme] 放各主题的输入色。
  */
 
-:root[data-theme="light"] {
-	color-scheme: light;
-	--bg-canvas: #ffffff;
-	--bg-subtle: #f5f5f5;
-	--bg-surface: #ffffff;
-	--bg-elevated: #f5f5f5;
-	/* 悬停与选中：中性灰底上按前景色 5% / 10% 混出，克制干净、无蓝灰脏感 */
-	--bg-hover: color-mix(in srgb, var(--fg-default) 5%, transparent);
-	--bg-active: color-mix(in srgb, var(--fg-default) 10%, transparent);
-	--seg-active-bg: #ffffff;
-	--fg-default: #0a0a0a;
-	--fg-muted: #595959;
-	--fg-subtle: #737373;
-	--border-subtle: #e5e5e5;
-	--border-default: #dcdcdc;
-	/* 浅色强调蓝 */
-	--accent-fg: #0969da;
-	--accent-fill: #0969da;
-	/* 悬停与按下朝前景方向混：浅色主题里越点越深 */
-	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
-	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
-	--accent-on-fill: #ffffff;
-	--status-ok-fg: #147638;
-	--status-warn-fg: #9a6700;
-	--status-err-fg: #dc2626;
-	--status-warn-bg: #fef3c6;
-	--status-err-bg: #fee2e2;
-	--status-warn-border: #ca8a0440;
-	--dot-ok: #16a34a;
-	--dot-warn: #ca8a04;
-	--dot-err: #dc2626;
-	--dot-run: #0969da;
-	--proj-violet: #8250df;
-	--diff-add-fg: #147638;
-	--diff-del-fg: #dc2626;
-	--diff-add-bg: #e6f4ea;
-	--diff-del-bg: #fee2e2;
-	/* 增删行的 3px 左缘条：不透明实色，深色主题更亮、浅色主题不掺灰 */
-	--diff-add-bar: var(--diff-add-fg);
-	--diff-del-bar: var(--diff-del-fg);
-	--code-block-bg: #fafafa;
-	--code-block-fg: #0a0a0a;
-	/* 浅底靠一条压边撑起层次，不用大 alpha 的投影 */
-	--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%);
-	--bubble-rim: linear-gradient(to bottom, #ebebeb, #dcdcdc);
-	--shadow-bubble: 0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%);
-	--shadow-popover: 0 6px 18px 0 rgb(0 0 0 / 10%), 0 0 0 1px var(--border-default);
-	--shadow-modal: 0 24px 64px 0 rgb(0 0 0 / 18%), 0 0 0 1px var(--border-subtle);
-	--selection-bg: color-mix(in srgb, var(--accent-fill) 22%, transparent);
-	/* 模态遮罩：叠在正文上的那一层暗幕，深浅各按底色给透明度 */
-	--scrim-bg: rgb(10 10 10 / 24%);
-}
-
-:root,
-:root[data-theme="dark"] {
+:root {
 	color-scheme: dark;
-	--bg-canvas: #0d1117;
-	--bg-subtle: #151b23;
-	--bg-surface: #151b23;
-	--bg-elevated: #212830;
-	/* 深底上往白里混：7% 与 14% 刚好撑开悬停与选中层次 */
-	--bg-hover: color-mix(in srgb, var(--fg-default) 7%, transparent);
-	--bg-active: color-mix(in srgb, var(--fg-default) 14%, transparent);
-	--seg-active-bg: var(--bg-elevated);
-	--fg-default: #f0f6fc;
-	--fg-muted: #9198a1;
-	--fg-subtle: #767e88;
-	--border-subtle: #2a313c;
-	--border-default: #3d444d;
-	/* Primer 深色强调蓝：文字取亮蓝、填充取深一档的实体蓝配白字 */
-	--accent-fg: #4493f8;
-	--accent-fill: #1f6feb;
-	/* 深色主题里悬停更亮、按下更暗，方向与浅色相反 */
-	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
-	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
-	--accent-on-fill: #ffffff;
 	--status-ok-fg: #3fb950;
 	--status-warn-fg: #d29922;
 	--status-err-fg: #f85149;
+	--status-run-fg: #4493f8;
 	--status-warn-bg: #bb800926;
 	--status-err-bg: #f851491a;
 	--status-warn-border: #bb800966;
-	--dot-ok: #3fb950;
-	--dot-warn: #d29922;
-	--dot-err: #f85149;
-	--dot-run: #4493f8;
 	--proj-violet: #a78bfa;
 	--diff-add-fg: #3fb950;
 	--diff-del-fg: #f85149;
 	--diff-add-bg: #2ea04326;
 	--diff-del-bg: #f851491a;
-	/* 增删行的 3px 左缘条：不透明实色，深色主题更亮、浅色主题不掺灰 */
 	--diff-add-bar: var(--diff-add-fg);
 	--diff-del-bar: var(--diff-del-fg);
-	--code-block-bg: #151b23;
-	--code-block-fg: #f0f6fc;
-	/*
-	 * 深色表面给一条极克制的顶部受光内高光与微弱落影，让卡片、输入区与气泡从画布底上
-	 * 浮起来一点，不显得平板。
-	 */
 	--shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%);
 	--bubble-rim: linear-gradient(to bottom, rgb(240 246 252 / 14%), rgb(240 246 252 / 5%));
 	--shadow-bubble: 0 2px 6px -1px rgb(1 4 9 / 32%), 0 1px 2px 0 rgb(1 4 9 / 20%);
 	--shadow-popover: 0 6px 18px 0 rgb(1 4 9 / 45%), 0 0 0 1px var(--border-default);
 	--shadow-modal: 0 24px 48px 0 rgb(1 4 9 / 75%), 0 0 0 1px var(--border-default);
-	--selection-bg: color-mix(in srgb, var(--accent-fill) 30%, transparent);
-	/* 模态遮罩：叠在正文上的那一层黑，深浅各按底色给透明度 */
 	--scrim-bg: rgb(1 4 9 / 56%);
-}
-
-:root[data-theme="claude"] {
-	color-scheme: dark;
-	--bg-canvas: #1f1f1e;
-	--bg-subtle: #1a1918;
-	--bg-surface: #262523;
-	--bg-elevated: #2f2d2b;
 	--bg-hover: color-mix(in srgb, var(--fg-default) 7%, transparent);
 	--bg-active: color-mix(in srgb, var(--fg-default) 14%, transparent);
-	--seg-active-bg: var(--bg-elevated);
-	--fg-default: #fafafa;
-	--fg-muted: #ada9a5;
-	--fg-subtle: #78746f;
-	--border-subtle: #2c2a27;
-	--border-default: #36332f;
-	--accent-fg: #e89a7f;
-	--accent-fill: #d97757;
+	--seg-active-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
+	--seg-track-bg: color-mix(in srgb, var(--bg-canvas) 50%, transparent);
+	--seg-selected-bg: color-mix(in srgb, var(--fg-default) 12%, var(--bg-canvas));
+	--fg-subtle: color-mix(in srgb, var(--fg-default) 50%, var(--bg-canvas));
 	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
 	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
+	--selection-bg: color-mix(in srgb, var(--accent-fill) 30%, transparent);
+	--code-block-bg: var(--editor-surface);
+	--code-block-fg: var(--editor-fg);
+	--bg-canvas: #212830;
+	--bg-subtle: #0d1117;
+	--bg-surface: #151b23;
+	--bg-elevated: #212830;
+	--fg-default: #f0f6fc;
+	--fg-muted: #9198a1;
+	--border-default: #3d444d;
+	--border-subtle: color-mix(in srgb, #3d444d 40%, #212830);
+	--accent-fg: #4493f8;
+	--accent-fill: #1f6feb;
 	--accent-on-fill: #ffffff;
+	--editor-surface: #151b23;
+	--editor-fg: #f0f6fc;
+}
+
+:root[data-theme-base="light"] {
+	color-scheme: light;
+	--status-ok-fg: #147638;
+	--status-warn-fg: #9a6700;
+	--status-err-fg: #dc2626;
+	--status-run-fg: #0969da;
+	--status-warn-bg: #fef3c6;
+	--status-err-bg: #fee2e2;
+	--status-warn-border: #ca8a0440;
+	--proj-violet: #8250df;
+	--diff-add-fg: #147638;
+	--diff-del-fg: #dc2626;
+	--diff-add-bg: #e6f4ea;
+	--diff-del-bg: #fee2e2;
+	--diff-add-bar: var(--diff-add-fg);
+	--diff-del-bar: var(--diff-del-fg);
+	--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%);
+	--bubble-rim: linear-gradient(to bottom, #ebebeb, #dcdcdc);
+	--shadow-bubble: 0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%);
+	--shadow-popover: 0 6px 18px 0 rgb(0 0 0 / 10%), 0 0 0 1px var(--border-default);
+	--shadow-modal: 0 24px 64px 0 rgb(0 0 0 / 18%), 0 0 0 1px var(--border-subtle);
+	--scrim-bg: rgb(10 10 10 / 24%);
+	--bg-hover: color-mix(in srgb, var(--fg-default) 5%, transparent);
+	--bg-active: color-mix(in srgb, var(--fg-default) 10%, transparent);
+	--seg-active-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
+	--seg-track-bg: color-mix(in srgb, var(--bg-canvas) 50%, transparent);
+	--seg-selected-bg: color-mix(in srgb, var(--fg-default) 5%, var(--bg-canvas));
+	--fg-subtle: color-mix(in srgb, var(--fg-default) 55%, var(--bg-canvas));
+	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
+	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
+	--selection-bg: color-mix(in srgb, var(--accent-fill) 22%, transparent);
+	--code-block-bg: var(--editor-surface);
+	--code-block-fg: var(--editor-fg);
+}
+
+:root[data-theme-base="dark"] {
+	color-scheme: dark;
+	--status-ok-fg: #3fb950;
+	--status-warn-fg: #d29922;
+	--status-err-fg: #f85149;
+	--status-run-fg: #4493f8;
+	--status-warn-bg: #bb800926;
+	--status-err-bg: #f851491a;
+	--status-warn-border: #bb800966;
+	--proj-violet: #a78bfa;
+	--diff-add-fg: #3fb950;
+	--diff-del-fg: #f85149;
+	--diff-add-bg: #2ea04326;
+	--diff-del-bg: #f851491a;
+	--diff-add-bar: var(--diff-add-fg);
+	--diff-del-bar: var(--diff-del-fg);
+	--shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%);
+	--bubble-rim: linear-gradient(to bottom, rgb(240 246 252 / 14%), rgb(240 246 252 / 5%));
+	--shadow-bubble: 0 2px 6px -1px rgb(1 4 9 / 32%), 0 1px 2px 0 rgb(1 4 9 / 20%);
+	--shadow-popover: 0 6px 18px 0 rgb(1 4 9 / 45%), 0 0 0 1px var(--border-default);
+	--shadow-modal: 0 24px 48px 0 rgb(1 4 9 / 75%), 0 0 0 1px var(--border-default);
+	--scrim-bg: rgb(1 4 9 / 56%);
+	--bg-hover: color-mix(in srgb, var(--fg-default) 7%, transparent);
+	--bg-active: color-mix(in srgb, var(--fg-default) 14%, transparent);
+	--seg-active-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
+	--seg-track-bg: color-mix(in srgb, var(--bg-canvas) 50%, transparent);
+	--seg-selected-bg: color-mix(in srgb, var(--fg-default) 12%, var(--bg-canvas));
+	--fg-subtle: color-mix(in srgb, var(--fg-default) 50%, var(--bg-canvas));
+	--accent-fill-hover: color-mix(in srgb, var(--accent-fill) 88%, var(--fg-default));
+	--accent-fill-active: color-mix(in srgb, var(--accent-fill) 76%, var(--fg-default));
+	--selection-bg: color-mix(in srgb, var(--accent-fill) 30%, transparent);
+	--code-block-bg: var(--editor-surface);
+	--code-block-fg: var(--editor-fg);
+}
+
+:root[data-theme="builtin-light"] {
+	--bg-canvas: #ffffff;
+	--bg-subtle: #f5f5f5;
+	--bg-surface: #ffffff;
+	--bg-elevated: #f5f5f5;
+	--fg-default: #0a0a0a;
+	--fg-muted: #595959;
+	--border-default: #dcdcdc;
+	--border-subtle: color-mix(in srgb, #dcdcdc 60%, #ffffff);
+	--accent-fg: #0969da;
+	--accent-fill: #0969da;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #fafafa;
+	--editor-fg: #0a0a0a;
+}
+
+:root[data-theme="builtin-dark"] {
+	--bg-canvas: #212830;
+	--bg-subtle: #0d1117;
+	--bg-surface: #151b23;
+	--bg-elevated: #212830;
+	--fg-default: #f0f6fc;
+	--fg-muted: #9198a1;
+	--border-default: #3d444d;
+	--border-subtle: color-mix(in srgb, #3d444d 40%, #212830);
+	--accent-fg: #4493f8;
+	--accent-fill: #1f6feb;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #151b23;
+	--editor-fg: #f0f6fc;
+}
+
+:root[data-theme="builtin-claude"] {
+	--bg-canvas: #262523;
+	--bg-subtle: #1a1918;
+	--bg-surface: #1f1f1e;
+	--bg-elevated: #2f2d2b;
+	--fg-default: #fafafa;
+	--fg-muted: #ada9a5;
+	--border-default: #36332f;
+	--border-subtle: color-mix(in srgb, #36332f 40%, #262523);
+	--accent-fg: #e89a7f;
+	--accent-fill: #d97757;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #2a2826;
+	--editor-fg: #d4d4d8;
 	--status-ok-fg: #6cb17b;
 	--status-warn-fg: #c09664;
 	--status-err-fg: #d8847b;
+	--status-run-fg: #6fa8e8;
 	--status-warn-bg: #c0966429;
 	--status-err-bg: #d8847b29;
 	--status-warn-border: #4a4029;
-	--dot-ok: #6fbb63;
-	--dot-warn: #dc9c3f;
-	--dot-err: #ef7a62;
-	--dot-run: #6fa8e8;
 	--proj-violet: #b89ef2;
 	--diff-add-fg: #4ade80;
 	--diff-del-fg: #ef4444;
 	--diff-add-bg: #4ade8029;
 	--diff-del-bg: #ef444429;
-	/* 增删行的 3px 左缘条：不透明实色，深色主题更亮、浅色主题不掺灰 */
-	--diff-add-bar: var(--diff-add-fg);
-	--diff-del-bar: var(--diff-del-fg);
-	--code-block-bg: #2a2826;
-	--code-block-fg: #d4d4d8;
 	--shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 5%), 0 1px 2px 0 rgb(0 0 0 / 24%);
 	--bubble-rim: linear-gradient(to bottom, rgb(250 250 250 / 13%), rgb(250 250 250 / 5%));
 	--shadow-bubble: 0 2px 6px -1px rgb(0 0 0 / 28%), 0 1px 2px 0 rgb(0 0 0 / 18%);
 	--shadow-popover: 0 12px 32px rgb(0 0 0 / 40%), 0 0 0 1px var(--border-default);
 	--shadow-modal: 0 24px 64px rgb(0 0 0 / 45%), 0 0 0 1px var(--border-subtle);
 	--selection-bg: color-mix(in srgb, var(--accent-fg) 22%, transparent);
-	/* 模态遮罩：叠在正文上的那一层黑，深浅各按底色给透明度 */
 	--scrim-bg: rgb(0 0 0 / 45%);
+}
+
+:root[data-theme="orca-github-light-default"] {
+	--bg-canvas: #ffffff;
+	--bg-subtle: #f6f8fa;
+	--bg-surface: color-mix(in srgb, #f6f8fa 50%, #ffffff);
+	--bg-elevated: #ffffff;
+	--fg-default: #1f2328;
+	--fg-muted: #656d76;
+	--border-default: #d0d7de;
+	--border-subtle: color-mix(in srgb, #d0d7de 60%, #ffffff);
+	--accent-fg: #0969da;
+	--accent-fill: #1f883d;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #ffffff;
+	--editor-fg: #1f2328;
+}
+
+:root[data-theme="orca-github-light-high-contrast"] {
+	--bg-canvas: #ffffff;
+	--bg-subtle: #ffffff;
+	--bg-surface: color-mix(in srgb, #ffffff 50%, #ffffff);
+	--bg-elevated: #ffffff;
+	--fg-default: #0e1116;
+	--fg-muted: #0e1116;
+	--border-default: #20252c;
+	--border-subtle: color-mix(in srgb, #20252c 60%, #ffffff);
+	--accent-fg: #0969da;
+	--accent-fill: #055d20;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #ffffff;
+	--editor-fg: #0e1116;
+}
+
+:root[data-theme="orca-github-dark-default"] {
+	--bg-canvas: #0d1117;
+	--bg-subtle: #010409;
+	--bg-surface: color-mix(in srgb, #010409 50%, #0d1117);
+	--bg-elevated: #161b22;
+	--fg-default: #e6edf3;
+	--fg-muted: #7d8590;
+	--border-default: #30363d;
+	--border-subtle: color-mix(in srgb, #30363d 40%, #0d1117);
+	--accent-fg: #4493f8;
+	--accent-fill: #238636;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #0d1117;
+	--editor-fg: #e6edf3;
+}
+
+:root[data-theme="orca-github-dark-dimmed"] {
+	--bg-canvas: #22272e;
+	--bg-subtle: #1c2128;
+	--bg-surface: color-mix(in srgb, #1c2128 50%, #22272e);
+	--bg-elevated: #2d333b;
+	--fg-default: #adbac7;
+	--fg-muted: #848f9b;
+	--border-default: #444c56;
+	--border-subtle: color-mix(in srgb, #444c56 40%, #22272e);
+	--accent-fg: #4493f8;
+	--accent-fill: #347d39;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #22272e;
+	--editor-fg: #adbac7;
+}
+
+:root[data-theme="orca-github-dark-high-contrast"] {
+	--bg-canvas: #0a0c10;
+	--bg-subtle: #010409;
+	--bg-surface: color-mix(in srgb, #010409 50%, #0a0c10);
+	--bg-elevated: #272b33;
+	--fg-default: #f0f3f6;
+	--fg-muted: #f0f3f6;
+	--border-default: #7a828e;
+	--border-subtle: color-mix(in srgb, #7a828e 40%, #0a0c10);
+	--accent-fg: #4493f8;
+	--accent-fill: #09b43a;
+	--accent-on-fill: #0a0c10;
+	--editor-surface: #0a0c10;
+	--editor-fg: #f0f3f6;
+}
+
+:root[data-theme="orca-vs-code-light"] {
+	--bg-canvas: #ffffff;
+	--bg-subtle: color-mix(in srgb, #000000 8%, #ffffff);
+	--bg-surface: #ffffff;
+	--bg-elevated: #ffffff;
+	--fg-default: #000000;
+	--fg-muted: color-mix(in srgb, #000000 70%, #ffffff);
+	--border-default: #d4d4d4;
+	--border-subtle: color-mix(in srgb, #d4d4d4 60%, #ffffff);
+	--accent-fg: #0969da;
+	--accent-fill: #0969da;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #ffffff;
+	--editor-fg: #000000;
+}
+
+:root[data-theme="orca-vs-code-light-modern"] {
+	--bg-canvas: #ffffff;
+	--bg-subtle: #f8f8f8;
+	--bg-surface: color-mix(in srgb, #f8f8f8 50%, #ffffff);
+	--bg-elevated: #f8f8f8;
+	--fg-default: #3b3b3b;
+	--fg-muted: #3b3b3b;
+	--border-default: #cecece;
+	--border-subtle: color-mix(in srgb, #e5e5e5 60%, #ffffff);
+	--accent-fg: #0969da;
+	--accent-fill: #005fb8;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #ffffff;
+	--editor-fg: #3b3b3b;
+}
+
+:root[data-theme="orca-vs-code-dark"] {
+	--bg-canvas: #1e1e1e;
+	--bg-subtle: color-mix(in srgb, #1e1e1e 88%, #000000);
+	--bg-surface: color-mix(in srgb, #1e1e1e 88%, #000000);
+	--bg-elevated: #252526;
+	--fg-default: #d4d4d4;
+	--fg-muted: color-mix(in srgb, #d4d4d4 70%, #1e1e1e);
+	--border-default: #303031;
+	--border-subtle: color-mix(in srgb, #303031 40%, #1e1e1e);
+	--accent-fg: #4493f8;
+	--accent-fill: #1f6feb;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #1e1e1e;
+	--editor-fg: #d4d4d4;
+}
+
+:root[data-theme="orca-vs-code-dark-modern"] {
+	--bg-canvas: #1f1f1f;
+	--bg-subtle: #181818;
+	--bg-surface: color-mix(in srgb, #181818 50%, #1f1f1f);
+	--bg-elevated: #202020;
+	--fg-default: #cccccc;
+	--fg-muted: #9d9d9d;
+	--border-default: #3c3c3c;
+	--border-subtle: color-mix(in srgb, #2b2b2b 40%, #1f1f1f);
+	--accent-fg: #4493f8;
+	--accent-fill: #0078d4;
+	--accent-on-fill: #ffffff;
+	--editor-surface: #1f1f1f;
+	--editor-fg: #cccccc;
 }

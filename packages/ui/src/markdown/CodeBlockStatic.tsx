@@ -11,7 +11,6 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { CodeBlockNode } from "stream-markdown-parser";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { codeThemeName } from "../theme.ts";
 import { shouldShowCodeBlock } from "./code-block-state.ts";
 import { resolveCodeLang } from "./code-lang.ts";
 import { useCodeTheme } from "./code-theme.tsx";
@@ -119,17 +118,16 @@ function lineRows(lines: readonly HighlightLine[]): ReactNode[] {
 function CodeCard({ code, language }: { code: string; language: string }) {
 	const codeTheme = useCodeTheme();
 	const [lines, setLines] = useState<readonly HighlightLine[] | undefined>(undefined);
-	const theme = codeThemeName(codeTheme.theme, codeTheme.isDark);
 
 	useEffect(() => {
 		let cancelled = false;
-		void getHighlighterFor(codeTheme.theme, codeTheme.isDark).then(
-			(instance) => {
+		void getHighlighterFor(codeTheme.editorThemeId).then(
+			({ instance, themeName }) => {
 				if (cancelled) {
 					return;
 				}
 				const source = trimTrailingNewline(code);
-				setLines(highlightLines(instance, source, language, theme) ?? plainLines(code));
+				setLines(highlightLines(instance, source, language, themeName) ?? plainLines(code));
 			},
 			() => {
 				if (!cancelled) {
@@ -140,7 +138,7 @@ function CodeCard({ code, language }: { code: string; language: string }) {
 		return () => {
 			cancelled = true;
 		};
-	}, [code, language, theme, codeTheme.theme, codeTheme.isDark]);
+	}, [code, language, codeTheme.editorThemeId]);
 
 	const body = lines ?? plainLines(code);
 	return (

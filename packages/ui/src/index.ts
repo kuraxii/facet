@@ -4,6 +4,8 @@
  * 组件只消费数据侧的投影结果，不接触连接与状态归约，Web 端与桌面端共用同一套。
  */
 
+export type { ResolvedAppearance } from "@facet/protocol";
+export { resolveAppearance } from "@facet/protocol";
 export type { AcpConfigChipsProps } from "./chat/AcpConfigChips.tsx";
 export { AcpConfigChips } from "./chat/AcpConfigChips.tsx";
 export type { AgentsSwitcherProps } from "./chat/AgentsSwitcher.tsx";
@@ -367,16 +369,25 @@ export {
 export { ICON_SIZE, ICON_STROKE_WIDTH, VISUAL_PX, VISUAL_SCALE } from "./styles/visual-contract.ts";
 export type { TextMenuProps } from "./text-menu.tsx";
 export { TextMenu } from "./text-menu.tsx";
-export type { CodeThemeOption, UiThemeOption } from "./theme.ts";
+export type {
+	EditorThemeDescriptor,
+	RawShikiTheme,
+	SyntaxColors,
+	SyntaxRole,
+} from "./theme/editor-themes.ts";
 export {
-	CODE_THEME_OPTIONS,
-	codeThemeName,
-	DEFAULT_DARK_THEME,
-	isDarkTheme,
-	resolveUiTheme,
-	THEME_MODES,
-	UI_THEME_OPTIONS,
-	uiThemeLabel,
+	editorSurfaceColors,
+	editorSyntaxColors,
+	editorThemeDescriptor,
+	extractSyntaxColors,
+	SYNTAX_ROLES,
+} from "./theme/editor-themes.ts";
+export type { AppThemeOption } from "./theme.ts";
+export {
+	APP_THEME_OPTIONS,
+	appThemeLabel,
+	appThemesForBase,
+	defaultThemeForBase,
 } from "./theme.ts";
 export { useHoverTip } from "./tip.tsx";
 export type { Toast, ToastInput, ToastLevel } from "./toast.ts";

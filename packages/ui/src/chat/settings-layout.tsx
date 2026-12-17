@@ -39,6 +39,8 @@ export interface SettingsRowProps {
 	leading?: ReactNode;
 	/** 行标题 */
 	title: string;
+	/** 标题下方的说明文字 */
+	description?: ReactNode;
 	/** 右侧控件 */
 	children?: ReactNode;
 	/** 控件换行放到标题下面，适合色块、长列表这类需要整行宽度的控件 */
@@ -49,6 +51,7 @@ export function SettingsRow({
 	id,
 	leading,
 	title,
+	description,
 	children,
 	isStacked = false,
 }: SettingsRowProps): React.JSX.Element {
@@ -59,6 +62,7 @@ export function SettingsRow({
 					{leading === undefined ? null : <span className="set-item-leading">{leading}</span>}
 					<span className="set-item-title">{title}</span>
 				</span>
+				{description === undefined ? null : <span className="set-item-description">{description}</span>}
 			</div>
 			{children === undefined ? null : <div className="set-item-control">{children}</div>}
 		</div>

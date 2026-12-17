@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | `VISUAL_SCALE` | `packages/ui/src/styles/visual-contract.ts` | 刻度：字号、行高、间距、控件高度、圆角、图标、动效 |
 | `VISUAL_PX` | 同上 | 具名长度：正文列宽、对话导航竖轨、浮层落点、编辑器标题行间距 |
-| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：三套配色（`light` / `dark` / `claude`）的同一组语义键，外加阴影、遮罩与选区 |
+| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：由 `scripts/gen-themes.mjs` 生成的明暗基底块与 12 套主题输入色，外加阴影、遮罩与选区 |
 
 样式表那头的对应物是 `packages/ui/src/styles/base.css` 的 `:root`（`--text-*` /
 `--leading-*` / `--space-*` / `--control-*` / `--radius-*` / `--icon-*` / `--dur-*` /
@@ -119,7 +119,7 @@
 
 ## 2. 颜色与主题
 
-颜色只有一份真值：`theme.css` 里三套配色（GitHub Copilot 默认浅色 `light`、GitHub Copilot 默认深色 `dark`，以及暖棕深色 `claude`）填满**同一组语义键**。组件读名字，不读具体色值；换主题只换取值。
+颜色只有一份真值：`theme.css` 由 `packages/ui/src/theme/manifest.json`、内置主题定义与 Orca 的 9 份主题 JSON 生成。根节点用 `data-theme` 选中 12 套主题之一（内置浅色、内置深色、Claude，以及从 Orca 的 MIT 许可主题包引入的 GitHub 5 套、VS Code 4 套），用 `data-theme-base="light" | "dark"` 选中明暗基底的公共状态色、阴影与派生值。组件读同一组语义键，不读具体色值；换主题只换取值。
 
 变量按角色分组，不按颜色分组——这就是"语义化主题层"的全部意思：
 
@@ -129,7 +129,7 @@
 | 交互态 | `--bg-hover` `--bg-active` | 全仓只有这两个交互底色，由各主题自己的 `--fg-default` 按 7% / 14% 混出 |
 | 前景 | `--fg-default` `--fg-muted` `--fg-subtle` | 三档文字 |
 | 边框 | `--border-subtle` `--border-default` | 结构线与控件边框，没有状态色 |
-| 语义 | `--accent-*` `--status-*` `--dot-*` `--diff-*` `--code-*` | 强调、状态、差异、代码区 |
+| 语义 | `--accent-*` `--status-*` `--diff-*` `--editor-*` `--code-*` | 强调、状态、差异、编辑器与代码区 |
 | 阴影与遮罩 | `--shadow-control` `--shadow-popover` `--shadow-modal` `--scrim-bg` `--selection-bg` | 明暗分治，组件不写 alpha |
 
 几条硬规矩：
@@ -148,11 +148,11 @@
   `outline: auto`。状态一律靠已有的 `--bg-hover` / `--bg-active` 与文字色表达，不给聚焦、
   选中、拖入另画一圈强调色描边。
 
-- 三套配色的键集完全一致（`theme.test.ts`）。
+- 每个主题块与对应基底块合起来的键集与 `:root` 完全一致（`theme.test.ts`）。
 - `theme.css` 里每个变量在全仓至少有一处引用，没人读的色彩变量等于一份要一直维护的死配置（`theme.test.ts`）。
 - `theme.css` 与泳道色（`git-graph.css`）之外不许出现裸颜色字面量：`#hex` / `rgb()` / `hsl()`
-  （`visual-contract.test.ts`）。豁免逐条写在测试里——遮罩只取 alpha、"跟随系统"色片要两种底色
-  同屏、贴在图片上的移除按钮必须一直是深色。
+  （`visual-contract.test.ts`）。豁免逐条写在测试里——遮罩只取 alpha、贴在图片上的移除按钮必须一直是深色。
+- 主题定义只改 `manifest.json` 与 `packages/ui/src/theme/orca/`，随后运行 `npm run gen:themes` 重新生成 CSS 与 protocol 元数据。
 
 ## 3. 控件原语与标准组件
 
@@ -205,6 +205,7 @@
 | 贴边纵向滚动列表 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），确保滚动条贴紧容器右缘且不跳动 |
 | 原生语义下拉框 | `Select` | `packages/ui/src/common/select.tsx` | 带选中态单行省略号与统一高度，不裸写 `<select>` |
 | 字体选择框 | `FontAutocomplete` | `packages/ui/src/common/FontAutocomplete.tsx` | 读取系统可用字体并自带字体预览、只读选择、首项显示默认且无清除按钮；下拉层挂载 `document.body` 并接入 `mountPageLayer` |
+| 主题选择框 | `ThemeSelect` | `packages/ui/src/common/ThemeSelect.tsx` | 分组主题下拉，支持色片、输入过滤、键盘操作与无匹配提示；下拉层挂载 `document.body` 并接入 `mountPageLayer` |
 | 文件与目录图标 | `FileSymbolIcon` / `FolderSymbolIcon` | `packages/ui/src/common/FileSymbolIcon.tsx` | 文件树与变更列表按扩展名/文件名自动解析图标 |
 | 键盘跟随候选列表 | `OptionList` / `scrollTopToReveal` | `packages/ui/src/chat/OptionList.tsx` | `listbox` 候选上下键切换时只滚列表容器自身，不调 `scrollIntoView` |
 | 折叠与状态指示 | `ChevronIcon` / `TreeChevron`、`SessionStatusMark`、`ChangeMark` | `transcript/chevron.tsx`、`chat/session-status-mark.tsx`、`git/git-status-mark.tsx` | 折叠箭头、会话运行态与 Git 文件状态统一复用，不用文字代替状态 |

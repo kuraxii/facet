@@ -215,7 +215,7 @@ scripts/build-fonts.sh            # 缺省读 ~/.fonts
 scripts/build-fonts.sh <字体目录>
 ```
 
-设置页的外观按「本机 / 通用 / 字体 / 代码配色」分成几组卡片，字体那组列出代码、编辑器、终端三处可换的字体：
+设置页的外观按「通用 / 字体」分成几组卡片：通用组选择主题模式（系统 / 深色 / 浅色）、浅色与深色的界面主题，以及浅色与深色的编辑器主题；字体那组列出代码、编辑器、终端三处可换的字体：
 
 | 设置项 | 作用范围 | 留空或默认时 |
 |---|---|---|
@@ -226,7 +226,7 @@ scripts/build-fonts.sh <字体目录>
 
 界面字体固定为 Inter 与 Noto Sans SC Variable，正文字号固定为 15px；代码块字号固定为 12.5px。整体大小由界面缩放控制，编辑器字号与终端字号各自可调。
 
-配色是一套浅色加五套深色（`dark` 为缺省，强调色钴蓝 `#60a5fa`），代码高亮另有八套可选，浅深跟随界面主题。全部取值在 `packages/ui/src/styles/theme.css`。
+界面主题共 12 套：3 套内置（内置浅色、内置深色 `builtin-dark` 为缺省、Claude）与从 Orca 引入的 9 套（GitHub 5 套、VS Code 4 套），浅色与深色模式各自独立选择。编辑器主题默认与应用主题相同，也可以单独选择任意一套主题的语法配色。主题定义在 `packages/ui/src/theme/manifest.json` 与 `packages/ui/src/theme/orca/`，运行 `npm run gen:themes` 生成 `packages/ui/src/styles/theme.css` 与 protocol 主题元数据；`npm run gen:themes -- --check` 校验生成物一致。
 
 ## 数据放在哪
 

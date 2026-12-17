@@ -111,6 +111,13 @@ describe("设置读取", () => {
 		expect(settings.appearance).not.toHaveProperty("uiFontSize");
 	});
 
+	it("系统提示词默认空串，保存后原样读回", async () => {
+		expect((await SettingsStore.open({ file })).get().prompt.append).toBe("");
+		const store = await SettingsStore.open({ file });
+		await store.save({ ...store.get(), prompt: { append: "你是严谨的助手" } });
+		expect((await SettingsStore.open({ file })).get().prompt.append).toBe("你是严谨的助手");
+	});
+
 	it("清单外的主题取值回落到缺省配色", async () => {
 		await writeFile(file, JSON.stringify({ version: 1, appearance: { theme: "midnight" } }), "utf8");
 		expect((await SettingsStore.open({ file })).get().appearance.theme).toBe(

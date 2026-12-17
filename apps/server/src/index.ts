@@ -87,6 +87,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		modelLog.publishLogin(modelsChannelFor(hostId), update.loginId, update.providerId, update.event);
 	});
 	const settingsStore = await SettingsStore.open({ file: join(config.configDir, "settings.json") });
+	factory.setAppendSystemPrompt(settingsStore.get().prompt.append);
 	// 会话记录：一个会话一行，事件组与用户意图同表不同列。侧栏的常态 I/O 就是读这张表
 	const sessionStore = await SessionStore.open({
 		file: join(factory.agentDir, "session.db"),

@@ -77,6 +77,7 @@ export function parseSettings(value: unknown): FacetSettings {
 	const layout = isRecord(value.layout) ? value.layout : {};
 	const terminal = isRecord(value.terminal) ? value.terminal : {};
 	const session = isRecord(value.session) ? value.session : {};
+	const prompt = isRecord(value.prompt) ? value.prompt : {};
 	return {
 		version: FILE_VERSION,
 		appearance: {
@@ -131,6 +132,9 @@ export function parseSettings(value: unknown): FacetSettings {
 				SESSION_RETENTION_DAYS.min,
 				SESSION_RETENTION_DAYS.max,
 			),
+		},
+		prompt: {
+			append: readString(prompt.append, DEFAULT_SETTINGS.prompt.append),
 		},
 	};
 }

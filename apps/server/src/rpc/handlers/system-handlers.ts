@@ -165,9 +165,12 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	 * 一次：用户改完就生效，不必等下一次每日扫描。
 	 */
 	updateSettings: async (params, context): Promise<RequestResults["updateSettings"]> => {
-		const before = context.settingsStore.get().session.retentionDays;
+		const before = context.settingsStore.get();
 		const settings = await context.settingsStore.save(params.settings);
-		if (settings.session.retentionDays !== before) {
+		if (settings.prompt.append !== before.prompt.append) {
+			context.factory.setAppendSystemPrompt(settings.prompt.append);
+		}
+		if (settings.session.retentionDays !== before.session.retentionDays) {
 			context.sweepSessions();
 		}
 		return { settings };

@@ -22,6 +22,7 @@ import { Composer, type ComposerAttachment } from "./Composer.tsx";
 import { type DraftHostOption, type DraftProjectOption, DraftSelectors } from "./DraftSelectors.tsx";
 import { resolveProjectDisplayName } from "./draft-project-options.ts";
 import type { DraftWorktreeIntent, DraftWorktreeOption } from "./draft-worktree-options.ts";
+import { EmptyComposer } from "./EmptyComposer.tsx";
 import type { MentionDirEntry } from "./mention-path.ts";
 
 /** 引导页参数。 */
@@ -269,32 +270,34 @@ export function EmptyState({
 					: t("empty.titleInProject", { project: directoryName })}
 			</h1>
 
-			<div className="empty-composer">
-				<DraftSelectors
-					hostName={hostName}
-					hosts={hosts}
-					selectedHostEndpoint={selectedHostEndpoint}
-					onSelectHost={onSelectHost}
-					cwd={cwd}
-					projects={projects}
-					directories={directories}
-					onSelectCwd={onSelectCwd}
-					onPickFolder={onPickFolder}
-					onAddProjectPath={onAddProjectPath}
-					onRemoveProject={onRemoveProject}
-					gitBranches={gitBranches}
-					worktrees={worktrees}
-					worktreeIntent={worktreeIntent}
-					worktreeBusy={worktreeBusy}
-					onCheckoutBranch={onCheckoutBranch}
-					onRefreshBranches={onRefreshBranches}
-					onChangeWorktreeIntent={onChangeWorktreeIntent}
-					onRemoveWorktree={onRemoveWorktree}
-					agents={agents}
-					selectedAgentId={selectedAgentId}
-					onSelectAgent={onSelectAgent}
-				/>
-
+			<EmptyComposer
+				selectors={
+					<DraftSelectors
+						hostName={hostName}
+						hosts={hosts}
+						selectedHostEndpoint={selectedHostEndpoint}
+						onSelectHost={onSelectHost}
+						cwd={cwd}
+						projects={projects}
+						directories={directories}
+						onSelectCwd={onSelectCwd}
+						onPickFolder={onPickFolder}
+						onAddProjectPath={onAddProjectPath}
+						onRemoveProject={onRemoveProject}
+						gitBranches={gitBranches}
+						worktrees={worktrees}
+						worktreeIntent={worktreeIntent}
+						worktreeBusy={worktreeBusy}
+						onCheckoutBranch={onCheckoutBranch}
+						onRefreshBranches={onRefreshBranches}
+						onChangeWorktreeIntent={onChangeWorktreeIntent}
+						onRemoveWorktree={onRemoveWorktree}
+						agents={agents}
+						selectedAgentId={selectedAgentId}
+						onSelectAgent={onSelectAgent}
+					/>
+				}
+			>
 				<Composer
 					showStatusChips={false}
 					cwd={cwd}
@@ -338,7 +341,7 @@ export function EmptyState({
 					shiftEnterToSend={shiftEnterToSend}
 					isBlocked={!canCreate}
 				/>
-			</div>
+			</EmptyComposer>
 		</div>
 	);
 }

@@ -60,6 +60,8 @@ export {
 	resolveEffectiveWorktreeIntent,
 	resolveSessionTargetFromIntent,
 } from "./chat/draft-worktree-options.ts";
+export type { EmptyComposerProps } from "./chat/EmptyComposer.tsx";
+export { EmptyComposer } from "./chat/EmptyComposer.tsx";
 export type { EmptyStateProps } from "./chat/EmptyState.tsx";
 export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";

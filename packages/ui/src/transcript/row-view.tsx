@@ -148,7 +148,7 @@ export const RowView = memo(function RowView({
 				<div className="turn-foot">
 					<div className="turn-actions">
 						{onCopyText === undefined ? null : (
-							<CopyButton text={forkText} onCopy={onCopyText} disabled={!canFork || forkText.length === 0} />
+							<CopyButton text={forkText} onCopy={onCopyText} disabled={forkText.length === 0} />
 						)}
 						<MessageAction
 							action="fork"

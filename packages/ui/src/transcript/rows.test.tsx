@@ -256,7 +256,7 @@ describe("复制原文", () => {
 		expect(lastCopyTag).toContain("disabled");
 	});
 
-	it("流式运行中最后一轮的复制按钮与全部分叉按钮一样不可点", () => {
+	it("流式运行中分叉不可点，已写出的答复仍可复制", () => {
 		const running: TranscriptItem = {
 			kind: "message",
 			id: "m:running",
@@ -264,6 +264,11 @@ describe("复制原文", () => {
 			role: "assistant",
 			stopReason: undefined,
 			parts: [
+				{
+					kind: "text",
+					partId: "text:0",
+					text: "写到一半",
+				},
 				{
 					kind: "toolCall",
 					partId: "tool:c9",
@@ -301,7 +306,7 @@ describe("复制原文", () => {
 		const lastCopy = html.indexOf('data-action="copy"', lastTurn);
 		expect(lastCopy).toBeGreaterThan(-1);
 		const lastCopyTag = html.slice(html.lastIndexOf("<button", lastCopy), html.indexOf(">", lastCopy) + 1);
-		expect(lastCopyTag).toContain("disabled");
+		expect(lastCopyTag).not.toContain("disabled");
 	});
 
 	it("没有复制回调时不出现复制按钮", () => {

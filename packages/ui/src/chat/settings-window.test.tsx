@@ -73,6 +73,8 @@ describe("设置窗", () => {
 
 	it("左侧分应用、远程主机与主机三组展示导航，并在主机组顶部放入统一主机选择器", () => {
 		expect(markup).toContain("set-nav-group-title");
+		expect(markup).toContain("scroll-y set-nav");
+		expect(markup).toContain("scroll-y set-content");
 		expect(markup).toContain(">应用<");
 		expect(markup).toContain(">远程主机<");
 		expect(markup).toContain("SSH 主机");

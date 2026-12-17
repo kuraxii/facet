@@ -79,6 +79,5 @@ describe("设置分节的取数要求", () => {
 		const normalized = normalizeLoadedSettings({ version: 1 });
 		expect(normalized.session.retentionDays).toBe(7);
 		expect(normalized.terminal.profile).toBe("");
-		expect(normalized.prompt.append).toBe("");
 	});
 });

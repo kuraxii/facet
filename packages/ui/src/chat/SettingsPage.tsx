@@ -16,6 +16,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -384,7 +385,7 @@ export function SettingsPage({
 					</IconButton>
 				</header>
 
-				<div
+				<ScrollArea
 					ref={contentRef}
 					className="set-content"
 					onScroll={(event) => {
@@ -474,6 +475,14 @@ export function SettingsPage({
 							</fieldset>
 						) : null}
 
+						{section === "prompt" && targetHostOnline ? (
+							<fieldset className="set-lock" disabled={!canEdit}>
+								<section className="set-section">
+									<PromptSection key={selectedHostEndpoint ?? activeTargetHost?.endpoint ?? ""} data={data} />
+								</section>
+							</fieldset>
+						) : null}
+
 						{section === "about" ? <AboutSection about={about} data={data} /> : null}
 
 						{needsHostSettings ? (
@@ -525,7 +534,6 @@ export function SettingsPage({
 											{section === "input" && !inputLocal ? (
 												<InputSection draft={draft} patch={patch} />
 											) : null}
-											{section === "prompt" ? <PromptSection draft={draft} patch={patch} /> : null}
 											{section === "terminal" && !terminalLocal ? (
 												<TerminalSection draft={draft} patch={patch} data={data} />
 											) : null}
@@ -544,7 +552,7 @@ export function SettingsPage({
 							</fieldset>
 						) : null}
 					</div>
-				</div>
+				</ScrollArea>
 			</div>
 		</Modal>
 	);

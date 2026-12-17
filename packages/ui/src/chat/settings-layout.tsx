@@ -11,7 +11,7 @@ export interface SettingsGroupProps {
 	/** 锚点标识，用于定位滚动与高亮 */
 	id?: string;
 	/** 组标题，省略时只有卡片 */
-	label?: string;
+	label?: ReactNode;
 	/** 标题行右侧操作（例如添加主机或提供商） */
 	action?: ReactNode;
 	/** 组内的行 */

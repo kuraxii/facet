@@ -101,10 +101,14 @@ dialog.set-page[open] {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
-	gap: var(--space-1);
 	min-height: 0;
-	overflow-y: auto;
-	padding: 0 var(--space-6) var(--space-8);
+	padding-bottom: var(--space-8);
+}
+
+.set-nav-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
 }
 
 .set-nav-divider {
@@ -182,7 +186,8 @@ dialog.set-page[open] {
 }
 
 .set-page-head {
-	padding-bottom: var(--space-1);
+	display: flex;
+	align-items: center;
 }
 
 .set-main-title {
@@ -539,7 +544,7 @@ dialog.dialog.is-host-add[open] {
 .set-group {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-4);
+	gap: var(--set-group-gap);
 	margin: 0;
 }
 
@@ -590,13 +595,73 @@ dialog.dialog.is-host-add[open] {
 	width: var(--set-input-width);
 }
 
-.set-card .set-textarea {
+.set-prompt-page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--set-group-gap);
+}
+
+.set-prompt-group-title {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-body);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.set-prompt-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	padding: var(--space-10);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-xl);
+	background: var(--bg-surface);
+}
+
+.set-prompt-path {
+	margin: 0;
+	color: var(--fg-subtle);
+	font-family: var(--font-mono);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.set-prompt-textarea {
+	display: block;
 	width: 100%;
 	height: auto;
-	min-height: calc(var(--control-lg) * 4);
-	padding: var(--space-3) var(--space-4);
-	resize: vertical;
-	line-height: var(--leading-ui);
+	min-height: calc(var(--control-lg) * 8);
+	padding: var(--space-8);
+	border: 1px solid var(--border-default);
+	border-radius: var(--radius-lg);
+	background: var(--seg-active-bg);
+	color: var(--fg-default);
+	font-family: var(--font-mono);
+	font-size: var(--text-ui);
+	line-height: var(--leading-prose);
+	resize: none;
+}
+
+.set-prompt-textarea:focus {
+	border-color: var(--fg-muted);
+	outline: none;
+}
+
+.set-prompt-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-6);
+}
+
+.set-prompt-footer .ui-btn:where([data-size="sm"]) {
+	height: var(--set-control-height);
+	padding-inline: var(--space-8);
+	border-radius: var(--radius-lg);
 }
 
 /* 设置页内的表单按钮统一与下拉、输入框落在同一 36px 高度与 8px 圆角刻度上（对齐 Orca h-9） */
@@ -757,16 +822,15 @@ dialog.dialog.is-host-add[open] {
 	flex-direction: column;
 	min-width: 0;
 	min-height: 0;
-	overflow-y: auto;
 	/* 滚动条在卡片内缘，始终留出沟槽，切分区时不左右跳动；右侧再扣掉沟槽宽度 */
-	scrollbar-gutter: stable;
-	padding: var(--space-10) calc(var(--space-12) - var(--scrollbar-width)) var(--space-16) var(--space-12);
+	padding: var(--set-content-padding-top) calc(var(--set-content-padding-inline) - var(--scrollbar-width))
+		var(--set-content-padding-bottom) var(--set-content-padding-inline);
 }
 
 .set-content-inner {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-12);
+	gap: var(--set-content-gap);
 	width: 100%;
 	max-width: var(--set-content-max-width);
 	margin-inline: auto;
@@ -775,7 +839,7 @@ dialog.dialog.is-host-add[open] {
 .set-section {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-12);
+	gap: var(--set-section-gap);
 	width: 100%;
 }
 

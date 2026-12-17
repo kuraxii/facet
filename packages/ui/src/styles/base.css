@@ -426,6 +426,13 @@
 	--set-dialog-height: 680px;
 	--set-content-max-width: 720px;
 	--set-sidebar-width: 232px;
+	/* 设置页正文留白，以及页面标题、分节与分组标题之间的距离 */
+	--set-content-padding-top: 0;
+	--set-content-padding-bottom: var(--space-12);
+	--set-content-padding-inline: var(--space-10);
+	--set-content-gap: var(--space-6);
+	--set-section-gap: var(--space-6);
+	--set-group-gap: var(--space-4);
 	/* 设置页开关：对齐 Orca h-5 w-9 轨道宽高、14px 滑块直径与 2px 内缩 */
 	--set-switch-width: 36px;
 	--set-switch-height: 20px;
@@ -565,7 +572,6 @@
 	/* 对话正文那一层：类名就叫 `scroll`，由 `chat-area.tsx` 挂在滚动容器上 */
 	.scroll,
 	.panel-body,
-	.set-content,
 	.set-font-menu,
 	.prov-body,
 	.search-results,
@@ -574,6 +580,7 @@
 	.chip-pop,
 	.chip-pop-list,
 	.pop-tip,
+	.set-prompt-textarea,
 	.composer-editor,
 	.tr-out pre,
 	.tr-think,

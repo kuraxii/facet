@@ -26,6 +26,7 @@ import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { ScrollArea, ScrollRow } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -219,56 +220,63 @@ export function SettingsNav({
 				) : null}
 			</div>
 
-			{isSearching ? (
-				<nav className="set-nav" aria-label={t("settings.categories")}>
-					{matches.length === 0 ? (
-						<p className="set-search-empty">{t("settings.searchEmpty")}</p>
+			<ScrollArea
+				className="set-nav"
+				inset="var(--space-6)"
+				role="navigation"
+				aria-label={t("settings.categories")}
+			>
+				<ScrollRow className="set-nav-inner">
+					{isSearching ? (
+						matches.length === 0 ? (
+							<p className="set-search-empty">{t("settings.searchEmpty")}</p>
+						) : (
+							<div className="set-nav-group">
+								{matches.map((match, index) => (
+									<ListRow
+										key={match.id}
+										size="md"
+										selected={index === clampedIndex}
+										className="set-nav-item set-search-hit"
+										onClick={() => pickMatch(match)}
+									>
+										<span className="set-nav-label ell">{match.label}</span>
+										<span className="set-search-section">{match.sectionTitle}</span>
+									</ListRow>
+								))}
+							</div>
+						)
 					) : (
-						<div className="set-nav-group">
-							{matches.map((match, index) => (
-								<ListRow
-									key={match.id}
-									size="md"
-									selected={index === clampedIndex}
-									className="set-nav-item set-search-hit"
-									onClick={() => pickMatch(match)}
-								>
-									<span className="set-nav-label ell">{match.label}</span>
-									<span className="set-search-section">{match.sectionTitle}</span>
-								</ListRow>
-							))}
-						</div>
+						<>
+							<div className="set-nav-group">
+								<div className="set-nav-group-title">{t("settings.group.app")}</div>
+								{APP_SECTIONS.map(renderEntry)}
+							</div>
+
+							<hr className="set-nav-divider" />
+
+							<div className="set-nav-group">
+								<div className="set-nav-group-title">{t("settings.group.remoteHosts")}</div>
+								{REMOTE_HOST_SECTIONS.map(renderEntry)}
+							</div>
+
+							<hr className="set-nav-divider" />
+
+							<div className="set-nav-group">
+								<div className="set-nav-group-title">{t("settings.group.host")}</div>
+								{targetHosts !== undefined && targetHosts.length > 0 && onSelectTargetHost !== undefined ? (
+									<SettingsHostSelect
+										hosts={targetHosts}
+										selected={selectedHostEndpoint}
+										onSelect={onSelectTargetHost}
+									/>
+								) : null}
+								{HOST_SECTIONS.map(renderEntry)}
+							</div>
+						</>
 					)}
-				</nav>
-			) : (
-				<nav className="set-nav" aria-label={t("settings.categories")}>
-					<div className="set-nav-group">
-						<div className="set-nav-group-title">{t("settings.group.app")}</div>
-						{APP_SECTIONS.map(renderEntry)}
-					</div>
-
-					<hr className="set-nav-divider" />
-
-					<div className="set-nav-group">
-						<div className="set-nav-group-title">{t("settings.group.remoteHosts")}</div>
-						{REMOTE_HOST_SECTIONS.map(renderEntry)}
-					</div>
-
-					<hr className="set-nav-divider" />
-
-					<div className="set-nav-group">
-						<div className="set-nav-group-title">{t("settings.group.host")}</div>
-						{targetHosts !== undefined && targetHosts.length > 0 && onSelectTargetHost !== undefined ? (
-							<SettingsHostSelect
-								hosts={targetHosts}
-								selected={selectedHostEndpoint}
-								onSelect={onSelectTargetHost}
-							/>
-						) : null}
-						{HOST_SECTIONS.map(renderEntry)}
-					</div>
-				</nav>
-			)}
+				</ScrollRow>
+			</ScrollArea>
 		</div>
 	);
 }

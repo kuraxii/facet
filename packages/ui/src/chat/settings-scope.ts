@@ -57,7 +57,7 @@ const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	models: { hostScoped: true, needsHostSettings: true },
 	agents: { hostScoped: true, needsHostSettings: false },
 	mcp: { hostScoped: true, needsHostSettings: false },
-	prompt: { hostScoped: true, needsHostSettings: true },
+	prompt: { hostScoped: true, needsHostSettings: false },
 	hostTerminal: { hostScoped: true, needsHostSettings: true },
 	archived: { hostScoped: true, needsHostSettings: true },
 };
@@ -87,6 +87,5 @@ export function normalizeLoadedSettings(loaded: Partial<FacetSettings> | undefin
 		layout: { ...DEFAULT_SETTINGS.layout, ...loaded?.layout },
 		terminal: { ...DEFAULT_SETTINGS.terminal, ...loaded?.terminal },
 		session: { ...DEFAULT_SETTINGS.session, ...loaded?.session },
-		prompt: { ...DEFAULT_SETTINGS.prompt, ...loaded?.prompt },
 	};
 }

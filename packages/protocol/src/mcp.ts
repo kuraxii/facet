@@ -140,6 +140,18 @@ export interface McpToolSummary {
 	destructive?: boolean;
 }
 
+/** 探测与资源清单里的单条 MCP 资源摘要。 */
+export interface McpResourceSummary {
+	/** 资源 URI 或资源模板的 URI 模板 */
+	uri: string;
+	/** 资源展示名 */
+	name: string;
+	/** MIME 类型（若服务器声明） */
+	mimeType?: string;
+	/** 说明（若服务器声明） */
+	description?: string;
+}
+
 /** 单次 MCP 连接探测的结果状态。 */
 export type McpProbeStatus = "connected" | "needs_auth" | "failed" | "disabled";
 
@@ -157,6 +169,10 @@ export interface McpProbeResult {
 	hasResources: boolean;
 	/** 工具清单（仅连接成功时返回） */
 	tools: McpToolSummary[];
+	/** 资源清单（仅连接成功且服务器声明 Resources 能力时返回） */
+	resources: McpResourceSummary[];
+	/** 资源模板清单（仅连接成功且服务器声明 Resources 能力时返回） */
+	resourceTemplates: McpResourceSummary[];
 	/** 探测耗时（毫秒） */
 	latencyMs: number;
 }
@@ -181,6 +197,31 @@ export interface McpProjectTrustStatus {
 	hasProjectMcp: boolean;
 	/** 已保存的决策：`true` 信任、`false` 拒绝、`null` 尚未询问 */
 	decision: boolean | null;
+}
+
+/** 会话内单个 MCP 服务器的连接状态。 */
+export type McpSessionServerState =
+	| "connecting"
+	| "connected"
+	| "needs_auth"
+	| "failed"
+	| "disconnected"
+	| "disabled";
+
+/** 会话快照里单个 MCP 服务器的运行期状态。 */
+export interface McpSessionServerStatus {
+	/** 服务器名称 */
+	name: string;
+	/** 连接状态 */
+	state: McpSessionServerState;
+	/** 已注册工具数量 */
+	toolCount: number;
+	/** 服务器是否声明 Resources 能力 */
+	hasResources: boolean;
+	/** 连接失败时的错误事实 */
+	error?: string;
+	/** 生效的工具暴露策略 */
+	exposure?: McpExposure;
 }
 
 /** 单个 MCP HTTP 服务器 OAuth 登录的运行状态。 */

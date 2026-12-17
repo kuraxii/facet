@@ -3,6 +3,7 @@
  */
 import type { AcpConfigOption, AcpModeState, AgentCapabilities } from "./agent.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
+import type { McpSessionServerStatus } from "./mcp.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ThinkingLevel } from "./model.ts";
 
@@ -380,6 +381,8 @@ export interface SessionSnapshot {
 	tools?: ToolInfo[];
 	/** 扩展与 MCP 加载或重载期的异常与警告；无异常时为空 */
 	extensionIssues?: string[];
+	/** 会话内各 MCP 服务器的运行期状态；未配置服务器时缺省为空 */
+	mcpServers?: McpSessionServerStatus[];
 	queued: QueuedInput;
 	contextUsage: ContextUsage | undefined;
 	stats: SessionStats;

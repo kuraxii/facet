@@ -3,6 +3,7 @@ import type { ImageBlock, ToolOutput } from "./content.ts";
 import type { ContextRef, TextMention } from "./context.ts";
 import type { DeltaKind, NoticeLevel } from "./event.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
+import type { McpSessionServerStatus } from "./mcp.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ModelRef, ProviderLoginEvent, ThinkingLevel } from "./model.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
@@ -106,6 +107,8 @@ export type SessionAction =
 			activeToolNames: string[];
 			extensionIssues?: string[];
 	  }
+	/** 主机侧:会话内 MCP 服务器连接状态变化 */
+	| { type: "session/mcpChanged"; servers: McpSessionServerStatus[] }
 	/** 主机侧:上下文用量变化，一轮结束或压缩之后重新估算，同时可附带全会话累计统计 */
 	| { type: "session/usageChanged"; usage: ContextUsage | undefined; stats?: SessionStats }
 	/** 客户端可派发:变更模型、思考档位或激活的工具 */

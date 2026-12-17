@@ -7567,6 +7567,97 @@
 							]
 						}
 					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
 					"model": {
 						"optional": true,
 						"type": {
@@ -8844,6 +8935,97 @@
 									}
 								}
 							]
+						}
+					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
 						}
 					},
 					"model": {
@@ -12662,6 +12844,97 @@
 									}
 								}
 							]
+						}
+					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
 						}
 					},
 					"model": {
@@ -17786,6 +18059,97 @@
 							]
 						}
 					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
 					"model": {
 						"optional": true,
 						"type": {
@@ -18312,6 +18676,76 @@
 						"optional": false,
 						"type": {
 							"kind": "string"
+						}
+					},
+					"resources": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"description": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"mimeType": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"uri": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"resourceTemplates": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"description": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"mimeType": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"uri": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
 						}
 					},
 					"status": {
@@ -19470,6 +19904,97 @@
 									}
 								}
 							]
+						}
+					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
 						}
 					},
 					"model": {
@@ -22985,6 +23510,97 @@
 							]
 						}
 					},
+					"mcpServers": {
+						"optional": true,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"exposure": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "codemode"
+												},
+												{
+													"kind": "literal",
+													"value": "deferred"
+												},
+												{
+													"kind": "literal",
+													"value": "direct"
+												},
+												{
+													"kind": "literal",
+													"value": "hidden"
+												}
+											]
+										}
+									},
+									"hasResources": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"state": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "connected"
+												},
+												{
+													"kind": "literal",
+													"value": "connecting"
+												},
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "disconnected"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "needs_auth"
+												}
+											]
+										}
+									},
+									"toolCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					},
 					"model": {
 						"optional": true,
 						"type": {
@@ -24279,6 +24895,97 @@
 												}
 											}
 										]
+									}
+								},
+								"mcpServers": {
+									"optional": true,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"error": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"exposure": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "codemode"
+															},
+															{
+																"kind": "literal",
+																"value": "deferred"
+															},
+															{
+																"kind": "literal",
+																"value": "direct"
+															},
+															{
+																"kind": "literal",
+																"value": "hidden"
+															}
+														]
+													}
+												},
+												"hasResources": {
+													"optional": false,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"name": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"state": {
+													"optional": false,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "connected"
+															},
+															{
+																"kind": "literal",
+																"value": "connecting"
+															},
+															{
+																"kind": "literal",
+																"value": "disabled"
+															},
+															{
+																"kind": "literal",
+																"value": "disconnected"
+															},
+															{
+																"kind": "literal",
+																"value": "failed"
+															},
+															{
+																"kind": "literal",
+																"value": "needs_auth"
+															}
+														]
+													}
+												},
+												"toolCount": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												}
+											}
+										}
 									}
 								},
 								"model": {
@@ -31787,6 +32494,109 @@
 									{
 										"kind": "object",
 										"properties": {
+											"servers": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "object",
+														"properties": {
+															"error": {
+																"optional": true,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"exposure": {
+																"optional": true,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "codemode"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "deferred"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "direct"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "hidden"
+																		}
+																	]
+																}
+															},
+															"hasResources": {
+																"optional": false,
+																"type": {
+																	"kind": "boolean"
+																}
+															},
+															"name": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"state": {
+																"optional": false,
+																"type": {
+																	"kind": "union",
+																	"variants": [
+																		{
+																			"kind": "literal",
+																			"value": "connected"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "connecting"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "disabled"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "disconnected"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "failed"
+																		},
+																		{
+																			"kind": "literal",
+																			"value": "needs_auth"
+																		}
+																	]
+																}
+															},
+															"toolCount": {
+																"optional": false,
+																"type": {
+																	"kind": "number"
+																}
+															}
+														}
+													}
+												}
+											},
+											"type": {
+												"optional": false,
+												"type": {
+													"kind": "literal",
+													"value": "session/mcpChanged"
+												}
+											}
+										}
+									},
+									{
+										"kind": "object",
+										"properties": {
 											"sideSessionId": {
 												"optional": true,
 												"type": {
@@ -39071,6 +39881,109 @@
 							"type": {
 								"kind": "literal",
 								"value": "sessions/projectsChanged"
+							}
+						}
+					}
+				},
+				{
+					"kind": "object",
+					"properties": {
+						"servers": {
+							"optional": false,
+							"type": {
+								"kind": "array",
+								"element": {
+									"kind": "object",
+									"properties": {
+										"error": {
+											"optional": true,
+											"type": {
+												"kind": "string"
+											}
+										},
+										"exposure": {
+											"optional": true,
+											"type": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "codemode"
+													},
+													{
+														"kind": "literal",
+														"value": "deferred"
+													},
+													{
+														"kind": "literal",
+														"value": "direct"
+													},
+													{
+														"kind": "literal",
+														"value": "hidden"
+													}
+												]
+											}
+										},
+										"hasResources": {
+											"optional": false,
+											"type": {
+												"kind": "boolean"
+											}
+										},
+										"name": {
+											"optional": false,
+											"type": {
+												"kind": "string"
+											}
+										},
+										"state": {
+											"optional": false,
+											"type": {
+												"kind": "union",
+												"variants": [
+													{
+														"kind": "literal",
+														"value": "connected"
+													},
+													{
+														"kind": "literal",
+														"value": "connecting"
+													},
+													{
+														"kind": "literal",
+														"value": "disabled"
+													},
+													{
+														"kind": "literal",
+														"value": "disconnected"
+													},
+													{
+														"kind": "literal",
+														"value": "failed"
+													},
+													{
+														"kind": "literal",
+														"value": "needs_auth"
+													}
+												]
+											}
+										},
+										"toolCount": {
+											"optional": false,
+											"type": {
+												"kind": "number"
+											}
+										}
+									}
+								}
+							}
+						},
+						"type": {
+							"optional": false,
+							"type": {
+								"kind": "literal",
+								"value": "session/mcpChanged"
 							}
 						}
 					}

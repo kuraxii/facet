@@ -7,6 +7,7 @@
 import type { AcpConfigOption, AcpModeState } from "./agent.ts";
 import type { ToolOutput } from "./content.ts";
 import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts";
+import type { McpSessionServerStatus } from "./mcp.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ThinkingLevel } from "./model.ts";
 import type { Entry, EntryKind, Maintenance, ToolInfo, TurnPhase } from "./session.ts";
@@ -76,6 +77,8 @@ export type SessionEvent =
 			activeToolNames: string[];
 			extensionIssues?: string[];
 	  }
+	/** 会话内 MCP 服务器连接状态发生变化 */
+	| { type: "mcp"; servers: McpSessionServerStatus[] }
 	/** 扩展或主机侧发出的通知 */
 	| { type: "notice"; level: NoticeLevel; message: string };
 

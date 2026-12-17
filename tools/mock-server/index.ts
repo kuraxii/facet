@@ -882,6 +882,8 @@ function createConnection(socket: Socket): void {
 					status: "connected",
 					hasResources: false,
 					tools: [],
+					resources: [],
+					resourceTemplates: [],
 					latencyMs: 5,
 				});
 				return;

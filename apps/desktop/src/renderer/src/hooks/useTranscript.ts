@@ -8,7 +8,7 @@ import type { ChatSessionHandle, SessionClient } from "@facet/client-core";
 import { createTranscriptCache, toTranscript } from "@facet/client-core";
 import type { ScrollEdges, ScrollRestore } from "@facet/ui";
 import { useStickToBottom } from "@facet/ui";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export interface TranscriptOptions {
 	/** 会话客户端 */
@@ -66,6 +66,24 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 	} = useStickToBottom(items, activeFile, {
 		restore: restoreScroll,
 	});
+
+	/*
+	 * 回退会挪分支指针并整段重载活动分支历史：被点的消息连同后面几轮一起从末尾消失，
+	 * 原先的滚动位置在新内容里没有对应物。不管之前停在哪里，都回到新历史的末尾。
+	 */
+	const branchEpoch = chat?.branchEpoch ?? 0;
+	const lastBranch = useRef<{ file: string | undefined; epoch: number }>({
+		file: activeFile,
+		epoch: branchEpoch,
+	});
+	useLayoutEffect(() => {
+		const previous = lastBranch.current;
+		lastBranch.current = { file: activeFile, epoch: branchEpoch };
+		if (previous.file !== activeFile || previous.epoch === branchEpoch) {
+			return;
+		}
+		scrollToBottom("auto");
+	}, [activeFile, branchEpoch, scrollToBottom]);
 
 	// 记住每个会话的滚动位置，切回标签时恢复
 	useEffect(() => {

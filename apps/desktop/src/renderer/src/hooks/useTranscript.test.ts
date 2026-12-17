@@ -7,10 +7,10 @@
  * 这两种变化都不会投影到 chat view。这一组只关心一件事——游标变了，交出去给竖轨用的
  * `hasMore` 也跟着变，不会停在挂载那一刻的取值上（那样「…」会一直灰着点不动）。
  */
-import type { SessionClient } from "@facet/client-core";
+import { type ChatView, createChatView, type SessionClient } from "@facet/client-core";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Transcript, useTranscript } from "./useTranscript.ts";
 
 // React 19 的 act 只在测试环境里开关作批处理，这个开关是 React 的约定
@@ -18,10 +18,24 @@ import { type Transcript, useTranscript } from "./useTranscript.ts";
 
 let root: Root | undefined;
 
+beforeEach(() => {
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			observe(): void {}
+			disconnect(): void {}
+			unobserve(): void {}
+		},
+	);
+	vi.stubGlobal("requestAnimationFrame", () => 1);
+	vi.stubGlobal("cancelAnimationFrame", () => undefined);
+});
+
 afterEach(() => {
 	act(() => root?.unmount());
 	root = undefined;
 	document.body.innerHTML = "";
+	vi.unstubAllGlobals();
 });
 
 /** 一台只记账的客户端：游标可以随时改，`loadOlder` 按排好的结果收场。 */
@@ -88,6 +102,63 @@ function mount(): {
 		},
 	};
 }
+
+/** 带一块可测滚动容器的探针：再挂一次渲染就能模拟分支历史重载。 */
+function ScrollProbe(props: {
+	client: SessionClient;
+	chat: ChatView;
+	activeFile: string;
+	sink: { current: Transcript | undefined };
+}): ReturnType<typeof createElement> {
+	const transcript = useTranscript({
+		client: props.client,
+		chat: props.chat,
+		activeFile: props.activeFile,
+		openedSessionId: "s1",
+	});
+	props.sink.current = transcript;
+	return createElement("div", {
+		ref: (node: HTMLDivElement | null) => {
+			if (node !== null) {
+				Object.defineProperty(node, "scrollHeight", { configurable: true, value: 1200 });
+				Object.defineProperty(node, "clientHeight", { configurable: true, value: 400 });
+				Object.defineProperty(node, "clientWidth", { configurable: true, value: 600 });
+			}
+			transcript.scrollRef(node);
+		},
+	});
+}
+
+describe("分支指针移动后的滚动位置", () => {
+	it("整段历史重载后即使原先停在中间也回到新历史末尾", () => {
+		const { client } = fakeClient();
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+		const sink: { current: Transcript | undefined } = { current: undefined };
+		const base = createChatView("chat:/s1");
+		const render = (chat: ChatView): void => {
+			act(() => root?.render(createElement(ScrollProbe, { client, chat, activeFile: "a.jsonl", sink })));
+		};
+		render(base);
+		const element = sink.current?.scrollElement;
+		expect(element).toBeDefined();
+		if (element === undefined || element === null) {
+			return;
+		}
+		expect(element.scrollTop).toBe(1200);
+		// 上滚离开底部
+		element.scrollTop = 500;
+		act(() => {
+			element.dispatchEvent(new Event("scroll"));
+		});
+		expect(sink.current?.isPinned).toBe(false);
+		// 分支指针移动：历史整段重载，代次递增
+		render({ ...base, branchEpoch: 1 });
+		expect(element.scrollTop).toBe(1200);
+		expect(sink.current?.isPinned).toBe(true);
+	});
+});
 
 describe("补一页的可用状态", () => {
 	it("首屏那一页回来之后跟着变可用", () => {

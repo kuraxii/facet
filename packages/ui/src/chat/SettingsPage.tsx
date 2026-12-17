@@ -41,6 +41,7 @@ import {
 	type SettingsSection,
 	sectionLabelKey,
 } from "./settings-nav.tsx";
+import { PromptSection } from "./settings-prompt-section.tsx";
 import { normalizeLoadedSettings, type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
@@ -524,6 +525,7 @@ export function SettingsPage({
 											{section === "input" && !inputLocal ? (
 												<InputSection draft={draft} patch={patch} />
 											) : null}
+											{section === "prompt" ? <PromptSection draft={draft} patch={patch} /> : null}
 											{section === "terminal" && !terminalLocal ? (
 												<TerminalSection draft={draft} patch={patch} data={data} />
 											) : null}

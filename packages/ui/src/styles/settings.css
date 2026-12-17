@@ -590,6 +590,15 @@ dialog.dialog.is-host-add[open] {
 	width: var(--set-input-width);
 }
 
+.set-card .set-textarea {
+	width: 100%;
+	height: auto;
+	min-height: calc(var(--control-lg) * 4);
+	padding: var(--space-3) var(--space-4);
+	resize: vertical;
+	line-height: var(--leading-ui);
+}
+
 /* 设置页内的表单按钮统一与下拉、输入框落在同一 36px 高度与 8px 圆角刻度上（对齐 Orca h-9） */
 .set-page .set-item .ui-btn:where([data-size="sm"]),
 .set-page .set-models-row .ui-btn:where([data-size="sm"]),

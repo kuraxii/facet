@@ -15,6 +15,7 @@ import {
 	Keyboard,
 	type LucideIcon,
 	Palette,
+	ScrollText,
 	Search,
 	Server,
 	SlidersHorizontal,
@@ -44,6 +45,7 @@ export type SettingsSection =
 	| "models"
 	| "agents"
 	| "mcp"
+	| "prompt"
 	| "hostTerminal"
 	| "archived";
 
@@ -61,6 +63,7 @@ interface SectionEntry {
 		| "settings.models"
 		| "settings.agents"
 		| "settings.mcp"
+		| "settings.prompt"
 		| "settings.archived";
 	icon: LucideIcon;
 }
@@ -82,6 +85,7 @@ const HOST_SECTIONS: readonly SectionEntry[] = [
 	{ key: "models", labelKey: "settings.models", icon: Cpu },
 	{ key: "agents", labelKey: "settings.agents", icon: Bot },
 	{ key: "mcp", labelKey: "settings.mcp", icon: Blocks },
+	{ key: "prompt", labelKey: "settings.prompt", icon: ScrollText },
 	{ key: "hostTerminal", labelKey: "settings.terminal", icon: Terminal },
 	{ key: "archived", labelKey: "settings.archived", icon: Archive },
 ];

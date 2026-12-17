@@ -165,6 +165,13 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		keywords: ["agent", "acp", "pi", "claude", "codex", "antigravity", "login", "认证"],
 	},
 	{
+		id: "prompt.append",
+		section: "prompt",
+		sectionLabelKey: "settings.prompt",
+		labelKey: "settings.promptPage.append",
+		keywords: ["system prompt", "prompt", "append", "system", "系统提示词", "提示词", "追加"],
+	},
+	{
 		id: "mcp.servers",
 		section: "mcp",
 		sectionLabelKey: "settings.mcp",

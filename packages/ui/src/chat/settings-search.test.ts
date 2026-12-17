@@ -31,7 +31,7 @@ describe("settings-search", () => {
 		expect(matches[0]).toMatchObject({ id: "appearance.reduceMotion", section: "appearance" });
 	});
 
-	it("索引目录涵盖所有十二个设置分节", () => {
+	it("索引目录涵盖所有十三个设置分节", () => {
 		const sections = new Set(SETTINGS_SEARCH_CATALOG.map((item) => item.section));
 		expect(sections).toEqual(
 			new Set([
@@ -45,6 +45,7 @@ describe("settings-search", () => {
 				"models",
 				"agents",
 				"mcp",
+				"prompt",
 				"hostTerminal",
 				"archived",
 			]),

@@ -166,6 +166,17 @@ describe("SessionStore", () => {
 		expect(isHistoryMessageId(view.items[0]?.id ?? "")).toBe(true);
 	});
 
+	it("分支指针移动清空历史时递增分支代次，替换内容保留代次", () => {
+		const store = new SessionStore();
+		const first = store.replaceChat(chatChannel, []);
+		expect(first.branchEpoch).toBe(0);
+		store.resetChat(chatChannel);
+		const reset = store.chatView(chatChannel);
+		expect(reset?.branchEpoch).toBe(1);
+		const replaced = store.replaceChat(chatChannel, []);
+		expect(replaced.branchEpoch).toBe(1);
+	});
+
 	it("条目写盘后原地补齐 entry 且保持原视图标识不变", () => {
 		const store = new SessionStore();
 		store.ensureChat(chatChannel);

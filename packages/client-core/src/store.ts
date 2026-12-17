@@ -691,7 +691,10 @@ export class SessionStore {
 		if (!slot) {
 			return;
 		}
-		this.chats.set(channel, { view: createChatView(channel), lastSeq: slot.lastSeq });
+		this.chats.set(channel, {
+			view: { ...createChatView(channel), branchEpoch: slot.view.branchEpoch + 1 },
+			lastSeq: slot.lastSeq,
+		});
 		this.markChanged();
 	}
 

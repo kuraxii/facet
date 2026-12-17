@@ -151,6 +151,8 @@ export interface ChatView {
 	readonly items: readonly EntryView[];
 	readonly toolCalls: Readonly<Record<string, ToolCallView>>;
 	readonly notices: readonly NoticeView[];
+	/** 分支指针移动导致历史被整体替换的次数；界面据此把对话滚动位置重新贴到底部 */
+	readonly branchEpoch: number;
 }
 
 /** 提示条保留的条数 */
@@ -230,6 +232,7 @@ export function createChatView(channel: Channel): ChatView {
 		items: [],
 		toolCalls: {},
 		notices: [],
+		branchEpoch: 0,
 	};
 }
 

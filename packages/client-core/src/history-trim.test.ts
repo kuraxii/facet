@@ -91,7 +91,7 @@ function turns(count: number): EntryView[] {
 
 /** 一份对话视图。 */
 function chat(items: readonly EntryView[], toolCalls: Record<string, ToolCallView> = {}): ChatView {
-	return { channel: "chat:/s1", items, toolCalls, notices: [] };
+	return { channel: "chat:/s1", items, toolCalls, notices: [], branchEpoch: 0 };
 }
 
 /** 取一个必定存在的裁剪点；规则用例里用它省掉判空。 */

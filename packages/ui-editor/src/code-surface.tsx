@@ -62,18 +62,23 @@ const doubleClickSelection = EditorView.domEventHandlers({
 
 /** 语法着色：只挑几类常用的 token，颜色取自界面的语义色。 */
 const HIGHLIGHT_STYLE = HighlightStyle.define([
-	{ tag: [tags.keyword, tags.modifier], color: "var(--accent-fg)" },
-	{ tag: [tags.string, tags.special(tags.string)], color: "var(--status-ok-fg)" },
-	{ tag: [tags.number, tags.bool, tags.null], color: "var(--status-warn-fg)" },
+	{ tag: [tags.keyword, tags.modifier], color: "var(--syntax-keyword)" },
+	{ tag: [tags.string, tags.special(tags.string)], color: "var(--syntax-string)" },
+	{ tag: [tags.number, tags.bool, tags.null], color: "var(--syntax-number)" },
 	{
 		tag: [tags.comment, tags.lineComment, tags.blockComment],
-		color: "var(--fg-subtle)",
+		color: "var(--syntax-comment)",
 		fontStyle: "italic",
 	},
-	{ tag: [tags.function(tags.variableName), tags.function(tags.propertyName)], color: "var(--fg-default)" },
-	{ tag: [tags.typeName, tags.className, tags.namespace], color: "var(--status-warn-fg)" },
-	{ tag: [tags.tagName, tags.attributeName], color: "var(--accent-fg)" },
-	{ tag: [tags.propertyName, tags.variableName], color: "var(--fg-muted)" },
+	{
+		tag: [tags.function(tags.variableName), tags.function(tags.propertyName)],
+		color: "var(--syntax-function)",
+	},
+	{
+		tag: [tags.typeName, tags.className, tags.namespace, tags.tagName, tags.attributeName],
+		color: "var(--syntax-type)",
+	},
+	{ tag: [tags.propertyName, tags.variableName], color: "var(--fg-default)" },
 	{ tag: [tags.operator, tags.punctuation], color: "var(--fg-muted)" },
 	{ tag: [tags.heading, tags.strong], color: "var(--fg-default)", fontWeight: "600" },
 	{ tag: tags.link, color: "var(--accent-fg)", textDecoration: "underline" },

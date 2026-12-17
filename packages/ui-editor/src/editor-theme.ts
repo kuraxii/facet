@@ -1,8 +1,8 @@
 /**
  * 代码面的配色。
  *
- * 颜色全部取自根节点的 CSS 变量，所以七套主题切换时编辑器跟着变；语法色用界面已有的强调、
- * 成功、警告等语义色，不引入第二套调色板。
+ * 颜色全部取自根节点的 CSS 变量：编辑器表面由解析后的编辑器主题给出，语法色由主题的
+ * `tokenColors` 提取成 `--syntax-*`，没有自定义时退回 base.css 里的语义色。
  */
 import type { Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
@@ -16,6 +16,8 @@ function readVar(name: string, fallback: string): string {
 
 /** 编辑器的视觉令牌。 */
 export interface EditorPalette {
+	/** 是否深色模式 */
+	dark: boolean;
 	/** 背景 */
 	background: string;
 	/** 正文 */
@@ -39,8 +41,11 @@ export interface EditorPalette {
 /** 现读一份令牌。 */
 export function readEditorPalette(): EditorPalette {
 	return {
-		background: readVar("--bg-canvas", "#18181b"),
-		foreground: readVar("--fg-default", "#fafafa"),
+		dark:
+			(document.documentElement.dataset.editorThemeBase ?? document.documentElement.dataset.themeBase) !==
+			"light",
+		background: readVar("--editor-surface", readVar("--bg-canvas", "#18181b")),
+		foreground: readVar("--editor-fg", readVar("--fg-default", "#fafafa")),
 		muted: readVar("--fg-subtle", "#71717a"),
 		accent: readVar("--accent-fg", "#fafafa"),
 		selection: readVar("--bg-active", "#3f3f46"),
@@ -96,6 +101,6 @@ export function editorTheme(palette: EditorPalette): Extension {
 				fontFamily: palette.monoFont,
 			},
 		},
-		{ dark: true },
+		{ dark: palette.dark },
 	);
 }

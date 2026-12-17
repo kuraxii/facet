@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
-import { markScrollSettling, onScrollJumpAway, whenScrollSettles } from "../transcript/scroll-settle.ts";
+import { markScrollSettling, onScrollJumpAway } from "../transcript/scroll-settle.ts";
 
 /** 距底部多少像素以内仍算贴底。 */
 const PIN_THRESHOLD = 24;
@@ -20,7 +20,7 @@ const SCROLL_UP_EPSILON = 0.5;
 /** 触摸手指向下划动（驱动页面上滚）的最小位移阈值，像素。 */
 const TOUCH_SLOP_PX = 2;
 
-/** 平滑回底的兜底落定时长，毫秒；支持 `scrollend` 的环境会提前在动画结束时落定。 */
+/** 平滑回底的最长飞行时长，毫秒；动画按距离插值，超过它也强制收尾。 */
 const SMOOTH_SETTLE_MS = 1200;
 
 /**
@@ -64,6 +64,29 @@ export interface StickToBottom {
 /** 计算容器当前距底部的像素距离。 */
 function distanceFromBottom(element: HTMLElement): number {
 	return element.scrollHeight - element.scrollTop - element.clientHeight;
+}
+
+/** 容器此刻贴底时 `scrollTop` 的目标值。 */
+function bottomTop(element: HTMLElement): number {
+	return Math.max(0, element.scrollHeight - element.clientHeight);
+}
+
+/**
+ * 平滑回底的时长：短距离快些、长距离慢些，上限 700ms。
+ *
+ * 动画由本 hook 自己按帧推进，不再每次内容长高都重新调用 `scrollTo`：
+ * 反复重启浏览器原生平滑滚动会不断打断缓动，看起来中途卡顿。
+ */
+function smoothDuration(distance: number): number {
+	if (distance <= 0) {
+		return 0;
+	}
+	return Math.min(700, 160 + Math.sqrt(distance) * 9);
+}
+
+/** 缓入缓出的二次曲线，起止速度都为零。 */
+function easeInOutQuad(progress: number): number {
+	return progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
 }
 
 /**
@@ -184,51 +207,74 @@ export function useStickToBottom(
 		return true;
 	}, [element, breakFollow, syncScrollTop]);
 
-	/** 启动或顺延一次平滑回底；落定后若仍处于粘底态则补齐末尾残差并交回常规跟随。 */
+	/** 启动一次平滑回底；目标按帧读取当前底部，内容长高时同一条缓动直接追上去。 */
 	const launchSmoothScroll = useCallback(
 		(targetTop: number) => {
 			if (!element) {
 				return;
 			}
-			cancelSmoothRef.current?.();
+			cancelSmooth();
 			smoothTargetRef.current = targetTop;
 			animatingRef.current = true;
-			// 平滑回底也是飞行：静默回收靠这个标记避开途中量视口
 			markScrollSettling(element, SMOOTH_SETTLE_MS);
-			cancelSmoothRef.current = whenScrollSettles(
-				element,
-				() => {
-					cancelSmoothRef.current = null;
-					animatingRef.current = false;
-					smoothTargetRef.current = 0;
-					if (
-						pinnedRef.current &&
-						!hasScrolledUpSinceSync() &&
-						distanceFromBottom(element) > BOTTOM_EPSILON
-					) {
-						element.scrollTop = element.scrollHeight;
-						syncScrollTop(element.scrollTop);
-					}
-					scheduleReadRef.current?.();
-				},
-				SMOOTH_SETTLE_MS,
-			);
-			element.scrollTo({ top: targetTop, behavior: "smooth" });
+			const startTop = element.scrollTop;
+			const duration = smoothDuration(Math.max(0, bottomTop(element) - startTop));
+			let startedAt: number | null = null;
+			let frame = 0;
+			const finish = (): void => {
+				frame = 0;
+				cancelSmoothRef.current = null;
+				animatingRef.current = false;
+				smoothTargetRef.current = 0;
+				if (pinnedRef.current && !hasScrolledUpSinceSync()) {
+					element.scrollTop = element.scrollHeight;
+					syncScrollTop(element.scrollTop);
+				}
+				scheduleReadRef.current?.();
+			};
+			const step = (now: number): void => {
+				if (!animatingRef.current) {
+					return;
+				}
+				if (startedAt === null) {
+					startedAt = now;
+				}
+				const target = bottomTop(element);
+				smoothTargetRef.current = target;
+				const progress = duration <= 0 ? 1 : Math.min(1, (now - startedAt) / duration);
+				if (progress >= 1) {
+					finish();
+					return;
+				}
+				element.scrollTop = startTop + (target - startTop) * easeInOutQuad(progress);
+				syncScrollTop(element.scrollTop);
+				frame = requestAnimationFrame(step);
+			};
+			frame = requestAnimationFrame(step);
+			cancelSmoothRef.current = () => {
+				if (frame !== 0) {
+					cancelAnimationFrame(frame);
+				}
+				frame = 0;
+				animatingRef.current = false;
+				smoothTargetRef.current = 0;
+			};
 		},
-		[element, hasScrolledUpSinceSync, syncScrollTop],
+		[element, cancelSmooth, hasScrolledUpSinceSync, syncScrollTop],
 	);
 
-	/** 平滑回底飞行途中内容继续增高时顺延平滑目标，不强行掐断动画改成瞬移。 */
+	/** 平滑回底飞行途中内容继续增高时顺延目标并续上静默回收的避让窗口，动画本身不重启。 */
 	const extendSmoothIfGrowing = useCallback(() => {
 		if (!element || !animatingRef.current) {
 			return;
 		}
-		const nextHeight = element.scrollHeight;
-		if (nextHeight <= smoothTargetRef.current + BOTTOM_EPSILON) {
+		const nextTop = bottomTop(element);
+		if (nextTop <= smoothTargetRef.current + BOTTOM_EPSILON) {
 			return;
 		}
-		launchSmoothScroll(nextHeight);
-	}, [element, launchSmoothScroll]);
+		smoothTargetRef.current = nextTop;
+		markScrollSettling(element, SMOOTH_SETTLE_MS);
+	}, [element]);
 
 	const scrollToBottom = useCallback(
 		(behavior: ScrollBehavior = "auto") => {
@@ -250,7 +296,7 @@ export function useStickToBottom(
 			cancelSmooth();
 			applyPinned(true);
 			syncScrollTop(element.scrollTop);
-			launchSmoothScroll(element.scrollHeight);
+			launchSmoothScroll(bottomTop(element));
 		},
 		[element, applyPinned, cancelSmooth, jumpToBottom, launchSmoothScroll, syncScrollTop],
 	);

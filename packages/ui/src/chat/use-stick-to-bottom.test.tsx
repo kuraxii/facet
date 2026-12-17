@@ -64,10 +64,10 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
-function flushRaf(): void {
+function flushRaf(now: number = performance.now()): void {
 	const batch = rafQueue.splice(0, rafQueue.length);
 	for (const callback of batch) {
-		callback(performance.now());
+		callback(now);
 	}
 }
 
@@ -318,8 +318,7 @@ describe("useStickToBottom", () => {
 		expect(harness.state.isPinned).toBe(true);
 	});
 
-	it("平滑回底中途用户向上打断会立即取消动画锁，不被定时器和新内容吸回", () => {
-		vi.useFakeTimers();
+	it("平滑回底中途用户向上打断会立即取消动画锁，不被后续帧和新内容吸回", () => {
 		const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
 		const element = harness.element;
 
@@ -331,28 +330,29 @@ describe("useStickToBottom", () => {
 		});
 		expect(harness.state.isPinned).toBe(false);
 
-		// 触发平滑回底（先假定平滑滚动只走到一半）
-		harness.scrollToMock.mockImplementationOnce(() => {
-			harness.metrics.scrollTop = 900;
-		});
+		// 触发平滑回底，先推进一帧到半路
 		act(() => {
 			harness.state.scrollToBottom("smooth");
 		});
 		expect(harness.state.isPinned).toBe(true);
+		act(() => {
+			flushRaf(1000);
+			flushRaf(1100);
+		});
+		expect(harness.metrics.scrollTop).toBeGreaterThan(500);
 
 		// 中途用户在 100ms 内反向往上滚
 		act(() => {
 			element.dispatchEvent(new WheelEvent("wheel", { deltaY: -30, bubbles: true }));
 			harness.metrics.scrollTop = 850;
 			element.dispatchEvent(new Event("scroll"));
-			flushRaf();
+			flushRaf(1150);
 		});
 		expect(harness.state.isPinned).toBe(false);
 
-		// 到原 500ms 之后，流式内容到来也不应把人拽回底部
+		// 后续帧与流式新内容到来也不应把人拽回底部
 		act(() => {
-			vi.advanceTimersByTime(1300);
-			flushRaf();
+			flushRaf(2000);
 		});
 		harness.metrics.scrollHeight = 2200;
 		harness.renderWith(2);
@@ -376,8 +376,7 @@ describe("useStickToBottom", () => {
 		expect(harness.metrics.scrollTop).toBe(1600);
 	});
 
-	it("平滑回底途中新消息到达会顺延平滑终点而不瞬移打断，落定后贴齐最终底部", () => {
-		vi.useFakeTimers();
+	it("平滑回底途中新消息到达时同一条缓动继续追到底部，不重启也不瞬移", () => {
 		const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
 		const element = harness.element;
 
@@ -389,32 +388,33 @@ describe("useStickToBottom", () => {
 		});
 		expect(harness.state.isPinned).toBe(false);
 
-		// 启动平滑回底，模拟第一段只滚到半路（尚未抵达底部）
-		harness.scrollToMock.mockImplementationOnce(() => {
-			harness.metrics.scrollTop = 900;
-		});
+		// 启动平滑回底，推进两帧走到半路
 		act(() => {
 			harness.state.scrollToBottom("smooth");
 		});
-		expect(harness.scrollToMock).toHaveBeenLastCalledWith({ top: 2000, behavior: "smooth" });
-		expect(harness.metrics.scrollTop).toBe(900);
-
-		// 飞行途中新消息到达使文档高度增至 2300：应顺延平滑目标而非直接瞬移到 1900
-		harness.scrollToMock.mockImplementationOnce(() => {
-			harness.metrics.scrollTop = 1400;
+		act(() => {
+			flushRaf(1000);
+			flushRaf(1100);
 		});
+		const midway = harness.metrics.scrollTop;
+		expect(midway).toBeGreaterThan(300);
+		expect(midway).toBeLessThan(1600);
+
+		// 飞行途中新消息到达使文档高度增至 2300：位置保持连续，不瞬移也不重新起跳
 		harness.metrics.scrollHeight = 2300;
 		harness.renderWith(1);
-		expect(harness.scrollToMock).toHaveBeenLastCalledWith({ top: 2300, behavior: "smooth" });
-		expect(harness.metrics.scrollTop).toBe(1400);
+		expect(harness.metrics.scrollTop).toBe(midway);
 
-		// 飞行落定后若还有流式增长，自动补齐到真正底部并恢复常规粘底
-		harness.metrics.scrollHeight = 2400;
+		// 后续帧继续沿同一条缓动越过旧底部，最终贴齐新底部
 		act(() => {
-			vi.advanceTimersByTime(1300);
-			flushRaf();
+			flushRaf(1400);
 		});
-		expect(harness.metrics.scrollTop).toBe(2000);
+		expect(harness.metrics.scrollTop).toBeGreaterThan(1600);
+		expect(harness.metrics.scrollTop).toBeLessThan(1900);
+		act(() => {
+			flushRaf(1700);
+		});
+		expect(harness.metrics.scrollTop).toBe(1900);
 		expect(harness.state.isPinned).toBe(true);
 	});
 
@@ -432,7 +432,6 @@ describe("useStickToBottom", () => {
 			act(() => {
 				harness.state.scrollToBottom("smooth");
 			});
-			expect(harness.scrollToMock).not.toHaveBeenCalled();
 			expect(harness.metrics.scrollTop).toBe(1600);
 			expect(harness.state.isPinned).toBe(true);
 		} finally {

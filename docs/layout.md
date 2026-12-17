@@ -169,7 +169,7 @@
 
 **数值口径**：
 
-样式与脚本共用的那几个数只在 `packages/ui/src/layout/layout-contract.ts` 里写一次（`LAYOUT_PX` 与 `SHELL_DATA_ATTRS`）：左栏 / 右栏 / 文件树 / 索引栏的上下限与缺省、正文最小可用宽、两个档位断点、单栏两栏折点、顶栏标签的折点、窗口按钮簇，以及 `.app` 上的两个拖拽折叠属性名。各领域模块（`sidebar-state.ts`、`panel-state.ts`、`file-tree-state.ts`、`workspace-list-state.ts`、`workspace-split.tsx`、`resolve-layout.ts`）的导出常量都指向它，`index.ts` 一并转发 `LAYOUT_PX` / `SHELL_DATA_ATTRS`。容器查询与属性选择器里不能写变量，样式表那边仍是字面量，所以 `layout-contract.test.ts` 反过来读 `panel.css` / `base.css` / `chrome.css` 的源码逐条比对：三个容器折点、`--main-min`、文件树与索引栏那两组 `:root` 变量、窗口按钮簇的派生式、两个 `data-*-drag-collapsed` 选择器——任何一边单独改都会红。
+样式与脚本共用的那几个数只在 `packages/ui/src/layout/layout-contract.ts` 里写一次（`LAYOUT_PX` 与 `SHELL_DATA_ATTRS`）：左栏 / 右栏 / 文件树 / 索引栏的上下限与缺省、正文最小可用宽、两个档位断点、单栏两栏折点、顶栏标签的折点、窗口按钮簇，以及 `.app` 上的两个拖拽折叠属性名。各领域模块（`sidebar-state.ts`、`panel-state.ts`、`file-tree-state.ts`、`workspace-list-state.ts`、`workspace-split.tsx`、`resolve-layout.ts`）的导出常量都指向它，`index.ts` 一并转发 `LAYOUT_PX` / `SHELL_DATA_ATTRS`。容器查询与属性选择器里不能写变量，样式表那边仍是字面量，所以 `layout-contract.test.ts` 反过来读 `panel.css` / `composer.css` / `base.css` / `chrome.css` 的源码逐条比对：各容器折点、`--main-min`、文件树与索引栏那两组 `:root` 变量、窗口按钮簇的派生式、两个 `data-*-drag-collapsed` 选择器——任何一边单独改都会红。
 
 | 变量 | 值 | 含义 |
 | :--- | :--- | :--- |
@@ -179,6 +179,7 @@
 | `--panel-width` 范围 | `≥ 300px`（缺省 `420`，**没有固定上限**） | 界面写下来的宽度：三档一体的实占宽，偏好宽与正文预算取小之后的值（见约束 2） |
 | `--workspace-list-width` | `200–480px`（缺省 `320`） | 两栏态里**索引栏**（右侧列表）的宽度，落盘 `facet.workspace.listWidth`；容器放不下时被 `clamp()` 与 `workspaceListMaxWidth()` 收住，左边永远留 `280px`（`WORKSPACE_DETAIL_KEEP_WIDTH`）给预览 |
 | 极窄顶带 | `420px`（容器查询，`LAYOUT_PX.workspaceTabBar.tight`） | 窄于它只收紧标签间距与同排的 `+`、动作按钮间距 |
+| 输入区底栏窄宽 | `300px`（容器查询，`LAYOUT_PX.composer.compactTools`） | 窄于它把左侧附件与模型/模式芯片收进 `…` 菜单，只留右侧状态与发送 |
 | 标签栏溢出 | 横着滚（无可见滚动条） | 标签按内容占宽、文字永不折成图标；放不下就滚，鼠标竖向滚轮也接到 `scrollLeft` 上，当前项切过去时自动滚进可视范围 |
 | 提交历史分页 | `COMMIT_PAGE_SIZE = 50` | 图谱每页取多少条；`gitCommits` 带 `limit` / `skip`，返回体用 `hasMore` 说明后面还有没有 |
 | 提交图谱泳道 | `LANE_GAP = 14px`、`GRAPH_ROW_HEIGHT = 28px`、最多 16 列 | 纯函数 `layoutGitGraph()` 算列号与连线，SVG 按它画；16 列是「再宽也看不清」的上限 |

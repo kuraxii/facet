@@ -60,7 +60,7 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		base: "dark",
 		title: "Built-in Dark",
 		group: "builtin",
-		canvas: "#212830",
+		canvas: "#0d1117",
 		previewAccent: "#1f6feb",
 	},
 	"builtin-claude": {
@@ -68,7 +68,7 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		base: "dark",
 		title: "Claude",
 		group: "builtin",
-		canvas: "#262523",
+		canvas: "#1f1f1e",
 		previewAccent: "#d97757",
 	},
 	"orca-github-light-default": {

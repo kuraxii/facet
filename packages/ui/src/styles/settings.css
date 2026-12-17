@@ -874,7 +874,7 @@ dialog.dialog.is-host-add[open] {
 	width: var(--set-switch-thumb);
 	height: var(--set-switch-thumb);
 	border-radius: var(--radius-pill);
-	background: var(--bg-canvas);
+	background: var(--accent-on-fill);
 	box-shadow: var(--shadow-control);
 	transition:
 		transform var(--dur-fast) var(--ease-standard),
@@ -883,14 +883,14 @@ dialog.dialog.is-host-add[open] {
 
 .set-switch:checked {
 	border-color: transparent;
-	background: var(--fg-default);
+	background: var(--accent-fill);
 }
 
 .set-switch:checked::before {
 	transform: translateX(
 		calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px)
 	);
-	background: var(--bg-canvas);
+	background: var(--accent-on-fill);
 }
 
 .set-hint {

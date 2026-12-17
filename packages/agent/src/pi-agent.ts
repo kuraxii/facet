@@ -109,34 +109,13 @@ export interface PiAgentContext {
 /**
  * 图形界面自己实现的基础命令。
  *
- * 只列真的能用的几条：别的内置命令（`/tree`、`/export`、`/login` 之类）要么是终端里的交互，
- * 要么这边没有对应入口，列出来点了也没反应。
+ * 只列真的能用的命令：模型与思考档位在输入区芯片切换，会话改名走侧栏菜单；别的内置命令
+ * （`/tree`、`/export`、`/login` 之类）属于终端交互，列出来点了也没反应。
  */
 export const FACET_COMMANDS: readonly SlashCommand[] = [
 	{
-		name: "model",
-		description: "Switch the model for this session",
-		argumentHint: "<provider/model>",
-		source: "builtin",
-		handler: "facet",
-	},
-	{
-		name: "thinking",
-		description: "Switch the thinking level",
-		argumentHint: "<off|low|medium|high>",
-		source: "builtin",
-		handler: "facet",
-	},
-	{
 		name: "compact",
 		description: "Summarize earlier history to free context",
-		source: "builtin",
-		handler: "facet",
-	},
-	{
-		name: "name",
-		description: "Rename this session",
-		argumentHint: "<name>",
 		source: "builtin",
 		handler: "facet",
 	},

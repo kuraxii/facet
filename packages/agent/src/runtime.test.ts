@@ -135,6 +135,12 @@ describe("内置插件", () => {
 			const names = agent.commands().map((command) => command.name);
 			expect(names).not.toContain("mcp");
 			expect(names).toContain("hello");
+			expect(
+				agent
+					.commands()
+					.filter((command) => command.handler === "facet")
+					.map((command) => command.name),
+			).toEqual(["compact"]);
 		} finally {
 			agent.dispose();
 		}

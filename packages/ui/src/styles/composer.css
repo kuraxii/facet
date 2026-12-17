@@ -529,6 +529,37 @@ button.composer-mention.is-clickable {
 	gap: var(--space-2);
 	min-width: 0;
 	margin-top: 4px;
+	container-type: inline-size;
+}
+
+.composer-row .composer-tools {
+	display: flex;
+	flex: 0 1 auto;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+/* 用两段选择器盖过后面的 `.chip-wrap`，否则 `…` 按钮会常驻可见 */
+.composer-row .composer-overflow {
+	position: relative;
+	display: none;
+	flex: none;
+}
+
+/* 底栏够窄时左侧工具收进 `…` 菜单，右侧只留状态与发送 */
+@container (width < 300px) {
+	.composer-row .composer-tools {
+		display: none;
+	}
+
+	.composer-row .composer-overflow {
+		display: inline-flex;
+	}
+
+	.composer-row .composer-stats-wrap {
+		display: none;
+	}
 }
 
 /* 输入区左侧的小图标按钮：默认只有图标，悬停时给一层底色并提亮图标 */
@@ -1064,6 +1095,13 @@ button.composer-mention.is-clickable {
 /* 添加菜单只有两项，收窄一点，左图标右文字 */
 .chip-pop.is-attach {
 	min-width: 168px;
+}
+
+/* `…` 菜单在窄底栏里代替左侧芯片，宽度按可用空间收住 */
+.chip-pop.is-overflow {
+	min-width: 200px;
+	max-width: calc(100vw - var(--space-8));
+	overflow-x: hidden;
 }
 
 /* 模型选择弹窗按最长模型名自然展开；收紧最小宽度适配无 ID 的单行项，并保持左右留白对称 */

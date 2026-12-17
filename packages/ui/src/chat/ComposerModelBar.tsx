@@ -6,7 +6,7 @@ import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useSt
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 
-const LEVEL_LABELS: Record<ThinkingLevel, string> = {
+export const THINKING_LEVEL_LABELS: Record<ThinkingLevel, string> = {
 	off: "Off",
 	minimal: "Minimal",
 	low: "Low",
@@ -16,14 +16,14 @@ const LEVEL_LABELS: Record<ThinkingLevel, string> = {
 	max: "Max",
 };
 
-function modelLabel(model: ModelInfo | undefined, noModel: string): string {
+export function composerModelLabel(model: ModelInfo | undefined, noModel: string): string {
 	if (!model) {
 		return noModel;
 	}
 	return model.name.trim().length > 0 ? model.name : model.id;
 }
 
-function modelKey(model: { provider: string; id: string }): string {
+export function composerModelKey(model: { provider: string; id: string }): string {
 	return `${model.provider}/${model.id}`;
 }
 
@@ -59,7 +59,7 @@ export function ComposerModelBar({
 	const levels =
 		thinkingLevels === undefined || thinkingLevels.length === 0 ? (["off"] as const) : thinkingLevels;
 	const canPickLevel = onThinkingLevelChange !== undefined;
-	const labelText = modelLabel(model, t("composer.noModel"));
+	const labelText = composerModelLabel(model, t("composer.noModel"));
 	const labelRef = useRef<HTMLSpanElement | null>(null);
 	const popRef = useRef<HTMLDivElement | null>(null);
 	const [isTruncated, setIsTruncated] = useState(false);
@@ -167,11 +167,11 @@ export function ComposerModelBar({
 								</p>
 								{items.map((item) => {
 									const usable = providerAuth?.[item.provider] !== false;
-									const isCurrent = model !== undefined && modelKey(model) === modelKey(item);
+									const isCurrent = model !== undefined && composerModelKey(model) === composerModelKey(item);
 									return (
 										<button
 											type="button"
-											key={modelKey(item)}
+											key={composerModelKey(item)}
 											className={isCurrent ? "chip-pop-item is-on" : "chip-pop-item"}
 											disabled={!usable}
 											onClick={() => {
@@ -179,7 +179,7 @@ export function ComposerModelBar({
 												onToggleMenu(undefined);
 											}}
 										>
-											<span className="ell">{modelLabel(item, item.id)}</span>
+											<span className="ell">{composerModelLabel(item, item.id)}</span>
 										</button>
 									);
 								})}
@@ -198,10 +198,11 @@ export function ComposerModelBar({
 					disabled={!canPickLevel}
 					aria-expanded={openMenu === "level"}
 					aria-label={t("composer.thinkingLevel", {
-						level: thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel],
+						level:
+							thinkingLevel === undefined ? t("composer.defaultLevel") : THINKING_LEVEL_LABELS[thinkingLevel],
 					})}
 				>
-					{thinkingLevel === undefined ? t("composer.defaultLevel") : LEVEL_LABELS[thinkingLevel]}
+					{thinkingLevel === undefined ? t("composer.defaultLevel") : THINKING_LEVEL_LABELS[thinkingLevel]}
 					{canPickLevel ? <ChevronIcon isOpen={openMenu === "level"} /> : null}
 				</button>
 				{openMenu === "level" ? (
@@ -217,7 +218,7 @@ export function ComposerModelBar({
 									onToggleMenu(undefined);
 								}}
 							>
-								<span>{LEVEL_LABELS[level]}</span>
+								<span>{THINKING_LEVEL_LABELS[level]}</span>
 							</button>
 						))}
 					</div>

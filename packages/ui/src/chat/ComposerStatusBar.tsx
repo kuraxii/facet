@@ -86,7 +86,7 @@ export function ComposerStatusBar({
 
 	return (
 		<>
-			<span className="chip-wrap" ref={statsRef}>
+			<span className="chip-wrap composer-stats-wrap" ref={statsRef}>
 				<SessionStatsChip
 					messages={sessionMessages}
 					streamingChars={streamingChars}

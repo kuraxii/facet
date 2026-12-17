@@ -30,6 +30,7 @@ import { AcpConfigChips } from "./AcpConfigChips.tsx";
 import { ComposerAttachMenu } from "./ComposerAttachMenu.tsx";
 import { ComposerAttachments } from "./ComposerAttachments.tsx";
 import { ComposerModelBar } from "./ComposerModelBar.tsx";
+import { ComposerOverflowMenu } from "./ComposerOverflowMenu.tsx";
 import { ComposerStatusBar } from "./ComposerStatusBar.tsx";
 import { ContextRefChips } from "./ContextRefChips.tsx";
 import { measureComposerStatusCompact } from "./composer-status-layout.ts";
@@ -365,41 +366,66 @@ export function Composer({
 				/>
 			</div>
 			<div className="composer-row" ref={rowRef} data-compact-status={compactStatus ? "true" : undefined}>
-				<ComposerAttachMenu
-					isOpen={openMenu === "attach"}
-					onToggle={() => setOpenMenu(openMenu === "attach" ? undefined : "attach")}
+				<div className="composer-tools">
+					<ComposerAttachMenu
+						isOpen={openMenu === "attach"}
+						onToggle={() => setOpenMenu(openMenu === "attach" ? undefined : "attach")}
+						onClose={() => setOpenMenu(undefined)}
+						canAddImages={effectiveCanAddImages}
+						onPickImages={onPickImages}
+						canAddFiles={canAddFiles}
+						onPickFiles={onPickFiles}
+						onInsertFilePaths={insertFilePaths}
+					/>
+
+					{caps.configStyle === "acp" ? (
+						<AcpConfigChips
+							openMenuId={openMenu}
+							onToggleMenu={setOpenMenu}
+							acpMode={acpMode}
+							acpConfigOptions={acpConfigOptions}
+							onAcpModeChange={onAcpModeChange}
+							onAcpConfigOptionChange={onAcpConfigOptionChange}
+						/>
+					) : (
+						<ComposerModelBar
+							model={model}
+							thinkingLevel={thinkingLevel}
+							thinkingLevels={thinkingLevels}
+							models={models}
+							providerAuth={providerAuth}
+							onModelChange={onModelChange}
+							onThinkingLevelChange={onThinkingLevelChange}
+							openMenu={openMenu}
+							onToggleMenu={setOpenMenu}
+							modelRef={modelRef}
+							levelRef={levelRef}
+						/>
+					)}
+				</div>
+
+				<ComposerOverflowMenu
+					isOpen={openMenu === "overflow"}
+					onToggle={() => setOpenMenu(openMenu === "overflow" ? undefined : "overflow")}
 					onClose={() => setOpenMenu(undefined)}
 					canAddImages={effectiveCanAddImages}
 					onPickImages={onPickImages}
 					canAddFiles={canAddFiles}
 					onPickFiles={onPickFiles}
 					onInsertFilePaths={insertFilePaths}
+					isAcp={caps.configStyle === "acp"}
+					model={model}
+					models={models}
+					providerAuth={providerAuth}
+					onModelChange={onModelChange}
+					thinkingLevel={thinkingLevel}
+					thinkingLevels={thinkingLevels}
+					onThinkingLevelChange={onThinkingLevelChange}
+					acpMode={acpMode}
+					acpConfigOptions={acpConfigOptions}
+					onAcpModeChange={onAcpModeChange}
+					onAcpConfigOptionChange={onAcpConfigOptionChange}
 				/>
-
-				{caps.configStyle === "acp" ? (
-					<AcpConfigChips
-						openMenuId={openMenu}
-						onToggleMenu={setOpenMenu}
-						acpMode={acpMode}
-						acpConfigOptions={acpConfigOptions}
-						onAcpModeChange={onAcpModeChange}
-						onAcpConfigOptionChange={onAcpConfigOptionChange}
-					/>
-				) : (
-					<ComposerModelBar
-						model={model}
-						thinkingLevel={thinkingLevel}
-						thinkingLevels={thinkingLevels}
-						models={models}
-						providerAuth={providerAuth}
-						onModelChange={onModelChange}
-						onThinkingLevelChange={onThinkingLevelChange}
-						openMenu={openMenu}
-						onToggleMenu={setOpenMenu}
-						modelRef={modelRef}
-						levelRef={levelRef}
-					/>
-				)}
 
 				<span className="composer-send">
 					{showStatusChips ? (

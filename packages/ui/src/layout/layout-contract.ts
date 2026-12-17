@@ -66,6 +66,15 @@ export const LAYOUT_PX = {
 		/** 再宽也要给编辑器留下的宽度 */
 		editorKeepWidth: 120,
 	},
+	/** 输入区底栏的窄宽档。 */
+	composer: {
+		/**
+		 * 底栏容器窄于它时，左侧附件与模型/模式芯片收进 `…` 菜单，只留右侧状态与发送。
+		 *
+		 * 量的是 `.composer-row` 实际可用内宽。
+		 */
+		compactTools: 300,
+	},
 	/** 右栏顶栏的标签：最挤时的一档容器折点。 */
 	workspaceTabBar: {
 		/**

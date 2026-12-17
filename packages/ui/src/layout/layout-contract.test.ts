@@ -19,6 +19,7 @@ function css(name: string): string {
 }
 
 const panel = css("panel.css");
+const composer = css("composer.css");
 const base = css("base.css");
 const chrome = css("chrome.css");
 const sidebar = css("sidebar.css");
@@ -37,13 +38,15 @@ function rootPx(source: string, name: string): number | undefined {
 }
 
 describe("样式表与布局契约一致", () => {
-	it("右栏顶栏的容器折点", () => {
+	it("右栏顶栏与输入区底栏的容器折点", () => {
 		expect(panel).toContain(`@container (width < ${LAYOUT_PX.workspaceTabBar.tight}px)`);
+		expect(composer).toContain(`@container (width < ${LAYOUT_PX.composer.compactTools}px)`);
 	});
 
 	it("样式表里没有契约之外的容器折点", () => {
 		// 新增一个折点必须先进契约再改样式，否则这里会红
 		expect(new Set(containerBreakpoints(panel))).toEqual(new Set([LAYOUT_PX.workspaceTabBar.tight]));
+		expect(new Set(containerBreakpoints(composer))).toEqual(new Set([LAYOUT_PX.composer.compactTools]));
 	});
 
 	it("正文最小可用宽与 `--main-min` 是同一个数", () => {

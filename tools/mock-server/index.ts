@@ -860,6 +860,68 @@ function createConnection(socket: Socket): void {
 			case "getSettings":
 				ok(id, { settings });
 				return;
+			case "getMcpConfig":
+			case "saveMcpServer":
+			case "setMcpProjectOverride":
+			case "removeMcpServer":
+			case "mcpOAuthLogout":
+				ok(id, {
+					globalPath: "/tmp/mock-pi/mcp.json",
+					projectTrusted: true,
+					trustDecision: "trusted",
+					requiresTrust: false,
+					hasProjectMcpFile: false,
+					autoEnableCodemode: true,
+					servers: [],
+					errors: [],
+				});
+				return;
+			case "probeMcpServer":
+				ok(id, {
+					name: asString(params.name) ?? "mock",
+					status: "connected",
+					hasResources: false,
+					tools: [],
+					latencyMs: 5,
+				});
+				return;
+			case "importMcpServers":
+				ok(id, {
+					state: {
+						globalPath: "/tmp/mock-pi/mcp.json",
+						projectTrusted: true,
+						trustDecision: "trusted",
+						requiresTrust: false,
+						hasProjectMcpFile: false,
+						autoEnableCodemode: true,
+						servers: [],
+						errors: [],
+					},
+					imported: [],
+					skipped: [],
+				});
+				return;
+			case "getProjectTrust":
+			case "setProjectTrust":
+				ok(id, {
+					cwd: asString(params.cwd) ?? "/tmp",
+					requiresTrust: false,
+					hasProjectMcp: false,
+					decision: true,
+				});
+				return;
+			case "mcpOAuthStart":
+			case "mcpOAuthStatus":
+			case "mcpOAuthSubmitRedirect":
+				ok(id, {
+					loginId: "mock-oauth",
+					serverName: asString(params.name) ?? "mock",
+					phase: "done",
+				});
+				return;
+			case "mcpOAuthCancel":
+				ok(id, { cancelled: true });
+				return;
 			case "availableModels":
 			case "models":
 				ok(id, { models: [model] });

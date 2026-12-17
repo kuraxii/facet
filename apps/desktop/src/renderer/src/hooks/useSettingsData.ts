@@ -18,6 +18,8 @@ export function useSettingsData(
 		return {
 			loadSettings: () => client.getSettings(),
 			saveSettings: (next) => client.saveSettings(next),
+			loadAgentsPrompt: () => client.getAgentsPrompt(),
+			saveAgentsPrompt: (content) => client.setAgentsPrompt(content),
 			loadTerminalProfiles: () => client.listTerminalProfiles(),
 			loadProviders: () => client.listProviders(),
 			loadModels: () => client.listModels(),

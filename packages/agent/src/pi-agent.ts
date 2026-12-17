@@ -12,6 +12,7 @@ import {
 	type Entry,
 	type ImageBlock,
 	type Maintenance,
+	type McpSessionServerStatus,
 	type Message,
 	type ModelInfo,
 	type ModelRef,
@@ -96,6 +97,13 @@ export interface PiAgentContext {
 	contextObserver?: Readonly<ContextObserverState>;
 	/** 结构化上下文注入桥接，用于把本轮未落盘上下文交给 `context` 扩展钩子。 */
 	turnContext?: TurnContextObserver;
+	/** 会话内 MCP 服务器状态来源。 */
+	mcpStatus?: {
+		/** 当前各服务器的运行期状态 */
+		snapshot(): McpSessionServerStatus[];
+		/** 订阅状态变化，返回取消订阅函数 */
+		subscribe(listener: () => void): () => void;
+	};
 }
 
 /**
@@ -185,6 +193,9 @@ export class PiAgent {
 	private readonly stopUi: (() => void) | undefined;
 	private readonly contextObserver: Readonly<ContextObserverState> | undefined;
 	private readonly turnContext: TurnContextObserver | undefined;
+	private readonly mcpStatus: PiAgentContext["mcpStatus"];
+	private mcpServers: McpSessionServerStatus[];
+	private readonly stopMcp: (() => void) | undefined;
 	/** 活动分支快照，叶子变化时重建 */
 	private branch: BranchSnapshot | undefined;
 	/** 由 Facet 持有的待发后续消息（本轮结束后统一合并发出，支持图片与结构化引用一起携带） */
@@ -236,6 +247,9 @@ export class PiAgent {
 		this.initializeExtensions = context.initialize;
 		this.initialization = context.initialize === undefined ? { kind: "ready" } : { kind: "starting" };
 		this.stopUi = this.ui?.subscribe((ui) => this.emit({ type: "ui", ui }));
+		this.mcpStatus = context.mcpStatus;
+		this.mcpServers = context.mcpStatus?.snapshot() ?? [];
+		this.stopMcp = context.mcpStatus?.subscribe(() => this.emitMcpState());
 		this.id = this.session.sessionId;
 		this.cwd = this.session.sessionManager.getCwd();
 		this.lastCommittedLeafId = this.session.sessionManager.getLeafId();
@@ -901,6 +915,7 @@ export class PiAgent {
 			activeToolNames: this.activeToolNames(),
 			tools: this.tools(),
 			...(this.extensionIssues.length > 0 ? { extensionIssues: [...this.extensionIssues] } : {}),
+			...(this.mcpServers.length > 0 ? { mcpServers: this.mcpServers.map((item) => ({ ...item })) } : {}),
 			queued: this.queued(),
 			contextUsage: this.contextUsage(),
 			stats: this.stats(),
@@ -917,6 +932,7 @@ export class PiAgent {
 		this.followUpQueue = [];
 		this.ui?.dispose();
 		this.stopUi?.();
+		this.stopMcp?.();
 		this.unsubscribeSession();
 		this.listeners.clear();
 		this.session.dispose();
@@ -929,6 +945,15 @@ export class PiAgent {
 			activeToolNames: this.activeToolNames(),
 			extensionIssues: [...this.extensionIssues],
 		});
+	}
+
+	private emitMcpState(): void {
+		if (this.disposed) {
+			return;
+		}
+		const servers = this.mcpStatus?.snapshot() ?? [];
+		this.mcpServers = servers;
+		this.emit({ type: "mcp", servers: servers.map((item) => ({ ...item })) });
 	}
 
 	private assertAlive(): void {

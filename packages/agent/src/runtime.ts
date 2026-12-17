@@ -14,7 +14,6 @@ import { getCurrentSystemPrompt } from "@earendil-works/pi-ai/utils/transcript";
 import {
 	createAgentSession,
 	createCodemodeExtension,
-	createMcpExtension,
 	createToolSearchExtension,
 	DefaultResourceLoader,
 	type ExtensionAPI,
@@ -64,6 +63,7 @@ import {
 } from "./mcp-config.ts";
 import { McpOAuthService } from "./mcp-oauth.ts";
 import { probeMcpServer as runMcpProbe } from "./mcp-probe.ts";
+import { McpSessionMonitor, type McpSessionMonitorSeed } from "./mcp-session-status.ts";
 import {
 	type CustomProviderEntry,
 	InvalidProviderError,
@@ -78,6 +78,7 @@ import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
+import { facetToolConfirm } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
 
 /** 工厂的进程级配置。 */
@@ -197,7 +198,7 @@ export function thinkingLevelForModel(
 const BUILTIN_EXTENSIONS: readonly Extract<InlineExtension, { name: string }>[] = [
 	{ name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
 	{ name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
-	{ name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
+	{ name: "tool-confirm", factory: facetToolConfirm, builtin: true },
 	{ name: "ask-user-question", factory: facetAskUserQuestion, builtin: true },
 	{ name: "session-names", factory: sessionNames, builtin: true, replaceable: true },
 ];
@@ -972,6 +973,15 @@ export class PiAgentFactory {
 		});
 	}
 
+	/** 读出当前目录下由 mcp.json 定义的服务器摘要，供会话启动时先列出全部条目。 */
+	private mcpMonitorSeed(cwd: string): McpSessionMonitorSeed[] {
+		return this.getMcpConfig(cwd).servers.map((record) => ({
+			name: record.name,
+			exposure: record.config.exposure,
+			enabled: record.config.enabled !== false,
+		}));
+	}
+
 	private findMcpRecord(name: string, cwd?: string): McpServerRecord {
 		const state = this.getMcpConfig(cwd);
 		const record = state.servers.find((item) => item.name === name);
@@ -1031,10 +1041,17 @@ export class PiAgentFactory {
 		const cwd = sessionManager.getCwd();
 		const contextObserver = createContextObserver();
 		const turnContextObserver = createTurnContextObserver();
+		const mcpMonitor = new McpSessionMonitor(this.mcpMonitorSeed(cwd), () =>
+			this.mcpMonitorSeed(sessionManager.getCwd()),
+		);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,
 			agentDir: this.agentDir,
 			extensionFactories: [
+				// 内置 MCP 扩展按会话建立：状态监视器需要按会话收集各服务器连接状态
+				...(skippedBuiltins.has("mcp")
+					? []
+					: [{ name: "mcp", factory: mcpMonitor.extension, builtin: true, replaceable: true }]),
 				// 内置扩展按名字剔除：跳过一个会额外调到模型的扩展，不必复制整份清单
 				...BUILTIN_EXTENSIONS.filter((extension) => !skippedBuiltins.has(extension.name)),
 				contextObserver.extension,
@@ -1086,6 +1103,7 @@ export class PiAgentFactory {
 			ui,
 			contextObserver: contextObserver.state,
 			turnContext: turnContextObserver,
+			mcpStatus: mcpMonitor,
 			initialize: () =>
 				session.bindExtensions({
 					uiContext: ui?.context ?? options.uiContext,

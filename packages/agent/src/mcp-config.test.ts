@@ -233,6 +233,22 @@ process.stdin.on("data", (chunk) => {
           tools: [{ name: "ping", description: "Ping", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } }]
         }
       }) + "\\n");
+    } else if (msg.method === "resources/list") {
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0",
+        id: msg.id,
+        result: {
+          resources: [{ uri: "file:///guide.md", name: "Guide", mimeType: "text/markdown", description: "User guide" }]
+        }
+      }) + "\\n");
+    } else if (msg.method === "resources/templates/list") {
+      process.stdout.write(JSON.stringify({
+        jsonrpc: "2.0",
+        id: msg.id,
+        result: {
+          resourceTemplates: [{ uriTemplate: "file:///{name}", name: "Doc", description: "Named doc" }]
+        }
+      }) + "\\n");
     }
   }
 });
@@ -262,6 +278,10 @@ process.stdin.on("data", (chunk) => {
 		expect(ok.tools).toEqual([
 			{ name: "ping", description: "Ping", effectiveExposure: "direct", readOnly: true },
 		]);
+		expect(ok.resources).toEqual([
+			{ uri: "file:///guide.md", name: "Guide", mimeType: "text/markdown", description: "User guide" },
+		]);
+		expect(ok.resourceTemplates).toEqual([{ uri: "file:///{name}", name: "Doc", description: "Named doc" }]);
 	});
 
 	it("对无法启动的 stdio 服务器返回 failed 与错误事实", async () => {
@@ -280,6 +300,8 @@ process.stdin.on("data", (chunk) => {
 		});
 		expect(failed.status).toBe("failed");
 		expect(failed.tools).toEqual([]);
+		expect(failed.resources).toEqual([]);
+		expect(failed.resourceTemplates).toEqual([]);
 		expect(failed.hasResources).toBe(false);
 		expect(failed.error?.length ?? 0).toBeGreaterThan(0);
 	});

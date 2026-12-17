@@ -12,7 +12,7 @@ import {
 	StreamableHttpTransport,
 } from "@earendil-works/pi-mcp";
 import { createMcpAuthProvider, McpOAuthAuthorizationRequiredError } from "@earendil-works/pi-mcp/oauth";
-import type { McpProbeResult, McpServerRecord } from "@facet/protocol";
+import type { McpProbeResult, McpResourceSummary, McpServerRecord } from "@facet/protocol";
 import type { McpAuthFileStore } from "./mcp-auth-store.ts";
 import {
 	expandHomePath,
@@ -24,6 +24,66 @@ import {
 import { toPiMcpOAuthSettings } from "./mcp-oauth.ts";
 
 const DEFAULT_PROBE_TIMEOUT_MS = 15_000;
+
+/** 单次探测返回的资源与资源模板条目上限，避免大清单拖慢设置页。 */
+const MAX_PROBE_RESOURCES = 100;
+
+/** 逐页收齐资源与资源模板，任一清单读取失败都只留空清单。 */
+async function collectResourceSummaries(
+	client: McpClient,
+	timeoutMs: number,
+): Promise<{ resources: McpResourceSummary[]; resourceTemplates: McpResourceSummary[] }> {
+	const resources: McpResourceSummary[] = [];
+	const resourceTemplates: McpResourceSummary[] = [];
+	const options = { timeoutMs };
+	try {
+		let cursor: string | undefined;
+		while (resources.length < MAX_PROBE_RESOURCES) {
+			const page = await client.listResourcesPage(cursor, options);
+			for (const item of page.resources) {
+				if (resources.length >= MAX_PROBE_RESOURCES) {
+					break;
+				}
+				resources.push({
+					uri: item.uri,
+					name: item.name,
+					...(item.mimeType === undefined ? {} : { mimeType: item.mimeType }),
+					...(item.description === undefined ? {} : { description: item.description }),
+				});
+			}
+			cursor = page.nextCursor;
+			if (cursor === undefined) {
+				break;
+			}
+		}
+	} catch {
+		// 资源清单读取失败不改变已建立的连接结论
+	}
+	try {
+		let cursor: string | undefined;
+		while (resourceTemplates.length < MAX_PROBE_RESOURCES) {
+			const page = await client.listResourceTemplatesPage(cursor, options);
+			for (const item of page.resourceTemplates) {
+				if (resourceTemplates.length >= MAX_PROBE_RESOURCES) {
+					break;
+				}
+				resourceTemplates.push({
+					uri: item.uriTemplate,
+					name: item.name,
+					...(item.mimeType === undefined ? {} : { mimeType: item.mimeType }),
+					...(item.description === undefined ? {} : { description: item.description }),
+				});
+			}
+			cursor = page.nextCursor;
+			if (cursor === undefined) {
+				break;
+			}
+		}
+	} catch {
+		// 服务器未实现资源模板接口时不视为故障
+	}
+	return { resources, resourceTemplates };
+}
 
 /** 探测单台已配置的 MCP 服务器并返回即时工具清单与连通状态。 */
 export async function probeMcpServer(options: {
@@ -40,6 +100,8 @@ export async function probeMcpServer(options: {
 			status: "disabled",
 			hasResources: false,
 			tools: [],
+			resources: [],
+			resourceTemplates: [],
 			latencyMs: 0,
 		};
 	}
@@ -100,11 +162,15 @@ export async function probeMcpServer(options: {
 		await client.connect(transport);
 		const tools = await client.listTools({ timeoutMs });
 		const instructions = client.instructions;
+		const hasResources = client.serverCapabilities?.resources !== undefined;
+		const { resources, resourceTemplates } = hasResources
+			? await collectResourceSummaries(client, timeoutMs)
+			: { resources: [], resourceTemplates: [] };
 		return {
 			name,
 			status: "connected",
 			...(instructions === undefined ? {} : { instructions }),
-			hasResources: client.serverCapabilities?.resources !== undefined,
+			hasResources,
 			tools: tools.map((tool) => ({
 				name: tool.name,
 				...(tool.description === undefined ? {} : { description: tool.description }),
@@ -114,6 +180,8 @@ export async function probeMcpServer(options: {
 					? {}
 					: { destructive: tool.annotations.destructiveHint }),
 			})),
+			resources,
+			resourceTemplates,
 			latencyMs: Date.now() - startedAt,
 		};
 	} catch (error) {
@@ -125,6 +193,8 @@ export async function probeMcpServer(options: {
 			error: error instanceof Error ? error.message : String(error),
 			hasResources: false,
 			tools: [],
+			resources: [],
+			resourceTemplates: [],
 			latencyMs: Date.now() - startedAt,
 		};
 	} finally {

@@ -84,6 +84,62 @@ describe("内置插件", () => {
 		}
 	});
 
+	it("会话快照列出 mcp.json 的服务器状态与暴露策略", async () => {
+		const cwd = join(root, "mcp-status");
+		await mkdir(cwd);
+		await mkdir(join(root, "agent"), { recursive: true });
+		await writeFile(
+			join(root, "agent", "mcp.json"),
+			JSON.stringify({
+				mcpServers: {
+					off: { command: "node", enabled: false },
+					docs: { command: join(root, "missing-mcp-binary"), exposure: "direct" },
+				},
+			}),
+			"utf8",
+		);
+		const agent = await factory.create({ cwd });
+		try {
+			const servers = agent.snapshot().mcpServers ?? [];
+			expect(servers.find((item) => item.name === "off")).toMatchObject({
+				state: "disabled",
+				toolCount: 0,
+				hasResources: false,
+			});
+			const docs = servers.find((item) => item.name === "docs");
+			expect(docs?.exposure).toBe("direct");
+			expect(["connecting", "failed"]).toContain(docs?.state);
+		} finally {
+			agent.dispose();
+		}
+	});
+
+	it("会话命令清单不包含内置 /mcp 命令，其它扩展命令照常出现", async () => {
+		const cwd = await projectWithExtension("mcp-command");
+		await writeFile(
+			join(cwd, ".pi", "extensions", "probe.ts"),
+			`export default (pi) => {
+				pi.registerCommand("hello", { description: "Hello", handler: async () => {} });
+			};`,
+			"utf8",
+		);
+		factory.setProjectTrust(cwd, true);
+		await mkdir(join(root, "agent"), { recursive: true });
+		await writeFile(
+			join(root, "agent", "mcp.json"),
+			JSON.stringify({ mcpServers: { docs: { command: join(root, "missing-mcp-binary") } } }),
+			"utf8",
+		);
+		const agent = await factory.create({ cwd });
+		try {
+			const names = agent.commands().map((command) => command.name);
+			expect(names).not.toContain("mcp");
+			expect(names).toContain("hello");
+		} finally {
+			agent.dispose();
+		}
+	});
+
 	it("新会话默认注册 facet 的 ask_user_question", async () => {
 		const cwd = join(root, "builtin-plugin");
 		await mkdir(cwd);

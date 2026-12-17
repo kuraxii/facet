@@ -14,35 +14,39 @@
 
 ### 1.1 当前基线
 
-- **运行时已内置**：`packages/agent/src/runtime.ts` 的 `BUILTIN_EXTENSIONS` 已注入 pi SDK 的 `createMcpExtension()`、`createCodemodeExtension()` 与 `createToolSearchExtension()`，会话启动时会自动读取 `<agentDir>/mcp.json` 与项目 `.pi/mcp.json`。
-- **单会话可观测与工具控制已打通（M1）**：
-  - `ContextPopover.tsx` 已支持按 token 统计展示 `mcp-tools` 分类；
-  - `SessionSnapshot` 与 `session/toolsChanged` 已承载 `tools` 与 `extensionIssues`，`client-core` 与 `ComposerToolsPopover` 支持单会话勾选启停工具、`reloadSession` 热重载及会话内诊断横幅。
+- **运行时已内置**：`packages/agent/src/runtime.ts` 的 `BUILTIN_EXTENSIONS` 已注入 pi SDK 的 `createMcpExtension()`、`createCodemodeExtension()` 与 `createToolSearchExtension()`，会话启动时读取 `<agentDir>/mcp.json`；项目 `.pi/mcp.json` 与 `.pi/extensions` 只在目录已被信任时加载。
+- **可观测与单会话状态（M1）**：
+  - `ContextPopover.tsx` 按 token 统计展示 `mcp-tools` 分类；
+  - `SessionSnapshot` 与 `session/toolsChanged` 承载 `tools` 与 `extensionIssues`，`client-core` 提供 `setActiveTools` 与 `reloadSession`；会话内工具浮层已从界面移除，单会话工具勾选界面待后续重新设计。
+- **配置管理中心与 OAuth 授权（M2）**：
+  - 设置页「主机 → MCP」分节（`SettingsMcpSection.tsx`）管理全局 `<agentDir>/mcp.json` 与项目 `.pi/mcp.json`：增删改、重命名、JSON 批量导入、项目轻量化覆写、启用开关、`exposure` 与单工具覆盖、实时连接探测与工具清单；
+  - `mcpOAuth*` 系列接口完成浏览器授权，支持本地回环自动回调与粘贴重定向 URL 两种完成方式，可取消与清除 Token；
+  - 项目信任由 `ProjectTrustStore` 记录，`getProjectTrust` / `setProjectTrust` 读写三态决定；设置页可切换信任，会话在待确认目录打开时给出信任横幅，信任后重载会话使项目扩展与 MCP 配置生效。
+- **ACP 后端 MCP 透传（M3）**：`AcpAgent` 的 `session/new` 与 `session/load` 按后端 `mcpCapabilities.http` 透传启用的 stdio / Streamable HTTP 服务器，跳过 `hidden` 与禁用条目，已授权的 HTTP 服务器附带存储的 Bearer Token。
 
 ### 1.2 核心缺口
 
 | 缺口 | 现状与问题 |
 | --- | --- |
-| **配置与管理界面缺失** | 无设置页入口与 RPC 契约，用户只能手改 `mcp.json`；无法在界面增删改 Server（stdio / Streamable HTTP）、启停、配置环境变量/请求头或调整 `exposure`（`codemode` / `deferred` / `direct` / `hidden`） |
-| **`/mcp` 内置命令不可用** | pi SDK 自带的 `/mcp` 依赖 `ctx.ui.custom(...)` 渲染 `pi-tui` 视图，而 `packages/agent/src/extension-ui.ts` 不支持 `custom`，导致 GUI 中无法使用 `/mcp` 的重连、切换 exposure 与 **MCP OAuth 授权**流程 |
-| **连接状态与故障不可见** | Server 连接失败、鉴权过期、配置错误以及各 Server 暴露的 tools / resources 清单未进 `SessionSnapshot` 或设置状态面板 |
-| **单会话工具控制已接通（M1 达成）** | 会话内支持查看与逐项勾选启停工具、触发 `reloadSession` 热重载并展示扩展诊断；仍缺按 Server 分组与全局默认持久化配置 |
-| **ACP 后端未接入 MCP** | `packages/agent/src/acp/acp-agent.ts` 与 `acp-probe-session.ts` 调 `session/new` / `session/load` 时硬编码 `mcpServers: []`，外部 ACP Agent 无法复用主机配好的 MCP Server |
-| **项目级加载信任门禁缺失** | `runtime.ts` 当前固定传入 `resolveProjectTrust: async () => true`，目录一打开即直接加载 `.pi/mcp.json` 与 `.pi/extensions`，缺少显式信任确认与高危工具确认机制 |
+| **`/mcp` 内置命令不可用** | pi SDK 自带的 `/mcp` 依赖 `ctx.ui.custom(...)` 渲染 `pi-tui` 视图，而 `packages/agent/src/extension-ui.ts` 不支持 `custom`；设置页 MCP 分节已覆盖重连、暴露策略与 OAuth 授权，TUI 视图本身仍不可用 |
+| **会话级连接状态未进快照** | 连接状态只在设置页按按钮探测；Server 连接失败、鉴权过期与配置错误尚未进入 `SessionSnapshot`，会话内看不到各 Server 的运行期状态 |
+| **资源清单查询** | 探测只返回 `hasResources` 布尔值，没有 resources / resource templates 列表查询 |
+| **单会话工具勾选界面** | `client-core` 的 `setActiveTools` / `reloadSession` 与协议字段保留，界面浮层已移除；按 Server 分组的全局默认工具策略尚未提供 |
+| **高危工具确认** | 项目目录信任门禁已生效，单次调用高危（destructive）工具的确认机制尚未提供 |
+| **ACP 传输范围** | 透传覆盖 stdio 与 Streamable HTTP；SSE 传输未接入（pi `mcp.json` 本身只支持 stdio / HTTP） |
 
 ### 1.3 分阶段路线
 
 1. **M1 — 可观测与单会话工具控制（已完成）**
-   - 已将 `extensionIssues` 与 `tools` 接入 `SessionSnapshot` / `session/toolsChanged` 与界面诊断条；
-   - 已接通 `client-core` 与 `ComposerToolsPopover` 的单会话工具勾选（`session/configChanged.activeToolNames`）；
-   - 已接入 `reloadSession`（`session.reload()`）实现会话级配置热重载。
-2. **M2 — GUI MCP 管理中心与 OAuth 闭环（替代 `/mcp` TUI）**
-   - 在协议与服务端补齐 MCP 配置读写、连接探测、重连/断开、工具与资源列表查询接口；
-   - 设置页（主机级）与会话入口（项目级 `.pi/mcp.json`）提供图形化管理，支持 stdio / HTTP Server 配置、`exposure` 策略切换与单个工具覆盖；
-   - 将 pi MCP OAuth 流程桥接到 facet 交互通道（浏览器跳转 + 回调输入/取消重试），使带 OAuth 的远程 MCP Server 在界面内可用；
-   - 同步补齐项目 `.pi/mcp.json` / `.pi/extensions` 的首次加载信任确认。
-3. **M3 — ACP 后端 MCP 透传**
-   - 评估外部 ACP 协议与各代理对 `mcpServers`（stdio / http / sse）的传输支持范围，将主机/项目选中的 MCP Server 透传至 `AcpAgent` 的 `session/new` / `session/load`。
+   - `extensionIssues` 与 `tools` 已接入 `SessionSnapshot` / `session/toolsChanged` 与界面诊断条；
+   - `client-core` 提供 `setActiveTools`（`session/configChanged.activeToolNames`）与 `reloadSession`（`session.reload()`）实现会话级工具切换与配置热重载。
+2. **M2 — GUI MCP 管理中心与 OAuth 授权（已完成）**
+   - 协议与服务端补齐 `getMcpConfig` / `saveMcpServer` / `setMcpProjectOverride` / `removeMcpServer` / `probeMcpServer` / `importMcpServers` / `getProjectTrust` / `setProjectTrust` / `mcpOAuth*` 共 13 个请求；
+   - 设置页主机 MCP 分节支持全局与项目作用域、stdio / HTTP 配置、`exposure` 与单工具覆盖、连接探测与工具清单、JSON 导入；
+   - MCP OAuth 经浏览器授权，本地回环自动回调或粘贴重定向 URL 完成，支持取消与清除 Token；
+   - 项目 `.pi/mcp.json` / `.pi/extensions` 首次加载需确认信任，设置页与会话内横幅均可决策。
+3. **M3 — ACP 后端 MCP 透传（已完成）**
+   - 已按外部代理声明的 `mcpCapabilities.http` 透传 stdio / HTTP 服务器，OAuth 已授权服务器附带 Bearer Token；SSE 传输按外部代理支持范围再评估。
 
 ---
 
@@ -82,4 +86,4 @@
 
 1. **打包后扩展导入 pi SDK 路径修复**：保证外部扩展与复杂工作流扩展在独立 server 产物中可正常加载。
 2. **`ExtensionUIContext` 与 `commandContextActions` 补全**：按需补齐 `setStatus` / `setWidget` / `reload` / `newSession` / `fork` 等上下文动作，支撑工作流扩展自驱控制。
-3. **UI 扩展槽位**：为 MCP 授权/状态卡、任务清单面板、Subagent 嵌套卡与工作流步骤卡提供稳定的渲染与交互边界。
+3. **UI 扩展槽位**：为 MCP 会话状态卡、任务清单面板、Subagent 嵌套卡与工作流步骤卡提供稳定的渲染与交互边界。

@@ -2,7 +2,7 @@
 
 本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`；**MCP 全链路闭环**与 **Workflow（特定场景工作流）** 的分阶段规划见 `docs/roadmap.md`。
 
-已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext, commandContextActions })` 的选择与确认与输入与多行编辑、通知与输入框写入、`setStatus` / 文本型 `setWidget`、`waitForIdle` / `reload` / `navigateTree` 命令上下文动作、图片与引用附件恢复去重、主窗口外链拦截与分支切换前脏工作区确认，以及独立 server 产物中外部扩展的 `pi` SDK 导入。
+已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext, commandContextActions })` 的选择与确认与输入与多行编辑、通知与输入框写入、`setStatus` / 文本型 `setWidget`、`waitForIdle` / `reload` / `navigateTree` 命令上下文动作、图片与引用附件恢复去重、主窗口外链拦截与分支切换前脏工作区确认、MCP 配置管理（全局与项目作用域、探测、JSON 导入、OAuth 授权）、项目资源信任门禁、ACP 后端 MCP 透传，以及独立 server 产物中外部扩展的 `pi` SDK 导入。
 
 ## 一、与 pi SDK 的对接缺口
 
@@ -15,7 +15,7 @@
 | 扩展的命令上下文 | 已接入 `waitForIdle` / `reload` / `navigateTree`（`newSession` / `fork` / `switchSession` 在多频道 hub 模式下固定返回 `{ cancelled: true }`）；若后续需要支持由扩展主动发起会话切换或退出钩子，再按需补 `shutdownHandler` 与路由回调 |
 | 扩展界面只接了一部分 | 已接入 10 个高频能力：`select`、`confirm`、`input`、`editor`、`askForm`、`notify`、`setEditorText`、`pasteToEditor`、`setStatus` 与纯文本数组型 `setWidget`（`packages/agent/src/extension-ui.ts`）。`ExtensionUIContext` 其余纯 TUI 能力仍未接入：`setWorkingMessage`、`setWorkingVisible`、`setWorkingIndicator`、`setHiddenThinkingLabel`、组件工厂型 `setWidget`、`setTitle`、`setHeader`、`setFooter`、`custom`、`onTerminalInput`、`addAutocompleteProvider`、`setEditorComponent`、`getAllThemes` |
 | OAuth 登录 | `credential-store` 认识 `type: "oauth"`,但唯一写入路径固定写 `{ type: "api_key" }`;`resetApiProviders` 未用。界面侧要补浏览器授权、回调输入与多步提示，允许取消，失败时说明原因并可重试 |
-| MCP 配置管理 | 只从 agent 目录的 `mcp.json` 读,没有界面,也没有单个 Server 的连接探测与资源状态 |
+| MCP 会话状态 | 配置读写、探测与 OAuth 已接入设置页，项目资源信任门禁与会话内信任横幅已生效；各 Server 的运行期连接状态未进 `SessionSnapshot`，resources 列表查询、按 Server 分组的默认工具策略与高危工具确认尚未提供 |
 
 ### 1.2 留了入口、没有调用方
 
@@ -56,4 +56,4 @@ facet 只读写自己的 `~/.local/share/facet-dev/settings.json`,从不碰 pi �
 ## 建议顺序
 
 1. **Workflow W1（内置场景工作流与持久任务面）**：补齐常用开发流 Skills 与抗压缩任务面板。
-2. **OAuth** 与 **MCP 配置管理（M2）**：体量较大，排在后面。
+2. **MCP 运行期状态（M2 尾项）**：会话快照内的 Server 连接状态、resources 列表与高危工具确认。

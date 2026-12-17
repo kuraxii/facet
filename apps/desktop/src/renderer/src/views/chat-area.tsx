@@ -14,6 +14,7 @@ import {
 	Composer,
 	type ComposerHandle,
 	capabilitiesOf,
+	EmptyComposer,
 	ExtensionPromptCard,
 	ExtensionStatusBar,
 	ExtensionWidgetList,
@@ -316,7 +317,7 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 								? t("empty.title")
 								: t("empty.titleInProject", { project: projectName }))}
 					</h1>
-					{composerElement}
+					<EmptyComposer>{composerElement}</EmptyComposer>
 				</div>
 			</div>
 		);

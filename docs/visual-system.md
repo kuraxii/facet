@@ -200,6 +200,7 @@
 | 二次确认弹窗 | `ConfirmDialog` | `packages/ui/src/common/ConfirmDialog.tsx` | 紧凑确认框（无头部 `×`）；提供 `caution`（默认，左确认、右高亮取消）、`danger`（左取消、右危险确认）、`default`（左取消、右高亮确认）三档，内置退场内容锁定与 `busy` 拦截 |
 | 模态弹层 | `Modal` / `useModalPresence` / `useModalDepth` | `packages/ui/src/modal.tsx` | 必须配 `useModalPresence(open)` 控制挂载与退场动画，禁止使用原生 `dialog.showModal()` |
 | 浮层 / 菜单层级 | `mountPageLayer` / `pageLayerStack` / `shouldHandleLayerEscape` | `packages/ui/src/layer-dom.ts`、`packages/ui/src/layer-stack.ts` | 弹出菜单与 Popover 必须接入全局层级栈，禁止裸绑 `window` 的 `Escape` 监听抢关外层弹层 |
+| 菜单动画与进出场 | `useOverlayPresence` + `.menu-pop` | `packages/ui/src/overlay-presence.ts`、`packages/ui/src/styles/motion.css` | 菜单挂载时播放入场动画，关闭时保留到 `--dur-fast` 退场结束再卸载；原生 `<select>` 的 `::picker` 用 `@starting-style` 与 `transition-behavior: allow-discrete` |
 | 悬浮提示 | `useHoverTip` | `packages/ui/src/tip.tsx` | Portal 到 `body`（`--z-tip`），带延时、防裁剪与视口翻转；不另写固定定位提示条 |
 | 轻提示与撤销条 | `ToastHost` / `pushToast`（桌面端经 `useToast()`） | `packages/ui/src/toast-host.tsx`、`packages/ui/src/toast.ts` | 操作结果与错误反馈走轻提示队列，不手写页面级报错横幅 |
 | 贴边纵向滚动列表 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），确保滚动条贴紧容器右缘且不跳动 |

@@ -1966,49 +1966,10 @@ describe("模型芯片溢出渐隐", () => {
 			}
 		}
 	});
-});
 
-describe("单会话工具清单与重载", () => {
-	it("展示工具清单、扩展诊断，支持勾选启停与触发重载", async () => {
-		const onActiveToolsChange = vi.fn();
-		const onReloadSession = vi.fn(async () => {});
-		const { container, unmount } = await renderComposer({
-			tools: [
-				{ name: "read", description: "Read file", active: true },
-				{ name: "mcp_docs", description: "Search docs", active: false },
-			],
-			extensionIssues: ["broken.ts: syntax error"],
-			canToggleTools: true,
-			onActiveToolsChange,
-			canReloadSession: true,
-			onReloadSession,
-		});
-
-		const trigger = container.querySelector<HTMLButtonElement>('button[data-chip="tools"]');
-		expect(trigger).not.toBeNull();
-		expect(trigger?.dataset.hasIssues).toBe("true");
-
-		await act(async () => {
-			trigger?.click();
-		});
-
-		const pop = container.querySelector<HTMLElement>(".chip-pop.is-tools");
-		expect(pop).not.toBeNull();
-		expect(pop?.textContent).toContain("broken.ts: syntax error");
-
-		const rows = pop?.querySelectorAll<HTMLButtonElement>(".is-tool-row");
-		expect(rows).toHaveLength(2);
-		await act(async () => {
-			rows?.[1]?.click();
-		});
-		expect(onActiveToolsChange).toHaveBeenCalledWith(["read", "mcp_docs"]);
-
-		const reloadBtn = pop?.querySelector<HTMLButtonElement>('button[aria-label="重载扩展与工具"]');
-		expect(reloadBtn).not.toBeNull();
-		await act(async () => {
-			reloadBtn?.click();
-		});
-		expect(onReloadSession).toHaveBeenCalledTimes(1);
+	it("输入区状态栏不渲染工具管理按钮", async () => {
+		const { container, unmount } = await renderComposer();
+		expect(container.querySelector('button[data-chip="tools"]')).toBeNull();
 		unmount();
 	});
 });

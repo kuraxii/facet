@@ -4,13 +4,9 @@
  * 把上下文明细懒加载状态与浮层开关收在此处，让 `Composer` 专注于输入、发送与附件编排。
  */
 import type { ChatActivity } from "@facet/client-core";
-import type { ContextBreakdown, ContextUsage, Message, SessionStats, ToolInfo } from "@facet/protocol";
-import { Wrench } from "lucide-react";
+import type { ContextBreakdown, ContextUsage, Message, SessionStats } from "@facet/protocol";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { useHoverTip } from "../tip.tsx";
-import { ComposerToolsPopover } from "./ComposerToolsPopover.tsx";
 import { ContextPopover } from "./ContextPopover.tsx";
 import { ContextRing, usageLabel, usagePercentShort } from "./ContextRing.tsx";
 import { SessionStatsChip } from "./SessionStatsPopover.tsx";
@@ -30,13 +26,6 @@ export interface ComposerStatusBarProps {
 	readonly isCompacting: boolean;
 	readonly canCompact: boolean;
 	readonly onCompact: (() => void) | undefined;
-	readonly showToolsControl?: boolean;
-	readonly tools?: readonly ToolInfo[];
-	readonly extensionIssues?: readonly string[];
-	readonly canToggleTools?: boolean;
-	readonly onActiveToolsChange?: ((names: string[]) => void) | undefined;
-	readonly canReloadSession?: boolean;
-	readonly onReloadSession?: (() => Promise<void>) | undefined;
 }
 
 export function ComposerStatusBar({
@@ -53,16 +42,8 @@ export function ComposerStatusBar({
 	isCompacting,
 	canCompact,
 	onCompact,
-	showToolsControl = false,
-	tools = [],
-	extensionIssues = [],
-	canToggleTools = true,
-	onActiveToolsChange,
-	canReloadSession = false,
-	onReloadSession,
 }: ComposerStatusBarProps): ReactNode {
 	const { t } = useI18n();
-	const tip = useHoverTip();
 	const [contextBreakdownState, setContextBreakdownState] = useState<{
 		key: string | undefined;
 		data: ContextBreakdown | undefined;
@@ -71,7 +52,6 @@ export function ComposerStatusBar({
 	const contextBreakdown = contextBreakdownState.key === draftKey ? contextBreakdownState.data : undefined;
 	const contextRef = useDismiss(openMenu === "context", () => onToggleMenu(undefined));
 	const statsRef = useDismiss(openMenu === "stats", () => onToggleMenu(undefined));
-	const toolsRef = useDismiss(openMenu === "tools", () => onToggleMenu(undefined));
 	const contextRefreshKey = `${draftKey ?? ""}:${contextUsage?.tokens ?? ""}:${contextUsage?.contextWindow ?? 0}:${isCompacting ? "1" : "0"}`;
 
 	useEffect(() => {
@@ -103,38 +83,9 @@ export function ComposerStatusBar({
 	}, [openMenu, onLoadContextDetails, draftKey, isCompacting, contextRefreshKey]);
 
 	const shortPercent = usagePercentShort(contextUsage);
-	const activeToolCount = tools.filter((tool) => tool.active).length;
-	const toolsVisible =
-		showToolsControl && (tools.length > 0 || extensionIssues.length > 0 || onReloadSession !== undefined);
 
 	return (
 		<>
-			{toolsVisible ? (
-				<span className="chip-wrap" ref={toolsRef}>
-					<button
-						type="button"
-						className="composer-status-chip"
-						data-chip="tools"
-						data-has-issues={extensionIssues.length > 0 ? "true" : undefined}
-						onClick={() => onToggleMenu(openMenu === "tools" ? undefined : "tools")}
-						aria-expanded={openMenu === "tools"}
-						aria-label={t("composer.toolsCount", { active: activeToolCount, total: tools.length })}
-						{...tip.handlers(t("composer.toolsCount", { active: activeToolCount, total: tools.length }))}
-					>
-						<Wrench size={ICON_SIZE.sm} />
-					</button>
-					{openMenu === "tools" ? (
-						<ComposerToolsPopover
-							tools={tools}
-							extensionIssues={extensionIssues}
-							canToggleTools={canToggleTools}
-							onActiveToolsChange={onActiveToolsChange}
-							canReloadSession={canReloadSession}
-							onReloadSession={onReloadSession}
-						/>
-					) : null}
-				</span>
-			) : null}
 			<span className="chip-wrap" ref={statsRef}>
 				<SessionStatsChip
 					messages={sessionMessages}
@@ -177,7 +128,6 @@ export function ComposerStatusBar({
 					) : null}
 				</span>
 			) : null}
-			{tip.render()}
 		</>
 	);
 }

@@ -126,7 +126,16 @@ export function McpServerRow({
 						{probeResult?.status === "connected" ? (
 							<Badge>{`${t("settings.mcpPage.toolsCount", { count: probeResult.tools.length })} · ${probeResult.latencyMs} ms`}</Badge>
 						) : null}
-						{probeResult?.hasResources ? <Badge>{t("settings.mcpPage.resourcesLabel")}</Badge> : null}
+						{probeResult?.status === "connected" && probeResult.resources.length > 0 ? (
+							<Badge>{t("settings.mcpPage.resourcesCount", { count: probeResult.resources.length })}</Badge>
+						) : null}
+						{probeResult?.status === "connected" && probeResult.resourceTemplates.length > 0 ? (
+							<Badge>
+								{t("settings.mcpPage.resourceTemplatesCount", {
+									count: probeResult.resourceTemplates.length,
+								})}
+							</Badge>
+						) : null}
 					</div>
 					{targetText ? <span className="set-host-card-meta mono ell">{targetText}</span> : null}
 					{record.config.description ? (
@@ -256,6 +265,29 @@ export function McpServerRow({
 			{probeResult?.error !== undefined ? (
 				<div className="set-note is-error">
 					<span>{probeResult.error}</span>
+				</div>
+			) : null}
+
+			{probeResult !== undefined &&
+			(probeResult.resources.length > 0 || probeResult.resourceTemplates.length > 0) ? (
+				<div className="mcp-tools-list">
+					<p className="set-hint">{t("settings.mcpPage.resourcesLabel")}</p>
+					{probeResult.resources.map((resource) => (
+						<div key={resource.uri} className="mcp-tool-item">
+							<div className="mcp-tool-text">
+								<span className="mcp-tool-name mono">{resource.name}</span>
+								<span className="set-hint ell">{resource.uri}</span>
+							</div>
+						</div>
+					))}
+					{probeResult.resourceTemplates.map((template) => (
+						<div key={template.uri} className="mcp-tool-item">
+							<div className="mcp-tool-text">
+								<span className="mcp-tool-name mono">{template.name}</span>
+								<span className="set-hint ell">{template.uri}</span>
+							</div>
+						</div>
+					))}
 				</div>
 			) : null}
 

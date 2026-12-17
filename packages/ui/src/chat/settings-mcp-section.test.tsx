@@ -95,6 +95,8 @@ function createData(overrides?: Partial<SettingsDataSource>): SettingsDataSource
 				hasResources: true,
 				latencyMs: 25,
 				tools: [{ name: "search_docs", description: "Search docs", effectiveExposure: "codemode" }],
+				resources: [{ uri: "docs://guide", name: "Guide" }],
+				resourceTemplates: [],
 			}),
 		),
 		importMcpServers: vi.fn(async () => ({ state: SAMPLE_STATE, imported: ["fs"], skipped: [] })),
@@ -144,7 +146,7 @@ describe("SettingsMcpSection MCP 管理", () => {
 		});
 		expect(data.probeMcpServer).toHaveBeenCalledWith("docs", undefined);
 		expect(container.textContent).toContain("search_docs");
-		expect(container.textContent).toContain("Resources");
+		expect(container.textContent).toContain("docs://guide");
 	});
 
 	it("支持通过添加服务器弹窗提交 stdio 配置与项目作用域覆写", async () => {

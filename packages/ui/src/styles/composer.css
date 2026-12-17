@@ -691,6 +691,27 @@ button.composer-mention.is-clickable {
 	gap: var(--space-2);
 }
 
+.mcp-status-line {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.mcp-status-icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+}
+
+.mcp-status-error {
+	overflow-wrap: anywhere;
+}
+
+.mcp-status-line[data-state="failed"] {
+	color: var(--status-err-fg);
+}
+
 .ctx-pop-head {
 	display: flex;
 	align-items: center;

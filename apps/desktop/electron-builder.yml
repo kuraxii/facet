@@ -31,6 +31,11 @@ files:
 extraResources:
   - from: dist-server
     to: server
+  # 托盘图标：打包后不进 asar，主进程按 process.resourcesPath 读取
+  - from: build/icons
+    to: icons
+  - from: build/icon.ico
+    to: icons/icon.ico
 
 asar: true
 

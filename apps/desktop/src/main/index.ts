@@ -5,7 +5,19 @@ import { basename, extname, join } from "node:path";
 import { resolveFacetHome } from "@facet/agent";
 import { createI18n, readLanguageSetting, resolveLanguage, translate } from "@facet/i18n";
 import { isAllowedBrowserUrl } from "@facet/ui/browser-url";
-import { app, BrowserWindow, dialog, ipcMain, Notification, nativeTheme, screen, shell } from "electron";
+import {
+	app,
+	BrowserWindow,
+	dialog,
+	ipcMain,
+	Menu,
+	Notification,
+	nativeImage,
+	nativeTheme,
+	screen,
+	shell,
+	Tray,
+} from "electron";
 import { removeDesktopPid, writeDesktopPid } from "./desktop-pid.ts";
 import { registerExternalOpenIpc } from "./external-open.ts";
 import { HostChannels, LOCAL_TARGET } from "./host-channel.ts";
@@ -43,6 +55,7 @@ import { acquireSingleInstance, focusWindow } from "./single-instance.ts";
 import { SshHostError, SshHosts } from "./ssh-host.ts";
 import { LocalStateStore } from "./state-store.ts";
 import { listSystemFontFamilies } from "./system-fonts.ts";
+import { trayClickAction, trayMenuTemplate } from "./tray-menu.ts";
 import { guardWebviews } from "./webview-guard.ts";
 
 // 用户配置目录按应用名落到 facet 下；桌面包名带作用域，不改名会建出 @facet 这样的目录
@@ -115,6 +128,9 @@ if (hasSingleInstanceLock) {
 /** server 怎么起：用独立产物里自带的 Node；没有产物时为空，界面会显示连不上并能重试 */
 const hostLaunch = hasSingleInstanceLock ? resolveHostLaunch() : undefined;
 
+/** 主窗口与托盘：关闭按钮默认收进托盘，托盘菜单负责重新显示与真正退出 */
+let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
 /** 本机当前连着的主机，界面通过主进程的通道访问它 */
 let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
@@ -217,16 +233,18 @@ async function confirmQuit(window: BrowserWindow | undefined): Promise<boolean> 
 	}
 	const options = {
 		type: "warning",
-		buttons: [mainT("dialog.quit.cancel"), mainT("dialog.quit.close")],
+		buttons: [mainT("dialog.quit.cancel"), mainT("dialog.quit.quit")],
 		defaultId: 0,
 		cancelId: 0,
 		message: mainT("dialog.quit.title"),
 		detail: mainT("dialog.quit.detail", { count: busy }),
 	} as const;
+	// 窗口收在托盘里时没有可见父窗口，直接弹一个独立的确认框，避免挂在隐藏窗口上看不见
+	const parent = window === undefined || window.isDestroyed() || !window.isVisible() ? undefined : window;
 	const choice =
-		window === undefined
+		parent === undefined
 			? dialog.showMessageBoxSync({ ...options, buttons: [...options.buttons] })
-			: dialog.showMessageBoxSync(window, { ...options, buttons: [...options.buttons] });
+			: dialog.showMessageBoxSync(parent, { ...options, buttons: [...options.buttons] });
 	return choice === 1;
 }
 
@@ -268,6 +286,7 @@ function createWindow(): BrowserWindow {
 		},
 	});
 
+	mainWindow = window;
 	// webview 的附件参数与地址白名单在这里落地（见 `webview-guard.ts`）
 	guardWebviews(window);
 
@@ -283,6 +302,9 @@ function createWindow(): BrowserWindow {
 	// 退出时 app.exit 会同步销毁窗口，`closed` 里再读 webContents 已经拿不到，先把 id 取出来
 	const contentsId = window.webContents.id;
 	window.on("closed", () => {
+		if (mainWindow === window) {
+			mainWindow = undefined;
+		}
 		hostChannels?.closeFor(contentsId);
 	});
 
@@ -334,19 +356,10 @@ function createWindow(): BrowserWindow {
 			saveWindowBounds(window);
 			return;
 		}
+		// 关闭按钮默认收进托盘继续在后台运行；真正退出走托盘菜单或 app.quit 的确认流程
 		event.preventDefault();
-		if (quitting) {
-			return;
-		}
-		quitting = true;
-		void (async () => {
-			const allowed = await confirmQuit(window);
-			quitting = false;
-			if (!allowed) {
-				return;
-			}
-			await finishQuit(window);
-		})();
+		saveWindowBounds(window);
+		window.hide();
 	});
 
 	window.webContents.setWindowOpenHandler(({ url }) => {
@@ -652,6 +665,7 @@ ipcMain.handle("facet:language", async (_event, value: unknown) => {
 	await stateStore?.flushNow();
 	const language = resolveLanguage(setting, app.getLocale());
 	await mainI18n.changeLanguage(language);
+	refreshTrayMenu();
 	return language;
 });
 
@@ -880,6 +894,70 @@ function createManagedHost(launch: { command: string; args: string[]; env: NodeJ
 	});
 }
 
+/** 托盘图标路径：开发态读 `build/`，打包后读 extraResources 带出去的 `icons/`。 */
+function trayIconPath(): string {
+	if (app.isPackaged) {
+		return join(process.resourcesPath, "icons", process.platform === "win32" ? "icon.ico" : "32x32.png");
+	}
+	return join(app.getAppPath(), "build", process.platform === "win32" ? "icon.ico" : "icons/32x32.png");
+}
+
+/** 按当前语言重建托盘菜单与悬停提示。 */
+function refreshTrayMenu(): void {
+	if (tray === undefined) {
+		return;
+	}
+	tray.setToolTip(mainT("tray.tooltip"));
+	tray.setContextMenu(
+		Menu.buildFromTemplate(
+			trayMenuTemplate(
+				{ show: mainT("tray.show"), quit: mainT("tray.quit") },
+				{ onShow: showMainWindow, onQuit: () => app.quit() },
+			),
+		),
+	);
+}
+
+/** 创建系统托盘；重复调用无副作用。 */
+function createTray(): void {
+	if (tray !== undefined) {
+		return;
+	}
+	tray = new Tray(nativeImage.createFromPath(trayIconPath()));
+	refreshTrayMenu();
+	tray.on("click", toggleMainWindow);
+}
+
+/** 把隐藏或最小化的主窗口拉回前台；窗口已销毁时才重新创建。 */
+function showMainWindow(): void {
+	if (mainWindow !== undefined && !mainWindow.isDestroyed()) {
+		focusWindow(mainWindow);
+		return;
+	}
+	if (appReady) {
+		createWindow();
+	}
+}
+
+/** 点击托盘图标切换显示与隐藏：窗口可见且聚焦时收起，其余情况拉回前台。 */
+function toggleMainWindow(): void {
+	if (mainWindow === undefined || mainWindow.isDestroyed()) {
+		showMainWindow();
+		return;
+	}
+	const action = trayClickAction({
+		visible: mainWindow.isVisible(),
+		focused: mainWindow.isFocused(),
+		minimized: mainWindow.isMinimized(),
+	});
+	if (action === "hide") {
+		saveWindowBounds(mainWindow);
+		mainWindow.hide();
+		return;
+	}
+	focusWindow(mainWindow);
+}
+
 /** 主进程就绪后的完整初始化：加载本地设置、连接或拉起本机宿主并打开主窗口。 */
 async function startDesktop(): Promise<void> {
 	// 桌面端本地偏好收拢在 `<FACET_HOME>/config/desktop.json`，与主机侧应用设置同目录
@@ -963,9 +1041,10 @@ async function startDesktop(): Promise<void> {
 	infoLog("main", "Desktop window launching", { projectDir, localSettingsFile });
 	appReady = true;
 	createWindow();
+	createTray();
 
 	app.on("activate", () => {
-		if (BrowserWindow.getAllWindows().length === 0) createWindow();
+		showMainWindow();
 	});
 }
 

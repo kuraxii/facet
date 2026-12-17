@@ -146,6 +146,46 @@ describe("内置插件", () => {
 		}
 	});
 
+	it("新会话默认使用 facet 的系统提示词，agentDir 里的 SYSTEM.md 优先", async () => {
+		const cwd = join(root, "system-prompt");
+		await mkdir(cwd);
+		const agent = await factory.create({ cwd });
+		try {
+			expect(agent.systemPrompt).toContain("running inside Facet");
+			expect(agent.systemPrompt).not.toContain("running inside pi");
+		} finally {
+			agent.dispose();
+		}
+
+		await mkdir(join(root, "agent"), { recursive: true });
+		await writeFile(join(root, "agent", "SYSTEM.md"), "custom system prompt", "utf8");
+		const customized = await factory.create({ cwd });
+		try {
+			expect(customized.systemPrompt).toContain("custom system prompt");
+		} finally {
+			customized.dispose();
+		}
+	});
+
+	it("设置的系统提示词追加在系统提示词末尾，磁盘上的 APPEND_SYSTEM.md 仍保留", async () => {
+		const cwd = join(root, "append-prompt");
+		await mkdir(cwd);
+		await mkdir(join(root, "agent"), { recursive: true });
+		await writeFile(join(root, "agent", "APPEND_SYSTEM.md"), "from file append", "utf8");
+		factory.setAppendSystemPrompt("from facet settings");
+		const agent = await factory.create({ cwd });
+		try {
+			expect(agent.systemPrompt).toContain("from file append");
+			expect(agent.systemPrompt).toContain("from facet settings");
+			expect(agent.systemPrompt.indexOf("from file append")).toBeLessThan(
+				agent.systemPrompt.indexOf("from facet settings"),
+			);
+		} finally {
+			agent.dispose();
+			factory.setAppendSystemPrompt("");
+		}
+	});
+
 	it("新会话默认注册 facet 的 ask_user_question", async () => {
 		const cwd = join(root, "builtin-plugin");
 		await mkdir(cwd);

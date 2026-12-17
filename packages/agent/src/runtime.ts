@@ -77,6 +77,7 @@ import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
+import { FACET_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import { facetToolConfirm } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
@@ -657,6 +658,13 @@ export class PiAgentFactory {
 	 * 免得每次读取都重新解析一遍文件。
 	 */
 	private piSettingsManager: SettingsManager | undefined;
+	/** 追加到系统提示词末尾的自定义内容，空串表示不追加 */
+	private appendSystemPrompt = "";
+
+	/** 设置追加到系统提示词末尾的自定义内容；新会话与重载后的会话生效。 */
+	setAppendSystemPrompt(text: string): void {
+		this.appendSystemPrompt = text;
+	}
 
 	private piSettings(): SettingsManager {
 		this.piSettingsManager ??= SettingsManager.create(this.agentDir, this.agentDir);
@@ -1060,6 +1068,13 @@ export class PiAgentFactory {
 			],
 			extensionsOverride: prioritizeBuiltinExtensions,
 			noExtensions: options.noExtensions,
+			// 默认用 facet 自己的系统提示词取代 pi 的默认提示词；用户手写 SYSTEM.md 仍然优先
+			systemPromptOverride: (base) => base ?? FACET_SYSTEM_PROMPT,
+			// APPEND_SYSTEM.md 的追加槽位：保留磁盘上的追加内容，再接上设置里配置的系统提示词
+			appendSystemPromptOverride: (base) => {
+				const extra = this.appendSystemPrompt.trim();
+				return extra.length === 0 ? base : [...base, extra];
+			},
 		});
 		// 项目级 `.pi/` 资源按 ProjectTrustStore 记录决定是否加载，不再盲信未确认目录
 		await resourceLoader.reload({

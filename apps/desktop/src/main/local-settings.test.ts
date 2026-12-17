@@ -177,12 +177,12 @@ describe("读写本地设置", () => {
 				{ ...DEFAULT_SETTINGS.appearance, theme: "dark", darkTheme: "builtin-claude" },
 				false,
 			),
-		).toBe("#262523");
+		).toBe("#1f1f1e");
 		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "system" }, false)).toBe(
 			"#ffffff",
 		);
 		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "system" }, true)).toBe(
-			"#212830",
+			"#0d1117",
 		);
 
 		const areas = [{ x: 0, y: 0, width: 1920, height: 1080 }];

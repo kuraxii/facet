@@ -71,15 +71,19 @@ if (isDev) {
 /** `whenReady` 完成主进程状态与宿主准备并准备建窗后置为 true */
 let appReady = false;
 
+/** 主窗口与托盘：关闭按钮默认收进托盘，托盘菜单负责重新显示与真正退出 */
+let mainWindow: BrowserWindow | undefined;
+let tray: Tray | undefined;
+
 /** 抢占当前 `userData` 对应的单实例锁；必须在设置 `userData` 之后、`whenReady` 之前调用 */
 const hasSingleInstanceLock = acquireSingleInstance({
 	app,
 	onSecondInstance: () => {
-		const target = BrowserWindow.getAllWindows()[0];
-		if (focusWindow(target)) {
+		// 通过图标、命令行等方式再次启动：把已在后台或托盘里的窗口拉回前台
+		if (presentMainWindow(mainWindow ?? BrowserWindow.getAllWindows()[0])) {
 			return;
 		}
-		// macOS 关闭所有窗口后进程仍在；再次拉起时若主进程已就绪则补开主窗口
+		// 主进程已就绪但窗口还没建出来时补开主窗口
 		if (appReady) {
 			createWindow();
 		}
@@ -128,9 +132,6 @@ if (hasSingleInstanceLock) {
 /** server 怎么起：用独立产物里自带的 Node；没有产物时为空，界面会显示连不上并能重试 */
 const hostLaunch = hasSingleInstanceLock ? resolveHostLaunch() : undefined;
 
-/** 主窗口与托盘：关闭按钮默认收进托盘，托盘菜单负责重新显示与真正退出 */
-let mainWindow: BrowserWindow | undefined;
-let tray: Tray | undefined;
 /** 本机当前连着的主机，界面通过主进程的通道访问它 */
 let localHost: LocalHost | undefined;
 let hostChannels: HostChannels | undefined;
@@ -562,9 +563,9 @@ const notifier = createNotifier({
 	// Linux 上没装通知守护进程时 isSupported() 为假，那一类桌面就当没有这个能力
 	createNotification: Notification.isSupported() ? (options) => new Notification(options) : undefined,
 	onClick: (file) => {
-		// facet 只有一扇窗口，取第一扇即可；窗口已经关掉时什么都不做
-		const target = BrowserWindow.getAllWindows()[0];
-		if (!focusWindow(target)) {
+		// facet 只有一扇窗口，取第一扇即可；窗口已经收进托盘时同样先拉回前台
+		const target = mainWindow ?? BrowserWindow.getAllWindows()[0];
+		if (!presentMainWindow(target)) {
 			return;
 		}
 		target.webContents.send("facet:notify-click", file);
@@ -928,10 +929,20 @@ function createTray(): void {
 	tray.on("click", toggleMainWindow);
 }
 
+/** 把窗口恢复、显示、抬到最上层并让应用拿到焦点；隐藏或最小化都能拉回来。 */
+function presentMainWindow(window: BrowserWindow | undefined): window is BrowserWindow {
+	if (!focusWindow(window)) {
+		return false;
+	}
+	window.moveTop();
+	// Linux（尤其 Wayland）与 macOS 上只调窗口 focus 可能被系统拦下，再显式激活一次应用
+	app.focus({ steal: true });
+	return true;
+}
+
 /** 把隐藏或最小化的主窗口拉回前台；窗口已销毁时才重新创建。 */
 function showMainWindow(): void {
-	if (mainWindow !== undefined && !mainWindow.isDestroyed()) {
-		focusWindow(mainWindow);
+	if (presentMainWindow(mainWindow ?? BrowserWindow.getAllWindows()[0])) {
 		return;
 	}
 	if (appReady) {
@@ -955,7 +966,7 @@ function toggleMainWindow(): void {
 		mainWindow.hide();
 		return;
 	}
-	focusWindow(mainWindow);
+	presentMainWindow(mainWindow);
 }
 
 /** 主进程就绪后的完整初始化：加载本地设置、连接或拉起本机宿主并打开主窗口。 */

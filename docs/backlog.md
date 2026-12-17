@@ -15,7 +15,7 @@
 | 扩展的命令上下文 | 已接入 `waitForIdle` / `reload` / `navigateTree`（`newSession` / `fork` / `switchSession` 在多频道 hub 模式下固定返回 `{ cancelled: true }`）；若后续需要支持由扩展主动发起会话切换或退出钩子，再按需补 `shutdownHandler` 与路由回调 |
 | 扩展界面只接了一部分 | 已接入 10 个高频能力：`select`、`confirm`、`input`、`editor`、`askForm`、`notify`、`setEditorText`、`pasteToEditor`、`setStatus` 与纯文本数组型 `setWidget`（`packages/agent/src/extension-ui.ts`）。`ExtensionUIContext` 其余纯 TUI 能力仍未接入：`setWorkingMessage`、`setWorkingVisible`、`setWorkingIndicator`、`setHiddenThinkingLabel`、组件工厂型 `setWidget`、`setTitle`、`setHeader`、`setFooter`、`custom`、`onTerminalInput`、`addAutocompleteProvider`、`setEditorComponent`、`getAllThemes` |
 | OAuth 登录 | `credential-store` 认识 `type: "oauth"`,但唯一写入路径固定写 `{ type: "api_key" }`;`resetApiProviders` 未用。界面侧要补浏览器授权、回调输入与多步提示，允许取消，失败时说明原因并可重试 |
-| MCP 会话状态 | 配置读写、探测与 OAuth 已接入设置页，项目资源信任门禁与会话内信任横幅已生效；各 Server 的运行期连接状态未进 `SessionSnapshot`，resources 列表查询、按 Server 分组的默认工具策略与高危工具确认尚未提供 |
+| MCP 会话状态 | 配置读写、探测（含 resources 与资源模板清单）、OAuth、项目信任、会话级连接状态与会话内提示、破坏性工具确认均已接入；按 Server 分组的默认工具策略与单会话工具勾选界面尚未提供 |
 
 ### 1.2 留了入口、没有调用方
 
@@ -56,4 +56,4 @@ facet 只读写自己的 `~/.local/share/facet-dev/settings.json`,从不碰 pi �
 ## 建议顺序
 
 1. **Workflow W1（内置场景工作流与持久任务面）**：补齐常用开发流 Skills 与抗压缩任务面板。
-2. **MCP 运行期状态（M2 尾项）**：会话快照内的 Server 连接状态、resources 列表与高危工具确认。
+2. **MCP 剩余项**：单会话工具勾选界面与按 Server 分组的默认工具策略。

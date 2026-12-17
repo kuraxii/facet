@@ -22,17 +22,18 @@
   - 设置页「主机 → MCP」分节（`SettingsMcpSection.tsx`）管理全局 `<agentDir>/mcp.json` 与项目 `.pi/mcp.json`：增删改、重命名、JSON 批量导入、项目轻量化覆写、启用开关、`exposure` 与单工具覆盖、实时连接探测与工具清单；
   - `mcpOAuth*` 系列接口完成浏览器授权，支持本地回环自动回调与粘贴重定向 URL 两种完成方式，可取消与清除 Token；
   - 项目信任由 `ProjectTrustStore` 记录，`getProjectTrust` / `setProjectTrust` 读写三态决定；设置页可切换信任，会话在待确认目录打开时给出信任横幅，信任后重载会话使项目扩展与 MCP 配置生效。
+- **运行期状态与破坏性确认（M2 尾项）**：
+  - 会话启动时按 `mcp.json` 列出各服务器，传输层旁听跟踪 `connecting` / `connected` / `needs_auth` / `failed` / `disconnected` / `disabled`、已注册工具数量与 Resources 能力，写入 `SessionSnapshot.mcpServers` 并由 `session/mcpChanged` 推送；
+  - `probeMcpServer` 返回 resources 与 resource templates 摘要（各最多 100 条）；设置页探测结果展示资源数量与清单；
+  - 带 `destructiveHint` 且非只读的工具在调用前经界面确认，无可用界面时直接拦截。
 - **ACP 后端 MCP 透传（M3）**：`AcpAgent` 的 `session/new` 与 `session/load` 按后端 `mcpCapabilities.http` 透传启用的 stdio / Streamable HTTP 服务器，跳过 `hidden` 与禁用条目，已授权的 HTTP 服务器附带存储的 Bearer Token。
 
 ### 1.2 核心缺口
 
 | 缺口 | 现状与问题 |
 | --- | --- |
-| **`/mcp` 内置命令不可用** | pi SDK 自带的 `/mcp` 依赖 `ctx.ui.custom(...)` 渲染 `pi-tui` 视图，而 `packages/agent/src/extension-ui.ts` 不支持 `custom`；设置页 MCP 分节已覆盖重连、暴露策略与 OAuth 授权，TUI 视图本身仍不可用 |
-| **会话级连接状态未进快照** | 连接状态只在设置页按按钮探测；Server 连接失败、鉴权过期与配置错误尚未进入 `SessionSnapshot`，会话内看不到各 Server 的运行期状态 |
-| **资源清单查询** | 探测只返回 `hasResources` 布尔值，没有 resources / resource templates 列表查询 |
-| **单会话工具勾选界面** | `client-core` 的 `setActiveTools` / `reloadSession` 与协议字段保留，界面浮层已移除；按 Server 分组的全局默认工具策略尚未提供 |
-| **高危工具确认** | 项目目录信任门禁已生效，单次调用高危（destructive）工具的确认机制尚未提供 |
+| **`/mcp` 内置命令已移除** | pi MCP 扩展注册的 `/mcp` 依赖 `ctx.ui.custom(...)` 渲染 `pi-tui` 视图，`packages/agent/src/extension-ui.ts` 不支持 `custom`；内置 MCP 扩展现屏蔽该命令，服务器管理全部走设置页 MCP 分节 |
+| **单会话工具勾选界面与分组策略** | `client-core` 的 `setActiveTools` / `reloadSession` 与协议字段保留，界面浮层已移除；按 Server 分组的全局默认工具策略尚未提供 |
 | **ACP 传输范围** | 透传覆盖 stdio 与 Streamable HTTP；SSE 传输未接入（pi `mcp.json` 本身只支持 stdio / HTTP） |
 
 ### 1.3 分阶段路线
@@ -44,7 +45,8 @@
    - 协议与服务端补齐 `getMcpConfig` / `saveMcpServer` / `setMcpProjectOverride` / `removeMcpServer` / `probeMcpServer` / `importMcpServers` / `getProjectTrust` / `setProjectTrust` / `mcpOAuth*` 共 13 个请求；
    - 设置页主机 MCP 分节支持全局与项目作用域、stdio / HTTP 配置、`exposure` 与单工具覆盖、连接探测与工具清单、JSON 导入；
    - MCP OAuth 经浏览器授权，本地回环自动回调或粘贴重定向 URL 完成，支持取消与清除 Token；
-   - 项目 `.pi/mcp.json` / `.pi/extensions` 首次加载需确认信任，设置页与会话内横幅均可决策。
+   - 项目 `.pi/mcp.json` / `.pi/extensions` 首次加载需确认信任，设置页与会话内横幅均可决策；
+   - 会话快照承载各服务器运行期状态，会话内对需要处理的服务器给出提示；探测返回资源清单；破坏性工具调用前经界面确认。
 3. **M3 — ACP 后端 MCP 透传（已完成）**
    - 已按外部代理声明的 `mcpCapabilities.http` 透传 stdio / HTTP 服务器，OAuth 已授权服务器附带 Bearer Token；SSE 传输按外部代理支持范围再评估。
 

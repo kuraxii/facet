@@ -1018,6 +1018,16 @@ export class SessionClient {
 		return result.settings;
 	}
 
+	/** 读用户级 AGENTS.md 的内容与路径；文件不存在时内容为空串。 */
+	async getAgentsPrompt(): Promise<{ content: string; path: string }> {
+		return await this.transport.request("getAgentsPrompt", {});
+	}
+
+	/** 写用户级 AGENTS.md，返回实际写入的内容与路径。 */
+	async setAgentsPrompt(content: string): Promise<{ content: string; path: string }> {
+		return await this.transport.request("setAgentsPrompt", { content });
+	}
+
 	/** 读主机上可用的终端，顺序即「更可能是用户想要的」。 */
 	async listTerminalProfiles(): Promise<TerminalProfileInfo[]> {
 		const result = await this.transport.request("listTerminalProfiles", {});

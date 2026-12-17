@@ -33,6 +33,14 @@ import type {
 	GitDiffScope,
 	GitStatus,
 	ImageBlock,
+	McpConfigScope,
+	McpConfigState,
+	McpImportResult,
+	McpOAuthStatus,
+	McpOverridePatch,
+	McpProbeResult,
+	McpProjectTrustStatus,
+	McpServerConfig,
 	ModelInfo,
 	ModelRef,
 	ProjectRecord,
@@ -662,6 +670,102 @@ export class SessionClient {
 	/** 取消正在进行的 ACP 登录流程。 */
 	async acpLoginCancel(loginId: string): Promise<void> {
 		await this.transport.request("acpLoginCancel", { loginId });
+	}
+
+	/** 读取主机（及可选项目目录）的 MCP 服务器配置状态。 */
+	async getMcpConfig(cwd?: string): Promise<McpConfigState> {
+		return await this.transport.request("getMcpConfig", cwd === undefined ? {} : { cwd });
+	}
+
+	/** 新增、更新或重命名单个 MCP 服务器条目。 */
+	async saveMcpServer(input: {
+		name: string;
+		config: McpServerConfig;
+		scope?: McpConfigScope;
+		cwd?: string;
+		previousName?: string;
+	}): Promise<McpConfigState> {
+		return await this.transport.request("saveMcpServer", input);
+	}
+
+	/** 在指定项目的 `.pi/mcp.json` 中设置或清除全局服务器的轻量化覆写。 */
+	async setMcpProjectOverride(
+		cwd: string,
+		name: string,
+		patch: McpOverridePatch | null,
+	): Promise<McpConfigState> {
+		return await this.transport.request("setMcpProjectOverride", { cwd, name, patch });
+	}
+
+	/** 删除指定作用域的 MCP 服务器配置。 */
+	async removeMcpServer(
+		name: string,
+		options?: { scope?: McpConfigScope; cwd?: string },
+	): Promise<McpConfigState> {
+		return await this.transport.request("removeMcpServer", {
+			name,
+			...(options?.scope === undefined ? {} : { scope: options.scope }),
+			...(options?.cwd === undefined ? {} : { cwd: options.cwd }),
+		});
+	}
+
+	/** 探测单个已配置 MCP 服务器的连接与工具列表。 */
+	async probeMcpServer(name: string, cwd?: string): Promise<McpProbeResult> {
+		return await this.transport.request("probeMcpServer", {
+			name,
+			...(cwd === undefined ? {} : { cwd }),
+		});
+	}
+
+	/** 批量导入 `mcpServers` / `servers` JSON。 */
+	async importMcpServers(input: {
+		jsonText: string;
+		scope?: McpConfigScope;
+		cwd?: string;
+		overwrite?: boolean;
+	}): Promise<McpImportResult> {
+		return await this.transport.request("importMcpServers", input);
+	}
+
+	/** 查询项目目录是否需要信任确认及当前决定。 */
+	async getProjectTrust(cwd: string): Promise<McpProjectTrustStatus> {
+		return await this.transport.request("getProjectTrust", { cwd });
+	}
+
+	/** 设置或清除项目目录的资源信任状态。 */
+	async setProjectTrust(cwd: string, trusted: boolean | null): Promise<McpProjectTrustStatus> {
+		return await this.transport.request("setProjectTrust", { cwd, trusted });
+	}
+
+	/** 启动指定 HTTP MCP 服务器的 OAuth 授权流程。 */
+	async mcpOAuthStart(name: string, cwd?: string): Promise<McpOAuthStatus> {
+		return await this.transport.request("mcpOAuthStart", {
+			name,
+			...(cwd === undefined ? {} : { cwd }),
+		});
+	}
+
+	/** 查询一次 MCP OAuth 授权状态。 */
+	async mcpOAuthStatus(loginId: string): Promise<McpOAuthStatus> {
+		return await this.transport.request("mcpOAuthStatus", { loginId });
+	}
+
+	/** 提交重定向 URL 完成远端/无法回环时的 MCP OAuth 授权。 */
+	async mcpOAuthSubmitRedirect(loginId: string, redirectUrl: string): Promise<McpOAuthStatus> {
+		return await this.transport.request("mcpOAuthSubmitRedirect", { loginId, redirectUrl });
+	}
+
+	/** 取消一次进行中的 MCP OAuth 授权。 */
+	async mcpOAuthCancel(loginId: string): Promise<{ cancelled: boolean }> {
+		return await this.transport.request("mcpOAuthCancel", { loginId });
+	}
+
+	/** 清除指定 MCP 服务器的 OAuth 凭据。 */
+	async mcpOAuthLogout(name: string, cwd?: string): Promise<McpConfigState> {
+		return await this.transport.request("mcpOAuthLogout", {
+			name,
+			...(cwd === undefined ? {} : { cwd }),
+		});
 	}
 
 	/** 提供方清单，含是否已配置凭证与模型数量。 */

@@ -281,16 +281,16 @@
 	color: var(--accent-fg);
 }
 
-/* 主区顶栏右端的外部打开拆分按钮：标 no-drag，允许直接点击或拉出选单 */
+/* 主区顶栏右端的外部打开拆分按钮：与相邻图标按钮同高，左右两半都留出完整点击区域 */
 .chrome-open-split {
 	position: relative;
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	height: var(--control-xs);
+	height: var(--control-sm);
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-md);
-	background: var(--bg-surface);
+	background: transparent;
 	overflow: hidden;
 	-webkit-app-region: no-drag;
 }
@@ -310,16 +310,23 @@
 }
 
 .chrome-open-btn.is-main {
-	padding: 0 var(--space-3);
+	min-width: var(--control-sm);
+	padding: 0;
 }
 
 .chrome-open-btn.is-caret {
-	padding: 0 var(--space-2);
+	min-width: var(--control-xs);
+	padding: 0;
 	border-inline-start: 1px solid var(--border-subtle);
 }
 
 .chrome-open-btn:hover:not(:disabled) {
 	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.chrome-open-btn:active:not(:disabled) {
+	background: var(--bg-active);
 	color: var(--fg-default);
 }
 
@@ -544,8 +551,8 @@
 }
 
 .window-btn.is-close:hover {
-	background: color-mix(in srgb, var(--dot-err) 24%, transparent);
-	color: var(--dot-err);
+	background: color-mix(in srgb, var(--status-err-fg) 24%, transparent);
+	color: var(--status-err-fg);
 }
 
 /*

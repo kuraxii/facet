@@ -145,10 +145,11 @@ export function ExternalOpenButton({
 			: ({ left: `${placed.left}px`, top: `${placed.top}px` } as CSSProperties);
 
 	const mainLabel = resolvedTarget === "vscode" ? t("editor.openInVsCode") : t("editor.openInFileManager");
+	const showMenu = canOpenVsCode && canReveal;
 
 	return (
 		<>
-			<div className="chrome-open-split">
+			<div className={showMenu ? "chrome-open-split" : "chrome-open-split is-single"}>
 				<button
 					type="button"
 					className="chrome-open-btn is-main"
@@ -162,24 +163,26 @@ export function ExternalOpenButton({
 						<FolderOpen size={ICON_SIZE.md} />
 					)}
 				</button>
-				<button
-					ref={caretRef}
-					type="button"
-					className="chrome-open-btn is-caret"
-					aria-haspopup="menu"
-					aria-expanded={menuOpen}
-					aria-label={t("editor.openMenu")}
-					onClick={() => {
-						if (menuOpen) {
-							closeMenu(true);
-							return;
-						}
-						setPlaced(undefined);
-						setMenuOpen(true);
-					}}
-				>
-					<ChevronDown size={ICON_SIZE.sm} />
-				</button>
+				{showMenu ? (
+					<button
+						ref={caretRef}
+						type="button"
+						className="chrome-open-btn is-caret"
+						aria-haspopup="menu"
+						aria-expanded={menuOpen}
+						aria-label={t("editor.openMenu")}
+						onClick={() => {
+							if (menuOpen) {
+								closeMenu(true);
+								return;
+							}
+							setPlaced(undefined);
+							setMenuOpen(true);
+						}}
+					>
+						<ChevronDown size={ICON_SIZE.sm} />
+					</button>
+				) : null}
 			</div>
 
 			{!menuOpen

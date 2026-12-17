@@ -37,6 +37,8 @@ type SystemMethod =
 	| "revealPath"
 	| "getSettings"
 	| "updateSettings"
+	| "getAgentsPrompt"
+	| "setAgentsPrompt"
 	| "getAgentDefaults"
 	| "setAgentDefaults"
 	| "saveCredential"
@@ -167,14 +169,21 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	updateSettings: async (params, context): Promise<RequestResults["updateSettings"]> => {
 		const before = context.settingsStore.get();
 		const settings = await context.settingsStore.save(params.settings);
-		if (settings.prompt.append !== before.prompt.append) {
-			context.factory.setAppendSystemPrompt(settings.prompt.append);
-		}
 		if (settings.session.retentionDays !== before.session.retentionDays) {
 			context.sweepSessions();
 		}
 		return { settings };
 	},
+
+	getAgentsPrompt: async (_params, context): Promise<RequestResults["getAgentsPrompt"]> => ({
+		content: await context.factory.readAgentsPrompt(),
+		path: context.factory.agentsPromptFile,
+	}),
+
+	setAgentsPrompt: async (params, context): Promise<RequestResults["setAgentsPrompt"]> => ({
+		content: await context.factory.saveAgentsPrompt(params.content),
+		path: context.factory.agentsPromptFile,
+	}),
 
 	getAgentDefaults: (_params, context): RequestResults["getAgentDefaults"] => context.factory.agentDefaults(),
 

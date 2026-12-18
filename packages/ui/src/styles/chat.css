@@ -840,35 +840,10 @@
 	white-space: nowrap;
 }
 
-/*
- * 运行中：默认在文字填充上一道渐变带扫过；开启减少动画（应用内设置或系统偏好）时，
- * 在 `motion.css` 中降级为仅改 opacity 的呼吸动画（`live-pulse`），减少逐帧重绘。
- */
+/* 运行中：文字在两档不透明度之间呼吸，只改 opacity，由合成器执行 */
 .tr-name.is-live,
 .group-label.is-live {
-	background-image: linear-gradient(
-		90deg,
-		var(--fg-muted) 0%,
-		var(--fg-muted) 35%,
-		var(--fg-default) 50%,
-		var(--fg-muted) 65%,
-		var(--fg-muted) 100%
-	);
-	background-size: 200% 100%;
-	background-clip: text;
-	-webkit-background-clip: text;
-	color: transparent;
-	-webkit-text-fill-color: transparent;
-	animation: group-shimmer var(--live-cycle) linear infinite;
-}
-
-@keyframes group-shimmer {
-	from {
-		background-position: 135% 0;
-	}
-	to {
-		background-position: -35% 0;
-	}
+	animation: live-pulse var(--live-cycle) ease-in-out infinite;
 }
 
 @keyframes live-pulse {

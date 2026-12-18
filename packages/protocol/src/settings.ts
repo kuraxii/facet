@@ -41,7 +41,7 @@ export interface AppearanceSettings {
 	terminalFont: string;
 	/** 终端字号，单位 px */
 	terminalFontSize: number;
-	/** 是否减少动画：开启后停用过渡与连续位移动效，运行中扫光改用呼吸 */
+	/** 是否减少动画：开启后停用过渡与连续位移动效 */
 	reduceMotion: boolean;
 }
 

@@ -336,7 +336,7 @@ describe("行复用", () => {
 		expect(after[1]).not.toBe(before[1]);
 	});
 
-	it("游离工具调用并入消息后保留过程行 id，避免重挂载打断扫光", () => {
+	it("游离工具调用并入消息后保留过程行 id，避免重挂载打断呼吸", () => {
 		const runningTool = { ...tool("tool:c1", "c1"), name: "bash", status: "running" as const };
 		const orphan = item({
 			id: "tool:c1",

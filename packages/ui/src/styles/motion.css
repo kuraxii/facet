@@ -47,16 +47,8 @@ html[data-window-resizing] {
 	--dur-structural: 0ms;
 }
 
-/* 减少动画：运行中文字扫光降级为纯透明度呼吸，状态点/光标/加载条停止连续位移与闪烁 */
+/* 减少动画：状态点/光标/加载条停止连续位移与闪烁，运行中文字保留纯透明度呼吸 */
 @media (prefers-reduced-motion: reduce) {
-	.tr-name.is-live,
-	.group-label.is-live {
-		background: none;
-		color: var(--fg-default);
-		-webkit-text-fill-color: currentColor;
-		animation: live-pulse var(--live-cycle) ease-in-out infinite;
-	}
-
 	.pulse,
 	.caret {
 		animation: none;
@@ -68,14 +60,6 @@ html[data-window-resizing] {
 		animation: none;
 		transform: none;
 	}
-}
-
-html[data-reduce-motion="true"] .tr-name.is-live,
-html[data-reduce-motion="true"] .group-label.is-live {
-	background: none;
-	color: var(--fg-default);
-	-webkit-text-fill-color: currentColor;
-	animation: live-pulse var(--live-cycle) ease-in-out infinite;
 }
 
 html[data-reduce-motion="true"] .pulse,

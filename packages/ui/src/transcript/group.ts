@@ -191,7 +191,7 @@ function singleton(item: TranscriptItem, kind: RowKind): DisplayRow {
  * 流式期间只有最后那几行会真的变化。
  *
  * 游离工具调用合并进助手消息后，组首项可能从 `tool:<callId>` 变成消息 `m*`，这里保留
- * 原先的过程行 `id` 以避免 React 卸载重建导致扫光动画中途中断重播。
+ * 原先的过程行 `id` 以避免 React 卸载重建导致呼吸动画中途中断重播。
  */
 export function reuseRows(previous: readonly DisplayRow[], next: DisplayRow[]): DisplayRow[] {
 	return next.map((row, index) => {

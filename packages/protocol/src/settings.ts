@@ -143,7 +143,7 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 		editorFont: "",
 		editorFontSize: 13,
 		terminalFont: "",
-		terminalFontSize: 12.5,
+		terminalFontSize: 12,
 		reduceMotion: false,
 	},
 	input: { sendKey: "enter" },

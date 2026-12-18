@@ -28,6 +28,7 @@ import {
 	TERMINAL_FONT_WEIGHT,
 	TERMINAL_FONT_WEIGHT_BOLD,
 } from "./canvas-font-compat.ts";
+import type { TerminalAnsiPalette } from "./terminal-palette.ts";
 import { type ContainerPixelSize, classifyContainerResize, TerminalResizeGuard } from "./terminal-resize.ts";
 import "@xterm/xterm/css/xterm.css";
 
@@ -42,11 +43,15 @@ function notifyOtherTerminalsAtlasReset(self: () => void): void {
 	}
 }
 
-/** 构造 xterm 6 主题配置：透出底层面板背景，并将 overviewRuler 描边设为透明避免右缘出现常驻白线。 */
+/**
+ * 构造 xterm 6 主题配置：画布铺不透明底色，避免透明图集把浅色底上的字形边缘稀释；
+ * ANSI 16 色按明暗基底切换；overviewRuler 描边设为透明避免右缘出现常驻白线。
+ */
 export function buildXtermTheme(appearance: TerminalAppearance): ITheme {
 	return {
-		background: "rgba(0,0,0,0)",
+		background: appearance.background,
 		foreground: appearance.foreground,
+		...appearance.ansi,
 		cursor: appearance.cursor,
 		cursorAccent: appearance.cursorAccent,
 		selectionBackground: appearance.selection,
@@ -71,6 +76,10 @@ export interface TerminalAppearance {
 	cursorBlink: boolean;
 	/** 回滚行数 */
 	scrollback: number;
+	/** 终端画布的不透明底色 */
+	background: string;
+	/** 16 色 ANSI 调色板，取自当前主题的 `--term-ansi-*` 变量 */
+	ansi: TerminalAnsiPalette;
 	/** 前景色 */
 	foreground: string;
 	/** 光标色 */
@@ -168,8 +177,10 @@ export function TerminalView({
 			lineHeight: appearance.lineHeight,
 			cursorBlink: appearance.cursorBlink,
 			scrollback: appearance.scrollback,
-			// 终端不铺自己的底色，透出界面背景；xterm 只有打开透明选项才接受透明主题
-			allowTransparency: true,
+			// 图集按不透明底色绘制，字形边缘保留原有笔画厚度；浅色底上透明图集会让笔画显细
+			allowTransparency: false,
+			// 前景与底色对比不足时由 xterm 提亮或压暗字色，浅色底上的淡色 ANSI 字因此保持清晰
+			minimumContrastRatio: 4.5,
 			/*
 			 * xterm 自己画滚动条（`.xterm-scrollable-element` 里的 `.slider`），宽度取自
 			 * `overviewRuler.width`，缺省 14px——比界面那套 8px 宽，所以这里按界面的宽度给，

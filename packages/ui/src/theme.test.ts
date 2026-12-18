@@ -66,14 +66,14 @@ describe("外观设置规范化与解析", () => {
 			theme: "light",
 			lightTheme: "orca-github-light-default",
 			lightEditorTheme: "same",
-			darkEditorTheme: "orca-vs-code-dark-modern",
+			darkEditorTheme: "orca-vs-code-dark",
 		});
 		const same = resolveAppearance(settings, false);
 		expect(same.editorThemeId).toBe("orca-github-light-default");
 		expect(same.editorBase).toBe("light");
 
 		const darkEditor = resolveAppearance({ ...settings, theme: "dark" }, true);
-		expect(darkEditor.editorThemeId).toBe("orca-vs-code-dark-modern");
+		expect(darkEditor.editorThemeId).toBe("orca-vs-code-dark");
 		expect(darkEditor.editorBase).toBe("dark");
 	});
 

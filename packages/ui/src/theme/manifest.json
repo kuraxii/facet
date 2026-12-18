@@ -111,35 +111,24 @@
 			"base": "light",
 			"title": "GitHub Light Default",
 			"group": "github",
-			"source": "orca/github-light-default.json"
-		},
-		{
-			"id": "orca-github-light-high-contrast",
-			"base": "light",
-			"title": "GitHub Light High Contrast",
-			"group": "github",
-			"source": "orca/github-light-high-contrast.json"
+			"source": "orca/github-light-default.json",
+			"terminal": "orca/terminal/github-light-default.json"
 		},
 		{
 			"id": "orca-github-dark-default",
 			"base": "dark",
 			"title": "GitHub Dark Default",
 			"group": "github",
-			"source": "orca/github-dark-default.json"
+			"source": "orca/github-dark-default.json",
+			"terminal": "orca/terminal/github-dark-default.json"
 		},
 		{
 			"id": "orca-github-dark-dimmed",
 			"base": "dark",
 			"title": "GitHub Dark Dimmed",
 			"group": "github",
-			"source": "orca/github-dark-dimmed.json"
-		},
-		{
-			"id": "orca-github-dark-high-contrast",
-			"base": "dark",
-			"title": "GitHub Dark High Contrast",
-			"group": "github",
-			"source": "orca/github-dark-high-contrast.json"
+			"source": "orca/github-dark-dimmed.json",
+			"terminal": "orca/terminal/github-dark-dimmed.json"
 		},
 		{
 			"id": "orca-vs-code-light",
@@ -149,25 +138,11 @@
 			"source": "orca/vs-code-light.json"
 		},
 		{
-			"id": "orca-vs-code-light-modern",
-			"base": "light",
-			"title": "VS Code Light Modern",
-			"group": "vscode",
-			"source": "orca/vs-code-light-modern.json"
-		},
-		{
 			"id": "orca-vs-code-dark",
 			"base": "dark",
 			"title": "VS Code Dark+",
 			"group": "vscode",
 			"source": "orca/vs-code-dark.json"
-		},
-		{
-			"id": "orca-vs-code-dark-modern",
-			"base": "dark",
-			"title": "VS Code Dark Modern",
-			"group": "vscode",
-			"source": "orca/vs-code-dark-modern.json"
 		}
 	]
 }

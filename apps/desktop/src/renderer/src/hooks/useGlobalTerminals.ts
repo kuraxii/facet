@@ -9,7 +9,13 @@
  */
 import { DEFAULT_TERMINAL_LOCAL_SETTINGS, type TerminalLocalSettings } from "@facet/protocol";
 import { type TerminalHostChoice, type ToastInput, useI18n } from "@facet/ui";
-import type { TerminalAppearance } from "@facet/ui-terminal";
+import {
+	TERMINAL_ANSI_CSS_VARS,
+	TERMINAL_ANSI_SLOTS,
+	TERMINAL_SURFACE_CSS_VARS,
+	type TerminalAnsiPalette,
+	type TerminalAppearance,
+} from "@facet/ui-terminal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOCAL_TARGET } from "../host-connection.ts";
 import {
@@ -44,16 +50,22 @@ function readTerminalAppearance(local: TerminalLocalSettings): TerminalAppearanc
 		probe.remove();
 		return resolved;
 	};
+	const background = resolve(read("--bg-canvas", "#ffffff"));
+	const ansi = Object.fromEntries(
+		TERMINAL_ANSI_SLOTS.map((slot) => [slot, resolve(read(TERMINAL_ANSI_CSS_VARS[slot], "#000000"))]),
+	) as TerminalAnsiPalette;
 	return {
 		fontFamily: read("--font-terminal", "ui-monospace, monospace"),
-		fontSize: Number.parseFloat(read("--terminal-size", "12.5px")),
+		fontSize: Number.parseFloat(read("--terminal-size", "12px")),
 		lineHeight: 1.35,
 		cursorBlink: local.cursorBlink,
 		scrollback: local.scrollback,
-		foreground: read("--fg-default", "#1a1a1e"),
-		cursor: read("--fg-default", "#1a1a1e"),
-		cursorAccent: read("--bg-surface", "#ffffff"),
-		selection: read("--bg-active", "#e4e4e7"),
+		background,
+		ansi,
+		foreground: resolve(read(TERMINAL_SURFACE_CSS_VARS.foreground, "#1a1a1e")),
+		cursor: resolve(read(TERMINAL_SURFACE_CSS_VARS.cursor, "#1a1a1e")),
+		cursorAccent: background,
+		selection: resolve(read(TERMINAL_SURFACE_CSS_VARS.selection, "#accef7")),
 		scrollbarWidth: Number.parseFloat(read("--scrollbar-width", "8")),
 		scrollbarThumb: resolve(read("--scrollbar-thumb-color", "rgba(161,161,170,0.4)")),
 		scrollbarThumbHover: resolve(read("--scrollbar-thumb-color-hover", "#71717a")),

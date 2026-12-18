@@ -7,7 +7,7 @@
 ## 1. 设计系统基础 (Design Tokens)
 
 ### 1.1 颜色系统 (Color System)
-配色由 `packages/ui/src/theme/manifest.json`、内置主题定义与 Orca 的 9 份主题 JSON 生成到 `packages/ui/src/styles/theme.css`，组件只读 CSS 变量。主题模式分 `system`（跟随系统）、`dark`、`light`；浅色与深色模式各自选择界面主题，共 12 套：内置浅色、内置深色（缺省）、Claude，以及 GitHub 5 套与 VS Code 4 套。编辑器主题默认与应用主题相同，也可在浅色/深色模式下分别选择任意一套主题的语法配色。
+配色由 `packages/ui/src/theme/manifest.json`、内置主题定义与 Orca 的 5 份主题 JSON 生成到 `packages/ui/src/styles/theme.css`，组件只读 CSS 变量。主题模式分 `system`（跟随系统）、`dark`、`light`；浅色与深色模式各自选择界面主题，共 8 套：内置浅色、内置深色（缺省）、Claude，以及 GitHub 3 套与 VS Code 2 套。编辑器主题默认与应用主题相同，也可在浅色/深色模式下分别选择任意一套主题的语法配色。
 
 | 主题 | 取向 | 代表色 |
 |---|---|---|
@@ -57,7 +57,7 @@
     *   `--shadow-modal`：搜索层、设置窗、对话框与抽屉这一层的大范围投影
     *   `--scrim-bg`：模态遮罩。dark `rgb(1 4 9 / 56%)` / light `rgb(10 10 10 / 24%)`
     *   `--selection-bg`：选中文字的高亮，取 `--accent-fill`（`claude` 取 `--accent-fg`）混出
-*   **编辑器主题 (Editor Theme)**：设置里的浅色/深色编辑器主题可跟应用主题相同，也可独立选择 12 套主题之一；Markdown 代码块走 Shiki，文件编辑器走 CodeMirror，两者共享同一份解析结果。差异视图仍跟随应用主题。
+*   **编辑器主题 (Editor Theme)**：设置里的浅色/深色编辑器主题可跟应用主题相同，也可独立选择 8 套主题之一；Markdown 代码块走 Shiki，文件编辑器走 CodeMirror，两者共享同一份解析结果。差异视图仍跟随应用主题。
 
 ### 1.1.1 图标 (Icons)
 界面图标与 lucide 一致：`lucide-react` 的 24 栅格线性图标，尺寸只有 `12 / 14 / 16` 三档（`ICON_SIZE.sm/md/lg`，对应 `--icon-sm/md/lg`），描边宽度只有 `--icon-stroke-width`（`1.8`）一处真值，颜色跟随文字变量（`currentColor`）。只导入用到的图标，未用的不进入产物。侧栏页脚的设置入口即 `Settings`。

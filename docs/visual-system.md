@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | `VISUAL_SCALE` | `packages/ui/src/styles/visual-contract.ts` | 刻度：字号、行高、间距、控件高度、圆角、图标、动效 |
 | `VISUAL_PX` | 同上 | 具名长度：正文列宽、对话导航竖轨、浮层落点、编辑器标题行间距 |
-| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：由 `scripts/gen-themes.mjs` 生成的明暗基底块与 12 套主题输入色，外加阴影、遮罩与选区 |
+| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：由 `scripts/gen-themes.mjs` 生成的明暗基底块与 8 套主题输入色，外加阴影、遮罩与选区 |
 
 样式表那头的对应物是 `packages/ui/src/styles/base.css` 的 `:root`（`--text-*` /
 `--leading-*` / `--space-*` / `--control-*` / `--radius-*` / `--icon-*` / `--dur-*` /
@@ -119,7 +119,7 @@
 
 ## 2. 颜色与主题
 
-颜色只有一份真值：`theme.css` 由 `packages/ui/src/theme/manifest.json`、内置主题定义与 Orca 的 9 份主题 JSON 生成。根节点用 `data-theme` 选中 12 套主题之一（内置浅色、内置深色、Claude，以及从 Orca 的 MIT 许可主题包引入的 GitHub 5 套、VS Code 4 套），用 `data-theme-base="light" | "dark"` 选中明暗基底的公共状态色、阴影与派生值。组件读同一组语义键，不读具体色值；换主题只换取值。
+颜色只有一份真值：`theme.css` 由 `packages/ui/src/theme/manifest.json`、内置主题定义与 Orca 的 5 份主题 JSON 生成。根节点用 `data-theme` 选中 8 套主题之一（内置浅色、内置深色、Claude，以及从 Orca 的 MIT 许可主题包引入的 GitHub 3 套、VS Code 2 套），用 `data-theme-base="light" | "dark"` 选中明暗基底的公共状态色、阴影与派生值。组件读同一组语义键，不读具体色值；换主题只换取值。
 
 变量按角色分组，不按颜色分组——这就是"语义化主题层"的全部意思：
 
@@ -130,6 +130,7 @@
 | 前景 | `--fg-default` `--fg-muted` `--fg-subtle` | 三档文字 |
 | 边框 | `--border-subtle` `--border-default` | 结构线与控件边框，没有状态色 |
 | 语义 | `--accent-*` `--status-*` `--diff-*` `--editor-*` `--code-*` | 强调、状态、差异、编辑器与代码区 |
+| 终端 | `--term-*` | 前景、光标、选区底色与 16 个 ANSI 槽位；明暗基底默认取 Orca 的 Ghostty Dark / Tango Light，Orca 主题带终端色板时按主题覆盖；终端画布底色跟随 `--bg-canvas` |
 | 阴影与遮罩 | `--shadow-control` `--shadow-popover` `--shadow-modal` `--scrim-bg` `--selection-bg` | 明暗分治，组件不写 alpha |
 
 几条硬规矩：

@@ -32,14 +32,10 @@ export const APP_THEME_IDS = [
 	"builtin-dark",
 	"builtin-claude",
 	"orca-github-light-default",
-	"orca-github-light-high-contrast",
 	"orca-github-dark-default",
 	"orca-github-dark-dimmed",
-	"orca-github-dark-high-contrast",
 	"orca-vs-code-light",
-	"orca-vs-code-light-modern",
 	"orca-vs-code-dark",
-	"orca-vs-code-dark-modern",
 ] as const;
 
 /** 一套界面主题的标识。 */
@@ -79,14 +75,6 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		canvas: "#ffffff",
 		previewAccent: "#1f883d",
 	},
-	"orca-github-light-high-contrast": {
-		id: "orca-github-light-high-contrast",
-		base: "light",
-		title: "GitHub Light High Contrast",
-		group: "github",
-		canvas: "#ffffff",
-		previewAccent: "#055d20",
-	},
 	"orca-github-dark-default": {
 		id: "orca-github-dark-default",
 		base: "dark",
@@ -103,14 +91,6 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		canvas: "#22272e",
 		previewAccent: "#347d39",
 	},
-	"orca-github-dark-high-contrast": {
-		id: "orca-github-dark-high-contrast",
-		base: "dark",
-		title: "GitHub Dark High Contrast",
-		group: "github",
-		canvas: "#0a0c10",
-		previewAccent: "#09b43a",
-	},
 	"orca-vs-code-light": {
 		id: "orca-vs-code-light",
 		base: "light",
@@ -119,14 +99,6 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		canvas: "#ffffff",
 		previewAccent: "#0969da",
 	},
-	"orca-vs-code-light-modern": {
-		id: "orca-vs-code-light-modern",
-		base: "light",
-		title: "VS Code Light Modern",
-		group: "vscode",
-		canvas: "#ffffff",
-		previewAccent: "#005fb8",
-	},
 	"orca-vs-code-dark": {
 		id: "orca-vs-code-dark",
 		base: "dark",
@@ -134,13 +106,5 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		group: "vscode",
 		canvas: "#1e1e1e",
 		previewAccent: "#1f6feb",
-	},
-	"orca-vs-code-dark-modern": {
-		id: "orca-vs-code-dark-modern",
-		base: "dark",
-		title: "VS Code Dark Modern",
-		group: "vscode",
-		canvas: "#1f1f1f",
-		previewAccent: "#0078d4",
 	},
 };

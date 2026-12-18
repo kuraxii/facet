@@ -48,6 +48,25 @@ const BASE_BLOCKS = {
 		["--selection-bg", "color-mix(in srgb, var(--accent-fill) 22%, transparent)"],
 		["--code-block-bg", "var(--editor-surface)"],
 		["--code-block-fg", "var(--editor-fg)"],
+		["--term-fg", "#2e3434"],
+		["--term-cursor", "#2e3434"],
+		["--term-selection", "#accef7"],
+		["--term-ansi-black", "#2e3436"],
+		["--term-ansi-red", "#cc0000"],
+		["--term-ansi-green", "#4e9a06"],
+		["--term-ansi-yellow", "#8e7700"],
+		["--term-ansi-blue", "#3465a4"],
+		["--term-ansi-magenta", "#75507b"],
+		["--term-ansi-cyan", "#05727e"],
+		["--term-ansi-white", "#6a6a6a"],
+		["--term-ansi-bright-black", "#555753"],
+		["--term-ansi-bright-red", "#ef2929"],
+		["--term-ansi-bright-green", "#1b7a1b"],
+		["--term-ansi-bright-yellow", "#6d5a00"],
+		["--term-ansi-bright-blue", "#204a87"],
+		["--term-ansi-bright-magenta", "#ad7fa8"],
+		["--term-ansi-bright-cyan", "#034b50"],
+		["--term-ansi-bright-white", "#3d3d3d"],
 	],
 	dark: [
 		["color-scheme", "dark"],
@@ -82,6 +101,25 @@ const BASE_BLOCKS = {
 		["--selection-bg", "color-mix(in srgb, var(--accent-fill) 30%, transparent)"],
 		["--code-block-bg", "var(--editor-surface)"],
 		["--code-block-fg", "var(--editor-fg)"],
+		["--term-fg", "#ffffff"],
+		["--term-cursor", "#ffffff"],
+		["--term-selection", "#5a7898"],
+		["--term-ansi-black", "#1d1f21"],
+		["--term-ansi-red", "#cc6666"],
+		["--term-ansi-green", "#b5bd68"],
+		["--term-ansi-yellow", "#f0c674"],
+		["--term-ansi-blue", "#81a2be"],
+		["--term-ansi-magenta", "#b294bb"],
+		["--term-ansi-cyan", "#8abeb7"],
+		["--term-ansi-white", "#c5c8c6"],
+		["--term-ansi-bright-black", "#666666"],
+		["--term-ansi-bright-red", "#d54e53"],
+		["--term-ansi-bright-green", "#b9ca4a"],
+		["--term-ansi-bright-yellow", "#e7c547"],
+		["--term-ansi-bright-blue", "#7aa6da"],
+		["--term-ansi-bright-magenta", "#c397d8"],
+		["--term-ansi-bright-cyan", "#70c0b1"],
+		["--term-ansi-bright-white", "#eaeaea"],
 	],
 };
 
@@ -124,6 +162,48 @@ function cssLuminance(value) {
 	}
 	const hex = normalizeHex(value, "");
 	return hex.length === 0 ? undefined : relativeLuminance(hex);
+}
+
+const TERMINAL_SURFACE_KEYS = {
+	foreground: "--term-fg",
+	cursor: "--term-cursor",
+	selectionBackground: "--term-selection",
+};
+
+const TERMINAL_ANSI_KEYS = {
+	black: "--term-ansi-black",
+	red: "--term-ansi-red",
+	green: "--term-ansi-green",
+	yellow: "--term-ansi-yellow",
+	blue: "--term-ansi-blue",
+	magenta: "--term-ansi-magenta",
+	cyan: "--term-ansi-cyan",
+	white: "--term-ansi-white",
+	brightBlack: "--term-ansi-bright-black",
+	brightRed: "--term-ansi-bright-red",
+	brightGreen: "--term-ansi-bright-green",
+	brightYellow: "--term-ansi-bright-yellow",
+	brightBlue: "--term-ansi-bright-blue",
+	brightMagenta: "--term-ansi-bright-magenta",
+	brightCyan: "--term-ansi-bright-cyan",
+	brightWhite: "--term-ansi-bright-white",
+};
+
+function terminalTokensFromFile(file) {
+	const data = JSON.parse(file);
+	const terminal = data.terminal ?? {};
+	const tokens = {};
+	for (const [key, name] of Object.entries(TERMINAL_SURFACE_KEYS)) {
+		if (typeof terminal[key] === "string") {
+			tokens[name] = terminal[key];
+		}
+	}
+	for (const [key, name] of Object.entries(TERMINAL_ANSI_KEYS)) {
+		if (typeof terminal[key] === "string") {
+			tokens[name] = terminal[key];
+		}
+	}
+	return tokens;
 }
 
 function resolveTheme(entry) {
@@ -204,7 +284,12 @@ for (const entry of manifest.themes) {
 	if (resolvedEntry.base !== "light" && resolvedEntry.base !== "dark") {
 		throw new Error(`${resolvedEntry.id}: base 必须是 light 或 dark`);
 	}
-	themes.push(resolveTheme(resolvedEntry));
+	const theme = resolveTheme(resolvedEntry);
+	if (entry.terminal !== undefined) {
+		const terminalFile = await readFile(join(themeDir, entry.terminal), "utf8");
+		theme.tokens = { ...theme.tokens, ...terminalTokensFromFile(terminalFile) };
+	}
+	themes.push(theme);
 }
 
 const defaultTheme = themes.find((theme) => theme.entry.id === "builtin-dark");

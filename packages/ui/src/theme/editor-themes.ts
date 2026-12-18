@@ -7,13 +7,9 @@
 import { APP_THEME_META, type AppThemeId, type ThemeBase } from "@facet/protocol";
 import githubDarkDefault from "./orca/github-dark-default.json";
 import githubDarkDimmed from "./orca/github-dark-dimmed.json";
-import githubDarkHighContrast from "./orca/github-dark-high-contrast.json";
 import githubLightDefault from "./orca/github-light-default.json";
-import githubLightHighContrast from "./orca/github-light-high-contrast.json";
 import vsCodeDark from "./orca/vs-code-dark.json";
-import vsCodeDarkModern from "./orca/vs-code-dark-modern.json";
 import vsCodeLight from "./orca/vs-code-light.json";
-import vsCodeLightModern from "./orca/vs-code-light-modern.json";
 
 /** CodeMirror 使用的语法角色。 */
 export const SYNTAX_ROLES = ["keyword", "string", "number", "comment", "function", "type"] as const;
@@ -75,13 +71,9 @@ export interface EditorThemeDescriptor {
 const ORCA_THEMES: Readonly<Partial<Record<AppThemeId, OrcaThemeFile>>> = {
 	"orca-github-dark-default": githubDarkDefault as OrcaThemeFile,
 	"orca-github-dark-dimmed": githubDarkDimmed as OrcaThemeFile,
-	"orca-github-dark-high-contrast": githubDarkHighContrast as OrcaThemeFile,
 	"orca-github-light-default": githubLightDefault as OrcaThemeFile,
-	"orca-github-light-high-contrast": githubLightHighContrast as OrcaThemeFile,
 	"orca-vs-code-dark": vsCodeDark as OrcaThemeFile,
-	"orca-vs-code-dark-modern": vsCodeDarkModern as OrcaThemeFile,
 	"orca-vs-code-light": vsCodeLight as OrcaThemeFile,
-	"orca-vs-code-light-modern": vsCodeLightModern as OrcaThemeFile,
 };
 
 const BUILTIN_EDITOR: Readonly<

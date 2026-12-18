@@ -11,7 +11,9 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { GlobalTerminals } from "../../hooks/useGlobalTerminals.ts";
 import { LOCAL_TARGET } from "../../host-connection.ts";
 import { useHostRegistry } from "../../host-context.tsx";
+import { reconcileTerminalLayout } from "../../terminal-layout.ts";
 import { terminalShortName } from "../../terminal-tabs.ts";
+import { TerminalPaneLayout } from "./terminal-pane-layout.tsx";
 
 /** 终端标签页的参数。 */
 export interface TerminalTabProps {
@@ -79,15 +81,23 @@ export function TerminalTab({
 							: t("panel.directoryMissing", { path: directoryMissingPath })}
 					</p>
 				) : (
-					terminals.entries.map((entry) => {
-						const runtime =
-							entry.endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(entry.endpoint);
-						if (runtime === undefined) {
-							return null;
-						}
-						const isCurrent = entry.key === terminals.activeKey;
-						return (
-							<div key={entry.key} className={isCurrent ? "workspace-term" : "workspace-term is-inactive"}>
+					<TerminalPaneLayout
+						layout={reconcileTerminalLayout(
+							terminals.layout,
+							terminals.entries.map((entry) => entry.key),
+						)}
+						activeKey={terminals.activeKey}
+						renderPane={(key) => {
+							const entry = terminals.entries.find((item) => item.key === key);
+							if (entry === undefined) {
+								return null;
+							}
+							const runtime =
+								entry.endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(entry.endpoint);
+							if (runtime === undefined) {
+								return null;
+							}
+							return (
 								<TerminalView
 									ref={(handle) => {
 										if (handle === null) {
@@ -103,10 +113,17 @@ export function TerminalTab({
 									onClosed={() => terminals.handleClosed(entry.key)}
 									onCopy={copyText}
 									onQuote={onQuoteSelection}
+									onSplit={(direction) => {
+										void terminals.splitTerminal(entry.key, direction);
+									}}
+									onCloseTerminal={() => {
+										void terminals.closeTerminal(entry.key);
+									}}
+									onActivate={() => terminals.selectTerminal(entry.key)}
 								/>
-							</div>
-						);
-					})
+							);
+						}}
+					/>
 				)}
 			</div>
 		</div>

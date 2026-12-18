@@ -65,6 +65,9 @@ export function buildXtermTheme(appearance: TerminalAppearance): ITheme {
 }
 
 /** 终端外观。跟着界面配色与设置走。 */
+/** 终端分屏方向：horizontal 左右并排，vertical 上下排列。 */
+export type TerminalSplitDirection = "horizontal" | "vertical";
+
 export interface TerminalAppearance {
 	/** 字体族 */
 	fontFamily: string;
@@ -111,6 +114,12 @@ export interface TerminalViewProps {
 	onCopy?: ((text: string) => void) | undefined;
 	/** 右键把终端选区转为结构化引文 */
 	onQuote?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 右键菜单：在该终端旁分屏 */
+	onSplit?: ((direction: TerminalSplitDirection) => void) | undefined;
+	/** 右键菜单：关闭这个终端 */
+	onCloseTerminal?: (() => void) | undefined;
+	/** 终端获得指针或键盘焦点时通知上层切换当前终端 */
+	onActivate?: (() => void) | undefined;
 	/** 上层拿这个 ref 把焦点要回去：点已经选中的标签时用 */
 	ref?: React.Ref<TerminalViewHandle>;
 }
@@ -129,6 +138,9 @@ export function TerminalView({
 	onClosed,
 	onCopy,
 	onQuote,
+	onSplit,
+	onCloseTerminal,
+	onActivate,
 	ref,
 }: TerminalViewProps): React.JSX.Element {
 	const { t } = useI18n();
@@ -469,47 +481,85 @@ export function TerminalView({
 	const handleContextMenu = useCallback(
 		(event: MouseEvent): void => {
 			const terminal = termRef.current;
-			if (terminal === null || !terminal.hasSelection() || (onCopy === undefined && onQuote === undefined)) {
+			if (terminal === null) {
 				return;
 			}
-			const text = terminal.getSelection();
-			if (text.trim().length === 0) {
+			const selected = terminal.hasSelection() ? terminal.getSelection() : "";
+			const hasSelection = selected.trim().length > 0;
+			const hasSelectionActions = hasSelection && (onCopy !== undefined || onQuote !== undefined);
+			if (!hasSelectionActions && onSplit === undefined && onCloseTerminal === undefined) {
 				return;
 			}
 			event.preventDefault();
-			setContextMenu({ x: event.clientX, y: event.clientY, text });
+			setContextMenu({ x: event.clientX, y: event.clientY, text: hasSelection ? selected : "" });
 		},
-		[onCopy, onQuote],
+		[onCopy, onCloseTerminal, onQuote, onSplit],
 	);
 
 	useElementContextMenu(containerRef, handleContextMenu);
+
+	// 指针点进或键盘进入某个分屏时通知上层切换当前终端
+	useEffect(() => {
+		const container = containerRef.current;
+		if (container === null || onActivate === undefined) {
+			return;
+		}
+		const activate = (): void => onActivate();
+		container.addEventListener("pointerdown", activate);
+		container.addEventListener("keydown", activate);
+		return () => {
+			container.removeEventListener("pointerdown", activate);
+			container.removeEventListener("keydown", activate);
+		};
+	}, [onActivate]);
 
 	const menuItems = useMemo<FloatingActionItem[]>(() => {
 		if (contextMenu === undefined) {
 			return [];
 		}
 		const list: FloatingActionItem[] = [];
-		if (onCopy !== undefined) {
+		if (contextMenu.text.trim().length > 0) {
+			if (onCopy !== undefined) {
+				list.push({
+					id: "copy",
+					label: t("textMenu.copy"),
+					onSelect: () => onCopy(contextMenu.text),
+				});
+			}
+			if (onQuote !== undefined) {
+				list.push({
+					id: "quote",
+					label: t("textMenu.quote"),
+					onSelect: () =>
+						onQuote({
+							text: contextMenu.text,
+							source: "terminal",
+							ref: terminalId,
+						}),
+				});
+			}
+		}
+		if (onSplit !== undefined) {
 			list.push({
-				id: "copy",
-				label: t("textMenu.copy"),
-				onSelect: () => onCopy(contextMenu.text),
+				id: "split-horizontal",
+				label: t("terminal.splitHorizontal"),
+				onSelect: () => onSplit("horizontal"),
+			});
+			list.push({
+				id: "split-vertical",
+				label: t("terminal.splitVertical"),
+				onSelect: () => onSplit("vertical"),
 			});
 		}
-		if (onQuote !== undefined) {
+		if (onCloseTerminal !== undefined) {
 			list.push({
-				id: "quote",
-				label: t("textMenu.quote"),
-				onSelect: () =>
-					onQuote({
-						text: contextMenu.text,
-						source: "terminal",
-						ref: terminalId,
-					}),
+				id: "close-terminal",
+				label: t("terminal.closeTerminal"),
+				onSelect: () => onCloseTerminal(),
 			});
 		}
 		return list;
-	}, [contextMenu, onCopy, onQuote, t, terminalId]);
+	}, [contextMenu, onCloseTerminal, onCopy, onQuote, onSplit, t, terminalId]);
 
 	return (
 		<>

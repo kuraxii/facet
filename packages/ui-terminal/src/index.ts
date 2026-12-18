@@ -21,5 +21,10 @@ export {
 	TERMINAL_ANSI_SLOTS,
 	TERMINAL_SURFACE_CSS_VARS,
 } from "./terminal-palette.ts";
-export type { TerminalAppearance, TerminalViewHandle, TerminalViewProps } from "./terminal-view.tsx";
+export type {
+	TerminalAppearance,
+	TerminalSplitDirection,
+	TerminalViewHandle,
+	TerminalViewProps,
+} from "./terminal-view.tsx";
 export { TerminalView } from "./terminal-view.tsx";

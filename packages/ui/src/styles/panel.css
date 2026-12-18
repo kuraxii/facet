@@ -616,16 +616,41 @@
 	min-height: 0;
 }
 
+.workspace-term-root {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+}
+
+.workspace-term-root.is-inactive {
+	display: none;
+}
+
+.term-split {
+	display: flex;
+	flex: 1;
+	min-width: 0;
+	min-height: 0;
+	gap: var(--space-1);
+	background: var(--border-subtle);
+}
+
+.term-split.is-horizontal {
+	flex-direction: row;
+}
+
+.term-split.is-vertical {
+	flex-direction: column;
+}
+
 .workspace-term {
 	display: flex;
 	flex: 1;
 	min-width: 0;
 	min-height: 0;
+	background: var(--bg-canvas);
 	padding: var(--workspace-term-padding-y) 0 var(--workspace-term-padding-y) var(--workspace-term-padding-x);
-}
-
-.workspace-term.is-inactive {
-	display: none;
 }
 
 /*

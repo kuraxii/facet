@@ -305,6 +305,9 @@ export const en = {
 		newInHome: "New terminal in the host home directory",
 		newIn: "New terminal in {{cwd}}",
 		collapse: "Collapse terminal",
+		splitHorizontal: "Split horizontally",
+		splitVertical: "Split vertically",
+		closeTerminal: "Close terminal",
 		empty: "No terminals yet. Use the plus button to open one.",
 	},
 	browser: {
@@ -1086,6 +1089,9 @@ export const zhCN = {
 		newInHome: "在主机的主目录新建终端",
 		newIn: "在 {{cwd}} 新建终端",
 		collapse: "收起终端",
+		splitHorizontal: "横向分屏",
+		splitVertical: "纵向分屏",
+		closeTerminal: "关闭终端",
 		empty: "还没有终端，点右上角的加号开一个。",
 	},
 	browser: {

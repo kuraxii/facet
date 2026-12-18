@@ -15,9 +15,11 @@ import {
 	TERMINAL_SURFACE_CSS_VARS,
 	type TerminalAnsiPalette,
 	type TerminalAppearance,
+	type TerminalSplitDirection,
 } from "@facet/ui-terminal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOCAL_TARGET } from "../host-connection.ts";
+import { reconcileTerminalLayout, splitTerminalPane, type TerminalLayout } from "../terminal-layout.ts";
 import {
 	type GlobalTerminalEntry,
 	markTerminalExited,
@@ -92,8 +94,15 @@ export interface GlobalTerminals {
 	readonly canOpenAny: boolean;
 	/** xterm 渲染外观 */
 	readonly appearance: TerminalAppearance;
+	/** 终端分屏布局 */
+	readonly layout: TerminalLayout;
 	/** 选中指定终端 */
 	selectTerminal: (key: string) => void;
+	/** 以指定终端为基准新建终端并分屏 */
+	splitTerminal: (
+		sourceKey: string,
+		direction: TerminalSplitDirection,
+	) => Promise<GlobalTerminalEntry | undefined>;
 	/** 在指定主机新建一个终端（未连接时先连接并在就绪后自动创建） */
 	createTerminal: (endpoint: string, cwdHint?: string) => Promise<GlobalTerminalEntry | undefined>;
 	/** 关闭并终止指定的单个终端 */
@@ -121,6 +130,7 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 	const [appearance, setAppearance] = useState<TerminalAppearance>(() =>
 		readTerminalAppearance(localTerminal),
 	);
+	const [layout, setLayout] = useState<TerminalLayout>([]);
 
 	const entriesRef = useRef(entries);
 	entriesRef.current = entries;
@@ -185,6 +195,16 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 		window.addEventListener("facet:appearance-changed", onAppearance);
 		return () => window.removeEventListener("facet:appearance-changed", onAppearance);
 	}, [localTerminal]);
+
+	// 终端清单增删时同步分屏布局：新终端作为独立根节点追加，已删除的终端从树里摘掉
+	useEffect(() => {
+		setLayout((current) =>
+			reconcileTerminalLayout(
+				current,
+				entries.map((entry) => entry.key),
+			),
+		);
+	}, [entries]);
 
 	const spawnOnReadyHost = useCallback(
 		async (endpoint: string, cwdHint?: string): Promise<GlobalTerminalEntry | undefined> => {
@@ -336,6 +356,25 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 		setPreferredKey(key);
 	}, []);
 
+	const splitTerminal = useCallback(
+		async (
+			sourceKey: string,
+			direction: TerminalSplitDirection,
+		): Promise<GlobalTerminalEntry | undefined> => {
+			const source = entriesRef.current.find((item) => item.key === sourceKey);
+			if (source === undefined) {
+				return undefined;
+			}
+			const created = await spawnOnReadyHost(source.endpoint, source.info.cwd);
+			if (created !== undefined) {
+				setLayout((current) => splitTerminalPane(current, sourceKey, created.key, direction));
+				setPreferredKey(created.key);
+			}
+			return created;
+		},
+		[spawnOnReadyHost],
+	);
+
 	const closeTerminal = useCallback(
 		async (key: string): Promise<void> => {
 			const target = entriesRef.current.find((item) => item.key === key);
@@ -419,7 +458,9 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 		hostChoices,
 		canOpenAny: hostChoices.some((item) => item.disabled !== true),
 		appearance,
+		layout,
 		selectTerminal,
+		splitTerminal,
 		createTerminal,
 		closeTerminal,
 		markExited,

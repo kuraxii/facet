@@ -19,7 +19,15 @@ import {
 } from "@facet/ui-terminal";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LOCAL_TARGET } from "../host-connection.ts";
-import { reconcileTerminalLayout, splitTerminalPane, type TerminalLayout } from "../terminal-layout.ts";
+import {
+	reconcileTerminalLayout,
+	splitTerminalPane,
+	type TerminalLayout,
+	terminalNodeContains,
+	terminalNodeKey,
+	terminalNodeKeys,
+	terminalRootContaining,
+} from "../terminal-layout.ts";
 import {
 	type GlobalTerminalEntry,
 	markTerminalExited,
@@ -98,6 +106,8 @@ export interface GlobalTerminals {
 	readonly layout: TerminalLayout;
 	/** 选中指定终端 */
 	selectTerminal: (key: string) => void;
+	/** 选中某个终端分屏组（标签） */
+	selectTerminalGroup: (groupKey: string) => void;
 	/** 以指定终端为基准新建终端并分屏 */
 	splitTerminal: (
 		sourceKey: string,
@@ -107,6 +117,8 @@ export interface GlobalTerminals {
 	createTerminal: (endpoint: string, cwdHint?: string) => Promise<GlobalTerminalEntry | undefined>;
 	/** 关闭并终止指定的单个终端 */
 	closeTerminal: (key: string) => Promise<void>;
+	/** 关闭一个分屏组里的全部终端 */
+	closeTerminalGroup: (groupKey: string) => Promise<void>;
 	/** 记录终端进程已退出 */
 	markExited: (key: string, exitCode: number) => void;
 	/** 远端已销毁该终端时从列表移除 */
@@ -352,8 +364,40 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 		[hosts, spawnOnReadyHost],
 	);
 
+	const layoutRef = useRef(layout);
+	layoutRef.current = layout;
+	const groupLeafRef = useRef<Map<string, string>>(new Map());
+
 	const selectTerminal = useCallback((key: string): void => {
 		setPreferredKey(key);
+		const root = terminalRootContaining(layoutRef.current, key);
+		if (root !== undefined) {
+			groupLeafRef.current.set(terminalNodeKey(root), key);
+			return;
+		}
+		const current = reconcileTerminalLayout(
+			layoutRef.current,
+			entriesRef.current.map((entry) => entry.key),
+		);
+		const fallbackRoot = terminalRootContaining(current, key);
+		if (fallbackRoot !== undefined) {
+			groupLeafRef.current.set(terminalNodeKey(fallbackRoot), key);
+		}
+	}, []);
+
+	const selectTerminalGroup = useCallback((groupKey: string): void => {
+		const current = reconcileTerminalLayout(
+			layoutRef.current,
+			entriesRef.current.map((entry) => entry.key),
+		);
+		const root = current.find((node) => terminalNodeKey(node) === groupKey);
+		if (root === undefined) {
+			return;
+		}
+		const remembered = groupLeafRef.current.get(groupKey);
+		setPreferredKey(
+			remembered !== undefined && terminalNodeContains(root, remembered) ? remembered : terminalNodeKey(root),
+		);
 	}, []);
 
 	const splitTerminal = useCallback(
@@ -367,7 +411,14 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 			}
 			const created = await spawnOnReadyHost(source.endpoint, source.info.cwd);
 			if (created !== undefined) {
-				setLayout((current) => splitTerminalPane(current, sourceKey, created.key, direction));
+				setLayout((current) => {
+					const next = splitTerminalPane(current, sourceKey, created.key, direction);
+					const root = terminalRootContaining(next, created.key);
+					if (root !== undefined) {
+						groupLeafRef.current.set(terminalNodeKey(root), created.key);
+					}
+					return next;
+				});
 				setPreferredKey(created.key);
 			}
 			return created;
@@ -396,6 +447,44 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 			const runtime =
 				target.endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(target.endpoint);
 			await runtime?.terminalClient.kill(target.info.id).catch(() => undefined);
+		},
+		[hosts.localRuntime, hosts.registry],
+	);
+
+	const closeTerminalGroup = useCallback(
+		async (groupKey: string): Promise<void> => {
+			const current = reconcileTerminalLayout(
+				layoutRef.current,
+				entriesRef.current.map((entry) => entry.key),
+			);
+			const root = current.find((node) => terminalNodeKey(node) === groupKey);
+			if (root === undefined) {
+				return;
+			}
+			const keys = new Set(terminalNodeKeys(root));
+			const targets = entriesRef.current.filter((entry) => keys.has(entry.key));
+			if (targets.length === 0) {
+				return;
+			}
+			const remaining = entriesRef.current.filter((entry) => !keys.has(entry.key));
+			if (remaining.length === 0 && prevTabActiveRef.current) {
+				autoOpenSuppressedRef.current = true;
+			}
+			const activeKey = resolveActiveTerminalKey(entriesRef.current, preferredKeyRef.current);
+			const nextKey =
+				activeKey !== undefined && keys.has(activeKey)
+					? resolveActiveTerminalKey(remaining, undefined)
+					: activeKey;
+			setEntries(remaining);
+			setPreferredKey(nextKey);
+			groupLeafRef.current.delete(groupKey);
+			await Promise.all(
+				targets.map((target) => {
+					const runtime =
+						target.endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(target.endpoint);
+					return runtime?.terminalClient.kill(target.info.id).catch(() => undefined);
+				}),
+			);
 		},
 		[hosts.localRuntime, hosts.registry],
 	);
@@ -460,9 +549,11 @@ export function useGlobalTerminals(options: GlobalTerminalsOptions): GlobalTermi
 		appearance,
 		layout,
 		selectTerminal,
+		selectTerminalGroup,
 		splitTerminal,
 		createTerminal,
 		closeTerminal,
+		closeTerminalGroup,
 		markExited,
 		handleClosed,
 		syncAutoOpen,

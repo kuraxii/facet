@@ -11,7 +11,7 @@ import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { GlobalTerminals } from "../../hooks/useGlobalTerminals.ts";
 import { LOCAL_TARGET } from "../../host-connection.ts";
 import { useHostRegistry } from "../../host-context.tsx";
-import { reconcileTerminalLayout } from "../../terminal-layout.ts";
+import { reconcileTerminalLayout, terminalNodeKey, terminalRootContaining } from "../../terminal-layout.ts";
 import { terminalShortName } from "../../terminal-tabs.ts";
 import { TerminalPaneLayout } from "./terminal-pane-layout.tsx";
 
@@ -44,15 +44,30 @@ export function TerminalTab({
 	const hosts = useHostRegistry();
 	const viewRefs = useRef(new Map<string, TerminalViewHandle>());
 
+	const layout = reconcileTerminalLayout(
+		terminals.layout,
+		terminals.entries.map((entry) => entry.key),
+	);
+	const activeGroupKey = terminalRootContaining(layout, terminals.activeKey);
+	const activeGroupTabKey = activeGroupKey === undefined ? undefined : terminalNodeKey(activeGroupKey);
+
 	const tabs: TerminalTabItem[] = useMemo(
 		() =>
-			terminals.entries.map((entry) => ({
-				key: entry.key,
-				label: terminalShortName(entry.info),
-				hostLabel: entry.hostLabel,
-				...(entry.info.exit === null ? {} : { exitCode: entry.info.exit.exitCode }),
-			})),
-		[terminals.entries],
+			layout.flatMap((root) => {
+				const entry = terminals.entries.find((item) => item.key === terminalNodeKey(root));
+				if (entry === undefined) {
+					return [];
+				}
+				return [
+					{
+						key: terminalNodeKey(root),
+						label: terminalShortName(entry.info),
+						hostLabel: entry.hostLabel,
+						...(entry.info.exit === null ? {} : { exitCode: entry.info.exit.exitCode }),
+					},
+				];
+			}),
+		[layout, terminals.entries],
 	);
 
 	// 切回终端视图或切换选中的终端标签时，把键盘焦点交回当前可见的 xterm 实例
@@ -67,10 +82,10 @@ export function TerminalTab({
 		<div className="workspace-term-panel">
 			<TerminalTabBar
 				tabs={tabs}
-				activeKey={terminals.activeKey}
+				activeKey={activeGroupTabKey}
 				hosts={terminals.hostChoices}
-				onSelect={terminals.selectTerminal}
-				onClose={(key) => void terminals.closeTerminal(key)}
+				onSelect={terminals.selectTerminalGroup}
+				onClose={(key) => void terminals.closeTerminalGroup(key)}
 				onCreate={onCreateTerminal}
 			/>
 			<div className="workspace-term-stage">
@@ -82,10 +97,7 @@ export function TerminalTab({
 					</p>
 				) : (
 					<TerminalPaneLayout
-						layout={reconcileTerminalLayout(
-							terminals.layout,
-							terminals.entries.map((entry) => entry.key),
-						)}
+						layout={layout}
 						activeKey={terminals.activeKey}
 						renderPane={(key) => {
 							const entry = terminals.entries.find((item) => item.key === key);

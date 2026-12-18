@@ -50,6 +50,7 @@ import type {
 	ThinkingLevel,
 } from "@facet/protocol";
 import { writeFileAtomic } from "./atomic-write.ts";
+import { builtinSkillPaths } from "./builtin-skills.ts";
 import type { ContextObserverState } from "./context-breakdown/index.ts";
 import { toModelInfo } from "./convert.ts";
 import { FileCredentialStore } from "./credential-store.ts";
@@ -1089,6 +1090,8 @@ export class PiAgentFactory {
 				...(options.extensionFactories ?? []),
 			],
 			extensionsOverride: prioritizeBuiltinExtensions,
+			// 随包分发的内置 skill：按会话注入，不写进 pi 的 agent 目录，用户同名 skill 优先
+			additionalSkillPaths: builtinSkillPaths(),
 			noExtensions: options.noExtensions,
 			// 追加 facet 的桌面端说明，同时保留 pi 默认的 tools/rules/docs 与 SDK 发现的 APPEND_SYSTEM.md
 			appendSystemPromptOverride: (base) => [FACET_APPEND_PROMPT, ...base],

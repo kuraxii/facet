@@ -10,6 +10,7 @@
  *     lib/worker.js       codemode 脚本的沙箱 worker（pi 的沙箱在自己的线程里跑脚本）
  *     lib/node_modules/node-pty/   原生模块（终端）
  *     lib/node_modules/quickjs-wasi/quickjs.wasm   codemode 用的 wasm 虚拟机
+ *     skills/             随包分发的内置 skill（plugins/skills 原样拷过来）
  *
  * 桌面打包后把整个目录放进 `resources/server`；server 用 `bin/node lib/server.mjs` 启动，
  * 与桌面那份 Electron 运行时互不相干。
@@ -21,7 +22,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -128,6 +129,27 @@ async function copyCodemodeRuntime(target) {
 }
 
 /**
+ * 拷随包分发的内置 skill。
+ *
+ * skill 是 markdown 加 python 脚本，esbuild 打不进单文件，只能原样放进产物根目录；
+ * `packages/agent/src/builtin-skills.ts` 按 `../skills` 从 `lib/server.mjs` 找过来。
+ * 源码里的 `plugins/skills` 是子模块，整体拷过去时跳过它自己的 `.git`。
+ */
+async function copyBuiltinSkills(target) {
+	const source = join(root, "plugins", "skills");
+	const expected = ["docx", "pdf", "pptx", "xlsx"];
+	for (const name of expected) {
+		if (!existsSync(join(source, name, "SKILL.md"))) {
+			throw new Error(`内置 skill 缺 ${name}：先跑 git submodule update --init --recursive`);
+		}
+	}
+	await cp(source, join(target, "skills"), {
+		recursive: true,
+		filter: (entry) => !basename(entry).startsWith(".git"),
+	});
+}
+
+/**
  * 拷 pi 的扩展转译器。
  *
  * pi 的 jiti 加载器用 `createRequire(import.meta.url)("../dist/babel.cjs")` 取转译器；
@@ -215,6 +237,7 @@ async function main() {
 	await bundle(join(root, "apps/server/src/main.ts"), join(outDir, "lib/server.mjs"));
 	await bundle(join(root, "apps/server/src/pty-server-child.ts"), join(outDir, "lib/pty-server.mjs"));
 	await copyExtensionTransform(join(outDir, "dist"));
+	await copyBuiltinSkills(outDir);
 	await copyNodePty(join(outDir, "lib", "node_modules", "node-pty"));
 
 	// codemode 在自己的 worker 线程里跑脚本，worker 与 wasm 都要跟着产物走：

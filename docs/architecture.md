@@ -30,7 +30,7 @@ flowchart BT
   transport --> protocol
   clientCore --> protocol
   agent --> protocol
-  agent -. "BUILTIN_EXTENSIONS 注入" .-> plugins
+  agent -. "内置扩展与 skill 注入" .-> plugins
 
   ui --> protocol
   ui -. "import type" .-> clientCore
@@ -77,6 +77,7 @@ flowchart BT
 - **单一状态转移函数**：`TurnPhase` 只由 `packages/agent/src/events.ts` 的纯函数 `reduceTurnState(current, input)` 驱动。命令侧意图（请求启动、preflight 失败、请求中止、finally 收尾）与底层 SDK 事件都作为标准 `TurnInput` 喂入，`pi-agent.ts` 的异步方法里不直接给状态字段赋值。
 - **系统提示词来源**：保留 pi 默认的 preamble、tools、rules、docs 与 SDK 的 `SYSTEM.md` / `APPEND_SYSTEM.md` 发现；facet 自己的桌面端说明经 `appendSystemPromptOverride` 加在追加段最前面。用户可编辑的长期指令放在 `AGENTS.md`（用户级 `<agentDir>/AGENTS.md` 或项目目录及其上级目录），设置页「系统提示词」直接读写用户级 `AGENTS.md`。
 - **项目级资源先确认信任**：`ProjectTrustStore` 按目录记录 `trusted` / `untrusted` / `unset` 三态，`DefaultResourceLoader` 的 `resolveProjectTrust` 只在记录为 `trusted` 时返回真。未确认的目录打开会话时给出信任横幅，确认并重载后才加载项目 `.pi/mcp.json`、`.pi/extensions` 等资源；设置页可以切换同一份决定。
+- **内置 skill 走注入**：`plugins/skills` 是独立仓库 `kuraxii/facet-skill` 的子模块，server 构建时整份拷进产物的 `skills/`（缺 skill 时构建直接报错），`packages/agent/src/builtin-skills.ts` 按源码与产物两种运行形态定位目录，交给 `additionalSkillPaths`；skill 文件不写进 pi 的 agent 目录，用户装的同名 skill 优先。
 - **出队取消令牌**：`session-hub` 的会话串行队列（`withSession`）在任务出队、准备执行 `agent.prompt()` 之前，必须校验轮次取消令牌，避免「取消已经完成，排队任务随后拉起一次没人停的运行」。
 
 ### 4.3 通道定序与增量订阅（`apps/server`）

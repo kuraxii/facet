@@ -1,0 +1,35 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { loadSkills } from "@earendil-works/pi-coding-agent";
+import { describe, expect, it } from "vitest";
+import { builtinSkillPaths } from "./builtin-skills.ts";
+
+describe("builtinSkillPaths", () => {
+	it("源码形态下指向仓库的 plugins/skills", () => {
+		const paths = builtinSkillPaths();
+		expect(paths.length).toBeGreaterThan(0);
+		expect(paths[0]?.endsWith(join("plugins", "skills") + "/")).toBe(true);
+	});
+
+	it("四个内置 skill 都在目录里且 frontmatter 带 name 与 description", async () => {
+		const dir = builtinSkillPaths()[0];
+		expect(dir).toBeDefined();
+		for (const name of ["docx", "pdf", "pptx", "xlsx"]) {
+			const text = await readFile(join(dir ?? "", name, "SKILL.md"), "utf8");
+			const frontmatter = text.split("---")[1] ?? "";
+			expect(frontmatter).toContain(`name: ${name}`);
+			expect(frontmatter).toContain("description:");
+		}
+	});
+
+	it("pi 的技能加载器能无告警地读出这四个 skill", () => {
+		const result = loadSkills({
+			cwd: builtinSkillPaths()[0] ?? "",
+			agentDir: builtinSkillPaths()[0] ?? "",
+			skillPaths: builtinSkillPaths(),
+			includeDefaults: false,
+		});
+		expect(result.diagnostics).toEqual([]);
+		expect(result.skills.map((skill) => skill.name).sort()).toEqual(["docx", "pdf", "pptx", "xlsx"]);
+	});
+});

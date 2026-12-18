@@ -71,6 +71,8 @@ jobs:
     steps:
       # 夜间那份版本号要读仓库里的版本，这里也 checkout 一次；浅克隆够用
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: 判断这次要不要打
         id: mode
         env:
@@ -121,6 +123,8 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -220,6 +224,8 @@ jobs:
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
@@ -305,6 +311,7 @@ jobs:
       # 版本号来自仓库里的 package.json，与打标签前那次发版提交一致
       - uses: actions/checkout@v4
         with:
+          submodules: recursive
           # 夜间构建的说明要列「上次标签以来」的提交，得拿到完整历史与标签
           fetch-depth: 0
 

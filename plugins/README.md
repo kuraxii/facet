@@ -12,7 +12,9 @@ plugins/
 
 `plugins/extensions` 下登记过的扩展会随 server 一起打包，创建会话时作为内联扩展注入，不写入 pi 的 agent 目录，也不影响 pi CLI/TUI 自己安装的插件。新增扩展后需要把它加进 `packages/agent/src/runtime.ts` 的 `BUILTIN_EXTENSIONS`。
 
-skill 与尚未内置的扩展走 pi 的常规发现路径，开发时把目标目录链接到 agent 目录：
+`plugins/skills` 是一个子模块，指向独立仓库 [`kuraxii/facet-skill`](https://github.com/kuraxii/facet-skill)，里面是随包分发的内置 skill（目前是 `docx`、`pdf`、`pptx`、`xlsx`）。server 构建时整份拷进产物（跳过子模块自己的 `.git`），创建会话时经 `packages/agent/src/builtin-skills.ts` 按 `additionalSkillPaths` 注入，不写入 agent 目录；用户装的同名 skill 优先。克隆本仓库后先跑 `git submodule update --init --recursive`，缺子模块时构建脚本会直接报错。skill 的改动提交到那个仓库，在这里更新子模块指针。
+
+其余 skill 走 pi 的常规发现路径，开发时把目标目录链接到 agent 目录：
 
 ```sh
 ln -s "$PWD/plugins/extensions/ask-user-question" "$HOME/.pi/agent-dev/extensions/ask-user-question"
@@ -25,5 +27,5 @@ ln -s "$PWD/plugins/skills/<name>" "$HOME/.pi/agent-dev/skills/<name>"
 
 - 扩展只依赖 pi SDK、pi-tui 与 typebox，不引用 facet 的 workspace 包，这样目录可以整体复制到 agent 目录。
 - 扩展通过 `ctx.ui.askForm` 使用 facet 的结构化请求；没有这个入口的宿主应当返回明确错误，而不是伪造用户输入。
-- 从其他 MIT 项目复制 schema、prompt 或代码时，在目录里保留来源说明和原始许可证。
+- 从其他 MIT 项目复制 schema、prompt 或代码时，在目录里保留来源说明和原始许可证（Apache 2.0 的同样保留 `LICENSE.txt`）。
 - 新增扩展或 skill 时，在 `extensions/README.md` 或 `skills/README.md` 补一行用途说明。

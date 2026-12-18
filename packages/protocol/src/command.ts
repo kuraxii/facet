@@ -35,6 +35,8 @@ export interface SlashCommand {
 	source: CommandSource;
 	/** 谁来执行 */
 	handler: CommandHandler;
+	/** 是否随产品分发（内置）：目前只由来自内置 skill 目录的技能置真 */
+	builtin?: boolean;
 	/** 来源文件或扩展的路径，扩展与模板用得上 */
 	origin?: string;
 }

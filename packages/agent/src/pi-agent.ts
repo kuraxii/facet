@@ -33,6 +33,7 @@ import {
 	type TurnPhase,
 	type UiResponse,
 } from "@facet/protocol";
+import { isBuiltinSkillFile } from "./builtin-skills.ts";
 import { buildContextBreakdown, type ContextObserverState } from "./context-breakdown/index.ts";
 import { toMessage, toMessages, toModelInfo } from "./convert.ts";
 import {
@@ -809,6 +810,7 @@ export class PiAgent {
 			...(skill.description === undefined ? {} : { description: skill.description }),
 			source: "skill" as const,
 			handler: "pi" as const,
+			...(!isBuiltinSkillFile(skill.filePath) ? {} : { builtin: true }),
 			...(skill.sourceInfo?.path === undefined ? {} : { origin: skill.sourceInfo.path }),
 		}));
 		return [...FACET_COMMANDS, ...extensionCommands, ...templates, ...skills];

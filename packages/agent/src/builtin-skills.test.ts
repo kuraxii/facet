@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadSkills } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
-import { builtinSkillPaths } from "./builtin-skills.ts";
+import { builtinSkillPaths, isBuiltinSkillFile } from "./builtin-skills.ts";
 
 describe("builtinSkillPaths", () => {
 	it("源码形态下指向仓库的 plugins/skills", () => {
@@ -31,5 +31,11 @@ describe("builtinSkillPaths", () => {
 		});
 		expect(result.diagnostics).toEqual([]);
 		expect(result.skills.map((skill) => skill.name).sort()).toEqual(["docx", "pdf", "pptx", "xlsx"]);
+	});
+
+	it("认得出内置目录里的 skill 文件，用户目录里的不算", () => {
+		const dir = builtinSkillPaths()[0] ?? "";
+		expect(isBuiltinSkillFile(join(dir, "docx", "SKILL.md"))).toBe(true);
+		expect(isBuiltinSkillFile(join("/home/someone/.pi/agent/skills/docx/SKILL.md"))).toBe(false);
 	});
 });

@@ -4,6 +4,7 @@
  * 打入 `/` 之后列出候选，敲参数之前只按前缀过滤。命令分两类：界面自己处理的那几条，以及交给
  * pi 分发或展开的扩展命令、提示词模板与技能。
  */
+import type { TranslationKey } from "@facet/i18n";
 import type { SlashCommand } from "@facet/protocol";
 
 /** 命令来源的文案键，列表里显示成小标签。 */
@@ -12,7 +13,14 @@ export const SOURCE_LABEL_KEYS = {
 	extension: "commands.extension",
 	prompt: "commands.prompt",
 	skill: "commands.skill",
-} as const satisfies Record<SlashCommand["source"], string>;
+} as const satisfies Record<SlashCommand["source"], TranslationKey>;
+
+/** 这条命令在列表里显示哪个来源标签：随包分发的内置技能单独一档。 */
+export function sourceLabelKey(command: SlashCommand): TranslationKey {
+	return command.source === "skill" && command.builtin === true
+		? "commands.builtinSkill"
+		: SOURCE_LABEL_KEYS[command.source];
+}
 
 /** 把一条输入拆成命令名与参数；开头不是命令时返回 undefined。 */
 export function parseCommand(text: string): { name: string; args: string } | undefined {

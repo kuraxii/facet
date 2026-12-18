@@ -35,6 +35,7 @@ export {
 	isFacetCommand,
 	parseCommand,
 	SOURCE_LABEL_KEYS,
+	sourceLabelKey,
 } from "./chat/command-palette.ts";
 export type { ContextRefLabel } from "./chat/context-ref-label.ts";
 export { formatContextRef } from "./chat/context-ref-label.ts";

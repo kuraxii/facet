@@ -21,7 +21,7 @@ import { FileSymbolIcon } from "../../common/FileSymbolIcon.tsx";
 import { useI18n } from "../../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../../styles/visual-contract.ts";
 import { useHoverTip } from "../../tip.tsx";
-import { filterCommands, isFacetCommand, SOURCE_LABEL_KEYS } from "../command-palette.ts";
+import { filterCommands, isFacetCommand, sourceLabelKey } from "../command-palette.ts";
 import {
 	buildDirectoryMentionCandidates,
 	type MentionDirEntry,
@@ -277,7 +277,7 @@ export function ComposerAutocomplete({
 								<span className="cmd-hint">{command.argumentHint}</span>
 							)}
 							<span className="cmd-desc">{command.description ?? ""}</span>
-							<span className="cmd-source">{t(SOURCE_LABEL_KEYS[command.source])}</span>
+							<span className="cmd-source">{t(sourceLabelKey(command))}</span>
 						</>
 					)}
 				/>

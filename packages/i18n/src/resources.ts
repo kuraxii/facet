@@ -261,6 +261,7 @@ export const en = {
 	},
 	commands: {
 		builtin: "Built-in",
+		builtinSkill: "Built-in skill",
 		extension: "Extension",
 		prompt: "Prompt",
 		skill: "Skill",
@@ -1045,6 +1046,7 @@ export const zhCN = {
 	},
 	commands: {
 		builtin: "自带",
+		builtinSkill: "内置技能",
 		extension: "扩展",
 		prompt: "模板",
 		skill: "技能",

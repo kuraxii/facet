@@ -146,6 +146,32 @@ describe("内置插件", () => {
 		}
 	});
 
+	it("内置 skill 出现在命令列表里并标为内置，用户装的同名 skill 不算", async () => {
+		const cwd = join(root, "builtin-skills");
+		await mkdir(join(cwd, ".pi", "skills", "docx"), { recursive: true });
+		// 用户同名 skill 覆盖内置版本，也不带内置标记
+		await writeFile(
+			join(cwd, ".pi", "skills", "docx", "SKILL.md"),
+			"---\nname: docx\ndescription: user copy\n---\n",
+			"utf8",
+		);
+		factory.setProjectTrust(cwd, true);
+		const agent = await factory.create({ cwd });
+		try {
+			const skills = agent.commands().filter((command) => command.name.startsWith("skill:"));
+			expect(skills.filter((command) => command.builtin === true).map((command) => command.name)).toEqual([
+				"skill:pdf",
+				"skill:pptx",
+				"skill:xlsx",
+			]);
+			const docx = skills.find((command) => command.name === "skill:docx");
+			expect(docx?.builtin).toBeUndefined();
+			expect(docx?.description).toBe("user copy");
+		} finally {
+			agent.dispose();
+		}
+	});
+
 	it("保留 pi 默认提示词并追加 facet 段落，AGENTS.md 作为用户可编辑指令进入上下文", async () => {
 		const cwd = join(root, "system-prompt");
 		await mkdir(cwd);

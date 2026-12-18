@@ -3,7 +3,7 @@
  */
 import type { SlashCommand } from "@facet/protocol";
 import { describe, expect, it } from "vitest";
-import { filterCommands, isFacetCommand, parseCommand } from "./command-palette.ts";
+import { filterCommands, isFacetCommand, parseCommand, sourceLabelKey } from "./command-palette.ts";
 
 const MODEL: SlashCommand = { name: "model", description: "切换模型", source: "builtin", handler: "facet" };
 const COMPACT: SlashCommand = {
@@ -44,5 +44,10 @@ describe("命令的解析与过滤", () => {
 		expect(isFacetCommand(MODEL)).toBe(true);
 		expect(isFacetCommand(REVIEW)).toBe(false);
 		expect(isFacetCommand(undefined)).toBe(false);
+	});
+
+	it("内置技能单独一档来源标签", () => {
+		expect(sourceLabelKey(SKILL)).toBe("commands.skill");
+		expect(sourceLabelKey({ ...SKILL, builtin: true })).toBe("commands.builtinSkill");
 	});
 });

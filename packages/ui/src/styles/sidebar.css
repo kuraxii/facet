@@ -114,8 +114,7 @@
 }
 
 /* 新建会话：几何来自 `common/Button.tsx`，采用沉稳卡片按钮且不额外加底阴影 */
-.sb-new,
-.sb-automations {
+.sb-new {
 	justify-content: flex-start;
 	width: 100%;
 	margin: 0;
@@ -126,9 +125,23 @@
 	font-weight: 500;
 }
 
-.sb-new:hover:not(:disabled),
-.sb-automations:hover:not(:disabled) {
+.sb-new:hover:not(:disabled) {
 	background: var(--bg-elevated);
+}
+
+/* 自动化入口做成侧栏动作行：平时透明，悬停 / 开启时才浮出一层背景 */
+.sb-automations {
+	justify-content: flex-start;
+	width: 100%;
+	margin: 0;
+	padding-inline: var(--space-4);
+	color: var(--fg-default);
+	font-weight: 500;
+}
+
+.sb-automations.is-open,
+.sb-automations.is-open:hover:not(:disabled) {
+	background: var(--bg-active);
 }
 
 .sb-pop {

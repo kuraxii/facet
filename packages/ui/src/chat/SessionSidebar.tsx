@@ -179,7 +179,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 				</Button>
 				{onOpenAutomations === undefined ? null : (
 					<Button
-						variant="secondary"
+						variant="ghost"
 						size="md"
 						className={isAutomationsOpen ? "sb-automations is-open" : "sb-automations"}
 						aria-pressed={isAutomationsOpen}

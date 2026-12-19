@@ -470,6 +470,14 @@ describe("AutomationsSection", () => {
 		await flush();
 		const status = document.body.querySelector(".auto-cron-status.is-error");
 		expect(status?.textContent).toContain("保存前输入有效的五字段 cron");
+
+		// 完整 cron（按月）合法但归入自定义日程
+		act(() => {
+			if (cronInput !== null) setInputValue(cronInput, "0 9 1 * *");
+		});
+		await flush();
+		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
+		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("有效的自定义 cron");
 	});
 
 	it("只读连接下新建按钮置灰", async () => {

@@ -47,6 +47,8 @@ interface AutomationDefinition {
   worktree?: boolean;
   /** 本地事件触发源；缺省只在日程与手动运行时触发 */
   event?: AutomationEventTrigger;
+  /** 代理后端标识；缺省为内置 Pi */
+  agentId?: string;
   /** 模型与思考档位；缺省走主机 `agentDefaults` */
   model?: ModelRef;
   thinkingLevel?: ThinkingLevel;
@@ -158,7 +160,7 @@ interface AutomationTransfer {
 
 ## 6. 存储与协议
 
-**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`，v6 起带 `event_json`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`，v6 起带 `event_json`，v7 起带 `agent_id`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
 
 **状态机**：
 
@@ -213,7 +215,7 @@ pending ──► running ──► completed
 - 位置：侧栏「新建会话」下方的「自动化」按钮，点开占据整个主栏的整页视图（`AutomationsPage`，与对话并列切换，不在设置页里也不做弹窗覆盖）；点会话卡、新建会话或页头关闭按钮回到对话；数据仍走本机 host daemon 的 `automations` 通道与请求（决策 5：只管理本机）。
 - 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
 - 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
-- 编辑器：左右两栏，左栏放名称与提示词，右栏放设置；右栏含日程（preset 与自定义 cron/RRULE）、目标目录（项目/路径选择器：触发器显示当前项目名或路径，弹出菜单可搜索本机已登记项目并在底部「添加项目」弹原生目录选择并登记；菜单旁「选择路径」按钮只挑目录不改项目清单；无选择器数据源时退化为手填绝对路径）、模型与思考档位（可选）、前置命令、复用上次会话 / 每 run 新建 worktree 开关、事件触发（不启用 / 新提交 / 文件变更 + 可选路径 / 命令失败 + 命令）、启用开关；保存失败就地给事实与重试。
+- 编辑器：左右两栏，左栏放名称与提示词，右栏放设置；右栏含日程（preset 与自定义 cron/RRULE）、目标目录（项目/路径选择器：触发器显示当前项目名或路径，弹出菜单可搜索本机已登记项目并在底部「添加项目」弹原生目录选择并登记；菜单旁「选择路径」按钮只挑目录不改项目清单；无选择器数据源时退化为手填绝对路径）、代理后端（内置 Pi 与本机可用 ACP Agent，不可用的禁选）、模型与思考档位（仅 Pi 显示；模型只列已配置凭证的提供方，未配置的过滤掉；默认项写「默认模型」/「默认」）、前置命令、复用上次会话 / 每 run 新建 worktree 开关、事件触发（不启用 / 新提交 / 文件变更 + 可选路径 / 命令失败 + 命令）、启用开关；保存失败就地给事实与重试。
 - 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；组标题旁有「导入 / 导出」按钮（导入选 `.json` 文件，整份校验；导出走主进程保存文本，导出文件可当模板）。
 - 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
 

@@ -476,6 +476,8 @@ export interface RequestResults {
 	listAutomations: { automations: AutomationSummary[] };
 	getAutomationSettings: { settings: AutomationSettings };
 	saveAutomationSettings: { settings: AutomationSettings };
+	exportAutomations: { json: string };
+	importAutomations: { automations: AutomationDefinition[] };
 	/** 某个自动化任务的运行历史，从新到旧 */
 	listAutomationRuns: { runs: AutomationRun[] };
 	/** 保存后的任务定义 */

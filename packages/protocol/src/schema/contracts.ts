@@ -734,6 +734,11 @@ export const REQUEST_SCHEMAS = {
 	},
 	listAutomations: { auth: "public", params: NoParams },
 	getAutomationSettings: { auth: "public", params: NoParams },
+	exportAutomations: { auth: "public", params: NoParams },
+	importAutomations: {
+		auth: "write",
+		params: Type.Object({ json: Type.String() }),
+	},
 	saveAutomationSettings: {
 		auth: "write",
 		params: Type.Object({

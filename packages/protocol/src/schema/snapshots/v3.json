@@ -470,6 +470,13 @@
 			},
 			"nonEmpty": ["sessionId"]
 		},
+		"exportAutomations": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"fetchProviderModels": {
 			"auth": "admin",
 			"params": {
@@ -898,6 +905,20 @@
 				}
 			},
 			"nonEmpty": ["cwd"]
+		},
+		"importAutomations": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"json": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			}
 		},
 		"importMcpServers": {
 			"auth": "admin",
@@ -4300,6 +4321,13 @@
 					}
 				}
 			},
+			"exportAutomations": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"fetchProviderModels": {
 				"kind": "object",
 				"properties": {
@@ -4661,6 +4689,17 @@
 									"value": "uncommitted"
 								}
 							]
+						}
+					}
+				}
+			},
+			"importAutomations": {
+				"kind": "object",
+				"properties": {
+					"json": {
+						"optional": false,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}
@@ -12564,6 +12603,17 @@
 					}
 				}
 			},
+			"exportAutomations": {
+				"kind": "object",
+				"properties": {
+					"json": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"fetchProviderModels": {
 				"kind": "object",
 				"properties": {
@@ -15984,6 +16034,170 @@
 									"optional": false,
 									"type": {
 										"kind": "string"
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"importAutomations": {
+				"kind": "object",
+				"properties": {
+					"automations": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"createdAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"cwd": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"lastRunAt": {
+										"optional": true,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"model": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"provider": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"nextRunAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"precheckCommand": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"prompt": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"reuseSession": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"schedule": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"dtstart": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"rrule": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									},
+									"thinkingLevel": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "high"
+												},
+												{
+													"kind": "literal",
+													"value": "low"
+												},
+												{
+													"kind": "literal",
+													"value": "max"
+												},
+												{
+													"kind": "literal",
+													"value": "medium"
+												},
+												{
+													"kind": "literal",
+													"value": "minimal"
+												},
+												{
+													"kind": "literal",
+													"value": "off"
+												},
+												{
+													"kind": "literal",
+													"value": "xhigh"
+												}
+											]
+										}
+									},
+									"updatedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"worktree": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
 									}
 								}
 							}

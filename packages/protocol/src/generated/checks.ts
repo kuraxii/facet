@@ -1600,6 +1600,32 @@ function buildRequestGetAutomationSettings(): (value: unknown) => boolean {
 const checkRequestGetAutomationSettings = buildRequestGetAutomationSettings();
 
 /**
+ * exportAutomations 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestExportAutomations(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestExportAutomations = buildRequestExportAutomations();
+
+/**
+ * importAutomations 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestImportAutomations(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("json" in value && typeof value.json === "string")));
+	return check_0;
+}
+
+const checkRequestImportAutomations = buildRequestImportAutomations();
+
+/**
  * saveAutomationSettings 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2212,6 +2238,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"mcpOAuthLogout": { auth: "admin", check: checkRequestMcpOAuthLogout },
 	"listAutomations": { auth: "public", check: checkRequestListAutomations },
 	"getAutomationSettings": { auth: "public", check: checkRequestGetAutomationSettings },
+	"exportAutomations": { auth: "public", check: checkRequestExportAutomations },
+	"importAutomations": { auth: "write", check: checkRequestImportAutomations },
 	"saveAutomationSettings": { auth: "write", check: checkRequestSaveAutomationSettings },
 	"listAutomationRuns": { auth: "public", check: checkRequestListAutomationRuns },
 	"saveAutomation": { auth: "write", check: checkRequestSaveAutomation },

@@ -10,6 +10,8 @@ import { randomUUID } from "node:crypto";
 import {
 	AUTOMATION_MAX_CONCURRENT,
 	AUTOMATION_MISSED_GRACE_MS,
+	AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS,
+	AUTOMATION_PRECHECK_TIMEOUT_MS,
 	AUTOMATION_RUN_RETENTION,
 	AUTOMATION_RUN_TIMEOUT_MS,
 	AUTOMATION_TICK_MS,
@@ -27,12 +29,43 @@ import type { AutomationLauncher, RunningAutomation } from "./automation-launch.
 import type { AutomationRunPatch, AutomationStore } from "./automation-store.ts";
 import type { AutomationsChannel } from "./automations-channel.ts";
 import { warnLog } from "./log.ts";
+import { runShellCommand } from "./shell-exec.ts";
 
 /** 无后续触发点时把 `next_run_at` 推到这么远的将来（约十年），任务等同停摆。 */
 const FAR_FUTURE_MS = 10 * 365 * 24 * 60 * 60 * 1000;
 
 /** 服务层的业务错误，处理器转成带原因的拒绝。 */
 export class AutomationServiceError extends Error {}
+
+/** 运行前校验命令的执行结果。 */
+export interface PrecheckOutcome {
+	/** 退出码；起不来或被信号终止时为 null */
+	exitCode: number | null;
+	/** 输出尾部（已截断） */
+	output: string;
+	/** 是否超时被杀 */
+	timedOut: boolean;
+}
+
+/** 运行前校验执行器；默认走 shell 命令出口，测试可注入假实现。 */
+export type PrecheckRunner = (command: string, cwd: string) => Promise<PrecheckOutcome>;
+
+/** 默认校验执行器：系统 shell 跑命令，超时或退出码非 0 都算未通过。 */
+const shellPrecheck: PrecheckRunner = (command, cwd) =>
+	runShellCommand(command, {
+		cwd,
+		timeoutMs: AUTOMATION_PRECHECK_TIMEOUT_MS,
+		maxOutputChars: AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS,
+	});
+
+/** 把校验失败写成一句事实：退出码加输出尾部。 */
+function precheckFailure(exitCode: number | null, output: string): string {
+	const detail = output.trim();
+	const code = exitCode === null ? "signal" : String(exitCode);
+	return detail.length === 0
+		? `Precheck exited with code ${code}`
+		: `Precheck exited with code ${code}: ${detail}`;
+}
 
 /** 调度服务参数。 */
 export interface AutomationServiceOptions {
@@ -56,6 +89,8 @@ export interface AutomationServiceOptions {
 	runTimeoutMs?: number;
 	/** 每个任务保留的终态运行条数 */
 	retention?: number;
+	/** 运行前校验执行器 */
+	precheck?: PrecheckRunner;
 }
 
 /** 在飞运行的控制块。 */
@@ -73,7 +108,11 @@ interface ActiveRun {
 /** 判断运行是否已经终态。 */
 function isTerminal(status: AutomationRunStatus): boolean {
 	return (
-		status === "completed" || status === "failed" || status === "cancelled" || status === "skipped_missed"
+		status === "completed" ||
+		status === "failed" ||
+		status === "cancelled" ||
+		status === "skipped_missed" ||
+		status === "skipped_precheck"
 	);
 }
 
@@ -92,6 +131,7 @@ export class AutomationService {
 	private readonly maxConcurrent: number;
 	private readonly runTimeoutMs: number;
 	private readonly retention: number;
+	private readonly precheck: PrecheckRunner;
 	private readonly active = new Map<string, ActiveRun>();
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private stopped = false;
@@ -108,6 +148,7 @@ export class AutomationService {
 		this.maxConcurrent = options.maxConcurrent ?? AUTOMATION_MAX_CONCURRENT;
 		this.runTimeoutMs = options.runTimeoutMs ?? AUTOMATION_RUN_TIMEOUT_MS;
 		this.retention = options.retention ?? AUTOMATION_RUN_RETENTION;
+		this.precheck = options.precheck ?? shellPrecheck;
 	}
 
 	/** 启动：清理上次进程留下的未终态运行，立刻求一轮到期，然后按 tick 间隔轮询。 */
@@ -160,6 +201,7 @@ export class AutomationService {
 		const name = draft.name.trim();
 		const prompt = draft.prompt.trim();
 		const cwd = draft.cwd.trim();
+		const precheckCommand = draft.precheckCommand?.trim();
 		if (name.length === 0 || prompt.length === 0 || cwd.length === 0) {
 			throw new AutomationServiceError("Name, prompt and directory are required");
 		}
@@ -203,6 +245,7 @@ export class AutomationService {
 			enabled: draft.enabled,
 			nextRunAt,
 			cwd,
+			...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 			...(draft.model === undefined ? {} : { model: draft.model }),
 			...(draft.thinkingLevel === undefined ? {} : { thinkingLevel: draft.thinkingLevel }),
 			...(existing?.lastRunAt === undefined ? {} : { lastRunAt: existing.lastRunAt }),
@@ -372,6 +415,38 @@ export class AutomationService {
 		void (async () => {
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			try {
+				const precheckCommand = automation.precheckCommand?.trim();
+				if (precheckCommand !== undefined && precheckCommand.length > 0) {
+					let outcome: PrecheckOutcome;
+					try {
+						outcome = await this.precheck(precheckCommand, automation.cwd);
+					} catch (error) {
+						const cancelled = entry.cancelRequested;
+						this.finishRun(automation.id, run.id, {
+							status: cancelled ? "cancelled" : "failed",
+							error: cancelled ? "Cancelled" : errorMessage(error),
+						});
+						return;
+					}
+					if (entry.cancelRequested) {
+						this.finishRun(automation.id, run.id, { status: "cancelled", error: "Cancelled" });
+						return;
+					}
+					if (outcome.timedOut) {
+						this.finishRun(automation.id, run.id, {
+							status: "skipped_precheck",
+							error: "Precheck timed out",
+						});
+						return;
+					}
+					if (outcome.exitCode !== 0) {
+						this.finishRun(automation.id, run.id, {
+							status: "skipped_precheck",
+							error: precheckFailure(outcome.exitCode, outcome.output),
+						});
+						return;
+					}
+				}
 				const handle = await this.launcher.launch({ automation, run });
 				entry.handle = handle;
 				if (entry.cancelRequested) {

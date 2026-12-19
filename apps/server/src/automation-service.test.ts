@@ -19,7 +19,7 @@ import type {
 	AutomationRunResult,
 	RunningAutomation,
 } from "./automation-launch.ts";
-import { AutomationService, AutomationServiceError } from "./automation-service.ts";
+import { AutomationService, AutomationServiceError, type PrecheckRunner } from "./automation-service.ts";
 import { AutomationStore } from "./automation-store.ts";
 import { AutomationsChannel } from "./automations-channel.ts";
 
@@ -83,7 +83,12 @@ interface Harness {
 }
 
 async function createHarness(
-	options: { graceMs?: number; maxConcurrent?: number; runTimeoutMs?: number } = {},
+	options: {
+		graceMs?: number;
+		maxConcurrent?: number;
+		runTimeoutMs?: number;
+		precheck?: PrecheckRunner;
+	} = {},
 ): Promise<Harness> {
 	let now = START;
 	const opened = await AutomationStore.open({ file: join(dir, "automations.db") });
@@ -101,6 +106,7 @@ async function createHarness(
 		maxConcurrent: options.maxConcurrent ?? 4,
 		runTimeoutMs: options.runTimeoutMs ?? 60_000,
 		retention: 50,
+		...(options.precheck === undefined ? {} : { precheck: options.precheck }),
 	});
 	service = created;
 	return {
@@ -358,6 +364,112 @@ describe("AutomationService 保存与运行控制", () => {
 		launch?.finish({ status: "completed" });
 		await flush();
 		expect(harness.store.getRun(run.id)).toBeUndefined();
+	});
+
+	it("前置命令退出码非 0 时记 skipped_precheck，不建会话，错误带上退出码与输出尾部", async () => {
+		const calls: { command: string; cwd: string }[] = [];
+		const harness = await createHarness({
+			precheck: async (command, cwd) => {
+				calls.push({ command, cwd });
+				return { exitCode: 2, output: "tests failed\n", timedOut: false };
+			},
+		});
+		const saved = harness.service.save({
+			name: "Guarded",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			precheckCommand: "  npm test  ",
+		});
+		expect(saved.precheckCommand).toBe("npm test");
+		const run = harness.service.runNow(saved.id);
+		await flush();
+		expect(calls).toEqual([{ command: "npm test", cwd: "/work" }]);
+		expect(harness.launcher.launches).toEqual([]);
+		expect(harness.store.getRun(run.id)).toMatchObject({
+			status: "skipped_precheck",
+			error: "Precheck exited with code 2: tests failed",
+		});
+		expect(harness.store.getRun(run.id)?.finishedAt).toBe(START);
+	});
+
+	it("前置命令通过后照常建会话并转 running", async () => {
+		const harness = await createHarness({
+			precheck: async () => ({ exitCode: 0, output: "ok", timedOut: false }),
+		});
+		const saved = harness.service.save({
+			name: "Guarded",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			precheckCommand: "npm test",
+		});
+		const run = harness.service.runNow(saved.id);
+		await flush();
+		expect(harness.launcher.launches).toHaveLength(1);
+		expect(harness.store.getRun(run.id)?.status).toBe("running");
+	});
+
+	it("前置命令超时记 skipped_precheck", async () => {
+		const harness = await createHarness({
+			precheck: async () => ({ exitCode: null, output: "", timedOut: true }),
+		});
+		harness.store.saveAutomation(hourly({ precheckCommand: "sleep 999" }));
+		const run = harness.service.runNow("a1");
+		await flush();
+		expect(harness.launcher.launches).toEqual([]);
+		expect(harness.store.getRun(run.id)).toMatchObject({
+			status: "skipped_precheck",
+			error: "Precheck timed out",
+		});
+	});
+
+	it("校验执行器抛错记 failed", async () => {
+		const harness = await createHarness({
+			precheck: async () => {
+				throw new Error("spawn ENOENT");
+			},
+		});
+		harness.store.saveAutomation(hourly({ precheckCommand: "missing" }));
+		const run = harness.service.runNow("a1");
+		await flush();
+		expect(harness.store.getRun(run.id)).toMatchObject({ status: "failed", error: "spawn ENOENT" });
+	});
+
+	it("校验期间取消记 cancelled，不建会话", async () => {
+		let finishPrecheck!: (outcome: { exitCode: number | null; output: string; timedOut: boolean }) => void;
+		const harness = await createHarness({
+			precheck: () =>
+				new Promise((resolve) => {
+					finishPrecheck = resolve;
+				}),
+		});
+		harness.store.saveAutomation(hourly({ precheckCommand: "slow" }));
+		const run = harness.service.runNow("a1");
+		await flush();
+		expect(harness.service.cancelRun(run.id)).toBe(true);
+		finishPrecheck({ exitCode: 0, output: "", timedOut: false });
+		await flush();
+		expect(harness.launcher.launches).toEqual([]);
+		expect(harness.store.getRun(run.id)).toMatchObject({ status: "cancelled" });
+	});
+
+	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {
+		const harness = await createHarness();
+		const saved = harness.service.save({
+			name: "Plain",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			precheckCommand: "   ",
+		});
+		expect(saved.precheckCommand).toBeUndefined();
 	});
 
 	it("启动清理：库内残留的 pending 与 running 被改成 failed", async () => {

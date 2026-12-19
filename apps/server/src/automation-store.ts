@@ -18,8 +18,8 @@ import type {
 } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 
-/** 库结构版本，写进 `PRAGMA user_version`。 */
-const SCHEMA_VERSION = 1;
+/** 库结构版本，写进 `PRAGMA user_version`；v2 加了 `precheck_command`。 */
+const SCHEMA_VERSION = 2;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS automations (
 	enabled INTEGER NOT NULL,
 	next_run_at INTEGER NOT NULL,
 	cwd TEXT NOT NULL,
+	precheck_command TEXT,
 	model_provider TEXT,
 	model_id TEXT,
 	thinking_level TEXT,
@@ -98,6 +99,7 @@ function toDefinition(row: Row): AutomationDefinition {
 	const model: ModelRef | undefined =
 		provider === undefined || modelId === undefined ? undefined : { provider, id: modelId };
 	const thinkingLevel = stringOrUndefined(row.thinking_level) as ThinkingLevel | undefined;
+	const precheckCommand = stringOrUndefined(row.precheck_command);
 	const lastRunAt = numberOrUndefined(row.last_run_at);
 	return {
 		id: String(row.id),
@@ -107,6 +109,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		enabled: Number(row.enabled) !== 0,
 		nextRunAt: Number(row.next_run_at),
 		cwd: String(row.cwd),
+		...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 		...(model === undefined ? {} : { model }),
 		...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		...(lastRunAt === undefined ? {} : { lastRunAt }),
@@ -173,6 +176,10 @@ export class AutomationStore {
 			db.exec("BEGIN");
 			try {
 				db.exec(SCHEMA);
+				if (current === 1) {
+					// v1 的 automations 表没有前置命令列；v0 走 SCHEMA 建表时已经带上
+					db.exec("ALTER TABLE automations ADD COLUMN precheck_command TEXT");
+				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -215,9 +222,9 @@ export class AutomationStore {
 		this.db
 			.prepare(
 				`INSERT INTO automations (
-					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd,
+					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command,
 					model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(id) DO UPDATE SET
 					name = excluded.name,
 					prompt = excluded.prompt,
@@ -226,6 +233,7 @@ export class AutomationStore {
 					enabled = excluded.enabled,
 					next_run_at = excluded.next_run_at,
 					cwd = excluded.cwd,
+					precheck_command = excluded.precheck_command,
 					model_provider = excluded.model_provider,
 					model_id = excluded.model_id,
 					thinking_level = excluded.thinking_level,
@@ -242,6 +250,7 @@ export class AutomationStore {
 				definition.enabled ? 1 : 0,
 				definition.nextRunAt,
 				definition.cwd,
+				definition.precheckCommand ?? null,
 				definition.model?.provider ?? null,
 				definition.model?.id ?? null,
 				definition.thinkingLevel ?? null,

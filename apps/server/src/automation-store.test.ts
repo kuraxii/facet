@@ -5,6 +5,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import type { AutomationDefinition, AutomationRun } from "@facet/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AutomationStore } from "./automation-store.ts";
@@ -53,11 +54,21 @@ describe("AutomationStore", () => {
 	it("任务与运行往返读写，可选字段缺省时不出空字段", async () => {
 		store = await AutomationStore.open({ file: join(dir, "automations.db") });
 		store.saveAutomation(
-			definition({ model: { provider: "openai", id: "gpt-5" }, thinkingLevel: "high", lastRunAt: 2_000 }),
+			definition({
+				model: { provider: "openai", id: "gpt-5" },
+				thinkingLevel: "high",
+				precheckCommand: "npm test",
+				lastRunAt: 2_000,
+			}),
 		);
 		const loaded = store.getAutomation("a1");
 		expect(loaded).toEqual(
-			definition({ model: { provider: "openai", id: "gpt-5" }, thinkingLevel: "high", lastRunAt: 2_000 }),
+			definition({
+				model: { provider: "openai", id: "gpt-5" },
+				thinkingLevel: "high",
+				precheckCommand: "npm test",
+				lastRunAt: 2_000,
+			}),
 		);
 
 		store.insertRun(run({ status: "running", startedAt: 5_100, sessionFile: "/s/1.jsonl" }));
@@ -70,6 +81,52 @@ describe("AutomationStore", () => {
 		expect(updated?.output).toBe("done");
 		expect(store.lastRunOf("a1")?.id).toBe("r1");
 		expect(store.listRuns("a1", 10)).toHaveLength(1);
+	});
+
+	it("v1 库升级到 v2 补出 precheck_command 列，旧行按无前置命令读出", async () => {
+		const file = join(dir, "automations.db");
+		const legacy = new DatabaseSync(file);
+		legacy.exec(`
+			CREATE TABLE automations (
+				id TEXT PRIMARY KEY,
+				name TEXT NOT NULL,
+				prompt TEXT NOT NULL,
+				rrule TEXT NOT NULL,
+				dtstart INTEGER NOT NULL,
+				enabled INTEGER NOT NULL,
+				next_run_at INTEGER NOT NULL,
+				cwd TEXT NOT NULL,
+				model_provider TEXT,
+				model_id TEXT,
+				thinking_level TEXT,
+				last_run_at INTEGER,
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL
+			);
+			CREATE TABLE automation_runs (
+				id TEXT PRIMARY KEY,
+				automation_id TEXT NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+				trigger TEXT NOT NULL,
+				status TEXT NOT NULL,
+				scheduled_for INTEGER NOT NULL,
+				started_at INTEGER,
+				finished_at INTEGER,
+				session_file TEXT,
+				error TEXT,
+				output TEXT,
+				created_at INTEGER NOT NULL
+			);
+			INSERT INTO automations (
+				id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, created_at, updated_at
+			) VALUES ('a1', 'Nightly', 'Check things', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0', 1000, 1, 5000, '/work', 1000, 1000);
+			PRAGMA user_version = 1;
+		`);
+		legacy.close();
+
+		store = await AutomationStore.open({ file });
+		expect(store.getAutomation("a1")).toEqual(definition());
+		store.saveAutomation(definition({ precheckCommand: "npm test" }));
+		expect(store.getAutomation("a1")?.precheckCommand).toBe("npm test");
 	});
 
 	it("启动清理把残留的 pending 与 running 改成失败", async () => {

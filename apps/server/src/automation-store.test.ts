@@ -180,6 +180,19 @@ describe("AutomationStore", () => {
 		expect(store.getAutomation("a1")).toMatchObject({ reuseSession: true, worktree: true });
 	});
 
+	it("调度设置的并发上限落库，重启打开仍读得到", async () => {
+		const file = join(dir, "automations.db");
+		store = await AutomationStore.open({ file });
+		expect(store.readMaxConcurrent()).toBeUndefined();
+		store.writeMaxConcurrent(7);
+		expect(store.readMaxConcurrent()).toBe(7);
+		store.writeMaxConcurrent(2);
+		expect(store.readMaxConcurrent()).toBe(2);
+		store.close();
+		store = await AutomationStore.open({ file });
+		expect(store.readMaxConcurrent()).toBe(2);
+	});
+
 	it("lastSessionFile 取最近一条带会话文件的运行", async () => {
 		store = await AutomationStore.open({ file: join(dir, "automations.db") });
 		store.saveAutomation(definition());

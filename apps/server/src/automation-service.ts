@@ -9,6 +9,8 @@
 import { randomUUID } from "node:crypto";
 import {
 	AUTOMATION_MAX_CONCURRENT,
+	AUTOMATION_MAX_CONCURRENT_LIMIT,
+	AUTOMATION_MIN_CONCURRENT,
 	AUTOMATION_MISSED_GRACE_MS,
 	AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS,
 	AUTOMATION_PRECHECK_TIMEOUT_MS,
@@ -19,6 +21,7 @@ import {
 	type AutomationDraft,
 	type AutomationRun,
 	type AutomationRunStatus,
+	type AutomationSettings,
 	type AutomationSummary,
 	type Channel,
 	firstOccurrenceAtOrAfter,
@@ -128,10 +131,11 @@ export class AutomationService {
 	private readonly now: () => number;
 	private readonly tickMs: number;
 	private readonly graceMs: number;
-	private readonly maxConcurrent: number;
 	private readonly runTimeoutMs: number;
 	private readonly retention: number;
 	private readonly precheck: PrecheckRunner;
+	/** 全局并发上限；可经 saveSettings 运行期调整 */
+	private maxConcurrent: number;
 	private readonly active = new Map<string, ActiveRun>();
 	private timer: ReturnType<typeof setInterval> | undefined;
 	private stopped = false;
@@ -145,7 +149,7 @@ export class AutomationService {
 		this.now = options.now ?? (() => Date.now());
 		this.tickMs = options.tickMs ?? AUTOMATION_TICK_MS;
 		this.graceMs = options.graceMs ?? AUTOMATION_MISSED_GRACE_MS;
-		this.maxConcurrent = options.maxConcurrent ?? AUTOMATION_MAX_CONCURRENT;
+		this.maxConcurrent = options.maxConcurrent ?? this.store.readMaxConcurrent() ?? AUTOMATION_MAX_CONCURRENT;
 		this.runTimeoutMs = options.runTimeoutMs ?? AUTOMATION_RUN_TIMEOUT_MS;
 		this.retention = options.retention ?? AUTOMATION_RUN_RETENTION;
 		this.precheck = options.precheck ?? shellPrecheck;
@@ -180,6 +184,29 @@ export class AutomationService {
 			entry.cancelRequested = true;
 			void entry.handle?.abort().catch(() => undefined);
 		}
+	}
+
+	/** 调度设置。 */
+	getSettings(): AutomationSettings {
+		return { maxConcurrent: this.maxConcurrent };
+	}
+
+	/** 保存调度设置：并发上限取 [1, 16] 的整数，立即生效并落库。 */
+	saveSettings(settings: AutomationSettings): AutomationSettings {
+		const value = settings.maxConcurrent;
+		if (
+			!Number.isInteger(value) ||
+			value < AUTOMATION_MIN_CONCURRENT ||
+			value > AUTOMATION_MAX_CONCURRENT_LIMIT
+		) {
+			throw new AutomationServiceError(
+				`maxConcurrent must be an integer between ${AUTOMATION_MIN_CONCURRENT} and ${AUTOMATION_MAX_CONCURRENT_LIMIT}`,
+			);
+		}
+		this.store.writeMaxConcurrent(value);
+		this.maxConcurrent = value;
+		this.publishChanged();
+		return { maxConcurrent: value };
 	}
 
 	/** 任务与最近一次运行的摘要列表。 */

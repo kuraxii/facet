@@ -14,6 +14,8 @@ import { resolveProjectDirectory } from "../helpers.ts";
 type AutomationMethod =
 	| "listAutomations"
 	| "listAutomationRuns"
+	| "getAutomationSettings"
+	| "saveAutomationSettings"
 	| "saveAutomation"
 	| "removeAutomation"
 	| "runAutomationNow"
@@ -46,6 +48,14 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 
 	listAutomationRuns: (params, context): RequestResults["listAutomationRuns"] => ({
 		runs: serviceOf(context).listRuns(params.automationId, params.limit),
+	}),
+
+	getAutomationSettings: (_params, context): RequestResults["getAutomationSettings"] => ({
+		settings: serviceOf(context).getSettings(),
+	}),
+
+	saveAutomationSettings: (params, context): RequestResults["saveAutomationSettings"] => ({
+		settings: translate(() => serviceOf(context).saveSettings(params.settings)),
 	}),
 
 	saveAutomation: async (params, context): Promise<RequestResults["saveAutomation"]> => {

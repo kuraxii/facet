@@ -18,8 +18,11 @@ import type {
 } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 
-/** 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`，v4 加 `worktree`。 */
-const SCHEMA_VERSION = 4;
+/**
+ * 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`，
+ * v4 加 `worktree`，v5 加调度设置表 `automation_meta`。
+ */
+const SCHEMA_VERSION = 5;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -60,6 +63,10 @@ CREATE TABLE IF NOT EXISTS automation_runs (
 );
 CREATE INDEX IF NOT EXISTS automation_runs_by_automation
 	ON automation_runs (automation_id, created_at DESC);
+CREATE TABLE IF NOT EXISTS automation_meta (
+	key TEXT PRIMARY KEY,
+	value TEXT NOT NULL
+);
 `;
 
 /** 一行查询结果。 */
@@ -276,6 +283,28 @@ export class AutomationStore {
 				definition.createdAt,
 				definition.updatedAt,
 			);
+	}
+
+	/** 读调度设置里的并发上限；没存过时返回 undefined。 */
+	readMaxConcurrent(): number | undefined {
+		const row = this.db.prepare("SELECT value FROM automation_meta WHERE key = 'max_concurrent'").get() as
+			| Row
+			| undefined;
+		if (row === undefined) {
+			return undefined;
+		}
+		const parsed = Number(row.value);
+		return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
+	}
+
+	/** 写调度设置里的并发上限。 */
+	writeMaxConcurrent(value: number): void {
+		this.db
+			.prepare(
+				`INSERT INTO automation_meta (key, value) VALUES ('max_concurrent', ?)
+				 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			)
+			.run(String(value));
 	}
 
 	/** 删除任务；运行历史由外键级联删。 */

@@ -482,6 +482,24 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(harness.launcher.launches[1]?.input.previousSessionFile).toBe(`/sessions/${first.id}.jsonl`);
 	});
 
+	it("并发上限可配置：保存立即生效并写库，范围外或非整数被拒绝", async () => {
+		const harness = await createHarness();
+		expect(harness.service.getSettings()).toEqual({ maxConcurrent: 4 });
+		expect(harness.service.saveSettings({ maxConcurrent: 2 })).toEqual({ maxConcurrent: 2 });
+		expect(harness.store.readMaxConcurrent()).toBe(2);
+		expect(() => harness.service.saveSettings({ maxConcurrent: 0 })).toThrow(AutomationServiceError);
+		expect(() => harness.service.saveSettings({ maxConcurrent: 17 })).toThrow(AutomationServiceError);
+		expect(() => harness.service.saveSettings({ maxConcurrent: 1.5 })).toThrow(AutomationServiceError);
+		expect(harness.service.getSettings()).toEqual({ maxConcurrent: 2 });
+
+		for (let index = 0; index < 3; index += 1) {
+			harness.store.saveAutomation(hourly({ id: `c${index}`, name: `Task ${index}` }));
+		}
+		await harness.service.runTick();
+		await flush();
+		expect(harness.launcher.launches).toHaveLength(2);
+	});
+
 	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {
 		const harness = await createHarness();
 		const saved = harness.service.save({

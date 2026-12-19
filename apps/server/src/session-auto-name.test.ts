@@ -192,7 +192,9 @@ describe("SessionAutoNamer", () => {
 				return nameChecks >= 2 ? "Manual name" : undefined;
 			},
 			skip: () => false,
-			rename: async () => void (renamed += 1),
+			rename: async () => {
+				renamed += 1;
+			},
 		});
 		await namer.noteTurnFinished(file);
 		expect(renamed).toBe(0);

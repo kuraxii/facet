@@ -578,25 +578,25 @@ export class AutomationService {
 						outcome = await this.precheck(precheckCommand, automation.cwd);
 					} catch (error) {
 						const cancelled = entry.cancelRequested;
-						this.finishRun(automation.id, run.id, {
+						this.finishRun(run.id, {
 							status: cancelled ? "cancelled" : "failed",
 							error: cancelled ? "Cancelled" : errorMessage(error),
 						});
 						return;
 					}
 					if (entry.cancelRequested) {
-						this.finishRun(automation.id, run.id, { status: "cancelled", error: "Cancelled" });
+						this.finishRun(run.id, { status: "cancelled", error: "Cancelled" });
 						return;
 					}
 					if (outcome.timedOut) {
-						this.finishRun(automation.id, run.id, {
+						this.finishRun(run.id, {
 							status: "skipped_precheck",
 							error: "Precheck timed out",
 						});
 						return;
 					}
 					if (outcome.exitCode !== 0) {
-						this.finishRun(automation.id, run.id, {
+						this.finishRun(run.id, {
 							status: "skipped_precheck",
 							error: precheckFailure(outcome.exitCode, outcome.output),
 						});
@@ -639,7 +639,7 @@ export class AutomationService {
 				const error = entry.timedOut
 					? "Run timed out"
 					: (result.error ?? (status === "cancelled" ? "Cancelled" : undefined));
-				this.finishRun(automation.id, run.id, {
+				this.finishRun(run.id, {
 					status,
 					...(error === undefined ? {} : { error }),
 					...(result.output === undefined ? {} : { output: result.output }),
@@ -650,7 +650,7 @@ export class AutomationService {
 					: entry.cancelRequested
 						? "cancelled"
 						: "failed";
-				this.finishRun(automation.id, run.id, {
+				this.finishRun(run.id, {
 					status,
 					error: entry.timedOut ? "Run timed out" : errorMessage(error),
 				});
@@ -664,7 +664,7 @@ export class AutomationService {
 	}
 
 	/** 落终态并推送；运行或任务已不存在（删除后回调迟到）时忽略。 */
-	private finishRun(automationId: string, runId: string, patch: AutomationRunPatch): void {
+	private finishRun(runId: string, patch: AutomationRunPatch): void {
 		const updated = this.store.updateRun(runId, { ...patch, finishedAt: this.now() });
 		if (updated === undefined) {
 			return;

@@ -124,17 +124,19 @@ export function SettingsSegmentedControl<T extends string>({
 	};
 
 	return (
-		<fieldset className="set-seg" aria-label={ariaLabel}>
+		<div className="set-seg" role="radiogroup" aria-label={ariaLabel} aria-disabled={disabled || undefined}>
 			{options.map((option, index) => {
 				const selected = option.value === value;
 				return (
+					// biome-ignore lint/a11y/useSemanticElements: 分段控件用按钮实现方向键 roving focus，与 Orca 一致
 					<button
 						key={option.value}
 						ref={(el) => {
 							refs.current[index] = el;
 						}}
 						type="button"
-						aria-pressed={selected}
+						role="radio"
+						aria-checked={selected}
 						tabIndex={index === activeIndex ? 0 : -1}
 						disabled={disabled}
 						className={selected ? "set-seg-btn is-active" : "set-seg-btn"}
@@ -149,7 +151,7 @@ export function SettingsSegmentedControl<T extends string>({
 					</button>
 				);
 			})}
-		</fieldset>
+		</div>
 	);
 }
 

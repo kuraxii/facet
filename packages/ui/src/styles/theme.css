@@ -24,6 +24,10 @@
 	--diff-add-bar: var(--diff-add-fg);
 	--diff-del-bar: var(--diff-del-fg);
 	--shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%);
+	--shadow-settings: 0 1px 2px 0 rgb(0 0 0 / 5%);
+	--shadow-settings-thumb: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+	--set-button-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
+	--set-input-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
 	--bubble-rim: linear-gradient(to bottom, rgb(240 246 252 / 14%), rgb(240 246 252 / 5%));
 	--shadow-bubble: 0 2px 6px -1px rgb(1 4 9 / 32%), 0 1px 2px 0 rgb(1 4 9 / 20%);
 	--shadow-popover: 0 6px 18px 0 rgb(1 4 9 / 45%), 0 0 0 1px var(--border-default);
@@ -67,6 +71,7 @@
 	--fg-muted: #9198a1;
 	--border-default: #3d444d;
 	--border-subtle: #2a313c;
+	--ring: #1f6feb;
 	--accent-fg: #4493f8;
 	--accent-fill: #1f6feb;
 	--accent-on-fill: #ffffff;
@@ -91,6 +96,10 @@
 	--diff-add-bar: var(--diff-add-fg);
 	--diff-del-bar: var(--diff-del-fg);
 	--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 5%), inset 0 1px 0 0 rgb(255 255 255 / 60%);
+	--shadow-settings: 0 1px 2px 0 rgb(0 0 0 / 5%);
+	--shadow-settings-thumb: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+	--set-button-bg: var(--bg-canvas);
+	--set-input-bg: transparent;
 	--bubble-rim: linear-gradient(to bottom, #ebebeb, #dcdcdc);
 	--shadow-bubble: 0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%);
 	--shadow-popover: 0 6px 18px 0 rgb(0 0 0 / 10%), 0 0 0 1px var(--border-default);
@@ -145,6 +154,10 @@
 	--diff-add-bar: var(--diff-add-fg);
 	--diff-del-bar: var(--diff-del-fg);
 	--shadow-control: inset 0 1px 0 0 rgb(255 255 255 / 4%), 0 1px 2px 0 rgb(1 4 9 / 40%);
+	--shadow-settings: 0 1px 2px 0 rgb(0 0 0 / 5%);
+	--shadow-settings-thumb: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
+	--set-button-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
+	--set-input-bg: color-mix(in srgb, var(--border-default) 30%, transparent);
 	--bubble-rim: linear-gradient(to bottom, rgb(240 246 252 / 14%), rgb(240 246 252 / 5%));
 	--shadow-bubble: 0 2px 6px -1px rgb(1 4 9 / 32%), 0 1px 2px 0 rgb(1 4 9 / 20%);
 	--shadow-popover: 0 6px 18px 0 rgb(1 4 9 / 45%), 0 0 0 1px var(--border-default);
@@ -191,6 +204,7 @@
 	--fg-muted: #595959;
 	--border-default: #dcdcdc;
 	--border-subtle: #e5e5e5;
+	--ring: #0969da;
 	--accent-fg: #0969da;
 	--accent-fill: #0969da;
 	--accent-on-fill: #ffffff;
@@ -211,6 +225,7 @@
 	--fg-muted: #9198a1;
 	--border-default: #3d444d;
 	--border-subtle: #2a313c;
+	--ring: #1f6feb;
 	--accent-fg: #4493f8;
 	--accent-fill: #1f6feb;
 	--accent-on-fill: #ffffff;
@@ -231,6 +246,7 @@
 	--fg-muted: #ada9a5;
 	--border-default: #36332f;
 	--border-subtle: #2c2a27;
+	--ring: #d97757;
 	--accent-fg: #e89a7f;
 	--accent-fill: #d97757;
 	--accent-on-fill: #ffffff;
@@ -270,6 +286,7 @@
 	--fg-muted: #656d76;
 	--border-default: #d0d7de;
 	--border-subtle: color-mix(in srgb, #d0d7de 60%, #ffffff);
+	--ring: #0969da;
 	--accent-fg: #0969da;
 	--accent-fill: #1f883d;
 	--accent-on-fill: #ffffff;
@@ -304,6 +321,7 @@
 	--fg-muted: #7d8590;
 	--border-default: #30363d;
 	--border-subtle: color-mix(in srgb, #30363d 40%, #0d1117);
+	--ring: #1f6feb;
 	--accent-fg: #4493f8;
 	--accent-fill: #238636;
 	--accent-on-fill: #ffffff;
@@ -338,6 +356,7 @@
 	--fg-muted: #848f9b;
 	--border-default: #444c56;
 	--border-subtle: color-mix(in srgb, #444c56 40%, #22272e);
+	--ring: #316dca;
 	--accent-fg: #4493f8;
 	--accent-fill: #347d39;
 	--accent-on-fill: #ffffff;
@@ -372,6 +391,7 @@
 	--fg-muted: color-mix(in srgb, #000000 70%, #ffffff);
 	--border-default: #d4d4d4;
 	--border-subtle: color-mix(in srgb, #d4d4d4 60%, #ffffff);
+	--ring: #0969da;
 	--accent-fg: #0969da;
 	--accent-fill: #0969da;
 	--accent-on-fill: #ffffff;
@@ -388,6 +408,7 @@
 	--fg-muted: color-mix(in srgb, #d4d4d4 70%, #1e1e1e);
 	--border-default: #303031;
 	--border-subtle: color-mix(in srgb, #303031 40%, #1e1e1e);
+	--ring: #1f6feb;
 	--accent-fg: #4493f8;
 	--accent-fill: #1f6feb;
 	--accent-on-fill: #ffffff;

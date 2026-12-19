@@ -73,6 +73,8 @@
 	--control-sm: 28px; /* IDE 主力：工具条按钮、图标按钮、侧栏与菜单行 */
 	--control-md: 32px; /* 表单主按钮、输入框、对话框按钮 */
 	--control-lg: 40px; /* 大号按钮、区块标题行 */
+	/* 控件聚焦环：3px 半透明主题环，与 Orca 的 focus-visible ring 一致 */
+	--focus-ring: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
 
 	/* 圆角分档（5 档，取代 5 / 7 / 9 / 10 / 14 / 16 / 20px 这些临时值） */
 	--radius-sm: 4px; /* 菜单项、小标签、行内高亮 */

@@ -61,15 +61,16 @@ dialog.set-page[open] {
 	padding: 0 var(--space-3) 0 var(--space-5);
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-md);
-	background: var(--seg-active-bg);
+	background: color-mix(in srgb, var(--bg-canvas) 60%, transparent);
+	box-shadow: var(--shadow-settings);
 	transition:
 		background-color var(--dur-fast) var(--ease-standard),
 		border-color var(--dur-fast) var(--ease-standard);
 }
 
 .set-search:focus-within {
-	border-color: var(--fg-muted);
-	background: color-mix(in srgb, var(--border-default) 50%, transparent);
+	border-color: var(--ring);
+	outline: var(--focus-ring);
 }
 
 .set-search-icon {
@@ -319,7 +320,7 @@ dialog.set-page[open] {
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-xl);
 	background: var(--bg-surface);
-	box-shadow: var(--shadow-control);
+	box-shadow: var(--shadow-settings);
 }
 
 .set-host-card-row {
@@ -588,7 +589,7 @@ dialog.dialog.is-host-add[open] {
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-xl);
 	background: var(--bg-surface);
-	box-shadow: var(--shadow-control);
+	box-shadow: var(--shadow-settings);
 }
 
 .set-card > :not(.set-item) {
@@ -599,8 +600,8 @@ dialog.dialog.is-host-add[open] {
 	height: var(--set-control-height);
 	border-color: var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--seg-active-bg);
-	box-shadow: var(--shadow-control);
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
 }
 
 .set-card input.ui-input:not(.host-add-port):not(.set-number) {
@@ -658,7 +659,7 @@ dialog.dialog.is-host-add[open] {
 }
 
 .set-prompt-editor:focus-within {
-	background: var(--border-default);
+	outline: var(--focus-ring);
 }
 
 .set-prompt-path {
@@ -705,6 +706,38 @@ dialog.dialog.is-host-add[open] {
 	height: var(--set-control-height);
 	padding-inline: var(--space-8);
 	border-radius: var(--radius-lg);
+}
+
+/* 设置页的次按钮沿用 Orca 的单层淡投影边缘，悬停只换底色不改边框 */
+.set-page .ui-btn:where([data-variant="secondary"]) {
+	background: var(--set-button-bg);
+	box-shadow: var(--shadow-settings);
+}
+
+.set-page .ui-btn:where([data-variant="secondary"]):hover:not(:disabled) {
+	border-color: var(--border-default);
+}
+/* 聚焦环与 Orca 一致：边框切到主题环色，外扩 3px 半透明环 */
+.set-page .ui-btn:focus-visible {
+	border-color: var(--ring);
+	outline: var(--focus-ring);
+}
+
+.set-page .ui-input:not(.set-prompt-textarea):not(.set-search-input):focus-visible {
+	border-color: var(--ring);
+	outline: var(--focus-ring);
+}
+
+.set-font-trigger:focus-visible,
+.set-theme-trigger:focus-visible,
+.set-host-trigger:focus-visible {
+	border-color: var(--ring);
+	outline: var(--focus-ring);
+}
+
+.set-switch:focus-visible,
+.set-seg-btn:focus-visible {
+	outline: var(--focus-ring);
 }
 
 /* 设置页内的表单按钮统一与下拉、输入框落在同一 36px 高度与 8px 圆角刻度上（对齐 Orca h-9） */
@@ -837,7 +870,6 @@ dialog.dialog.is-host-add[open] {
 .set-seg-btn.is-active {
 	background: var(--seg-selected-bg);
 	color: var(--fg-default);
-	box-shadow: var(--shadow-control);
 }
 
 /* 分类导航：几何来自 `common/ListRow.tsx` 的 `md` 档，8px 圆角对齐 Orca 侧栏列表 */
@@ -905,7 +937,7 @@ dialog.dialog.is-host-add[open] {
 	padding: 0 var(--set-switch-inset);
 	border: 1px solid transparent;
 	border-radius: var(--radius-pill);
-	background: color-mix(in srgb, var(--fg-muted) 28%, transparent);
+	background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
 	cursor: pointer;
 	transition:
 		background-color var(--dur-fast) var(--ease-standard),
@@ -918,7 +950,7 @@ dialog.dialog.is-host-add[open] {
 	height: var(--set-switch-thumb);
 	border-radius: var(--radius-pill);
 	background: var(--accent-on-fill);
-	box-shadow: var(--shadow-control);
+	box-shadow: var(--shadow-settings-thumb);
 	translate: 0;
 	transition:
 		translate var(--dur-fast) var(--ease-enter),
@@ -989,8 +1021,8 @@ select.ui-input {
 	max-width: var(--set-select-max-width);
 	border-color: var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--seg-active-bg);
-	box-shadow: var(--shadow-control);
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
 	/* 左边是文字到边框的留白，右边给箭头留出位置 */
 	padding: 0 var(--set-select-icon-slot) 0 var(--set-select-inset);
 	text-align: left;
@@ -1002,7 +1034,6 @@ select.ui-input {
 }
 
 select.ui-input:hover:not(:disabled) {
-	border-color: color-mix(in srgb, var(--fg-muted) 35%, var(--border-default));
 	background: color-mix(in srgb, var(--fg-default) 3%, var(--seg-active-bg));
 }
 
@@ -1166,8 +1197,8 @@ select.ui-input option::checkmark {
 	padding: 0 var(--set-select-icon-inset) 0 var(--set-select-inset);
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--seg-active-bg);
-	box-shadow: var(--shadow-control);
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
 	color: var(--fg-default);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
@@ -1180,7 +1211,6 @@ select.ui-input option::checkmark {
 }
 
 .set-font-trigger:hover:not(:disabled) {
-	border-color: color-mix(in srgb, var(--fg-muted) 35%, var(--border-default));
 	background: color-mix(in srgb, var(--fg-default) 3%, var(--seg-active-bg));
 }
 
@@ -1300,8 +1330,8 @@ select.ui-input option::checkmark {
 	padding: 0 var(--set-select-icon-inset) 0 var(--set-select-inset);
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-lg);
-	background: var(--seg-active-bg);
-	box-shadow: var(--shadow-control);
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
 	color: var(--fg-default);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
@@ -1314,7 +1344,6 @@ select.ui-input option::checkmark {
 }
 
 .set-theme-trigger:hover:not(:disabled) {
-	border-color: color-mix(in srgb, var(--fg-muted) 35%, var(--border-default));
 	background: color-mix(in srgb, var(--fg-default) 3%, var(--seg-active-bg));
 }
 
@@ -1546,7 +1575,7 @@ select.ui-input option::checkmark {
 	border: 1px solid var(--border-subtle);
 	border-radius: var(--set-models-list-radius);
 	background: var(--bg-surface);
-	box-shadow: var(--shadow-control);
+	box-shadow: var(--shadow-settings);
 	overflow: hidden;
 	list-style: none;
 }

@@ -136,6 +136,27 @@ describe("AutomationsSection", () => {
 		expect(spies.cancelRun).toHaveBeenCalledWith("r1");
 	});
 
+	it("有调度设置数据源时显示并发上限并按保存提交数值", async () => {
+		const base = createDataSource([], []);
+		const saveSettings = vi.fn(async (settings: { maxConcurrent: number }) => settings);
+		const data: AutomationsDataSource = {
+			...base.data,
+			loadSettings: async () => ({ maxConcurrent: 4 }),
+			saveSettings,
+		};
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		const input = container.querySelector<HTMLInputElement>('input[type="number"]');
+		expect(input?.value).toBe("4");
+		expect(container.textContent).toContain("并发运行数");
+		act(() => setInputValue(input as HTMLInputElement, "2"));
+		act(() => textButton("保存")?.click());
+		await flush();
+		expect(saveSettings).toHaveBeenCalledWith({ maxConcurrent: 2 });
+	});
+
 	it("新建弹窗提交日程与目标目录；只读连接下不能新建", async () => {
 		const { data, spies } = createDataSource([], []);
 		act(() => {

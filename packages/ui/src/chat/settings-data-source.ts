@@ -10,6 +10,7 @@ import type {
 	AutomationDefinition,
 	AutomationDraft,
 	AutomationRun,
+	AutomationSettings,
 	AutomationSummary,
 	CustomProviderInfo,
 	FacetSettings,
@@ -153,6 +154,10 @@ export interface SettingsDataSource {
 export interface AutomationsDataSource {
 	/** 全部任务与各自最近一次运行 */
 	loadAutomations: () => Promise<AutomationSummary[]>;
+	/** 读自动化调度设置（并发上限）；缺省时不显示该控件 */
+	loadSettings?: () => Promise<AutomationSettings>;
+	/** 保存自动化调度设置 */
+	saveSettings?: (settings: AutomationSettings) => Promise<AutomationSettings>;
 	/** 某个任务的运行历史 */
 	loadRuns: (automationId: string, limit?: number) => Promise<AutomationRun[]>;
 	/** 新建或更新任务 */

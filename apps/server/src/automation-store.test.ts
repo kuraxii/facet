@@ -60,6 +60,7 @@ describe("AutomationStore", () => {
 				precheckCommand: "npm test",
 				reuseSession: true,
 				worktree: true,
+				event: { kind: "command-failed", command: "npm test" },
 				lastRunAt: 2_000,
 			}),
 		);
@@ -71,6 +72,7 @@ describe("AutomationStore", () => {
 				precheckCommand: "npm test",
 				reuseSession: true,
 				worktree: true,
+				event: { kind: "command-failed", command: "npm test" },
 				lastRunAt: 2_000,
 			}),
 		);

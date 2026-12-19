@@ -12,7 +12,8 @@ import {
 	type AutomationRun,
 	automationsChannelFor,
 } from "@facet/protocol";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AutomationEventProbe } from "./automation-events.ts";
 import type {
 	AutomationLauncher,
 	AutomationLaunchInput,
@@ -88,6 +89,7 @@ async function createHarness(
 		maxConcurrent?: number;
 		runTimeoutMs?: number;
 		precheck?: PrecheckRunner;
+		eventProbe?: AutomationEventProbe;
 	} = {},
 ): Promise<Harness> {
 	let now = START;
@@ -107,6 +109,7 @@ async function createHarness(
 		runTimeoutMs: options.runTimeoutMs ?? 60_000,
 		retention: 50,
 		...(options.precheck === undefined ? {} : { precheck: options.precheck }),
+		...(options.eventProbe === undefined ? {} : { eventProbe: options.eventProbe }),
 	});
 	service = created;
 	return {
@@ -544,6 +547,74 @@ describe("AutomationService 保存与运行控制", () => {
 			nextRunAt: new Date(2026, 0, 6, 9, 0, 0, 0).getTime(),
 		});
 		expect(harness.store.listAutomations()).toHaveLength(1);
+	});
+
+	it("本地事件：首轮立基线不触发，变化后触发一条 event 运行且不动日程，在跑时事件丢掉", async () => {
+		let currentKey = "k1";
+		const observe = vi.fn(async (_automation: unknown, previousKey: string | undefined) => ({
+			key: currentKey,
+			trigger: previousKey !== undefined && previousKey !== currentKey,
+		}));
+		const harness = await createHarness({ eventProbe: { observe } });
+		const automation = hourly({
+			nextRunAt: START + 3_600_000,
+			event: { kind: "git-commit" },
+		});
+		harness.store.saveAutomation(automation);
+		harness.store.saveAutomation(
+			hourly({ id: "disabled", name: "Disabled", enabled: false, event: { kind: "file-change" } }),
+		);
+		await harness.service.pollEvents();
+		await flush();
+		expect(harness.launcher.launches).toEqual([]);
+		expect(observe).toHaveBeenCalledTimes(1);
+
+		currentKey = "k2";
+		await harness.service.pollEvents();
+		await flush();
+		expect(harness.launcher.launches).toHaveLength(1);
+		const runs = harness.store.listRuns("a1", 10);
+		expect(runs).toHaveLength(1);
+		expect(runs[0]).toMatchObject({ trigger: "event", scheduledFor: START, status: "running" });
+		expect(harness.store.getAutomation("a1")?.nextRunAt).toBe(automation.nextRunAt);
+
+		// 同任务还在跑时又来一次事件：不排队、不记运行
+		currentKey = "k3";
+		await harness.service.pollEvents();
+		await flush();
+		expect(harness.launcher.launches).toHaveLength(1);
+		expect(harness.store.listRuns("a1", 10)).toHaveLength(1);
+
+		harness.launcher.launches[0]?.finish({ status: "completed" });
+		await flush();
+		await harness.service.pollEvents();
+		await flush();
+		expect(harness.launcher.launches).toHaveLength(1);
+	});
+
+	it("事件命令为空时保存被拒绝；保存落事件触发源", async () => {
+		const harness = await createHarness();
+		expect(() =>
+			harness.service.save({
+				name: "Bad",
+				prompt: "Check",
+				rrule: "FREQ=HOURLY;BYMINUTE=0",
+				dtstart: START,
+				enabled: true,
+				cwd: "/work",
+				event: { kind: "command-failed", command: "  " },
+			}),
+		).toThrow(AutomationServiceError);
+		const saved = harness.service.save({
+			name: "Hooked",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			event: { kind: "file-change", path: "  " },
+		});
+		expect(saved.event).toEqual({ kind: "file-change" });
 	});
 
 	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {

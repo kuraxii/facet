@@ -10,6 +10,7 @@ import { rename } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import type {
 	AutomationDefinition,
+	AutomationEventTrigger,
 	AutomationRun,
 	AutomationRunStatus,
 	AutomationRunTrigger,
@@ -20,9 +21,9 @@ import { warnLog } from "./log.ts";
 
 /**
  * 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`，
- * v4 加 `worktree`，v5 加调度设置表 `automation_meta`。
+ * v4 加 `worktree`，v5 加调度设置表 `automation_meta`，v6 加 `event_json`。
  */
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS automations (
 	precheck_command TEXT,
 	reuse_session INTEGER NOT NULL DEFAULT 0,
 	worktree INTEGER NOT NULL DEFAULT 0,
+	event_json TEXT,
 	model_provider TEXT,
 	model_id TEXT,
 	thinking_level TEXT,
@@ -102,6 +104,35 @@ function numberOrUndefined(value: unknown): number | undefined {
 	return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
+/** 解析存下来的事件触发源；认不出来时当没有事件触发。 */
+function parseEvent(value: unknown): AutomationEventTrigger | undefined {
+	const raw = stringOrUndefined(value);
+	if (raw === undefined) {
+		return undefined;
+	}
+	try {
+		const parsed: unknown = JSON.parse(raw);
+		if (typeof parsed !== "object" || parsed === null) {
+			return undefined;
+		}
+		const record = parsed as Record<string, unknown>;
+		if (record.kind === "git-commit") {
+			return { kind: "git-commit" };
+		}
+		if (record.kind === "file-change") {
+			return typeof record.path === "string" && record.path.length > 0
+				? { kind: "file-change", path: record.path }
+				: { kind: "file-change" };
+		}
+		if (record.kind === "command-failed" && typeof record.command === "string") {
+			return { kind: "command-failed", command: record.command };
+		}
+		return undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 function toDefinition(row: Row): AutomationDefinition {
 	const provider = stringOrUndefined(row.model_provider);
 	const modelId = stringOrUndefined(row.model_id);
@@ -111,6 +142,7 @@ function toDefinition(row: Row): AutomationDefinition {
 	const precheckCommand = stringOrUndefined(row.precheck_command);
 	const reuseSession = Number(row.reuse_session) !== 0;
 	const worktree = Number(row.worktree) !== 0;
+	const event = parseEvent(row.event_json);
 	const lastRunAt = numberOrUndefined(row.last_run_at);
 	return {
 		id: String(row.id),
@@ -123,6 +155,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 		...(reuseSession ? { reuseSession: true } : {}),
 		...(worktree ? { worktree: true } : {}),
+		...(event === undefined ? {} : { event }),
 		...(model === undefined ? {} : { model }),
 		...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		...(lastRunAt === undefined ? {} : { lastRunAt }),
@@ -201,6 +234,10 @@ export class AutomationStore {
 					// v1 / v2 / v3 的 automations 表没有 worktree 列；v0 走 SCHEMA 建表时已经带上
 					db.exec("ALTER TABLE automations ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0");
 				}
+				if (current !== 0 && current < 6) {
+					// v1..v5 的 automations 表没有事件触发源列；v0 走 SCHEMA 建表时已经带上
+					db.exec("ALTER TABLE automations ADD COLUMN event_json TEXT");
+				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -244,8 +281,8 @@ export class AutomationStore {
 			.prepare(
 				`INSERT INTO automations (
 					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command, reuse_session,
-					worktree, model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					worktree, event_json, model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(id) DO UPDATE SET
 					name = excluded.name,
 					prompt = excluded.prompt,
@@ -257,6 +294,7 @@ export class AutomationStore {
 					precheck_command = excluded.precheck_command,
 					reuse_session = excluded.reuse_session,
 					worktree = excluded.worktree,
+					event_json = excluded.event_json,
 					model_provider = excluded.model_provider,
 					model_id = excluded.model_id,
 					thinking_level = excluded.thinking_level,
@@ -276,6 +314,7 @@ export class AutomationStore {
 				definition.precheckCommand ?? null,
 				definition.reuseSession === true ? 1 : 0,
 				definition.worktree === true ? 1 : 0,
+				definition.event === undefined ? null : JSON.stringify(definition.event),
 				definition.model?.provider ?? null,
 				definition.model?.id ?? null,
 				definition.thinkingLevel ?? null,

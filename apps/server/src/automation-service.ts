@@ -8,6 +8,7 @@
  */
 import { randomUUID } from "node:crypto";
 import {
+	AUTOMATION_EVENT_POLL_MS,
 	AUTOMATION_MAX_CONCURRENT,
 	AUTOMATION_MAX_CONCURRENT_LIMIT,
 	AUTOMATION_MIN_CONCURRENT,
@@ -19,6 +20,7 @@ import {
 	AUTOMATION_TICK_MS,
 	type AutomationDefinition,
 	type AutomationDraft,
+	type AutomationEventTrigger,
 	type AutomationRun,
 	type AutomationRunStatus,
 	type AutomationSettings,
@@ -29,6 +31,7 @@ import {
 	parseScheduleExpression,
 	serializeAutomationTransfer,
 } from "@facet/protocol";
+import { type AutomationEventProbe, defaultEventProbe } from "./automation-events.ts";
 import type { AutomationLauncher, RunningAutomation } from "./automation-launch.ts";
 import type { AutomationRunPatch, AutomationStore } from "./automation-store.ts";
 import type { AutomationsChannel } from "./automations-channel.ts";
@@ -95,6 +98,10 @@ export interface AutomationServiceOptions {
 	retention?: number;
 	/** 运行前校验执行器 */
 	precheck?: PrecheckRunner;
+	/** 本地事件探测器 */
+	eventProbe?: AutomationEventProbe;
+	/** 本地事件轮询间隔（毫秒） */
+	eventPollMs?: number;
 }
 
 /** 在飞运行的控制块。 */
@@ -107,6 +114,22 @@ interface ActiveRun {
 	timedOut: boolean;
 	/** 启动后的句柄 */
 	handle?: RunningAutomation;
+}
+
+/** 规整事件触发源：去掉空白路径，命令为空时拒绝。 */
+function normalizeEvent(event: AutomationEventTrigger): AutomationEventTrigger {
+	if (event.kind === "file-change") {
+		const path = event.path?.trim();
+		return path === undefined || path.length === 0 ? { kind: "file-change" } : { kind: "file-change", path };
+	}
+	if (event.kind === "command-failed") {
+		const command = event.command.trim();
+		if (command.length === 0) {
+			throw new AutomationServiceError("Event command is required");
+		}
+		return { kind: "command-failed", command };
+	}
+	return { kind: "git-commit" };
 }
 
 /** 判断运行是否已经终态。 */
@@ -135,12 +158,18 @@ export class AutomationService {
 	private readonly runTimeoutMs: number;
 	private readonly retention: number;
 	private readonly precheck: PrecheckRunner;
+	private readonly eventProbe: AutomationEventProbe;
+	private readonly eventPollMs: number;
 	/** 全局并发上限；可经 saveSettings 运行期调整 */
 	private maxConcurrent: number;
+	/** 每个任务上一轮的事件签名（内存基线，重启后第一轮只立基线） */
+	private readonly eventKeys = new Map<string, string>();
 	private readonly active = new Map<string, ActiveRun>();
 	private timer: ReturnType<typeof setInterval> | undefined;
+	private eventTimer: ReturnType<typeof setInterval> | undefined;
 	private stopped = false;
 	private ticking = false;
+	private pollingEvents = false;
 
 	constructor(options: AutomationServiceOptions) {
 		this.store = options.store;
@@ -154,6 +183,8 @@ export class AutomationService {
 		this.runTimeoutMs = options.runTimeoutMs ?? AUTOMATION_RUN_TIMEOUT_MS;
 		this.retention = options.retention ?? AUTOMATION_RUN_RETENTION;
 		this.precheck = options.precheck ?? shellPrecheck;
+		this.eventProbe = options.eventProbe ?? defaultEventProbe;
+		this.eventPollMs = options.eventPollMs ?? AUTOMATION_EVENT_POLL_MS;
 	}
 
 	/** 启动：清理上次进程留下的未终态运行，立刻求一轮到期，然后按 tick 间隔轮询。 */
@@ -172,6 +203,11 @@ export class AutomationService {
 			void this.tick();
 		}, this.tickMs);
 		this.timer.unref?.();
+		void this.pollEvents();
+		this.eventTimer = setInterval(() => {
+			void this.pollEvents();
+		}, this.eventPollMs);
+		this.eventTimer.unref?.();
 	}
 
 	/** 停止：清掉定时器，尽力中止在飞运行。 */
@@ -180,6 +216,10 @@ export class AutomationService {
 		if (this.timer !== undefined) {
 			clearInterval(this.timer);
 			this.timer = undefined;
+		}
+		if (this.eventTimer !== undefined) {
+			clearInterval(this.eventTimer);
+			this.eventTimer = undefined;
 		}
 		for (const entry of this.active.values()) {
 			entry.cancelRequested = true;
@@ -203,6 +243,54 @@ export class AutomationService {
 	/** 调度设置。 */
 	getSettings(): AutomationSettings {
 		return { maxConcurrent: this.maxConcurrent };
+	}
+
+	/** 立刻观察一轮本地事件（启动时与测试共用）。 */
+	async pollEvents(): Promise<void> {
+		if (this.stopped || this.pollingEvents) {
+			return;
+		}
+		this.pollingEvents = true;
+		try {
+			const now = this.now();
+			for (const automation of this.store.listAutomations()) {
+				if (this.stopped) {
+					break;
+				}
+				if (!automation.enabled || automation.event === undefined) {
+					this.eventKeys.delete(automation.id);
+					continue;
+				}
+				if (this.active.size >= this.maxConcurrent) {
+					// 槽位满就留着旧签名，腾出槽位后再看这一轮变化
+					continue;
+				}
+				let detection: Awaited<ReturnType<AutomationEventProbe["observe"]>>;
+				try {
+					detection = await this.eventProbe.observe(automation, this.eventKeys.get(automation.id));
+				} catch (error) {
+					warnLog("automations", "Event probe failed", {
+						automationId: automation.id,
+						error: errorMessage(error),
+					});
+					continue;
+				}
+				if (detection === undefined) {
+					continue;
+				}
+				this.eventKeys.set(automation.id, detection.key);
+				if (!detection.trigger) {
+					continue;
+				}
+				if (this.store.listUnfinishedRunsOf(automation.id).length > 0) {
+					// 同一任务在跑时事件不排队，丢掉这一下
+					continue;
+				}
+				this.triggerEvent(automation, now);
+			}
+		} finally {
+			this.pollingEvents = false;
+		}
 	}
 
 	/** 保存调度设置：并发上限取 [1, 16] 的整数，立即生效并落库。 */
@@ -289,6 +377,7 @@ export class AutomationService {
 			...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 			...(draft.reuseSession === true ? { reuseSession: true } : {}),
 			...(draft.worktree === true ? { worktree: true } : {}),
+			...(draft.event === undefined ? {} : { event: normalizeEvent(draft.event) }),
 			...(draft.model === undefined ? {} : { model: draft.model }),
 			...(draft.thinkingLevel === undefined ? {} : { thinkingLevel: draft.thinkingLevel }),
 			...(existing?.lastRunAt === undefined ? {} : { lastRunAt: existing.lastRunAt }),
@@ -305,6 +394,7 @@ export class AutomationService {
 		if (this.store.getAutomation(id) === undefined) {
 			throw new AutomationServiceError("Automation not found");
 		}
+		this.eventKeys.delete(id);
 		for (const run of this.store.listUnfinishedRunsOf(id)) {
 			const entry = this.active.get(run.id);
 			if (entry !== undefined) {
@@ -428,6 +518,22 @@ export class AutomationService {
 		this.store.recordScheduledTrigger(automation.id, run, nextRunAt);
 		this.publishChanged();
 		this.store.pruneRuns(automation.id, this.retention);
+	}
+
+	/** 事件触发：写一条 trigger 为 event 的 pending 运行，不动日程，再启动运行。 */
+	private triggerEvent(automation: AutomationDefinition, now: number): void {
+		const run: AutomationRun = {
+			id: randomUUID(),
+			automationId: automation.id,
+			trigger: "event",
+			status: "pending",
+			scheduledFor: now,
+			createdAt: now,
+		};
+		this.store.insertRun(run);
+		this.store.touchLastRun(automation.id, now);
+		this.publishChanged();
+		this.launch(automation, run);
 	}
 
 	/** 到期触发：写 pending 运行、推进日程，再启动运行。 */

@@ -98,6 +98,7 @@ export function AutomationEditor({
 	const [modelKey, setModelKey] = useState("");
 	const [thinkingLevel, setThinkingLevel] = useState("");
 	const [enabled, setEnabled] = useState(true);
+	const [reuseSession, setReuseSession] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 
@@ -117,6 +118,7 @@ export function AutomationEditor({
 		setModelKey(modelKeyOf(initial));
 		setThinkingLevel(initial?.thinkingLevel ?? "");
 		setEnabled(initial?.enabled ?? true);
+		setReuseSession(initial?.reuseSession === true);
 		setError(undefined);
 		setIsSubmitting(false);
 	}, [initial, open]);
@@ -151,6 +153,7 @@ export function AutomationEditor({
 			enabled,
 			cwd: cwd.trim(),
 			...(precheckCommand.trim().length === 0 ? {} : { precheckCommand: precheckCommand.trim() }),
+			...(reuseSession ? { reuseSession: true } : {}),
 			...(provider !== undefined && provider.length > 0 && modelId.length > 0
 				? { model: { provider, id: modelId } }
 				: {}),
@@ -352,6 +355,21 @@ export function AutomationEditor({
 						checked={enabled}
 						aria-label={t("settings.automationsPage.enabled")}
 						onChange={(event) => setEnabled(event.target.checked)}
+					/>
+				</label>
+
+				<label className="set-item">
+					<span className="set-item-text">
+						<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
+					</span>
+					<input
+						type="checkbox"
+						role="switch"
+						aria-checked={reuseSession}
+						className="set-switch"
+						checked={reuseSession}
+						aria-label={t("settings.automationsPage.reuseSession")}
+						onChange={(event) => setReuseSession(event.target.checked)}
 					/>
 				</label>
 

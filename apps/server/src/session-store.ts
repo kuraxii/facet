@@ -23,6 +23,7 @@ import { DatabaseSync } from "node:sqlite";
 import { isAcpLocator, type ProjectRecord, type WorktreeRecord } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 import {
+	type AutomationSessionOwner,
 	BUSY_TIMEOUT_MS,
 	COALESCE_MS,
 	EVENT_COLUMNS,
@@ -50,6 +51,7 @@ import {
 // 记录的形状、列名映射与建表语句在 `session-record.ts`：调用方拿类型与 `hasUserIntent` 时
 // 不该被拖来打开一个数据库。这里继续转发这些符号，导入路径与对外签名保持不变。
 export type {
+	AutomationSessionOwner,
 	SeenWatermarkStore,
 	SessionEventFields,
 	SessionEventPatch,
@@ -114,6 +116,9 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 				if (current >= 1 && current < 3) {
 					SessionStore.ensureSessionProjectColumn(db);
 				}
+				if (current >= 1) {
+					SessionStore.ensureSessionAutomationColumn(db);
+				}
 				db.exec(SCHEMA);
 				// v1 升级到 v2：一次性把既有非归档会话的目录回填进 `project` 表，之后不再由扫描写回
 				if (current === 1) {
@@ -122,6 +127,7 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 				if (current >= 1 && current < 3) {
 					SessionStore.migrateV2SessionProjects(db);
 				}
+				SessionStore.migrateLegacyAutomationOwners(db);
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -171,6 +177,46 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 		if (!hasColumn) {
 			db.exec("ALTER TABLE session ADD COLUMN project_path TEXT");
 		}
+	}
+
+	/** 升级到 v4：补齐会话行的 `automation_id` 归属列。 */
+	private static ensureSessionAutomationColumn(db: DatabaseSync): void {
+		const columns = db.prepare("PRAGMA table_info(session)").all() as Row[];
+		const hasColumn = columns.some((column) => stringOrUndefined(column.name) === "automation_id");
+		if (!hasColumn) {
+			db.exec("ALTER TABLE session ADD COLUMN automation_id TEXT");
+		}
+	}
+
+	/** 早期独立归属表 `automation_session` 若还在，搬进会话行的 `automation_id` 列后删表。 */
+	private static migrateLegacyAutomationOwners(db: DatabaseSync): void {
+		const table = db
+			.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'automation_session'")
+			.get() as Row | undefined;
+		if (table === undefined) {
+			return;
+		}
+		db.exec(`
+			UPDATE session SET automation_id = (
+				SELECT automation_session.automation_id FROM automation_session
+				WHERE automation_session.path = session.path
+			)
+			WHERE automation_id IS NULL AND EXISTS (
+				SELECT 1 FROM automation_session WHERE automation_session.path = session.path
+			);
+		`);
+		const rows = db.prepare("SELECT path, automation_id FROM automation_session").all() as Row[];
+		const insertLocator = db.prepare(
+			"INSERT OR IGNORE INTO session (id, path, automation_id) VALUES (?, ?, ?)",
+		);
+		for (const row of rows) {
+			const path = stringOrUndefined(row.path);
+			const automationId = stringOrUndefined(row.automation_id);
+			if (path !== undefined && automationId !== undefined && isAcpLocator(path)) {
+				insertLocator.run(path, path, automationId);
+			}
+		}
+		db.exec("DROP TABLE automation_session");
 	}
 
 	/** 升级到 v3：为落在已登记项目根目录下的既有会话回填 `project_path`。 */
@@ -447,7 +493,9 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 				}
 				if (record.archivedAt === undefined && hasUserIntent(record)) {
 					this.db
-						.prepare("UPDATE session SET path = '', size = NULL, mtime_ms = NULL WHERE id = ?")
+						.prepare(
+							"UPDATE session SET path = '', size = NULL, mtime_ms = NULL, automation_id = NULL WHERE id = ?",
+						)
 						.run(record.id);
 					orphaned += 1;
 				} else {
@@ -495,6 +543,67 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	remove(id: string): void {
 		this.pending.delete(id);
 		this.db.prepare("DELETE FROM session WHERE id = ?").run(id);
+	}
+
+	/**
+	 * 把会话登记到自动化任务名下。
+	 *
+	 * 行还不存在时（自动化 ACP 会话没有事件行、新建 Pi 会话还没落事件）先建一行只带
+	 * id/path/归属的记录，事件组随后补；重复登记以最后一次任务为准。
+	 */
+	claimAutomationSession(recordId: string, path: string, automationId: string): void {
+		if (recordId.length === 0 || path.length === 0) {
+			return;
+		}
+		this.db
+			.prepare(
+				`INSERT INTO session (id, path, automation_id) VALUES (?, ?, ?)
+				 ON CONFLICT(id) DO UPDATE SET
+					path = CASE WHEN session.path = '' THEN excluded.path ELSE session.path END,
+					automation_id = excluded.automation_id`,
+			)
+			.run(recordId, path, automationId);
+	}
+
+	/** 释放某个任务名下的全部会话归属，返回被释放的会话路径。 */
+	releaseAutomationSessions(automationId: string): string[] {
+		const rows = this.db
+			.prepare("SELECT path FROM session WHERE automation_id = ?")
+			.all(automationId) as Row[];
+		this.db.prepare("UPDATE session SET automation_id = NULL WHERE automation_id = ?").run(automationId);
+		return rows
+			.map((row) => stringOrUndefined(row.path))
+			.filter((path): path is string => path !== undefined && path.length > 0);
+	}
+
+	/** 用自动化运行历史回填缺失的会话归属：只补还没有归属的行，已有归属原样保留。 */
+	backfillAutomationSessionOwners(owners: readonly AutomationSessionOwner[]): void {
+		this.db.exec("BEGIN");
+		try {
+			const update = this.db.prepare(
+				"UPDATE session SET automation_id = ? WHERE path = ? AND automation_id IS NULL",
+			);
+			const insertLocator = this.db.prepare(
+				`INSERT INTO session (id, path, automation_id) VALUES (?, ?, ?)
+				 ON CONFLICT(id) DO UPDATE SET
+					path = CASE WHEN session.path = '' THEN excluded.path ELSE session.path END,
+					automation_id = COALESCE(session.automation_id, excluded.automation_id)`,
+			);
+			for (const owner of owners) {
+				if (owner.path.length === 0) {
+					continue;
+				}
+				if (isAcpLocator(owner.path)) {
+					insertLocator.run(owner.path, owner.path, owner.automationId);
+				} else {
+					update.run(owner.automationId, owner.path);
+				}
+			}
+			this.db.exec("COMMIT");
+		} catch (error) {
+			this.db.exec("ROLLBACK");
+			throw error;
+		}
 	}
 
 	/** 列出全部已登记项目，按最近使用时间倒序（同时刻按路径稳定排序）。 */

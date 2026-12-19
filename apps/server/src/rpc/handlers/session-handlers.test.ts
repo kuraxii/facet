@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { normalizeFile } from "../../session-hub/types.ts";
 import { SessionTiers } from "../../session-tier.ts";
 import type { RpcContext } from "../context.ts";
 import { sessionHandlers } from "./session-handlers.ts";
@@ -81,12 +82,12 @@ describe("会话清单", () => {
 			size: 1,
 			mtimeMs: 1,
 		});
-		const contextWithAutomations = {
+		store.claimAutomationSession("s1", normalizeFile(FILE), "auto-1");
+		const listContext = {
 			sessionStore: store,
 			hub: { statusOf: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }) },
-			automations: { automationSessionFiles: () => new Set([FILE]) },
 		} as unknown as RpcContext;
-		const result = await sessionHandlers.listSessions({}, contextWithAutomations, connection());
+		const result = await sessionHandlers.listSessions({}, listContext, connection());
 		expect(result.sessions.map((item) => item.summary.path)).toEqual(["/work/a/s2.jsonl"]);
 	});
 });

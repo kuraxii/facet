@@ -203,7 +203,7 @@ describe("AutomationStore", () => {
 		expect(store.readMaxConcurrent()).toBe(2);
 	});
 
-	it("listSessionFiles 去重列出全部运行留下的会话文件", async () => {
+	it("listSessionOwners 去重列出全部运行留下的会话归属", async () => {
 		store = await AutomationStore.open({ file: join(dir, "automations.db") });
 		store.saveAutomation(definition());
 		store.insertRun(run({ id: "r1", status: "running", sessionFile: "/sessions/one.jsonl" }));
@@ -212,7 +212,13 @@ describe("AutomationStore", () => {
 			run({ id: "r3", status: "running", sessionFile: "/sessions/one.jsonl", createdAt: 6_000 }),
 		);
 		store.insertRun(run({ id: "r4", status: "pending", createdAt: 7_000 }));
-		expect(store.listSessionFiles().sort()).toEqual(["/sessions/one.jsonl", "/sessions/two.jsonl"]);
+		expect(store.listSessionOwners()).toEqual(
+			expect.arrayContaining([
+				{ automationId: "a1", sessionFile: "/sessions/one.jsonl" },
+				{ automationId: "a1", sessionFile: "/sessions/two.jsonl" },
+			]),
+		);
+		expect(store.listSessionOwners()).toHaveLength(2);
 	});
 
 	it("lastSessionFile 取最近一条带会话文件的运行", async () => {

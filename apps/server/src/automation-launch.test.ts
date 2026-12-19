@@ -154,6 +154,7 @@ describe("createAutomationLauncher", () => {
 			expect.objectContaining({
 				cwd: "/work",
 				automation: true,
+				automationId: "a1",
 				name: automationRunSessionName("Nightly", item.scheduledFor),
 			}),
 		);
@@ -190,7 +191,10 @@ describe("createAutomationLauncher", () => {
 			run: run(),
 			previousSessionFile: "/sessions/old.jsonl",
 		});
-		expect(fake.openSession).toHaveBeenCalledWith("/sessions/old.jsonl", "/work", { automation: true });
+		expect(fake.openSession).toHaveBeenCalledWith("/sessions/old.jsonl", "/work", {
+			automation: true,
+			automationId: "a1",
+		});
 		expect(fake.createSession).not.toHaveBeenCalled();
 		expect(launched.sessionFile).toBe("/sessions/old.jsonl");
 		expect(fake.prompt).toHaveBeenCalledWith("Check things", {});

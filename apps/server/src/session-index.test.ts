@@ -73,6 +73,30 @@ describe("SessionIndex", () => {
 		]);
 	});
 
+	it("隐藏的会话不进清单，按删除处理且不推状态", async () => {
+		const { channel, frames } = collector();
+		const index = new SessionIndex({
+			channel,
+			uri: URI,
+			source: source(),
+			debounceMs: 0,
+			tierOf: TIER,
+			pinnedOf: () => false,
+			hiddenOf: (file) => file === "/work/a/s1.jsonl",
+		});
+		index.note("/work/a/s1.jsonl");
+		await index.flush();
+		index.noteStatus("/work/a/s1.jsonl", {
+			activity: "running",
+			turnOutcome: undefined,
+			pendingInput: 0,
+			seenAt: 0,
+		});
+		expect(frames).toEqual([
+			{ channel: URI, action: { type: "sessions/removed", path: "/work/a/s1.jsonl" } },
+		]);
+	});
+
 	it("归档的会话不推进清单，按删除处理", async () => {
 		const { channel, frames } = collector();
 		const index = new SessionIndex({

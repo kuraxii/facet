@@ -121,6 +121,13 @@ export interface SessionState<A extends HubAgent> {
 	 * 确认询问上，调用方据此回退到新建会话。
 	 */
 	automation: boolean;
+	/**
+	 * 拥有这一行的自动化任务标识。
+	 *
+	 * 会话文件路径就位（新建的 Pi 会话等到 initialized）时写进会话库的自动化归属表，
+	 * 侧栏清单与推送据此隐藏；交互方式打开已存在的自动化会话不改归属，删任务才释放。
+	 */
+	automationId: string | undefined;
 	agent: A | undefined;
 	unsubscribe: (() => void) | undefined;
 	/** 正在看这个会话的端 */

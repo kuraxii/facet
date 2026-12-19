@@ -157,8 +157,23 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		}
 	}
 
+	/** 把会话行的自动化归属写进会话库；行还没有文件路径时等路径就位再调。 */
+	private claimAutomation(row: SessionState<A>, automationId: string | undefined): void {
+		if (automationId === undefined) {
+			return;
+		}
+		this.recordBridge.claimAutomation(
+			this.recordBridge.recordIdOf(row.file, row.sessionId),
+			row.file,
+			automationId,
+		);
+	}
+
 	/** 建一个新会话并登记。Pi 会话立即建文件；ACP 会话待初始化分配外部 id 后补全定位符。 */
-	async createSession(options: PiAgentLaunchOptions & { agentId?: string } = {}): Promise<SessionSnapshot> {
+	async createSession(
+		options: PiAgentLaunchOptions & { agentId?: string; automationId?: string } = {},
+	): Promise<SessionSnapshot> {
+		const { automationId, ...launchOptions } = options;
 		let cwd = options.cwd;
 		if (cwd === undefined && this.scratchDir !== undefined) {
 			cwd = this.scratchDir;
@@ -182,15 +197,27 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				throw error;
 			}
 			this.attach(agent as unknown as A);
+			const created = this.table.get(agent.id);
+			if (created !== undefined && options.automation === true) {
+				created.automation = true;
+				created.automationId = automationId;
+			}
+			if (options.automation === true && created !== undefined) {
+				this.claimAutomation(created, automationId);
+			}
 			this.noteSessions(agent.file, "changed");
 			infoLog("sessions", "Created session", { sessionId: agent.id, agentId, cwd });
 			return this.snapshotRow(this.requireRow(agent.id));
 		}
-		const agent = await this.factory.create({ ...options, cwd, deferInitialization: true });
+		const agent = await this.factory.create({ ...launchOptions, cwd, deferInitialization: true });
 		this.attach(agent);
 		const created = this.table.get(agent.id);
 		if (created !== undefined && options.automation === true) {
 			created.automation = true;
+			created.automationId = automationId;
+		}
+		if (options.automation === true && created !== undefined) {
+			this.claimAutomation(created, automationId);
 		}
 		this.noteSessions(agent.file === undefined ? undefined : normalizeFile(agent.file), "changed");
 		infoLog("sessions", "Created session", { sessionId: agent.id, agentId: PI_AGENT_ID, cwd });
@@ -206,12 +233,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	async openSession(
 		file: string,
 		cwd?: string,
-		options: { automation?: boolean } = {},
+		options: { automation?: boolean; automationId?: string } = {},
 	): Promise<SessionSnapshot> {
 		// 归档的会话不给装载：装载之后唯一的去处就是往里写，而它只该被读
 		this.recordBridge.assertWritable(file);
 		if (isAcpLocator(file)) {
-			return await this.openAcpSession(file, cwd);
+			return await this.openAcpSession(file, cwd, options);
 		}
 		const automation = options.automation === true;
 		const key = normalizeFile(file);
@@ -228,6 +255,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (automation && !existing.automation) {
 				throw new Error("Session is already open as an interactive session");
 			}
+			if (automation && options.automationId !== undefined) {
+				existing.automationId = options.automationId;
+				this.claimAutomation(existing, options.automationId);
+			}
 			this.noteSessions(key, "changed");
 			return this.snapshotRow(this.requireRow(sessionId));
 		}
@@ -237,6 +268,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			file: key,
 			inheritFrom: undefined,
 			automation,
+			automationId: automation ? options.automationId : undefined,
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -271,7 +303,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		return this.snapshotRow(row);
 	}
 
-	private async openAcpSession(locator: string, cwd?: string): Promise<SessionSnapshot> {
+	private async openAcpSession(
+		locator: string,
+		cwd?: string,
+		options: { automation?: boolean; automationId?: string } = {},
+	): Promise<SessionSnapshot> {
+		const automation = options.automation === true;
 		const acpRuntime = this.acpRuntime;
 		if (acpRuntime === undefined) {
 			throw new SessionFileMissingError(locator);
@@ -286,13 +323,21 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (existing.opening !== undefined) {
 				await existing.opening;
 			}
+			if (automation && !existing.automation) {
+				throw new Error("Session is already open as an interactive session");
+			}
+			if (automation && options.automationId !== undefined) {
+				existing.automationId = options.automationId;
+				this.claimAutomation(existing, options.automationId);
+			}
 			this.noteSessions(locator, "changed");
 			return this.snapshotRow(existing);
 		}
 		const row: SessionState<A> = {
 			sessionId: existingId,
 			file: locator,
-			automation: false,
+			automation,
+			automationId: automation ? options.automationId : undefined,
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -322,6 +367,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			this.syncIdlePhase(row);
 		})();
 		this.table.set(existingId, row);
+		if (automation) {
+			this.claimAutomation(row, options.automationId);
+		}
 		try {
 			await row.opening;
 		} catch (error) {
@@ -410,6 +458,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			file: agent.file === undefined ? undefined : normalizeFile(agent.file),
 			inheritFrom: undefined,
 			automation: false,
+			automationId: undefined,
 			agent,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -1168,6 +1217,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			...(row.file === undefined ? {} : { path: row.file }),
 			cwd: agent.snapshot().cwd,
 		});
+		this.claimAutomation(row, row.automationId);
 		this.startInitialization(row);
 		this.status.note(row);
 		this.syncIdlePhase(row);
@@ -1197,6 +1247,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			const normalized = normalizeFile(row.agent.file);
 			if (row.file !== normalized) {
 				row.file = normalized;
+				this.claimAutomation(row, row.automationId);
 				this.noteSessions(row.file, "changed");
 				// 新建的会话在 attach 时还没有文件路径，拿到真路径的那一刻才补进记录
 				this.recordBridge.noteIdentity(row, {

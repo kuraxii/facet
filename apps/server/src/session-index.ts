@@ -34,6 +34,8 @@ export interface SessionIndexOptions {
 	readonly tierOf: (file: string) => SessionTierInfo;
 	/** 这条会话是否置顶：置顶排在活跃区最前，且超期也不归档 */
 	readonly pinnedOf: (file: string) => boolean;
+	/** 这条会话是否不该进侧栏清单（例如自动化运行留下的会话）；隐藏的按「不在清单里」处理 */
+	readonly hiddenOf?: (file: string) => boolean;
 }
 
 /** 缺省合并时间片：一轮里连续产生的事件合成一次读盘。 */
@@ -72,6 +74,9 @@ export class SessionIndex {
 	 * 清单里还没有这个文件时端会忽略，等摘要到了自然对齐。
 	 */
 	noteStatus(file: string, status: SessionStatus): void {
+		if (this.options.hiddenOf?.(file) === true) {
+			return;
+		}
 		const tier = this.options.tierOf(file);
 		// 归档的会话不在端侧的清单里，推状态没有意义
 		if (tier.tier === "archived") {
@@ -97,6 +102,11 @@ export class SessionIndex {
 		try {
 			for (const [file, change] of batch) {
 				if (change === "removed") {
+					this.options.channel.publish(this.options.uri, { type: "sessions/removed", path: file });
+					continue;
+				}
+				if (this.options.hiddenOf?.(file) === true) {
+					// 隐藏的会话不进侧栏：按「不在了」推一次，端上即便缓存过也会被清掉
 					this.options.channel.publish(this.options.uri, { type: "sessions/removed", path: file });
 					continue;
 				}

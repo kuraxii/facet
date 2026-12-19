@@ -368,15 +368,37 @@ describe("会话记录", () => {
 		const patches: Record<string, Record<string, unknown>> = {};
 		const removed: string[] = [];
 		const revived: string[] = [];
+		const claimed: { path: string; automationId: string }[] = [];
 		const records = {
 			noteEvent: (patch: { id: string } & Record<string, unknown>) => {
 				patches[patch.id] = { ...(patches[patch.id] ?? {}), ...patch };
 			},
 			remove: (id: string) => void removed.push(id),
 			revive: (id: string) => void revived.push(id),
+			claimAutomationSession: (_recordId: string, path: string, automationId: string) =>
+				void claimed.push({ path, automationId }),
 		};
-		return { records, patches, removed, revived };
+		return { records, patches, removed, revived, claimed };
 	}
+
+	it("自动化新建会话把归属写进记录，普通会话不写", async () => {
+		const { records, claimed } = recordsWith();
+		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
+		const created = await local.createSession({ automation: true, automationId: "auto-1" });
+		expect(claimed).toContainEqual({ path: created.file, automationId: "auto-1" });
+		local.dispose();
+
+		const plain = recordsWith();
+		const other = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			records: plain.records,
+		});
+		await other.createSession({});
+		expect(plain.claimed).toEqual([]);
+		other.dispose();
+	});
 
 	it("新建会话记下路径、目录与最后活动时刻，打开旧会话不推进最后活动时刻", async () => {
 		const { records, patches } = recordsWith();

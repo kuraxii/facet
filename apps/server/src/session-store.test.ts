@@ -54,6 +54,7 @@ describe("会话记录", () => {
 			settledAt: undefined,
 			archivedAt: undefined,
 			seenAt: 0,
+			automationId: undefined,
 		});
 	});
 
@@ -432,5 +433,47 @@ describe("项目管理表与 v1 迁移", () => {
 		expect(second.baseRef).toBe("release");
 		expect(second.baseCommit).toBe("bbb222");
 		expect(store.listWorktrees("/work/repo")).toHaveLength(1);
+	});
+});
+
+describe("自动化会话归属", () => {
+	it("登记写进会话行，删除任务时按任务释放", () => {
+		store.upsertEvent(event());
+		store.claimAutomationSession("s1", "/tmp/sessions/s1.jsonl", "a1");
+		expect(store.findByPath("/tmp/sessions/s1.jsonl")?.automationId).toBe("a1");
+		expect(store.get("s1")?.automationId).toBe("a1");
+		expect(store.releaseAutomationSessions("a1")).toEqual(["/tmp/sessions/s1.jsonl"]);
+		expect(store.findByPath("/tmp/sessions/s1.jsonl")?.automationId).toBeUndefined();
+		expect(store.releaseAutomationSessions("a1")).toEqual([]);
+	});
+
+	it("ACP 会话尚无事件行时登记会建行", () => {
+		const locator = "acp://claude/abc";
+		store.claimAutomationSession(locator, locator, "a1");
+		expect(store.findByPath(locator)?.automationId).toBe("a1");
+		expect(store.releaseAutomationSessions("a1")).toEqual([locator]);
+	});
+
+	it("启动回填只补缺失归属，已有归属不被覆盖", () => {
+		store.upsertEvent(event({ id: "s1", path: "/tmp/sessions/kept.jsonl" }));
+		store.upsertEvent(event({ id: "s3", path: "/tmp/sessions/three.jsonl" }));
+		store.claimAutomationSession("s1", "/tmp/sessions/kept.jsonl", "kept-task");
+		store.backfillAutomationSessionOwners([
+			{ path: "/tmp/sessions/kept.jsonl", automationId: "other-task" },
+			{ path: "/tmp/sessions/three.jsonl", automationId: "a3" },
+			{ path: "acp://claude/abc", automationId: "a1" },
+		]);
+		expect(store.get("s1")?.automationId).toBe("kept-task");
+		expect(store.get("s3")?.automationId).toBe("a3");
+		expect(store.findByPath("acp://claude/abc")?.automationId).toBe("a1");
+		// 已在库里的归属仍归原任务释放
+		expect(store.releaseAutomationSessions("kept-task")).toEqual(["/tmp/sessions/kept.jsonl"]);
+	});
+
+	it("删掉会话行时归属随行消失", () => {
+		store.upsertEvent(event());
+		store.claimAutomationSession("s1", "/tmp/sessions/s1.jsonl", "a1");
+		store.remove("s1");
+		expect(store.findByPath("/tmp/sessions/s1.jsonl")?.automationId).toBeUndefined();
 	});
 });

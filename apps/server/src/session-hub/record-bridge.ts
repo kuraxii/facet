@@ -61,6 +61,14 @@ export class SessionRecordBridge {
 		this.records?.remove(recordId);
 	}
 
+	/** 记下自动化任务对会话的归属；还没有文件路径的内存会话等路径就位再记。 */
+	claimAutomation(recordId: string, file: string | undefined, automationId: string): void {
+		if (file === undefined || file.length === 0) {
+			return;
+		}
+		this.records?.claimAutomationSession(recordId, normalizeFile(file), automationId);
+	}
+
 	/**
 	 * 直接记一条事件组字段，不经过行。
 	 *

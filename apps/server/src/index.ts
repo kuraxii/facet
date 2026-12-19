@@ -24,6 +24,7 @@ import { ChildPtyBackend } from "./pty-server.ts";
 import { RemoteAccessStore } from "./remote-access.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
 import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
+import { normalizeFile } from "./session-hub/types.ts";
 import { SessionHub } from "./session-hub.ts";
 import { SessionIndex } from "./session-index.ts";
 import { SessionStore } from "./session-store.ts";
@@ -101,6 +102,14 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		file: join(factory.agentDir, "session.db"),
 		scratchDir: config.scratchDir,
 	});
+	// 自动化：存储、调度与执行都跑在本机 host daemon 里，随 Facet 启停
+	const automationStore = await AutomationStore.open({ file: join(config.dataDir, "automations.db") });
+	// 会话归属落在会话库里：旧库按现有自动化运行历史补一遍缺失的归属，已有归属原样保留
+	sessionStore.backfillAutomationSessionOwners(
+		automationStore
+			.listSessionOwners()
+			.map(({ automationId, sessionFile }) => ({ automationId, path: normalizeFile(sessionFile) })),
+	);
 	let sessionIndex: SessionIndex | undefined;
 	const hub = new SessionHub({
 		factory,
@@ -122,6 +131,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		uri: sessionsChannelFor(hostId),
 		tierOf: (file) => tiers.of(file),
 		pinnedOf: (file) => sessionStore.findByPath(file)?.pinnedAt !== undefined,
+		hiddenOf: (file) => sessionStore.findByPath(file)?.automationId !== undefined,
 		source: {
 			// 会话文件变化或首次打开时读一次那份摘要，顺手把记录校正过来：侧栏的列表读记录表，
 			// 这一笔写下去之后下一次冷启动就不用再碰这个文件
@@ -250,8 +260,6 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	});
 	await remoteAccessStore.load();
 
-	// 自动化：存储、调度与执行都跑在本机 host daemon 里，随 Facet 启停
-	const automationStore = await AutomationStore.open({ file: join(config.dataDir, "automations.db") });
 	const automationService = new AutomationService({
 		store: automationStore,
 		launcher: createAutomationLauncher({
@@ -265,6 +273,13 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		}),
 		channel: automationsLog,
 		channelUri: automationsChannelFor(hostId),
+		releaseAutomationSessions: (automationId) => {
+			const released = sessionStore.releaseAutomationSessions(automationId);
+			for (const file of released) {
+				sessionIndex?.note(normalizeFile(file), "changed");
+			}
+			return released;
+		},
 	});
 
 	const endpoint = await startEndpoint({

@@ -103,6 +103,8 @@ export interface AutomationServiceOptions {
 	eventProbe?: AutomationEventProbe;
 	/** 本地事件轮询间隔（毫秒） */
 	eventPollMs?: number;
+	/** 释放任务名下会话归属的回调，返回被释放的会话路径；删除任务时调用 */
+	releaseAutomationSessions?: (automationId: string) => readonly string[];
 }
 
 /** 在飞运行的控制块。 */
@@ -161,6 +163,8 @@ export class AutomationService {
 	private readonly precheck: PrecheckRunner;
 	private readonly eventProbe: AutomationEventProbe;
 	private readonly eventPollMs: number;
+	/** 释放任务名下会话归属的回调 */
+	private readonly releaseAutomationSessions: ((automationId: string) => readonly string[]) | undefined;
 	/** 全局并发上限；可经 saveSettings 运行期调整 */
 	private maxConcurrent: number;
 	/** 每个任务上一轮的事件签名（内存基线，重启后第一轮只立基线） */
@@ -186,6 +190,7 @@ export class AutomationService {
 		this.precheck = options.precheck ?? shellPrecheck;
 		this.eventProbe = options.eventProbe ?? defaultEventProbe;
 		this.eventPollMs = options.eventPollMs ?? AUTOMATION_EVENT_POLL_MS;
+		this.releaseAutomationSessions = options.releaseAutomationSessions;
 	}
 
 	/** 启动：清理上次进程留下的未终态运行，立刻求一轮到期，然后按 tick 间隔轮询。 */
@@ -226,11 +231,6 @@ export class AutomationService {
 			entry.cancelRequested = true;
 			void entry.handle?.abort().catch(() => undefined);
 		}
-	}
-
-	/** 自动化运行留下的会话文件集合：这些会话只挂在自动化任务下，不从侧栏会话清单露出。 */
-	automationSessionFiles(): ReadonlySet<string> {
-		return new Set(this.store.listSessionFiles());
 	}
 
 	/** 把全部任务导出为 JSON 文本（导出文件同时可当模板）。 */
@@ -415,6 +415,7 @@ export class AutomationService {
 			}
 		}
 		this.store.removeAutomation(id);
+		this.releaseAutomationSessions?.(id);
 		this.publishChanged();
 	}
 

@@ -93,6 +93,7 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 				try {
 					snapshot = await hub.openSession(previousSessionFile as string, automation.cwd, {
 						automation: true,
+						automationId: automation.id,
 					});
 				} catch {
 					// 上次会话已删除、归档或被交互方式占用：退回新建会话，不让本次运行失败
@@ -127,6 +128,7 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 						...(automation.model === undefined ? {} : { model: automation.model }),
 						...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
 						automation: true,
+						automationId: automation.id,
 					});
 				} catch (error) {
 					if (preparedWorktree !== undefined) {

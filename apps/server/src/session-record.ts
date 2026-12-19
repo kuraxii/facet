@@ -19,7 +19,7 @@
 import { resolve } from "node:path";
 import type { ProjectRecord, SessionSummary, WorktreeRecord } from "@facet/protocol";
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 /** 等别的连接放锁的上限，毫秒。 */
 export const BUSY_TIMEOUT_MS = 2000;
@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS session (
   settled_override    TEXT,
   settled_at          INTEGER,
   archived_at         INTEGER,
-  seen_at             INTEGER NOT NULL DEFAULT 0
+  seen_at             INTEGER NOT NULL DEFAULT 0,
+  automation_id       TEXT                      -- 拥有它的自动化任务标识；非空即不进侧栏清单与推送
 );
 CREATE INDEX IF NOT EXISTS session_activity ON session(last_activity_at DESC);
 CREATE INDEX IF NOT EXISTS session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
@@ -73,6 +74,14 @@ CREATE TABLE IF NOT EXISTS worktree (
 CREATE UNIQUE INDEX IF NOT EXISTS worktree_active_path ON worktree(path) WHERE removed_at IS NULL;
 CREATE INDEX IF NOT EXISTS worktree_project ON worktree(project_path, last_used_at DESC);
 `;
+
+/** 自动化任务对会话的归属记录。 */
+export interface AutomationSessionOwner {
+	/** 会话文件绝对路径或 ACP 定位符，与 `session.path` 同口径 */
+	path: string;
+	/** 拥有它的自动化任务标识 */
+	automationId: string;
+}
 
 export interface SessionRecord {
 	/** 会话标识；改名只改文件内容，id 与文件名不变 */
@@ -107,6 +116,8 @@ export interface SessionRecord {
 	archivedAt: number | undefined;
 	/** 已读水位，Unix 毫秒；零表示从未标记 */
 	seenAt: number;
+	/** 拥有这个会话的自动化任务标识；非空时只在任务运行历史里出现，不进侧栏清单与推送 */
+	automationId: string | undefined;
 }
 
 /**
@@ -175,6 +186,8 @@ export interface SessionRecordSink {
 	noteEvent(patch: SessionEventPatch): void;
 	/** 会话被删掉时整行移除；列表读这张表，留着会一直出现在侧栏里 */
 	remove(id: string): void;
+	/** 把会话登记到自动化任务名下；`recordId` 是会话行主键，`path` 是会话文件或定位符 */
+	claimAutomationSession(recordId: string, path: string, automationId: string): void;
 	/**
 	 * 新消息复活：用户往收起区的会话发消息，它该回到活跃区。
 	 *
@@ -263,6 +276,7 @@ export function toRecord(row: Row): SessionRecord {
 		settledAt: numberOrUndefined(row.settled_at),
 		archivedAt: numberOrUndefined(row.archived_at),
 		seenAt: numberOrUndefined(row.seen_at) ?? 0,
+		automationId: stringOrUndefined(row.automation_id),
 	};
 }
 

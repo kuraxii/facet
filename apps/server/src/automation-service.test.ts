@@ -90,6 +90,7 @@ async function createHarness(
 		runTimeoutMs?: number;
 		precheck?: PrecheckRunner;
 		eventProbe?: AutomationEventProbe;
+		releaseAutomationSessions?: (automationId: string) => readonly string[];
 	} = {},
 ): Promise<Harness> {
 	let now = START;
@@ -110,6 +111,9 @@ async function createHarness(
 		retention: 50,
 		...(options.precheck === undefined ? {} : { precheck: options.precheck }),
 		...(options.eventProbe === undefined ? {} : { eventProbe: options.eventProbe }),
+		...(options.releaseAutomationSessions === undefined
+			? {}
+			: { releaseAutomationSessions: options.releaseAutomationSessions }),
 	});
 	service = created;
 	return {
@@ -367,6 +371,19 @@ describe("AutomationService 保存与运行控制", () => {
 		launch?.finish({ status: "completed" });
 		await flush();
 		expect(harness.store.getRun(run.id)).toBeUndefined();
+	});
+
+	it("删除任务时释放名下会话归属，把任务标识交给释放回调", async () => {
+		const released: string[] = [];
+		const harness = await createHarness({
+			releaseAutomationSessions: (automationId) => {
+				released.push(automationId);
+				return ["/sessions/owned.jsonl"];
+			},
+		});
+		harness.store.saveAutomation(hourly());
+		harness.service.remove("a1");
+		expect(released).toEqual(["a1"]);
 	});
 
 	it("前置命令退出码非 0 时记 skipped_precheck，不建会话，错误带上退出码与输出尾部", async () => {

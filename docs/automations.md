@@ -89,6 +89,8 @@ interface AutomationRun {
 
 日程只存一份规范化表达：**`rrule` 字符串 + `dtstart`**。界面上的「每小时 / 每天 / 工作日 / 每周」preset 只是生成与展示的快捷方式，不另存一份。
 
+**调度设置**（`AutomationSettings`）：`{ maxConcurrent: number }`，同时处于运行中的自动化条数上限，取值 1..16，缺省 4；存 `automation_meta` 表的 `max_concurrent` 键。
+
 ## 3. 调度语义
 
 - **归属**：`apps/server` 内的 `AutomationService`，随 host daemon 启停。桌面退出即停，因此本机定时只在 Facet 运行期间触发（决策 2）。
@@ -96,7 +98,7 @@ interface AutomationRun {
 - **触发落盘顺序**：到期时先在同一事务里写入一条 `pending` run 并推进 `nextRunAt` 到下一次，再启动会话——重启后不会重复认领同一时刻。
 - **单飞**：同一个自动化任务同时只允许一条未终态的 run（`pending` / `running`）。已有在跑时本轮到期不再排队、不再记 run，等下一轮 tick 时若仍到期才触发。
 - **错过**：启动时若某任务 `nextRunAt` 已经过去（Facet 关着的时候到点了），不补跑：记一条 `skipped_missed` run，并把 `nextRunAt` 直接推进到 `now` 之后的下一次（不逐次补记）。
-- **全局并发**：同时最多 4 条自动化运行在跑（常量，超出则等下一轮 tick）。
+- **全局并发**：同时最多 `AUTOMATION_MAX_CONCURRENT`（缺省 4）条自动化运行在跑，超出则等下一轮 tick；上限可在设置页「自动化」里调（1..16 的整数，存 `automation_meta` 表，服务启动时读回，运行期立即生效）。
 - **停用**：`enabled = false` 时 `nextRunAt` 仍维护但不触发；改回启用时从当前时刻重算。
 
 ## 4. 执行路径
@@ -125,7 +127,7 @@ interface AutomationRun {
 
 ## 6. 存储与协议
 
-**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
 
 **状态机**：
 
@@ -150,6 +152,8 @@ pending ──► running ──► completed
 | --- | --- | --- |
 | `listAutomations` | public | 列出本机全部任务与各自的最近运行摘要 |
 | `listAutomationRuns` | public | 按任务分页取运行历史 |
+| `getAutomationSettings` | public | 读调度设置（并发上限） |
+| `saveAutomationSettings` | write | 保存调度设置；上限取 1..16 的整数，立即生效并落库 |
 | `saveAutomation` | write | 新建或更新任务；保存时校验日程与目标目录，并重算 `nextRunAt` |
 | `removeAutomation` | write | 删除任务及其运行历史 |
 | `runAutomationNow` | write | 手动运行（不受 `enabled` 与日程限制） |
@@ -177,7 +181,7 @@ pending ──► running ──► completed
 - 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
 - 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
 - 编辑器：名称、提示词、日程（preset 与自定义 cron/RRULE）、目标目录（项目列表或手填绝对路径）、模型与思考档位（可选）、启用开关；保存失败就地给事实与重试。
-- 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）。
+- 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；任务列表组顶部有「并发运行数」数字输入与保存按钮（1..16）。
 - 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
 
 ## 9. 测试与自检
@@ -193,4 +197,4 @@ pending ──► running ──► completed
 ## 10. 分期
 
 - **A1**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、设置页分节界面、通知、i18n、文档与测试。
-- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）与每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）；并发上限配置化、本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板待做，任一需要时再立。
+- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）与并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）；本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板待做，任一需要时再立。

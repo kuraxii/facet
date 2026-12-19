@@ -32,7 +32,7 @@ export const AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS = 1000;
 
 /** 自动化任务的日程：规范化后的 RRULE 表达式与起算时刻。 */
 export interface AutomationSchedule {
-	/** 规范化 RRULE，例如 `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0` */
+	/** 规范化日程表达式：RRULE（如 `FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0`）或完整 5 段 cron */
 	rrule: string;
 	/** 日程起算时刻（epoch ms）；早于它的时刻不算触发点 */
 	dtstart: number;
@@ -93,7 +93,7 @@ export interface AutomationDraft {
 	name: string;
 	/** 提示词 */
 	prompt: string;
-	/** 规范化的 RRULE 表达式（由 `parseScheduleExpression` 或 preset 生成） */
+	/** 规范化日程表达式（由 `parseScheduleExpression` 或 preset 生成，RRULE 或完整 5 段 cron） */
 	rrule: string;
 	/** 日程起算时刻（epoch ms） */
 	dtstart: number;
@@ -221,20 +221,20 @@ export type ScheduleRefusalCode =
 	| "bad-byminute"
 	/** cron 不是 5 段 */
 	| "bad-cron-shape"
-	/** cron 的分钟段只接受单个整数 */
+	/** cron 的分钟段不是合法的取值、列表、范围或步长 */
 	| "bad-cron-minute"
-	/** cron 的小时段格式不对 */
+	/** cron 的小时段不是合法的取值、列表、范围或步长 */
 	| "bad-cron-hour"
-	/** cron 的日段只接受 `*` */
+	/** cron 的日段不是合法的取值、列表、范围或步长 */
 	| "bad-cron-dom"
-	/** cron 的月段只接受 `*` */
+	/** cron 的月段不是合法的取值、列表、范围、步长或月份名 */
 	| "bad-cron-month"
-	/** cron 的星期段格式不对，或与 `*` 小时组合无法表达 */
+	/** cron 的星期段不是合法的取值、列表、范围、步长或星期名 */
 	| "bad-cron-dow"
 	/** 表达式合法但求不出未来时刻 */
 	| "no-occurrence";
 
-/** 日程解析结果。 */
+/** 日程解析结果；`rrule` 是规范化表达式（RRULE，或无法映射成 RRULE 的完整 5 段 cron）。 */
 export type ScheduleParseResult = { ok: true; rrule: string } | { ok: false; reason: ScheduleRefusalCode };
 
 /** 日程形状，供界面按本地语言拼描述文案。 */
@@ -245,11 +245,18 @@ export type AutomationScheduleShape =
 	| { kind: "daily"; hours: number[]; minute: number }
 	/** 每周这些星期几（0 为周日，1 为周一）的这些小时的第 minute 分 */
 	| { kind: "weekly"; days: number[]; hours: number[]; minute: number }
+	/** 无法归入上述形状的合法 cron 表达式（例如按月或日与星期同时受限） */
+	| { kind: "custom" }
 	/** 求不出形状（表达式非法） */
 	| { kind: "invalid" };
 
-/** 解析后的日程。 */
-interface ParsedSchedule {
+/** 解析后的日程：RRULE 子集或完整 5 段 cron。 */
+type ParsedSchedule = ParsedRrule | ParsedCron;
+
+/** 解析后的 RRULE。 */
+interface ParsedRrule {
+	/** 判别标记 */
+	kind: "rrule";
 	/** 频率 */
 	freq: "HOURLY" | "DAILY" | "WEEKLY";
 	/** 星期集合（0 为周日，升序去重）；只有 WEEKLY 有 */
@@ -260,14 +267,70 @@ interface ParsedSchedule {
 	minute: number;
 }
 
+/** 解析后的完整 5 段 cron；日与星期同时受限时按 vixie / Orca 的 OR 语义匹配。 */
+interface ParsedCron {
+	/** 判别标记 */
+	kind: "cron";
+	/** 分钟集合（升序去重） */
+	minutes: number[];
+	/** 小时集合（升序去重） */
+	hours: number[];
+	/** 日（几号）集合（升序去重） */
+	daysOfMonth: number[];
+	/** 月集合（升序去重） */
+	months: number[];
+	/** 星期集合（0 为周日，升序去重） */
+	daysOfWeek: number[];
+	/** 日字段是否按词法受限（不含以 `*` 起头的项）；与星期同时受限时按 OR 匹配 */
+	dayOfMonthRestricted: boolean;
+	/** 星期字段是否按词法受限 */
+	dayOfWeekRestricted: boolean;
+	/** 规范化后的 cron 文本（字段大写、空白归一） */
+	canonical: string;
+}
+
 /** RRULE 里 BYDAY 的取值与星期的对应（0 为周日）。 */
 const WEEKDAY_CODES: readonly string[] = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 
 /** RRULE 规范化时 BYDAY 的书写顺序：周一起头，与界面文案一致。 */
 const WEEKDAY_ORDER: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 
-/** 求下一次触发时刻时最多向后找多少天，超过即视为无触发点。 */
-const MAX_SEARCH_DAYS = 400;
+/** cron 的月份名与数字对应。 */
+const CRON_MONTH_NAMES: Record<string, number> = {
+	JAN: 1,
+	FEB: 2,
+	MAR: 3,
+	APR: 4,
+	MAY: 5,
+	JUN: 6,
+	JUL: 7,
+	AUG: 8,
+	SEP: 9,
+	OCT: 10,
+	NOV: 11,
+	DEC: 12,
+};
+
+/** cron 的星期名与数字对应（0 为周日，7 也归到周日）。 */
+const CRON_DAY_NAMES: Record<string, number> = {
+	SU: 0,
+	SUN: 0,
+	MO: 1,
+	MON: 1,
+	TU: 2,
+	TUE: 2,
+	WE: 3,
+	WED: 3,
+	TH: 4,
+	THU: 4,
+	FR: 5,
+	FRI: 5,
+	SA: 6,
+	SAT: 6,
+};
+
+/** 求下一次触发时刻时最多向后找多少天，覆盖含 2 月 29 日的闰年周期。 */
+const MAX_SEARCH_DAYS = 366 * 8;
 
 /** 单个整数段解析，越界返回 undefined。 */
 function parseIntInRange(raw: string, min: number, max: number): number | undefined {
@@ -294,128 +357,137 @@ function parseValueList(raw: string, min: number, max: number): number[] | undef
 	return [...new Set(values)].sort((a, b) => a - b);
 }
 
-/** 解析 cron 的小时段：接受 `*`、单值、列表与 `a-b` 范围，不接受步长。 */
-function parseCronHourField(raw: string): number[] | "*" | undefined {
-	if (raw === "*") {
-		return "*";
+/** 解析 cron 字段里的单个取值：数字或名称（大小写不敏感）。 */
+function parseCronToken(raw: string, names?: Record<string, number>): number | undefined {
+	const upper = raw.trim().toUpperCase();
+	const named = names?.[upper];
+	if (named !== undefined) {
+		return named;
 	}
-	const values: number[] = [];
-	for (const part of raw.split(",")) {
-		if (part.includes("-")) {
-			const bounds = part.split("-");
-			if (bounds.length !== 2) {
-				return undefined;
-			}
-			const from = parseIntInRange(bounds[0] ?? "", 0, 23);
-			const to = parseIntInRange(bounds[1] ?? "", 0, 23);
-			if (from === undefined || to === undefined || from > to) {
-				return undefined;
-			}
-			for (let hour = from; hour <= to; hour += 1) {
-				values.push(hour);
-			}
-			continue;
-		}
-		const value = parseIntInRange(part, 0, 23);
-		if (value === undefined) {
-			return undefined;
-		}
-		values.push(value);
-	}
-	return values.length === 0 ? undefined : [...new Set(values)].sort((a, b) => a - b);
+	return /^\d+$/.test(raw) ? Number(raw) : undefined;
 }
 
-/** 解析 cron 的星期段：接受 `*`、单值、列表与 `a-b` 范围；`7` 视作周日。 */
-function parseCronDayOfWeekField(raw: string): number[] | "*" | undefined {
-	if (raw === "*") {
-		return "*";
-	}
-	const values: number[] = [];
-	for (const part of raw.split(",")) {
-		if (part.includes("-")) {
-			const bounds = part.split("-");
-			if (bounds.length !== 2) {
-				return undefined;
-			}
-			const from = parseIntInRange(bounds[0] ?? "", 0, 7);
-			const to = parseIntInRange(bounds[1] ?? "", 0, 7);
-			if (from === undefined || to === undefined || from > to) {
-				return undefined;
-			}
-			for (let day = from; day <= to; day += 1) {
-				values.push(day % 7);
-			}
-			continue;
-		}
-		const value = parseIntInRange(part, 0, 7);
-		if (value === undefined) {
-			return undefined;
-		}
-		values.push(value % 7);
-	}
-	return values.length === 0 ? undefined : [...new Set(values)].sort((a, b) => a - b);
+/** cron 字段的解析规格。 */
+interface CronFieldSpec {
+	/** 原始字段文本 */
+	raw: string;
+	/** 允许的最小值 */
+	min: number;
+	/** 允许的最大值 */
+	max: number;
+	/** 可选的名称表（月份 / 星期） */
+	names?: Record<string, number>;
+	/** 取值归一（星期把 7 归到 0） */
+	normalize?: (value: number) => number;
+	/** 域的独立取值个数（星期 0-7 归一后只有 7 个） */
+	distinctValueCount?: number;
 }
 
-/** 把 5 段 cron 转成解析后的日程；不在子集里的形态返回拒绝码。 */
-function parseCron(expression: string): ParsedSchedule | ScheduleRefusalCode {
-	const fields = expression.split(/\s+/).filter((field) => field.length > 0);
-	if (fields.length !== 5) {
-		return "bad-cron-shape";
-	}
-	const [minuteField = "", hourField = "", domField = "", monthField = "", dowField = ""] = fields;
-	const minute = parseIntInRange(minuteField, 0, 59);
-	if (minute === undefined) {
-		return "bad-cron-minute";
-	}
-	if (domField !== "*") {
-		return "bad-cron-dom";
-	}
-	if (monthField !== "*") {
-		return "bad-cron-month";
-	}
-	const hours = parseCronHourField(hourField);
-	if (hours === undefined) {
-		return "bad-cron-hour";
-	}
-	const days = parseCronDayOfWeekField(dowField);
-	if (days === undefined) {
-		return "bad-cron-dow";
-	}
-	if (hours === "*") {
-		// 每小时触发无法带星期限制：HOURLY 日程没有 BYDAY
-		if (days !== "*") {
-			return "bad-cron-dow";
+/**
+ * 解析一段 cron 字段（vixie 方言）：`*`、单值、列表、`a-b` 范围与 `/step` 步长。
+ *
+ * `N/step` 视作 `N-max/step`；步长上限为域的独立取值个数；空项、越界、倒序都拒绝。
+ */
+function parseCronField(spec: CronFieldSpec): number[] | undefined {
+	const result = new Set<number>();
+	for (const rawPart of spec.raw.split(",")) {
+		const part = rawPart.trim();
+		if (part.length === 0) {
+			return undefined;
 		}
-		return { freq: "HOURLY", minute };
+		const stepParts = part.split("/");
+		if (stepParts.length > 2) {
+			return undefined;
+		}
+		const rangePart = stepParts[0] ?? "";
+		const stepPart = stepParts[1];
+		if (rangePart.length === 0) {
+			return undefined;
+		}
+		let step = 1;
+		if (stepPart !== undefined) {
+			if (!/^\d+$/.test(stepPart)) {
+				return undefined;
+			}
+			step = Number(stepPart);
+		}
+		if (!Number.isInteger(step) || step < 1) {
+			return undefined;
+		}
+		const domainSize = spec.distinctValueCount ?? spec.max - spec.min + 1;
+		if (step > domainSize) {
+			return undefined;
+		}
+		let start: number;
+		let end: number;
+		if (rangePart === "*") {
+			start = spec.min;
+			end = spec.max;
+		} else if (rangePart.includes("-")) {
+			const bounds = rangePart.split("-");
+			if (bounds.length !== 2 || bounds[0] === undefined || bounds[1] === undefined) {
+				return undefined;
+			}
+			const from = parseCronToken(bounds[0], spec.names);
+			const to = parseCronToken(bounds[1], spec.names);
+			if (from === undefined || to === undefined) {
+				return undefined;
+			}
+			start = from;
+			end = to;
+		} else {
+			const value = parseCronToken(rangePart, spec.names);
+			if (value === undefined) {
+				return undefined;
+			}
+			start = value;
+			end = stepPart === undefined ? value : spec.max;
+		}
+		const normalizedStart = spec.normalize?.(start) ?? start;
+		const normalizedEnd = spec.normalize?.(end) ?? end;
+		if (
+			start < spec.min ||
+			start > spec.max ||
+			end < spec.min ||
+			end > spec.max ||
+			normalizedStart < spec.min ||
+			normalizedStart > spec.max ||
+			normalizedEnd < spec.min ||
+			normalizedEnd > spec.max ||
+			start > end
+		) {
+			return undefined;
+		}
+		for (let value = start; value <= end; value += step) {
+			result.add(spec.normalize?.(value) ?? value);
+		}
 	}
-	if (days === "*") {
-		return { freq: "DAILY", hours, minute };
-	}
-	return { freq: "WEEKLY", days, hours, minute };
+	return result.size === 0 ? undefined : [...result].sort((a, b) => a - b);
+}
+
+/** 字段是否按词法受限：没有任何以 `*` 起头的项（`*` 后在 `/` 前无空白也算不受限，同 vixie / Orca）。 */
+function isCronFieldRestricted(field: string): boolean {
+	return !field.split(",").some((term) => term.split("/")[0]?.trim() === "*");
 }
 
 /** 解析 RRULE 子集；不在子集里的字段与取值返回拒绝码。 */
-function parseRrule(expression: string): ParsedSchedule | ScheduleRefusalCode {
+function parseRrule(expression: string): ParsedRrule | ScheduleRefusalCode {
 	const body = expression.toUpperCase().replace(/^RRULE:/, "");
 	const fields = new Map<string, string>();
-	for (const token of body.split(";")) {
-		if (token.length === 0) {
+	for (const part of body.split(";")) {
+		if (part.length === 0) {
 			continue;
 		}
-		const eq = token.indexOf("=");
-		if (eq <= 0 || eq === token.length - 1) {
+		const pieces = part.split("=");
+		if (pieces.length !== 2) {
 			return "unsupported-field";
 		}
-		const key = token.slice(0, eq);
-		if (fields.has(key)) {
+		const key = pieces[0] ?? "";
+		const value = pieces[1] ?? "";
+		if (!["FREQ", "BYDAY", "BYHOUR", "BYMINUTE"].includes(key)) {
 			return "unsupported-field";
 		}
-		fields.set(key, token.slice(eq + 1));
-	}
-	for (const key of fields.keys()) {
-		if (key !== "FREQ" && key !== "BYDAY" && key !== "BYHOUR" && key !== "BYMINUTE") {
-			return "unsupported-field";
-		}
+		fields.set(key, value);
 	}
 	const freq = fields.get("FREQ");
 	if (freq !== "HOURLY" && freq !== "DAILY" && freq !== "WEEKLY") {
@@ -434,7 +506,7 @@ function parseRrule(expression: string): ParsedSchedule | ScheduleRefusalCode {
 		if (fields.has("BYDAY")) {
 			return "bad-byday";
 		}
-		return { freq, minute };
+		return { kind: "rrule", freq, minute };
 	}
 	const hours = hourRaw === undefined ? undefined : parseValueList(hourRaw, 0, 23);
 	if (hours === undefined) {
@@ -445,13 +517,13 @@ function parseRrule(expression: string): ParsedSchedule | ScheduleRefusalCode {
 		if (dayRaw !== undefined) {
 			return "bad-byday";
 		}
-		return { freq, hours, minute };
+		return { kind: "rrule", freq, hours, minute };
 	}
 	const days = dayRaw === undefined ? undefined : parseDayCodes(dayRaw);
 	if (days === undefined) {
 		return "bad-byday";
 	}
-	return { freq, days, hours, minute };
+	return { kind: "rrule", freq, days, hours, minute };
 }
 
 /** 解析 BYDAY 的星期码列表；空列表或未知码返回 undefined。 */
@@ -467,8 +539,55 @@ function parseDayCodes(raw: string): number[] | undefined {
 	return days.length === 0 ? undefined : [...new Set(days)].sort((a, b) => a - b);
 }
 
-/** 把解析后的日程写成规范 RRULE。 */
-function canonicalRrule(parsed: ParsedSchedule): string {
+/** 解析完整 5 段 cron；非法时返回对应字段的拒绝码。 */
+function parseCron(expression: string): ParsedCron | ScheduleRefusalCode {
+	const fields = expression.split(/\s+/).filter((field) => field.length > 0);
+	if (fields.length !== 5) {
+		return "bad-cron-shape";
+	}
+	const [minuteField = "", hourField = "", domField = "", monthField = "", dowField = ""] = fields;
+	const minutes = parseCronField({ raw: minuteField, min: 0, max: 59 });
+	if (minutes === undefined) {
+		return "bad-cron-minute";
+	}
+	const hours = parseCronField({ raw: hourField, min: 0, max: 23 });
+	if (hours === undefined) {
+		return "bad-cron-hour";
+	}
+	const daysOfMonth = parseCronField({ raw: domField, min: 1, max: 31 });
+	if (daysOfMonth === undefined) {
+		return "bad-cron-dom";
+	}
+	const months = parseCronField({ raw: monthField, min: 1, max: 12, names: CRON_MONTH_NAMES });
+	if (months === undefined) {
+		return "bad-cron-month";
+	}
+	const daysOfWeek = parseCronField({
+		raw: dowField,
+		min: 0,
+		max: 7,
+		names: CRON_DAY_NAMES,
+		normalize: (value) => (value === 7 ? 0 : value),
+		distinctValueCount: 7,
+	});
+	if (daysOfWeek === undefined) {
+		return "bad-cron-dow";
+	}
+	return {
+		kind: "cron",
+		minutes,
+		hours,
+		daysOfMonth,
+		months,
+		daysOfWeek,
+		dayOfMonthRestricted: isCronFieldRestricted(domField),
+		dayOfWeekRestricted: isCronFieldRestricted(dowField),
+		canonical: fields.map((field) => field.toUpperCase()).join(" "),
+	};
+}
+
+/** 把解析后的 RRULE 写成规范文本。 */
+function canonicalRrule(parsed: ParsedRrule): string {
 	const parts = [`FREQ=${parsed.freq}`];
 	if (parsed.days !== undefined) {
 		const ordered = WEEKDAY_ORDER.filter((day) => parsed.days?.includes(day) === true);
@@ -481,20 +600,85 @@ function canonicalRrule(parsed: ParsedSchedule): string {
 	return parts.join(";");
 }
 
-/** 解析日程文本（RRULE 子集或 5 段 cron），成功时返回规范化 RRULE。 */
+/**
+ * 把能等价表达的 cron 映射回 RRULE 子集；表达不了时返回 undefined（原样存 cron）。
+ *
+ * 能映射的情形：月不受限、分钟是单值、且日条件等价于「每天」或「每周的若干天」
+ * （日字段覆盖整月、星期字段覆盖整周都算不受限）；日与星期同时收窄、按月限制、分钟
+ * 多值或步长等保留为 cron。
+ */
+function cronToRrule(parsed: ParsedCron): ParsedRrule | undefined {
+	if (parsed.minutes.length !== 1) {
+		return undefined;
+	}
+	const minute = parsed.minutes[0];
+	if (minute === undefined) {
+		return undefined;
+	}
+	if (parsed.months.length !== 12) {
+		return undefined;
+	}
+	const allDaysOfMonth = parsed.daysOfMonth.length === 31;
+	const allDaysOfWeek = parsed.daysOfWeek.length === 7;
+	let dayMode: "every" | { days: number[] } | undefined;
+	if (parsed.dayOfMonthRestricted && parsed.dayOfWeekRestricted) {
+		// OR 语义：任一边覆盖整域时每天都命中；否则两边都收窄，表达不了，保留 cron
+		dayMode = allDaysOfMonth || allDaysOfWeek ? "every" : undefined;
+	} else if (parsed.dayOfMonthRestricted) {
+		dayMode = allDaysOfMonth ? "every" : undefined;
+	} else if (parsed.dayOfWeekRestricted) {
+		dayMode = allDaysOfWeek ? "every" : { days: parsed.daysOfWeek };
+	} else {
+		dayMode = "every";
+	}
+	if (dayMode === undefined) {
+		return undefined;
+	}
+	if (dayMode === "every") {
+		if (parsed.hours.length === 24) {
+			return { kind: "rrule", freq: "HOURLY", minute };
+		}
+		return { kind: "rrule", freq: "DAILY", hours: parsed.hours, minute };
+	}
+	if (parsed.hours.length === 24) {
+		// 全小时 + 限定星期保留为 cron，免得展开成 24 项的 BYHOUR
+		return undefined;
+	}
+	return { kind: "rrule", freq: "WEEKLY", days: dayMode.days, hours: parsed.hours, minute };
+}
+
+/** 解析日程文本（RRULE 子集或完整 5 段 cron），成功时返回规范化表达式。 */
 export function parseScheduleExpression(expression: string): ScheduleParseResult {
 	const text = expression.trim();
 	if (text.length === 0) {
 		return { ok: false, reason: "empty" };
 	}
-	const parsed = text.includes("=") ? parseRrule(text) : parseCron(text);
-	if (typeof parsed === "string") {
-		return { ok: false, reason: parsed };
+	if (text.includes("=")) {
+		const parsed = parseRrule(text);
+		if (typeof parsed === "string") {
+			return { ok: false, reason: parsed };
+		}
+		return { ok: true, rrule: canonicalRrule(parsed) };
 	}
-	return { ok: true, rrule: canonicalRrule(parsed) };
+	const cron = parseCron(text);
+	if (typeof cron === "string") {
+		return { ok: false, reason: cron };
+	}
+	const mapped = cronToRrule(cron);
+	return { ok: true, rrule: mapped === undefined ? cron.canonical : canonicalRrule(mapped) };
 }
 
-/** 校验一条规范化 RRULE；非法时返回拒绝码。 */
+/** 从规范化表达式重新解析出结构；非法时返回 undefined。 */
+function parseCanonical(text: string): ParsedSchedule | undefined {
+	if (text.includes("=")) {
+		const parsed = parseRrule(text);
+		return typeof parsed === "string" ? undefined : parsed;
+	}
+	const parsed = parseCron(text);
+	return typeof parsed === "string" ? undefined : parsed;
+}
+
+/** 校验一条日程表达式；非法时返回拒绝码。 */
 export function validateRrule(rrule: string): ScheduleRefusalCode | undefined {
 	const result = parseScheduleExpression(rrule);
 	return result.ok ? undefined : result.reason;
@@ -511,12 +695,12 @@ export type SchedulePreset =
 
 /** 由 preset 生成规范化 RRULE；取值非法或为空时返回 undefined。 */
 export function buildRrule(preset: SchedulePreset): string | undefined {
-	let parsed: ParsedSchedule;
+	let parsed: ParsedRrule;
 	if (preset.kind === "hourly") {
 		if (!Number.isInteger(preset.minute) || preset.minute < 0 || preset.minute > 59) {
 			return undefined;
 		}
-		parsed = { freq: "HOURLY", minute: preset.minute };
+		parsed = { kind: "rrule", freq: "HOURLY", minute: preset.minute };
 	} else {
 		const hours = [...new Set(preset.hours)].sort((a, b) => a - b);
 		if (
@@ -529,13 +713,13 @@ export function buildRrule(preset: SchedulePreset): string | undefined {
 			return undefined;
 		}
 		if (preset.kind === "daily") {
-			parsed = { freq: "DAILY", hours, minute: preset.minute };
+			parsed = { kind: "rrule", freq: "DAILY", hours, minute: preset.minute };
 		} else {
 			const days = [...new Set(preset.days)].sort((a, b) => a - b);
 			if (days.length === 0 || days.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) {
 				return undefined;
 			}
-			parsed = { freq: "WEEKLY", days, hours, minute: preset.minute };
+			parsed = { kind: "rrule", freq: "WEEKLY", days, hours, minute: preset.minute };
 		}
 	}
 	return canonicalRrule(parsed);
@@ -543,13 +727,16 @@ export function buildRrule(preset: SchedulePreset): string | undefined {
 
 /** 取日程形状供界面拼文案；表达式非法时返回 `invalid`。 */
 export function scheduleShape(rrule: string): AutomationScheduleShape {
-	const result = parseScheduleExpression(rrule);
-	if (!result.ok) {
+	const normalized = parseScheduleExpression(rrule);
+	if (!normalized.ok) {
 		return { kind: "invalid" };
 	}
-	const parsed = parseRrule(result.rrule);
-	if (typeof parsed === "string") {
+	const parsed = parseCanonical(normalized.rrule);
+	if (parsed === undefined) {
 		return { kind: "invalid" };
+	}
+	if (parsed.kind === "cron") {
+		return { kind: "custom" };
 	}
 	if (parsed.freq === "HOURLY") {
 		return { kind: "hourly", minute: parsed.minute };
@@ -570,19 +757,32 @@ function localDate(year: number, month: number, day: number, hour: number, minut
 	return date;
 }
 
+/** 判断某一天（本地日历）是否命中完整 cron：月、日、星期全部按 AND 相与。 */
+function cronDayMatches(parsed: ParsedCron, month: number, day: number, weekday: number): boolean {
+	if (!parsed.months.includes(month)) {
+		return false;
+	}
+	const dayOfMonthMatches = parsed.daysOfMonth.includes(day);
+	const dayOfWeekMatches = parsed.daysOfWeek.includes(weekday);
+	if (parsed.dayOfMonthRestricted && parsed.dayOfWeekRestricted) {
+		return dayOfMonthMatches || dayOfWeekMatches;
+	}
+	return dayOfMonthMatches && dayOfWeekMatches;
+}
+
 /**
  * 求严格晚于 `after`、且不早于 `dtstart` 的下一次触发时刻（epoch ms）。
  *
- * 按本机时区求值；夏令时跳过的本地时刻直接跳过。表达式非法或在 `MAX_SEARCH_DAYS` 内
- * 求不出触发点时返回 undefined。
+ * 按本机时区求值；夏令时跳过的本地时刻直接跳过。表达式非法或在搜索范围内求不出触发点时
+ * 返回 undefined。
  */
 export function nextOccurrenceAfter(rrule: string, dtstart: number, after: number): number | undefined {
-	const result = parseScheduleExpression(rrule);
-	if (!result.ok) {
+	const normalized = parseScheduleExpression(rrule);
+	if (!normalized.ok) {
 		return undefined;
 	}
-	const parsed = parseRrule(result.rrule);
-	if (typeof parsed === "string") {
+	const parsed = parseCanonical(normalized.rrule);
+	if (parsed === undefined) {
 		return undefined;
 	}
 	const floor = Math.max(after, dtstart - 1);
@@ -591,14 +791,39 @@ export function nextOccurrenceAfter(rrule: string, dtstart: number, after: numbe
 	const startMonth = origin.getMonth();
 	const startDay = origin.getDate();
 
+	if (parsed.kind === "cron") {
+		for (let dayOffset = 0; dayOffset <= MAX_SEARCH_DAYS; dayOffset += 1) {
+			const dayAnchor = new Date(startYear, startMonth, startDay + dayOffset);
+			const year = dayAnchor.getFullYear();
+			const monthIndex = dayAnchor.getMonth();
+			const date = dayAnchor.getDate();
+			if (!cronDayMatches(parsed, monthIndex + 1, date, dayAnchor.getDay())) {
+				continue;
+			}
+			for (const hour of parsed.hours) {
+				for (const minute of parsed.minutes) {
+					const candidate = localDate(year, monthIndex, date, hour, minute);
+					if (candidate === undefined) {
+						continue;
+					}
+					const at = candidate.getTime();
+					if (at > after && at >= dtstart) {
+						return at;
+					}
+				}
+			}
+		}
+		return undefined;
+	}
+
 	if (parsed.freq === "HOURLY") {
 		for (let dayOffset = 0; dayOffset <= MAX_SEARCH_DAYS; dayOffset += 1) {
 			const dayAnchor = new Date(startYear, startMonth, startDay + dayOffset);
 			const year = dayAnchor.getFullYear();
-			const month = dayAnchor.getMonth();
+			const monthIndex = dayAnchor.getMonth();
 			const date = dayAnchor.getDate();
 			for (let hour = 0; hour < 24; hour += 1) {
-				const candidate = localDate(year, month, date, hour, parsed.minute);
+				const candidate = localDate(year, monthIndex, date, hour, parsed.minute);
 				if (candidate === undefined) {
 					continue;
 				}
@@ -618,10 +843,10 @@ export function nextOccurrenceAfter(rrule: string, dtstart: number, after: numbe
 			continue;
 		}
 		const year = dayAnchor.getFullYear();
-		const month = dayAnchor.getMonth();
+		const monthIndex = dayAnchor.getMonth();
 		const date = dayAnchor.getDate();
 		for (const hour of hours) {
-			const candidate = localDate(year, month, date, hour, parsed.minute);
+			const candidate = localDate(year, monthIndex, date, hour, parsed.minute);
 			if (candidate === undefined) {
 				continue;
 			}

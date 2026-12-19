@@ -51,6 +51,38 @@ describe("自动化日程解析", () => {
 		});
 	});
 
+	it("完整 cron：范围、列表、步长、名称与日字段；无法映射 RRULE 的原样存 cron", () => {
+		expect(parseScheduleExpression("*/15 * * * *")).toEqual({
+			ok: true,
+			rrule: "*/15 * * * *",
+		});
+		expect(parseScheduleExpression("0 9 1 * *")).toEqual({ ok: true, rrule: "0 9 1 * *" });
+		expect(parseScheduleExpression("0 9 1 * 1")).toEqual({ ok: true, rrule: "0 9 1 * 1" });
+		expect(parseScheduleExpression("0 9 * 3 *")).toEqual({ ok: true, rrule: "0 9 * 3 *" });
+		expect(parseScheduleExpression("0 9 * * mon-fri")).toEqual({
+			ok: true,
+			rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0",
+		});
+		expect(parseScheduleExpression("0 9 * jan,mar *")).toEqual({ ok: true, rrule: "0 9 * JAN,MAR *" });
+		expect(parseScheduleExpression("15 8-10 * * *")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=8,9,10;BYMINUTE=15",
+		});
+		expect(parseScheduleExpression("0 */2 * * *")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=0,2,4,6,8,10,12,14,16,18,20,22;BYMINUTE=0",
+		});
+		// 1-7 覆盖整周：等价于每天
+		expect(parseScheduleExpression("0 9 * * 1-7")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+		});
+		// 整周小时 + 星期限制保留为 cron
+		expect(parseScheduleExpression("0 * * * 1")).toEqual({ ok: true, rrule: "0 * * * 1" });
+		// N/step 是 N-max/step
+		expect(parseScheduleExpression("5/20 * * * *")).toEqual({ ok: true, rrule: "5/20 * * * *" });
+	});
+
 	it("拒绝原因码覆盖空串、不支持字段、越界与无法表达的形态", () => {
 		const reasonOf = (text: string): string | undefined => {
 			const parsed = parseScheduleExpression(text);
@@ -69,12 +101,17 @@ describe("自动化日程解析", () => {
 		expect(reasonOf("FREQ=WEEKLY;BYDAY=XX;BYHOUR=9")).toBe("bad-byday");
 		expect(reasonOf("FREQ=DAILY;BYHOUR=9;BYMINUTE=1,2")).toBe("bad-byminute");
 		expect(reasonOf("0 9 * *")).toBe("bad-cron-shape");
-		expect(reasonOf("*/5 * * * *")).toBe("bad-cron-minute");
-		expect(reasonOf("0 */2 * * *")).toBe("bad-cron-hour");
-		expect(reasonOf("0 9 1 * *")).toBe("bad-cron-dom");
-		expect(reasonOf("0 9 * 3 *")).toBe("bad-cron-month");
-		expect(reasonOf("0 * * * 1")).toBe("bad-cron-dow");
-		expect(reasonOf("0 9 * * MON")).toBe("bad-cron-dow");
+		expect(reasonOf("0 9 * * * *")).toBe("bad-cron-shape");
+		expect(reasonOf("60 9 * * *")).toBe("bad-cron-minute");
+		expect(reasonOf("*/0 * * * *")).toBe("bad-cron-minute");
+		expect(reasonOf("*/61 * * * *")).toBe("bad-cron-minute");
+		expect(reasonOf("0 24 * * *")).toBe("bad-cron-hour");
+		expect(reasonOf("0 9 32 * *")).toBe("bad-cron-dom");
+		expect(reasonOf("0 9 0 * *")).toBe("bad-cron-dom");
+		expect(reasonOf("0 9 * 13 *")).toBe("bad-cron-month");
+		expect(reasonOf("0 9 * * 8")).toBe("bad-cron-dow");
+		expect(reasonOf("0 9 * * FOO")).toBe("bad-cron-dow");
+		expect(reasonOf("0 9 * 3-1 *")).toBe("bad-cron-month");
 	});
 
 	it("preset 生成与校验", () => {
@@ -154,6 +191,55 @@ describe("下一次触发时刻", () => {
 		const next = nextOccurrenceAfter(rrule, dtstart, new Date(2026, 2, 7, 10, 0, 0, 0).getTime());
 		expect(next).toBe(new Date(2026, 2, 8, 9, 0, 0, 0).getTime());
 		expect(nextOccurrenceAfter("FREQ=NOPE", dtstart, dtstart)).toBeUndefined();
-		expect(firstOccurrenceAtOrAfter("0 9 1 * *", dtstart, dtstart)).toBeUndefined();
+		expect(firstOccurrenceAtOrAfter("0 9 1 * *", dtstart, dtstart)).toBe(
+			new Date(2026, 2, 1, 9, 0, 0, 0).getTime(),
+		);
+	});
+});
+
+describe("完整 cron 的下一次触发时刻（日与星期同时受限按 OR）", () => {
+	it("按月几号：0 9 1 * * 每月 1 号 9:00", () => {
+		const dtstart = new Date(2026, 0, 5, 0, 0, 0, 0).getTime();
+		expect(firstOccurrenceAtOrAfter("0 9 1 * *", dtstart, dtstart)).toBe(
+			new Date(2026, 1, 1, 9, 0, 0, 0).getTime(),
+		);
+	});
+
+	it("日与星期同时受限时按 OR：0 9 1 * 1 在每月 1 号或每个周一触发", () => {
+		const dtstart = new Date(2026, 0, 1, 0, 0, 0, 0).getTime();
+		// 2026-01-01 周四，但它是 1 号：命中
+		expect(firstOccurrenceAtOrAfter("0 9 1 * 1", dtstart, dtstart)).toBe(
+			new Date(2026, 0, 1, 9, 0, 0, 0).getTime(),
+		);
+		// 下一次是 2026-01-05（周一）
+		expect(nextOccurrenceAfter("0 9 1 * 1", dtstart, new Date(2026, 0, 1, 9, 0, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 5, 9, 0, 0, 0).getTime(),
+		);
+		// 再下一次是 2026-01-12（周一）
+		expect(nextOccurrenceAfter("0 9 1 * 1", dtstart, new Date(2026, 0, 5, 9, 0, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 12, 9, 0, 0, 0).getTime(),
+		);
+	});
+
+	it("步长分钟 */15 按 15 分钟递进；月份限制生效", () => {
+		const dtstart = new Date(2026, 0, 5, 10, 1, 0, 0).getTime();
+		expect(nextOccurrenceAfter("*/15 * * * *", dtstart, dtstart)).toBe(
+			new Date(2026, 0, 5, 10, 15, 0, 0).getTime(),
+		);
+		expect(firstOccurrenceAtOrAfter("0 9 15 3 *", dtstart, dtstart)).toBe(
+			new Date(2026, 2, 15, 9, 0, 0, 0).getTime(),
+		);
+	});
+
+	it("闰年 2 月 29 日能跨年找到", () => {
+		const dtstart = new Date(2026, 0, 1, 0, 0, 0, 0).getTime();
+		expect(firstOccurrenceAtOrAfter("0 0 29 2 *", dtstart, dtstart)).toBe(
+			new Date(2028, 1, 29, 0, 0, 0, 0).getTime(),
+		);
+	});
+
+	it("形状：无法归入预设的合法 cron 返回 custom", () => {
+		expect(scheduleShape("0 9 1 * *")).toEqual({ kind: "custom" });
+		expect(scheduleShape("0 9 * * 1-7")).toMatchObject({ kind: "daily" });
 	});
 });

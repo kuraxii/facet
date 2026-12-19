@@ -169,6 +169,10 @@ export interface AutomationsDataSource {
 	importJson?: (json: string) => Promise<AutomationDefinition[]>;
 	/** 把文本保存为用户选定的文件；缺省时不显示导出按钮 */
 	saveText?: (suggestedName: string, text: string) => Promise<boolean>;
+	/** 读本机可用 Agent 清单（自动化选择代理后端用） */
+	loadAgents?: () => Promise<readonly AgentAvailability[]>;
+	/** 读本机提供方清单（自动化模型选择据此过滤未配置凭证的模型） */
+	loadProviders?: () => Promise<readonly ProviderInfo[]>;
 	/** 读本机已登记项目（自动化目标目录选择用）；缺省时退化为手填路径输入 */
 	loadProjects?: () => Promise<readonly ProjectRecord[]>;
 	/** 弹出本机目录选择；取消返回 undefined */

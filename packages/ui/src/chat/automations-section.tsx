@@ -59,6 +59,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 	const [editing, setEditing] = useState<AutomationDefinition | undefined>(undefined);
 	const [pendingDelete, setPendingDelete] = useState<AutomationSummary | undefined>(undefined);
 	const [models, setModels] = useState<readonly ModelInfo[] | undefined>(undefined);
+	const [providerAuth, setProviderAuth] = useState<Readonly<Record<string, boolean>> | undefined>(undefined);
 	const loadSeq = useRef(0);
 	const runsSeq = useRef(0);
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -119,6 +120,26 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 			void reloadRuns(selectedId);
 		});
 	}, [data, reloadRuns, selectedId]);
+
+	useEffect(() => {
+		if (data.loadProviders === undefined) {
+			return;
+		}
+		let cancelled = false;
+		void data
+			.loadProviders()
+			.then((providers) => {
+				if (!cancelled) {
+					setProviderAuth(
+						Object.fromEntries(providers.map((provider) => [provider.id, provider.authenticated])),
+					);
+				}
+			})
+			.catch(() => undefined);
+		return () => {
+			cancelled = true;
+		};
+	}, [data]);
 
 	useEffect(() => {
 		if (data.loadModels === undefined) {
@@ -344,6 +365,8 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 				open={editorOpen}
 				initial={editing}
 				models={models}
+				providerAuth={providerAuth}
+				{...(data.loadAgents === undefined ? {} : { loadAgents: data.loadAgents })}
 				{...(data.loadProjects === undefined ? {} : { loadProjects: data.loadProjects })}
 				{...(data.pickFolder === undefined ? {} : { pickFolder: data.pickFolder })}
 				{...(data.addProject === undefined ? {} : { addProject: data.addProject })}

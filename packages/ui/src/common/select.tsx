@@ -17,6 +17,8 @@ export interface SelectOption {
 	value: string;
 	/** 界面上显示的文字 */
 	label: string;
+	/** 该项不可选 */
+	disabled?: boolean;
 }
 
 /** 下拉的参数。 */
@@ -55,7 +57,7 @@ export function Select({
 				onChange={(event) => onChange(event.target.value)}
 			>
 				{options.map((option) => (
-					<option key={option.value} value={option.value}>
+					<option key={option.value} value={option.value} disabled={option.disabled}>
 						{option.label}
 					</option>
 				))}

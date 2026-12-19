@@ -272,6 +272,81 @@ describe("AutomationsSection", () => {
 		expect(base.spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({ cwd: "/picked/added" });
 	});
 
+	it("代理后端可选 ACP Agent，模型只列已配置提供方的模型，切到 ACP 后不再提交模型与档位", async () => {
+		const base = createDataSource([], []);
+		const model = (provider: string, id: string, name: string) => ({
+			provider,
+			id,
+			name,
+			api: "openai-responses",
+			reasoning: true,
+			contextWindow: 1000,
+			maxTokens: 100,
+			input: [] as [],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+		});
+		const data: AutomationsDataSource = {
+			...base.data,
+			loadModels: async () => [model("openai", "gpt-5", "GPT-5"), model("anthropic", "claude", "Claude")],
+			loadProviders: async () => [
+				{ id: "openai", name: "OpenAI", authenticated: true, modelCount: 1 },
+				{ id: "anthropic", name: "Anthropic", authenticated: false, modelCount: 1 },
+			],
+			loadAgents: async () => [
+				{ id: "pi", kind: "pi", name: "Pi", available: true, enabled: true, builtIn: true },
+				{ id: "claude-code", kind: "acp", name: "Claude Code", available: true, enabled: true },
+			],
+		};
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
+		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
+		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		const modelSelect = () => document.body.querySelector<HTMLSelectElement>('select[aria-label="模型"]');
+		const thinkingSelect = () =>
+			document.body.querySelector<HTMLSelectElement>('select[aria-label="思考档位"]');
+		const agentSelect = () => document.body.querySelector<HTMLSelectElement>('select[aria-label="代理"]');
+		expect(agentSelect()).not.toBeNull();
+		expect([...(agentSelect()?.options ?? [])].map((option) => option.textContent)).toEqual([
+			"Pi",
+			"Claude Code",
+		]);
+		const modelOptions = [...(modelSelect()?.options ?? [])].map((option) => option.textContent ?? "");
+		expect(modelOptions[0]).toBe("默认模型");
+		expect(modelOptions.some((label) => label.includes("GPT-5"))).toBe(true);
+		expect(modelOptions.some((label) => label.includes("Claude"))).toBe(false);
+		expect([...(thinkingSelect()?.options ?? [])][0]?.textContent).toBe("默认");
+
+		act(() => {
+			if (name !== null) setInputValue(name, "巡检");
+			if (prompt !== null) setTextareaValue(prompt, "检查");
+			if (directory !== null) setInputValue(directory, "/work/app");
+			const agent = agentSelect();
+			if (agent !== null) {
+				Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(
+					agent,
+					"claude-code",
+				);
+				agent.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
+		await flush();
+		expect(modelSelect()).toBeNull();
+		expect(thinkingSelect()).toBeNull();
+
+		act(() => textButton("保存")?.click());
+		await flush();
+		expect(base.spies.saveAutomation).toHaveBeenCalledTimes(1);
+		const draft = base.spies.saveAutomation.mock.calls[0]?.[0];
+		expect(draft).toMatchObject({ agentId: "claude-code", cwd: "/work/app" });
+		expect(draft).not.toHaveProperty("model");
+		expect(draft).not.toHaveProperty("thinkingLevel");
+	});
+
 	it("只读连接下新建按钮置灰", async () => {
 		const { data } = createDataSource([{ automation: automation() }], []);
 		act(() => {

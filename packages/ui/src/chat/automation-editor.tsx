@@ -4,13 +4,15 @@
  * 字段：名称、提示词、日程（预设档位或自定义 cron / RRULE）、目标目录、可选的模型与思考档位、
  * 启用开关。日程与必填字段校验都在提交前做，失败就地给事实与重试。
  */
-import type {
-	AutomationDefinition,
-	AutomationDraft,
-	AutomationEventTrigger,
-	ModelInfo,
-	ProjectRecord,
-	ThinkingLevel,
+import {
+	type AgentAvailability,
+	type AutomationDefinition,
+	type AutomationDraft,
+	type AutomationEventTrigger,
+	type ModelInfo,
+	PI_AGENT_ID,
+	type ProjectRecord,
+	type ThinkingLevel,
 } from "@facet/protocol";
 import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
@@ -32,6 +34,11 @@ import {
 } from "./automation-schedule.ts";
 import { type DraftProjectOption, resolveDraftProjects } from "./draft-project-options.ts";
 import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
+
+/** 没有 Agent 清单数据源时的兜底：只有内置 Pi。 */
+const DEFAULT_AGENTS: readonly AgentAvailability[] = [
+	{ id: PI_AGENT_ID, kind: "pi", name: "Pi", available: true, enabled: true, builtIn: true },
+];
 
 /** 星期下拉的展示顺序：周一到周日，值为 0-6（0 为周日）。 */
 const WEEKDAY_OPTIONS: readonly {
@@ -78,6 +85,10 @@ export interface AutomationEditorProps {
 	initial?: AutomationDefinition;
 	/** 可选的模型清单；缺省时不显示模型选择 */
 	models?: readonly ModelInfo[];
+	/** 各提供方是否已配置凭证；缺省时不按凭证过滤模型 */
+	providerAuth?: Readonly<Record<string, boolean>> | undefined;
+	/** 读本机 Agent 清单；缺省时只有内置 Pi */
+	loadAgents?: () => Promise<readonly AgentAvailability[]>;
 	/** 读本机已登记项目；与 `pickFolder` 都缺省时目标目录退化为手填输入 */
 	loadProjects?: () => Promise<readonly ProjectRecord[]>;
 	/** 弹出本机目录选择；取消返回 undefined */
@@ -101,6 +112,8 @@ export function AutomationEditor({
 	open,
 	initial,
 	models,
+	providerAuth,
+	loadAgents,
 	loadProjects,
 	pickFolder,
 	addProject,
@@ -115,6 +128,8 @@ export function AutomationEditor({
 	const [isPicking, setIsPicking] = useState(false);
 	const [precheckCommand, setPrecheckCommand] = useState("");
 	const [schedule, setSchedule] = useState<ScheduleDraft>(DEFAULT_SCHEDULE_DRAFT);
+	const [agentId, setAgentId] = useState<string>(PI_AGENT_ID);
+	const [agents, setAgents] = useState<readonly AgentAvailability[]>(DEFAULT_AGENTS);
 	const [modelKey, setModelKey] = useState("");
 	const [thinkingLevel, setThinkingLevel] = useState("");
 	const [enabled, setEnabled] = useState(true);
@@ -150,6 +165,12 @@ export function AutomationEditor({
 			return;
 		}
 		setProjects([]);
+		setAgents(DEFAULT_AGENTS);
+		void loadAgents?.()
+			.then((loaded) => {
+				setAgents(loaded.length === 0 ? DEFAULT_AGENTS : loaded);
+			})
+			.catch(() => undefined);
 		void loadProjects?.()
 			.then((loaded) => {
 				setProjects(
@@ -167,6 +188,7 @@ export function AutomationEditor({
 		setSchedule(
 			scheduleDraftFrom(initial?.schedule.rrule ?? scheduleDraftExpression(DEFAULT_SCHEDULE_DRAFT)),
 		);
+		setAgentId(initial?.agentId ?? PI_AGENT_ID);
 		setModelKey(modelKeyOf(initial));
 		setThinkingLevel(initial?.thinkingLevel ?? "");
 		setEnabled(initial?.enabled ?? true);
@@ -177,7 +199,7 @@ export function AutomationEditor({
 		setEventCommand(initial?.event?.kind === "command-failed" ? initial.event.command : "");
 		setError(undefined);
 		setIsSubmitting(false);
-	}, [initial, open, loadProjects]);
+	}, [initial, open, loadAgents, loadProjects]);
 
 	const patchSchedule = (next: Partial<ScheduleDraft>): void => {
 		setSchedule((current) => ({ ...current, ...next }));
@@ -203,6 +225,30 @@ export function AutomationEditor({
 	};
 
 	const usesDirectoryPicker = loadProjects !== undefined || pickFolder !== undefined;
+	const agentOptions = [
+		...agents.map((agent) => ({
+			value: agent.id,
+			label: agent.name,
+			disabled: !agent.enabled || !agent.available,
+		})),
+		...(agents.some((agent) => agent.id === agentId)
+			? []
+			: [{ value: agentId, label: agentId, disabled: false }]),
+	];
+	const usableModels = models?.filter(
+		(model) => providerAuth === undefined || providerAuth[model.provider] !== false,
+	);
+	const modelOptions = [
+		{ value: "", label: t("settings.automationsPage.modelDefault") },
+		...(usableModels ?? []).map((model) => ({
+			value: `${model.provider}/${model.id}`,
+			label: `${model.name} (${model.provider})`,
+		})),
+		...(modelKey.length > 0 &&
+		!(usableModels ?? []).some((model) => `${model.provider}/${model.id}` === modelKey)
+			? [{ value: modelKey, label: modelKey }]
+			: []),
+	];
 
 	const buildEvent = (): AutomationEventTrigger | undefined => {
 		if (eventKind === "git-commit") {
@@ -251,10 +297,15 @@ export function AutomationEditor({
 			...(reuseSession ? { reuseSession: true } : {}),
 			...(worktree ? { worktree: true } : {}),
 			...(eventTrigger === undefined ? {} : { event: eventTrigger }),
-			...(provider !== undefined && provider.length > 0 && modelId.length > 0
-				? { model: { provider, id: modelId } }
-				: {}),
-			...(thinkingLevel === "" ? {} : { thinkingLevel: thinkingLevel as ThinkingLevel }),
+			...(agentId === PI_AGENT_ID ? {} : { agentId }),
+			...(agentId !== PI_AGENT_ID
+				? {}
+				: {
+						...(provider !== undefined && provider.length > 0 && modelId.length > 0
+							? { model: { provider, id: modelId } }
+							: {}),
+						...(thinkingLevel === "" ? {} : { thinkingLevel: thinkingLevel as ThinkingLevel }),
+					}),
 		};
 		setIsSubmitting(true);
 		setError(undefined);
@@ -440,37 +491,47 @@ export function AutomationEditor({
 							/>
 						</label>
 
-						<div className="prov-pair">
-							{models !== undefined ? (
+						<div className="set-field">
+							<span className="set-label">{t("settings.automationsPage.agent")}</span>
+							<Select
+								value={agentId}
+								options={agentOptions}
+								ariaLabel={t("settings.automationsPage.agent")}
+								disabled={isSubmitting}
+								onChange={(value) => {
+									setAgentId(value);
+									setError(undefined);
+								}}
+							/>
+						</div>
+
+						{agentId === PI_AGENT_ID ? (
+							<div className="prov-pair">
+								{models !== undefined ? (
+									<div className="set-field">
+										<span className="set-label">{t("settings.automationsPage.model")}</span>
+										<Select
+											value={modelKey}
+											options={modelOptions}
+											ariaLabel={t("settings.automationsPage.model")}
+											onChange={setModelKey}
+										/>
+									</div>
+								) : null}
 								<div className="set-field">
-									<span className="set-label">{t("settings.automationsPage.model")}</span>
+									<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
 									<Select
-										value={modelKey}
+										value={thinkingLevel}
 										options={[
-											{ value: "", label: t("settings.automationsPage.modelDefault") },
-											...models.map((model) => ({
-												value: `${model.provider}/${model.id}`,
-												label: `${model.name} (${model.provider})`,
-											})),
+											{ value: "", label: t("settings.automationsPage.thinkingDefault") },
+											...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
 										]}
-										ariaLabel={t("settings.automationsPage.model")}
-										onChange={setModelKey}
+										ariaLabel={t("settings.automationsPage.thinkingLevel")}
+										onChange={setThinkingLevel}
 									/>
 								</div>
-							) : null}
-							<div className="set-field">
-								<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
-								<Select
-									value={thinkingLevel}
-									options={[
-										{ value: "", label: t("settings.automationsPage.thinkingDefault") },
-										...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
-									]}
-									ariaLabel={t("settings.automationsPage.thinkingLevel")}
-									onChange={setThinkingLevel}
-								/>
 							</div>
-						</div>
+						) : null}
 
 						<div className="prov-pair">
 							<div className="set-field">

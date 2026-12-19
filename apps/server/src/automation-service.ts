@@ -246,6 +246,7 @@ export class AutomationService {
 			nextRunAt,
 			cwd,
 			...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
+			...(draft.reuseSession === true ? { reuseSession: true } : {}),
 			...(draft.model === undefined ? {} : { model: draft.model }),
 			...(draft.thinkingLevel === undefined ? {} : { thinkingLevel: draft.thinkingLevel }),
 			...(existing?.lastRunAt === undefined ? {} : { lastRunAt: existing.lastRunAt }),
@@ -447,7 +448,13 @@ export class AutomationService {
 						return;
 					}
 				}
-				const handle = await this.launcher.launch({ automation, run });
+				const previousSessionFile =
+					automation.reuseSession === true ? this.store.lastSessionFile(automation.id) : undefined;
+				const handle = await this.launcher.launch({
+					automation,
+					run,
+					...(previousSessionFile === undefined ? {} : { previousSessionFile }),
+				});
 				entry.handle = handle;
 				if (entry.cancelRequested) {
 					await handle.abort().catch(() => undefined);

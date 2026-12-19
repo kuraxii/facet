@@ -58,6 +58,7 @@ describe("AutomationStore", () => {
 				model: { provider: "openai", id: "gpt-5" },
 				thinkingLevel: "high",
 				precheckCommand: "npm test",
+				reuseSession: true,
 				lastRunAt: 2_000,
 			}),
 		);
@@ -67,6 +68,7 @@ describe("AutomationStore", () => {
 				model: { provider: "openai", id: "gpt-5" },
 				thinkingLevel: "high",
 				precheckCommand: "npm test",
+				reuseSession: true,
 				lastRunAt: 2_000,
 			}),
 		);
@@ -127,6 +129,67 @@ describe("AutomationStore", () => {
 		expect(store.getAutomation("a1")).toEqual(definition());
 		store.saveAutomation(definition({ precheckCommand: "npm test" }));
 		expect(store.getAutomation("a1")?.precheckCommand).toBe("npm test");
+	});
+
+	it("v2 库升级到 v3 补出 reuse_session 列，旧行按不复用读出", async () => {
+		const file = join(dir, "automations.db");
+		const legacy = new DatabaseSync(file);
+		legacy.exec(`
+			CREATE TABLE automations (
+				id TEXT PRIMARY KEY,
+				name TEXT NOT NULL,
+				prompt TEXT NOT NULL,
+				rrule TEXT NOT NULL,
+				dtstart INTEGER NOT NULL,
+				enabled INTEGER NOT NULL,
+				next_run_at INTEGER NOT NULL,
+				cwd TEXT NOT NULL,
+				precheck_command TEXT,
+				model_provider TEXT,
+				model_id TEXT,
+				thinking_level TEXT,
+				last_run_at INTEGER,
+				created_at INTEGER NOT NULL,
+				updated_at INTEGER NOT NULL
+			);
+			CREATE TABLE automation_runs (
+				id TEXT PRIMARY KEY,
+				automation_id TEXT NOT NULL REFERENCES automations(id) ON DELETE CASCADE,
+				trigger TEXT NOT NULL,
+				status TEXT NOT NULL,
+				scheduled_for INTEGER NOT NULL,
+				started_at INTEGER,
+				finished_at INTEGER,
+				session_file TEXT,
+				error TEXT,
+				output TEXT,
+				created_at INTEGER NOT NULL
+			);
+			INSERT INTO automations (
+				id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command, created_at, updated_at
+			) VALUES ('a1', 'Nightly', 'Check things', 'FREQ=DAILY;BYHOUR=9;BYMINUTE=0', 1000, 1, 5000, '/work', 'npm test', 1000, 1000);
+			PRAGMA user_version = 2;
+		`);
+		legacy.close();
+
+		store = await AutomationStore.open({ file });
+		expect(store.getAutomation("a1")).toEqual(definition({ precheckCommand: "npm test" }));
+		store.saveAutomation(definition({ precheckCommand: "npm test", reuseSession: true }));
+		expect(store.getAutomation("a1")?.reuseSession).toBe(true);
+	});
+
+	it("lastSessionFile 取最近一条带会话文件的运行", async () => {
+		store = await AutomationStore.open({ file: join(dir, "automations.db") });
+		store.saveAutomation(definition());
+		expect(store.lastSessionFile("a1")).toBeUndefined();
+		store.insertRun(
+			run({ id: "r1", status: "running", sessionFile: "/sessions/one.jsonl", createdAt: 5_000 }),
+		);
+		store.insertRun(
+			run({ id: "r2", status: "running", sessionFile: "/sessions/two.jsonl", createdAt: 6_000 }),
+		);
+		store.insertRun(run({ id: "r3", status: "pending", createdAt: 7_000 }));
+		expect(store.lastSessionFile("a1")).toBe("/sessions/two.jsonl");
 	});
 
 	it("启动清理把残留的 pending 与 running 改成失败", async () => {

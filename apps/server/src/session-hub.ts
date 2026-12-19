@@ -188,6 +188,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		}
 		const agent = await this.factory.create({ ...options, cwd, deferInitialization: true });
 		this.attach(agent);
+		const created = this.table.get(agent.id);
+		if (created !== undefined && options.automation === true) {
+			created.automation = true;
+		}
 		this.noteSessions(agent.file === undefined ? undefined : normalizeFile(agent.file), "changed");
 		infoLog("sessions", "Created session", { sessionId: agent.id, agentId: PI_AGENT_ID, cwd });
 		return this.snapshotRow(this.requireRow(agent.id));
@@ -197,13 +201,19 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	 * 按会话定位符取会话,已登记时复用。
 	 *
 	 * 支持本地 `.jsonl` 文件（Pi）与 `acp://<agentId>/<externalSessionId>`（ACP）。
+	 * `options.automation` 为真时按自动化会话规则装载（无人值守复用上次会话）。
 	 */
-	async openSession(file: string, cwd?: string): Promise<SessionSnapshot> {
+	async openSession(
+		file: string,
+		cwd?: string,
+		options: { automation?: boolean } = {},
+	): Promise<SessionSnapshot> {
 		// 归档的会话不给装载：装载之后唯一的去处就是往里写，而它只该被读
 		this.recordBridge.assertWritable(file);
 		if (isAcpLocator(file)) {
 			return await this.openAcpSession(file, cwd);
 		}
+		const automation = options.automation === true;
 		const key = normalizeFile(file);
 		// 尚未写入首条消息的会话也有运行内文件路径，可以直接复用。
 		const sessionId = this.sessionIdByFile(key) ?? (await this.factory.peekSessionId(key));
@@ -215,6 +225,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (existing.opening !== undefined) {
 				await existing.opening;
 			}
+			if (automation && !existing.automation) {
+				throw new Error("Session is already open as an interactive session");
+			}
 			this.noteSessions(key, "changed");
 			return this.snapshotRow(this.requireRow(sessionId));
 		}
@@ -223,6 +236,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			sessionId,
 			file: key,
 			inheritFrom: undefined,
+			automation,
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -241,7 +255,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			channels: new Map(),
 			projector: new ActionProjector(sessionId),
 		};
-		row.opening = this.buildOpen(row, cwd);
+		row.opening = this.buildOpen(row, cwd, automation);
 		this.table.set(sessionId, row);
 		try {
 			await row.opening;
@@ -278,6 +292,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const row: SessionState<A> = {
 			sessionId: existingId,
 			file: locator,
+			automation: false,
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -394,6 +409,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			sessionId,
 			file: agent.file === undefined ? undefined : normalizeFile(agent.file),
 			inheritFrom: undefined,
+			automation: false,
 			agent,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -1137,11 +1153,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	}
 
 	/** 建立会话并填进行里。字段先就位再让 promise 兑现,等待者醒来即可用。 */
-	private async buildOpen(row: SessionState<A>, cwd: string | undefined): Promise<void> {
+	private async buildOpen(row: SessionState<A>, cwd: string | undefined, automation: boolean): Promise<void> {
 		const agent = await this.factory.open({
 			deferInitialization: true,
 			sessionFile: row.file as string,
 			...(cwd === undefined ? {} : { cwd }),
+			...(automation ? { automation: true } : {}),
 		});
 		row.agent = agent;
 		row.phase = "open";

@@ -458,6 +458,30 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(harness.store.getRun(run.id)).toMatchObject({ status: "cancelled" });
 	});
 
+	it("复用会话：保存复用开关，运行时把上次运行留下的会话文件交给启动器", async () => {
+		const harness = await createHarness();
+		const saved = harness.service.save({
+			name: "Reuse",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			reuseSession: true,
+		});
+		expect(saved.reuseSession).toBe(true);
+		const first = harness.service.runNow(saved.id);
+		await flush();
+		expect(harness.launcher.launches[0]?.input.previousSessionFile).toBeUndefined();
+		harness.launcher.launches[0]?.finish({ status: "completed" });
+		await flush();
+		expect(harness.store.getRun(first.id)?.sessionFile).toBe(`/sessions/${first.id}.jsonl`);
+
+		harness.service.runNow(saved.id);
+		await flush();
+		expect(harness.launcher.launches[1]?.input.previousSessionFile).toBe(`/sessions/${first.id}.jsonl`);
+	});
+
 	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {
 		const harness = await createHarness();
 		const saved = harness.service.save({

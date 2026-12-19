@@ -18,8 +18,8 @@ import type {
 } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 
-/** 库结构版本，写进 `PRAGMA user_version`；v2 加了 `precheck_command`。 */
-const SCHEMA_VERSION = 2;
+/** 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`。 */
+const SCHEMA_VERSION = 3;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS automations (
 	next_run_at INTEGER NOT NULL,
 	cwd TEXT NOT NULL,
 	precheck_command TEXT,
+	reuse_session INTEGER NOT NULL DEFAULT 0,
 	model_provider TEXT,
 	model_id TEXT,
 	thinking_level TEXT,
@@ -100,6 +101,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		provider === undefined || modelId === undefined ? undefined : { provider, id: modelId };
 	const thinkingLevel = stringOrUndefined(row.thinking_level) as ThinkingLevel | undefined;
 	const precheckCommand = stringOrUndefined(row.precheck_command);
+	const reuseSession = Number(row.reuse_session) !== 0;
 	const lastRunAt = numberOrUndefined(row.last_run_at);
 	return {
 		id: String(row.id),
@@ -110,6 +112,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		nextRunAt: Number(row.next_run_at),
 		cwd: String(row.cwd),
 		...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
+		...(reuseSession ? { reuseSession: true } : {}),
 		...(model === undefined ? {} : { model }),
 		...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		...(lastRunAt === undefined ? {} : { lastRunAt }),
@@ -180,6 +183,10 @@ export class AutomationStore {
 					// v1 的 automations 表没有前置命令列；v0 走 SCHEMA 建表时已经带上
 					db.exec("ALTER TABLE automations ADD COLUMN precheck_command TEXT");
 				}
+				if (current !== 0 && current < 3) {
+					// v1 / v2 的 automations 表没有复用会话列；v0 走 SCHEMA 建表时已经带上
+					db.exec("ALTER TABLE automations ADD COLUMN reuse_session INTEGER NOT NULL DEFAULT 0");
+				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -222,9 +229,9 @@ export class AutomationStore {
 		this.db
 			.prepare(
 				`INSERT INTO automations (
-					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command,
+					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command, reuse_session,
 					model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(id) DO UPDATE SET
 					name = excluded.name,
 					prompt = excluded.prompt,
@@ -234,6 +241,7 @@ export class AutomationStore {
 					next_run_at = excluded.next_run_at,
 					cwd = excluded.cwd,
 					precheck_command = excluded.precheck_command,
+					reuse_session = excluded.reuse_session,
 					model_provider = excluded.model_provider,
 					model_id = excluded.model_id,
 					thinking_level = excluded.thinking_level,
@@ -251,6 +259,7 @@ export class AutomationStore {
 				definition.nextRunAt,
 				definition.cwd,
 				definition.precheckCommand ?? null,
+				definition.reuseSession === true ? 1 : 0,
 				definition.model?.provider ?? null,
 				definition.model?.id ?? null,
 				definition.thinkingLevel ?? null,
@@ -273,6 +282,18 @@ export class AutomationStore {
 			)
 			.all(automationId, limit) as Row[];
 		return rows.map(toRun);
+	}
+
+	/** 某个任务最近一次建出过会话的运行所留下的会话文件。 */
+	lastSessionFile(automationId: string): string | undefined {
+		const row = this.db
+			.prepare(
+				`SELECT session_file FROM automation_runs
+				 WHERE automation_id = ? AND session_file IS NOT NULL
+				 ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+			)
+			.get(automationId) as Row | undefined;
+		return row === undefined ? undefined : stringOrUndefined(row.session_file);
 	}
 
 	/** 某个任务最近一次运行。 */

@@ -45,6 +45,7 @@ function run(overrides: Partial<AutomationRun> = {}): AutomationRun {
 interface FakeHub {
 	hub: SessionHub;
 	createSession: ReturnType<typeof vi.fn>;
+	openSession: ReturnType<typeof vi.fn>;
 	prompt: ReturnType<typeof vi.fn>;
 	release: ReturnType<typeof vi.fn>;
 	emit(action: Parameters<ActionSink["send"]>[0]["action"]): void;
@@ -61,11 +62,13 @@ function fakeHub(options: { file?: string | undefined } = {}): FakeHub {
 		file: options.file === undefined ? "/sessions/s1.jsonl" : options.file,
 		cwd: "/work",
 	}));
+	const openSession = vi.fn(async (file: string) => ({ id: "s1", file, cwd: "/work" }));
 	const prompt = vi.fn(async () => undefined);
 	let promptError: Error | undefined;
 	const chatChannel = makeChannel("chat", "s1");
 	const hub = {
 		createSession,
+		openSession,
 		hold: () => ({ release }),
 		subscribe: async (channel: string, _since: unknown, sink: ActionSink) => {
 			if (channel === chatChannel) {
@@ -98,6 +101,7 @@ function fakeHub(options: { file?: string | undefined } = {}): FakeHub {
 	return {
 		hub,
 		createSession,
+		openSession,
 		prompt,
 		release,
 		emit: (action) => {
@@ -164,6 +168,43 @@ describe("createAutomationLauncher", () => {
 			output: "最终回答内容超过十个…",
 		});
 		expect(fake.release).toHaveBeenCalledTimes(1);
+	});
+
+	it("开启复用会话且有上次会话文件时打开旧会话继续，不再新建", async () => {
+		const fake = fakeHub();
+		const launcher = createAutomationLauncher({ hub: fake.hub });
+		const launched = await launcher.launch({
+			automation: automation({ reuseSession: true }),
+			run: run(),
+			previousSessionFile: "/sessions/old.jsonl",
+		});
+		expect(fake.openSession).toHaveBeenCalledWith("/sessions/old.jsonl", "/work", { automation: true });
+		expect(fake.createSession).not.toHaveBeenCalled();
+		expect(launched.sessionFile).toBe("/sessions/old.jsonl");
+		expect(fake.prompt).toHaveBeenCalledWith("Check things", {});
+		fake.emit({ type: "chat/turnFinished", aborted: false });
+		await expect(launched.done).resolves.toEqual({ status: "completed" });
+	});
+
+	it("复用会话打不开时退回新建会话；未开启复用时即使有旧会话也新建", async () => {
+		const failingOpen = fakeHub();
+		failingOpen.openSession.mockRejectedValueOnce(new Error("session archived"));
+		const fallback = await createAutomationLauncher({ hub: failingOpen.hub }).launch({
+			automation: automation({ reuseSession: true }),
+			run: run(),
+			previousSessionFile: "/sessions/old.jsonl",
+		});
+		expect(failingOpen.createSession).toHaveBeenCalledTimes(1);
+		expect(fallback.sessionFile).toBe("/sessions/s1.jsonl");
+
+		const fresh = fakeHub();
+		await createAutomationLauncher({ hub: fresh.hub }).launch({
+			automation: automation(),
+			run: run(),
+			previousSessionFile: "/sessions/old.jsonl",
+		});
+		expect(fresh.openSession).not.toHaveBeenCalled();
+		expect(fresh.createSession).toHaveBeenCalledTimes(1);
 	});
 
 	it("aborted 的轮次记 cancelled，不写输出", async () => {

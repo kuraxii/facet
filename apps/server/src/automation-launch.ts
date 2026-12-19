@@ -23,6 +23,8 @@ export interface AutomationLaunchInput {
 	automation: AutomationDefinition;
 	/** 触发它的运行记录 */
 	run: AutomationRun;
+	/** 上一次运行留下的会话文件；任务开启复用会话时优先打开它 */
+	previousSessionFile?: string;
 }
 
 /** 一次运行收尾后的结果。 */
@@ -78,21 +80,31 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 	const { hub } = options;
 	const maxOutputChars = options.maxOutputChars ?? AUTOMATION_OUTPUT_MAX_CHARS;
 	return {
-		async launch({ automation, run }): Promise<RunningAutomation> {
-			let snapshot: SessionSnapshot;
-			try {
-				snapshot = await hub.createSession({
-					cwd: automation.cwd,
-					name: automationRunSessionName(automation.name, run.scheduledFor),
-					...(automation.model === undefined ? {} : { model: automation.model }),
-					...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
-					automation: true,
-				});
-			} catch (error) {
-				return {
-					done: Promise.resolve({ status: "failed", error: errorMessage(error) }),
-					abort: async () => {},
-				};
+		async launch({ automation, run, previousSessionFile }): Promise<RunningAutomation> {
+			let snapshot: SessionSnapshot | undefined;
+			if (automation.reuseSession === true && previousSessionFile !== undefined) {
+				try {
+					snapshot = await hub.openSession(previousSessionFile, automation.cwd, { automation: true });
+				} catch {
+					// 上次会话已删除、归档或被交互方式占用：退回新建会话，不让本次运行失败
+					snapshot = undefined;
+				}
+			}
+			if (snapshot === undefined) {
+				try {
+					snapshot = await hub.createSession({
+						cwd: automation.cwd,
+						name: automationRunSessionName(automation.name, run.scheduledFor),
+						...(automation.model === undefined ? {} : { model: automation.model }),
+						...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
+						automation: true,
+					});
+				} catch (error) {
+					return {
+						done: Promise.resolve({ status: "failed", error: errorMessage(error) }),
+						abort: async () => {},
+					};
+				}
 			}
 
 			const sessionId = snapshot.id;

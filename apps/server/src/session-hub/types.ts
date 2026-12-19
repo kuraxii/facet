@@ -114,6 +114,13 @@ export interface SessionState<A extends HubAgent> {
 	 * 记在行上而不是只随一次快照发出：重连后再取快照仍然带着它，界面的显示水位才不会丢。
 	 */
 	inheritFrom: InheritedContext | undefined;
+	/**
+	 * 本行是不是按自动化会话规则装载的（不注入 tool-confirm、剔除交互与破坏性工具）。
+	 *
+	 * 只存内存：自动化复用已有会话时，若这行是交互方式打开的就不能沿用，否则无人值守会挂在
+	 * 确认询问上，调用方据此回退到新建会话。
+	 */
+	automation: boolean;
 	agent: A | undefined;
 	unsubscribe: (() => void) | undefined;
 	/** 正在看这个会话的端 */

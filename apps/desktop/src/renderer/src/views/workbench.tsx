@@ -1389,9 +1389,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.view === "settings"}
-						onOpenAutomations={() =>
-							shell.view === "automations" ? shell.closeSettings() : shell.openAutomations()
-						}
+						onOpenAutomations={shell.openAutomations}
 						isAutomationsOpen={shell.view === "automations"}
 					/>
 

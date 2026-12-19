@@ -205,7 +205,7 @@ pending ──► running ──► completed
 | 层 | 改动 |
 | --- | --- |
 | `packages/protocol` | `automation.ts`：定义/运行类型、日程解析与求值纯函数、拒绝原因；`channel.ts` 加 `automations` 通道种类；`action.ts` 加 `automation/changed`；`schema/contracts.ts` 加 6 个请求；重新生成 `generated/checks.ts` |
-| `packages/agent` | 会话创建选项加「自动化」标记：跳过 `tool-confirm` 与 `session-names` 内置扩展、传交互工具黑名单、绑定立即取消的 `uiContext`、初始化后按注解剔除破坏性工具（`runtime.ts` / `pi-agent.ts` / `agent-contract.ts`） |
+| `packages/agent` | 会话创建选项加「自动化」标记：跳过 `tool-confirm` 内置扩展、传交互工具黑名单、绑定立即取消的 `uiContext`、初始化后按注解剔除破坏性工具（`runtime.ts` / `pi-agent.ts` / `agent-contract.ts`） |
 | `apps/server` | `automation-store.ts`（SQLite）、`automation-service.ts`（tick、到期、单飞、落盘顺序、取消、保留）、`automation-launch.ts`（建会话、发提示词、等终局、抓快照）、`automations-channel.ts`、RPC 处理器与网关接线 |
 | `packages/client-core` | 订阅 `automations` 通道；store 保存任务与运行历史快照并暴露刷新方法 |
 | `packages/ui` | 设置页「应用 → 自动化」分节：列表、任务详情（运行历史与会话入口）、编辑器（名称、提示词、日程、目标目录、模型/档位、启用）、Run now / 取消 / 删除；日程展示文案等纯逻辑抽成 `.ts` 带单测 |

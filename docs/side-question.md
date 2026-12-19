@@ -55,7 +55,7 @@
 
 | 层 | 文件 | 改动 |
 | --- | --- | --- |
-| Agent | `packages/agent/src/runtime.ts` | `PiAgentFactory.createInMemory({ cwd, entries, model, thinkingLevel, skipBuiltinExtensions })`，复用现有 `launch()`；`PiAgentLaunchOptions` 加按名字跳过内置扩展的选项 |
+| Agent | `packages/agent/src/runtime.ts` | `PiAgentFactory.createInMemory({ cwd, entries, model, thinkingLevel })`，复用现有 `launch()`；`PiAgentLaunchOptions` 加按名字跳过内置扩展的选项 |
 | Agent | `packages/agent/src/pi-agent.ts` | `cloneContextEntries(sessionManager)` 取 `buildContextEntries()` 的深拷贝，`cloneAgentBranchEntries(agent)` 作为包内桥接；**不过滤条目**（§5.2） |
 | 协议 | `packages/protocol/src/schema/contracts.ts`、`wire.ts`、`session.ts`、`action.ts` | 新增 `createSideSession`（`fromSessionId`、可选模型/档位与 `forceNew`）与 `releaseSession`；`SessionSnapshot` 加 `inheritFrom` 与 `sideSessionId`；`SessionAction` 新增 `session/sideSessionChanged`。改完跑 `npm run gen:checks -w @facet/protocol` |
 | 服务端 | `apps/server/src/session-hub.ts`、`session-archive.ts`、`index.ts` | `hub.ensureSideSession()` 维护 `sideByParent` 与 `openingSide` 并发锁，按主会话幂等复用或重开并往主会话通道推 `session/sideSessionChanged`；`deleteSession` 与 `archiveEvict` 级联清理旁路；`releaseInMemory()` 拒绝误释放持久化会话 |
@@ -106,12 +106,10 @@
 但那些消息都在显示水位之前（§4），根本进不了投影，所以不需要为此删条目——删了反而会
 触发 §5.2 的断链。`label` 同理：`toEntry` 对它只给出 `id` / `parentId` / `kind`，不渲染。
 
-### 5.4 `session-names` 会额外花一次模型调用
+### 5.4 自动命名不作用于旁路内存会话
 
-`plugins/extensions/session-names/auto-name.ts` 的 `hasOwnName` 明确把「继承来的 `session_info`
-不算自己的名字」，所以每次 `agent_end` 都会尝试命名。不传 `parentSession` 挡不住——它看的是条目。
-`BUILTIN_EXTENSIONS`（`runtime.ts`）是模块常量，给 `launch()` 加按会话跳过的选项，
-旁路问答跳过 `session-names`。
+自动会话命名在主机侧（`apps/server/src/session-auto-name.ts`）按会话文件触发，旁路会话是内存会话、
+没有文件，不会被命名，也不再需要 pi 扩展按会话跳过。
 
 ### 5.5 工具不限制 = 与主栏共享 `cwd`
 

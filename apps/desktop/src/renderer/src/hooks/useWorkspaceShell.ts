@@ -74,6 +74,7 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		setSearchOpen: chrome.setSearchOpen,
 		setSettingsSection: chrome.setSettingsSection,
 		openSettings: chrome.openSettings,
+		openAutomations: chrome.openAutomations,
 		closeSettings: chrome.closeSettings,
 		changeUiScale: chrome.changeUiScale,
 	};

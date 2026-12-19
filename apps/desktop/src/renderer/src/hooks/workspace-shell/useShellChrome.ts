@@ -24,8 +24,8 @@ const ZOOM_BADGE_MS = 1200;
 export interface ShellChrome {
 	/** 会话搜索框是否展开 */
 	isSearchOpen: boolean;
-	/** 主区域显示对话还是设置 */
-	view: "chat" | "settings";
+	/** 主区域显示对话、设置还是自动化 */
+	view: "chat" | "settings" | "automations";
 	/** 设置页停在哪一节 */
 	settingsSection: SettingsSection;
 	/** 本机界面缩放百分比 */
@@ -40,6 +40,8 @@ export interface ShellChrome {
 	setSettingsSection: (section: SettingsSection) => void;
 	/** 打开设置视图 */
 	openSettings: () => void;
+	/** 打开自动化视图 */
+	openAutomations: () => void;
 	/** 回到对话视图 */
 	closeSettings: () => void;
 	/** 应用本机界面缩放 */
@@ -48,7 +50,7 @@ export interface ShellChrome {
 
 export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
-	const [view, setView] = useState<"chat" | "settings">("chat");
+	const [view, setView] = useState<"chat" | "settings" | "automations">("chat");
 	const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
 	const [uiScale, setUiScale] = useState(bridge.uiScale);
 	const [zoomBadge, setZoomBadge] = useState<number | undefined>(undefined);
@@ -144,6 +146,7 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 
 	const setSearchOpen = useCallback((open: boolean) => setIsSearchOpen(open), []);
 	const openSettings = useCallback(() => setView("settings"), []);
+	const openAutomations = useCallback(() => setView("automations"), []);
 	const closeSettings = useCallback(() => setView("chat"), []);
 
 	/** 代码编辑器主题跟着本机外观走，解析后交给正文与代码块共用。 */
@@ -162,6 +165,7 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		setSearchOpen,
 		setSettingsSection,
 		openSettings,
+		openAutomations,
 		closeSettings,
 		changeUiScale,
 	};

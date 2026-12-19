@@ -28,6 +28,7 @@ import {
 	type ThinkingLevel,
 } from "@facet/protocol";
 import {
+	AutomationsPage,
 	Button,
 	CodeThemeProvider,
 	type ComposerHandle,
@@ -1089,138 +1090,151 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			</div>
 		) : null;
 
-	/** 主区的内容：目标会话装载中只铺纯背景，无目标会话时渲染新建引导页，就绪后渲染对话 */
-	const mainContent = loadState.isLoading ? (
-		<div className="empty-wrap">{errorBar ?? (host.phase === "failed" ? offlineTargetBanner : null)}</div>
-	) : sessionView === undefined ? (
-		<div className="empty-wrap">
-			{errorBar}
-			<EmptyState
-				hostName={draftHostLabel}
-				hosts={draftHostOptions}
-				selectedHostEndpoint={draftEndpoint}
-				onSelectHost={handleSelectDraftHost}
-				cwd={draftCwd}
-				projects={session.projects}
-				directories={session.directories}
-				agents={session.agents}
-				selectedAgentId={session.selectedAgentId}
-				onSelectCwd={handleSelectDraftCwd}
-				onSelectAgent={session.selectAgent}
-				canCreate={host.phase === "ready"}
-				value={composer.draft}
-				mentions={composer.draftMentions}
-				onChange={composer.updateDraft}
-				onDraftChange={composer.updateDraftContent}
-				onEnsureInlineFileRef={composer.ensureInlineFileRef}
-				onSend={async (text, mentions): Promise<boolean> => {
-					updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { cwd: draftCwd }));
-					const draftKeyBeforeCreate = composer.draftKey;
-					const refs = composer.peekPendingRefs(mentions);
-					const images = await composer.encodePendingImages(composer.pendingImages);
-					const target = resolveSessionTargetFromIntent(draftCwd, effectiveWorktreeIntent);
-					const acpConfig =
-						session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
-							? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
-							: undefined;
-					const created = await session.createSession(target.cwd ?? "", text, {
-						...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
-							? { model: { provider: draftModel.provider, id: draftModel.id } }
-							: {}),
-						...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
-							? { thinkingLevel: draftThinkingLevel }
-							: {}),
-						...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
-							? { acpModeId: draftAcpState.mode.currentModeId }
-							: {}),
-						...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
-						...(images.length === 0 ? {} : { images }),
-						...(refs.length === 0 ? {} : { refs }),
-						...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
-						...(target.worktreeBaseRef !== undefined ? { worktreeBaseRef: target.worktreeBaseRef } : {}),
-					});
-					if (!created) {
-						return false;
-					}
-					composer.forgetDraft(draftKeyBeforeCreate);
-					setWorktreeIntent({ kind: "local" });
-					return true;
+	/** 主区的内容：自动化视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
+	const mainContent =
+		shell.view === "automations" ? (
+			<AutomationsPage
+				data={automationsData}
+				canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
+				onClose={shell.closeSettings}
+				onOpenSession={(file: string) => {
+					shell.closeSettings();
+					session.selectSession(file);
 				}}
-				gitBranches={draftBranches}
-				worktrees={draftWorktrees}
-				worktreeIntent={effectiveWorktreeIntent}
-				worktreeBusy={worktreeBusy}
-				onCheckoutBranch={handleCheckoutDraftBranch}
-				onRefreshBranches={refreshDraftBranches}
-				onChangeWorktreeIntent={setWorktreeIntent}
-				onRemoveWorktree={handleRemoveDraftWorktree}
-				refs={composer.pendingRefs}
-				onRemoveRef={composer.removeRef}
-				onPickFolder={pickDraftFolder}
-				onAddProjectPath={handleAddProjectPath}
-				onRemoveProject={handleRemoveProject}
-				shiftEnterToSend={localInput.sendKey === "shiftEnter"}
-				capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
-				acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}
-				acpConfigOptions={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.configOptions}
-				onAcpModeChange={updateDraftAcpMode}
-				onAcpConfigOptionChange={updateDraftAcpConfigOption}
-				model={session.selectedAgentId === PI_AGENT_ID ? draftModel : undefined}
-				models={session.selectedAgentId === PI_AGENT_ID ? host.catalog.models : undefined}
-				thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
-				thinkingLevels={session.selectedAgentId === PI_AGENT_ID ? draftModel?.thinkingLevels : undefined}
-				providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
-				onModelChange={setDraftModel}
-				onThinkingLevelChange={setDraftThinkingLevel}
-				attachments={composer.pendingImages.map((item) => ({
-					id: item.id,
-					name: item.name,
-					previewUrl: item.previewUrl,
-				}))}
-				onPickImages={composer.pickImages}
+			/>
+		) : loadState.isLoading ? (
+			<div className="empty-wrap">{errorBar ?? (host.phase === "failed" ? offlineTargetBanner : null)}</div>
+		) : sessionView === undefined ? (
+			<div className="empty-wrap">
+				{errorBar}
+				<EmptyState
+					hostName={draftHostLabel}
+					hosts={draftHostOptions}
+					selectedHostEndpoint={draftEndpoint}
+					onSelectHost={handleSelectDraftHost}
+					cwd={draftCwd}
+					projects={session.projects}
+					directories={session.directories}
+					agents={session.agents}
+					selectedAgentId={session.selectedAgentId}
+					onSelectCwd={handleSelectDraftCwd}
+					onSelectAgent={session.selectAgent}
+					canCreate={host.phase === "ready"}
+					value={composer.draft}
+					mentions={composer.draftMentions}
+					onChange={composer.updateDraft}
+					onDraftChange={composer.updateDraftContent}
+					onEnsureInlineFileRef={composer.ensureInlineFileRef}
+					onSend={async (text, mentions): Promise<boolean> => {
+						updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { cwd: draftCwd }));
+						const draftKeyBeforeCreate = composer.draftKey;
+						const refs = composer.peekPendingRefs(mentions);
+						const images = await composer.encodePendingImages(composer.pendingImages);
+						const target = resolveSessionTargetFromIntent(draftCwd, effectiveWorktreeIntent);
+						const acpConfig =
+							session.selectedAgentId !== PI_AGENT_ID && draftAcpState !== undefined
+								? Object.fromEntries(draftAcpState.configOptions.map((opt) => [opt.id, opt.currentValue]))
+								: undefined;
+						const created = await session.createSession(target.cwd ?? "", text, {
+							...(session.selectedAgentId === PI_AGENT_ID && draftModel !== undefined
+								? { model: { provider: draftModel.provider, id: draftModel.id } }
+								: {}),
+							...(session.selectedAgentId === PI_AGENT_ID && draftThinkingLevel !== undefined
+								? { thinkingLevel: draftThinkingLevel }
+								: {}),
+							...(session.selectedAgentId !== PI_AGENT_ID && draftAcpState?.mode !== undefined
+								? { acpModeId: draftAcpState.mode.currentModeId }
+								: {}),
+							...(acpConfig !== undefined && Object.keys(acpConfig).length > 0 ? { acpConfig } : {}),
+							...(images.length === 0 ? {} : { images }),
+							...(refs.length === 0 ? {} : { refs }),
+							...(mentions === undefined || mentions.length === 0 ? {} : { mentions }),
+							...(target.worktreeBaseRef !== undefined ? { worktreeBaseRef: target.worktreeBaseRef } : {}),
+						});
+						if (!created) {
+							return false;
+						}
+						composer.forgetDraft(draftKeyBeforeCreate);
+						setWorktreeIntent({ kind: "local" });
+						return true;
+					}}
+					gitBranches={draftBranches}
+					worktrees={draftWorktrees}
+					worktreeIntent={effectiveWorktreeIntent}
+					worktreeBusy={worktreeBusy}
+					onCheckoutBranch={handleCheckoutDraftBranch}
+					onRefreshBranches={refreshDraftBranches}
+					onChangeWorktreeIntent={setWorktreeIntent}
+					onRemoveWorktree={handleRemoveDraftWorktree}
+					refs={composer.pendingRefs}
+					onRemoveRef={composer.removeRef}
+					onPickFolder={pickDraftFolder}
+					onAddProjectPath={handleAddProjectPath}
+					onRemoveProject={handleRemoveProject}
+					shiftEnterToSend={localInput.sendKey === "shiftEnter"}
+					capabilities={session.selectedAgentId === PI_AGENT_ID ? undefined : ACP_DRAFT_CAPABILITIES}
+					acpMode={session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.mode}
+					acpConfigOptions={
+						session.selectedAgentId === PI_AGENT_ID ? undefined : draftAcpState?.configOptions
+					}
+					onAcpModeChange={updateDraftAcpMode}
+					onAcpConfigOptionChange={updateDraftAcpConfigOption}
+					model={session.selectedAgentId === PI_AGENT_ID ? draftModel : undefined}
+					models={session.selectedAgentId === PI_AGENT_ID ? host.catalog.models : undefined}
+					thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
+					thinkingLevels={session.selectedAgentId === PI_AGENT_ID ? draftModel?.thinkingLevels : undefined}
+					providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
+					onModelChange={setDraftModel}
+					onThinkingLevelChange={setDraftThinkingLevel}
+					attachments={composer.pendingImages.map((item) => ({
+						id: item.id,
+						name: item.name,
+						previewUrl: item.previewUrl,
+					}))}
+					onPickImages={composer.pickImages}
+					onPickFiles={handlePickFiles}
+					resolveDroppedFilePaths={resolveDroppedFilePaths}
+					onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
+					onAddImages={composer.addImages}
+					canAddImages={draftModel?.input.includes("image") ?? true}
+					canAddFiles={canAddFiles}
+					onRemoveAttachment={composer.removeImage}
+					attachmentNotice={composer.imageNotice}
+					onDismissAttachmentNotice={composer.dismissImageNotice}
+					mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
+					onRefreshMentionFiles={onRefreshMentionFiles}
+					onListMentionDirectory={draftCwd === undefined ? undefined : onListMentionDirectory}
+				/>
+			</div>
+		) : (
+			<ChatArea
+				host={host}
+				session={session}
+				composer={composer}
+				transcript={transcript}
+				sessionView={sessionView}
+				chat={chat}
+				openedSessionId={openedSessionId}
+				activity={activity}
+				sessionCwd={sessionCwd}
+				canFork={canFork}
+				isBlocked={isBlocked}
+				queued={queued}
+				errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
+				projectTrustBanner={projectTrustBanner}
+				mcpBanner={mcpBanner}
+				copyText={copyText}
+				composerInput={composerInput}
+				mentionFiles={mentionFiles}
+				onRefreshMentionFiles={onRefreshMentionFiles}
+				onListMentionDirectory={onListMentionDirectory}
+				onOpenMentionFile={openMentionFile}
+				localInput={localInput}
+				canAddFiles={canAddFiles}
 				onPickFiles={handlePickFiles}
 				resolveDroppedFilePaths={resolveDroppedFilePaths}
-				onAddFileRef={(path) => composer.addRef({ kind: "file", path })}
-				onAddImages={composer.addImages}
-				canAddImages={draftModel?.input.includes("image") ?? true}
-				canAddFiles={canAddFiles}
-				onRemoveAttachment={composer.removeImage}
-				attachmentNotice={composer.imageNotice}
-				onDismissAttachmentNotice={composer.dismissImageNotice}
-				mentionFiles={draftCwd === undefined ? EMPTY_MENTION_FILES : mentionFiles}
-				onRefreshMentionFiles={onRefreshMentionFiles}
-				onListMentionDirectory={draftCwd === undefined ? undefined : onListMentionDirectory}
 			/>
-		</div>
-	) : (
-		<ChatArea
-			host={host}
-			session={session}
-			composer={composer}
-			transcript={transcript}
-			sessionView={sessionView}
-			chat={chat}
-			openedSessionId={openedSessionId}
-			activity={activity}
-			sessionCwd={sessionCwd}
-			canFork={canFork}
-			isBlocked={isBlocked}
-			queued={queued}
-			errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
-			projectTrustBanner={projectTrustBanner}
-			mcpBanner={mcpBanner}
-			copyText={copyText}
-			composerInput={composerInput}
-			mentionFiles={mentionFiles}
-			onRefreshMentionFiles={onRefreshMentionFiles}
-			onListMentionDirectory={onListMentionDirectory}
-			onOpenMentionFile={openMentionFile}
-			localInput={localInput}
-			canAddFiles={canAddFiles}
-			onPickFiles={handlePickFiles}
-			resolveDroppedFilePaths={resolveDroppedFilePaths}
-		/>
-	);
+		);
 
 	/* 右栏占着列时，它的控件在顶带右格里；否则顶带中格右端只留一个入口。浏览器、全局终端与旁路问答在无项目时也可用 */
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
@@ -1341,10 +1355,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						activeCards={inbox.activeCards}
 						settledItems={inbox.settledItems}
 						activeKey={activeKey}
-						onSelectTarget={handleSelectTarget}
+						onSelectTarget={(endpoint, file, knownCwd) => {
+							shell.closeSettings();
+							handleSelectTarget(endpoint, file, knownCwd);
+						}}
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
+							shell.closeSettings();
 							const normalized = resolveProjectRootForTarget(client, undefined, draftCwd);
 							const safeDraft =
 								normalized !== undefined &&
@@ -1371,6 +1389,10 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.view === "settings"}
+						onOpenAutomations={() =>
+							shell.view === "automations" ? shell.closeSettings() : shell.openAutomations()
+						}
+						isAutomationsOpen={shell.view === "automations"}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}
@@ -1450,11 +1472,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							onSectionChange={shell.setSettingsSection}
 							onClose={shell.closeSettings}
 							data={settingsData}
-							automations={automationsData}
-							onOpenSession={(file) => {
-								shell.closeSettings();
-								session.selectSession(file);
-							}}
 							onSettingsApplied={(next) => settingsRuntime.applySettings(next)}
 							onAppearancePreview={(appearance) => {
 								applyAppearance(appearance);

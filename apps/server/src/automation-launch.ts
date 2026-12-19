@@ -12,6 +12,7 @@ import {
 	type AutomationRun,
 	assistantTextOf,
 	clipRunOutput,
+	isAcpLocator,
 	makeChannel,
 	type SessionSnapshot,
 } from "@facet/protocol";
@@ -85,9 +86,14 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 	return {
 		async launch({ automation, run, previousSessionFile }): Promise<RunningAutomation> {
 			let snapshot: SessionSnapshot | undefined;
-			if (automation.reuseSession === true && previousSessionFile !== undefined) {
+			const reuseMatchesAgent =
+				previousSessionFile !== undefined &&
+				isAcpLocator(previousSessionFile) === (automation.agentId !== undefined);
+			if (automation.reuseSession === true && reuseMatchesAgent) {
 				try {
-					snapshot = await hub.openSession(previousSessionFile, automation.cwd, { automation: true });
+					snapshot = await hub.openSession(previousSessionFile as string, automation.cwd, {
+						automation: true,
+					});
 				} catch {
 					// 上次会话已删除、归档或被交互方式占用：退回新建会话，不让本次运行失败
 					snapshot = undefined;

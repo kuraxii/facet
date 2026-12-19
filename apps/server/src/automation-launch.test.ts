@@ -198,6 +198,17 @@ describe("createAutomationLauncher", () => {
 		await expect(launched.done).resolves.toEqual({ status: "completed" });
 	});
 
+	it("任务代理换成另一类后端时不复用旧会话（Pi 与 ACP 定位符不混用）", async () => {
+		const fake = fakeHub();
+		await createAutomationLauncher({ hub: fake.hub }).launch({
+			automation: automation({ reuseSession: true, agentId: "claude-code" }),
+			run: run(),
+			previousSessionFile: "/sessions/old.jsonl",
+		});
+		expect(fake.openSession).not.toHaveBeenCalled();
+		expect(fake.createSession).toHaveBeenCalledWith(expect.objectContaining({ agentId: "claude-code" }));
+	});
+
 	it("复用会话打不开时退回新建会话；未开启复用时即使有旧会话也新建", async () => {
 		const failingOpen = fakeHub();
 		failingOpen.openSession.mockRejectedValueOnce(new Error("session archived"));

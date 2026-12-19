@@ -20,13 +20,14 @@ import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { AutomationsSection } from "./automations-section.tsx";
 import { ModelsSection } from "./ModelsSection.tsx";
 import { type McpProjectChoice, SettingsMcpSection } from "./SettingsMcpSection.tsx";
 import { AboutSection } from "./settings-about-section.tsx";
 import { SettingsAgentsSection } from "./settings-agents-section.tsx";
 import { AppearanceSection } from "./settings-appearance-section.tsx";
 import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
-import type { SettingsDataSource } from "./settings-data-source.ts";
+import type { AutomationsDataSource, SettingsDataSource } from "./settings-data-source.ts";
 import { GeneralSection } from "./settings-general-section.tsx";
 import {
 	type SettingsHostManager,
@@ -50,7 +51,7 @@ import { TerminalLocalSection, TerminalSection } from "./settings-terminal-secti
 const AUTO_SAVE_DELAY_MS = 1000;
 
 /** 设置的读取与保存入口，由宿主接到主机上。 */
-export type { SettingsDataSource } from "./settings-data-source.ts";
+export type { AutomationsDataSource, SettingsDataSource } from "./settings-data-source.ts";
 export type { SettingsHostManager } from "./settings-hosts-section.tsx";
 export type { SettingsSection } from "./settings-nav.tsx";
 export type { SettingsHostOption } from "./settings-scope.ts";
@@ -69,6 +70,10 @@ export interface SettingsPageProps {
 	data: SettingsDataSource;
 	/** 设置保存成功后通知宿主应用 */
 	onSettingsApplied?: (settings: FacetSettings) => void;
+	/** 本机自动化数据源；不传时「自动化」分节显示不可用 */
+	automations?: AutomationsDataSource;
+	/** 打开某次自动化运行对应的会话 */
+	onOpenSession?: (file: string) => void;
 	/** 外观改动时先带给宿主预览，保存之前不落盘 */
 	onAppearancePreview?: (appearance: FacetSettings["appearance"]) => void;
 	/** 应用版本等只读信息 */
@@ -148,6 +153,8 @@ export function SettingsPage({
 	onClose,
 	data,
 	onSettingsApplied,
+	automations,
+	onOpenSession,
 	onAppearancePreview,
 	about,
 	canEdit = true,
@@ -397,6 +404,20 @@ export function SettingsPage({
 						<div className="set-page-head">
 							<h2 className="set-main-title">{t(activeLabelKey)}</h2>
 						</div>
+						{section === "automations" ? (
+							<section className="set-section">
+								{automations === undefined ? (
+									<p className="set-hint">{t("settings.automationsPage.unavailable")}</p>
+								) : (
+									<AutomationsSection
+										data={automations}
+										canEdit={canEdit}
+										{...(onOpenSession === undefined ? {} : { onOpenSession })}
+									/>
+								)}
+							</section>
+						) : null}
+
 						{section === "general" ? (
 							<GeneralSection
 								uiScale={uiScale}

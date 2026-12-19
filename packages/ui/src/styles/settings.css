@@ -2159,3 +2159,36 @@ dialog.dialog.is-mcp-edit[open] {
 	color: var(--fg-default);
 	font-size: var(--text-xs);
 }
+
+/* 自动化分节：运行状态点、输出摘要与编辑器里的多行提示词框 */
+.automation-run-dot {
+	flex: none;
+	width: var(--status-dot);
+	height: var(--status-dot);
+	border-radius: var(--radius-pill);
+	background: var(--fg-subtle);
+}
+
+.automation-run-dot.is-done {
+	background: var(--status-ok-fg);
+}
+
+.automation-run-dot.is-failed {
+	background: var(--status-err-fg);
+}
+
+.automation-run-dot.is-running {
+	background: var(--accent-fill);
+}
+
+.automation-run-output {
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.automation-prompt {
+	min-height: calc(var(--control-lg) * 4);
+	padding: var(--space-4) var(--space-5);
+	line-height: var(--leading-ui);
+	resize: vertical;
+}

@@ -18,6 +18,7 @@ export {
 	parseCommandArgs,
 	resolveAgentSelection,
 } from "./chat/agents-model.ts";
+export { AutomationsSection } from "./chat/automations-section.tsx";
 export type { ChatOutlineProps } from "./chat/ChatOutline.tsx";
 export { ChatOutline } from "./chat/ChatOutline.tsx";
 export type { ComposerAttachment, ComposerProps } from "./chat/Composer.tsx";
@@ -137,6 +138,7 @@ export type { SessionStatsChipProps } from "./chat/SessionStatsPopover.tsx";
 export { SessionStatsChip } from "./chat/SessionStatsPopover.tsx";
 export type { McpProjectChoice } from "./chat/SettingsMcpSection.tsx";
 export type {
+	AutomationsDataSource,
 	SettingsDataSource,
 	SettingsHostManager,
 	SettingsHostOption,

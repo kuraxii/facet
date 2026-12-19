@@ -1,0 +1,201 @@
+/**
+ * 自动化分节的交互测试：列表与运行历史、新建草稿提交、删除确认。
+ */
+import type { AutomationDefinition, AutomationRun, AutomationSummary } from "@facet/protocol";
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pageLayerStack } from "../layer-stack.ts";
+import { AutomationsSection } from "./automations-section.tsx";
+import type { AutomationsDataSource } from "./settings-data-source.ts";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let container: HTMLElement;
+let root: Root;
+
+beforeEach(() => {
+	container = document.createElement("div");
+	document.body.append(container);
+	root = createRoot(container);
+});
+
+afterEach(() => {
+	act(() => root.unmount());
+	container.remove();
+	for (const slot of document.querySelectorAll(".modal-slot")) {
+		slot.remove();
+	}
+	pageLayerStack.clear();
+});
+
+function setInputValue(input: HTMLInputElement, value: string): void {
+	const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+	setter?.call(input, value);
+	input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
+	const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+	setter?.call(textarea, value);
+	textarea.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function automation(overrides: Partial<AutomationDefinition> = {}): AutomationDefinition {
+	return {
+		id: "a1",
+		name: "每晚巡检",
+		prompt: "检查一下",
+		schedule: { rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0", dtstart: Date.now() },
+		enabled: true,
+		nextRunAt: Date.now() + 3_600_000,
+		cwd: "/work/app",
+		createdAt: Date.now(),
+		updatedAt: Date.now(),
+		...overrides,
+	};
+}
+
+function run(overrides: Partial<AutomationRun> = {}): AutomationRun {
+	return {
+		id: "r1",
+		automationId: "a1",
+		trigger: "scheduled",
+		status: "completed",
+		scheduledFor: Date.now() - 60_000,
+		startedAt: Date.now() - 59_000,
+		finishedAt: Date.now() - 58_000,
+		sessionFile: "/sessions/r1.jsonl",
+		output: "一切正常",
+		createdAt: Date.now() - 60_000,
+		...overrides,
+	};
+}
+
+function createDataSource(summaries: readonly AutomationSummary[], runs: readonly AutomationRun[]) {
+	const spies = {
+		runNow: vi.fn(async () => run({ status: "pending" })),
+		saveAutomation: vi.fn(async (draft: Parameters<AutomationsDataSource["saveAutomation"]>[0]) =>
+			automation({ id: draft.id ?? "created", name: draft.name }),
+		),
+		removeAutomation: vi.fn(async () => undefined),
+		cancelRun: vi.fn(async () => true),
+	};
+	const data: AutomationsDataSource = {
+		loadAutomations: async () => [...summaries],
+		loadRuns: async () => [...runs],
+		saveAutomation: spies.saveAutomation,
+		removeAutomation: spies.removeAutomation,
+		runNow: spies.runNow,
+		cancelRun: spies.cancelRun,
+		subscribe: () => () => {},
+	};
+	return { data, spies };
+}
+
+async function flush(): Promise<void> {
+	await act(async () => {
+		await Promise.resolve();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+	});
+}
+
+function textButton(label: string, scope: ParentNode = document.body): HTMLButtonElement | undefined {
+	return [...scope.querySelectorAll<HTMLButtonElement>("button")].find(
+		(button) => button.textContent?.trim() === label,
+	);
+}
+
+describe("AutomationsSection", () => {
+	it("列出任务与日程，立即运行触发 runNow，历史里展示运行并可打开会话", async () => {
+		const { data, spies } = createDataSource(
+			[{ automation: automation() }],
+			[run({ status: "running", output: undefined, finishedAt: undefined })],
+		);
+		const onOpenSession = vi.fn();
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit onOpenSession={onOpenSession} />);
+		});
+		await flush();
+		expect(container.textContent).toContain("每晚巡检");
+		expect(container.textContent).toContain("每天 09:00");
+
+		act(() => textButton("立即运行")?.click());
+		await flush();
+		expect(spies.runNow).toHaveBeenCalledWith("a1");
+
+		act(() => textButton("历史")?.click());
+		await flush();
+		expect(container.textContent).toContain("运行记录");
+
+		act(() => textButton("打开会话")?.click());
+		expect(onOpenSession).toHaveBeenCalledWith("/sessions/r1.jsonl");
+
+		act(() => textButton("取消运行")?.click());
+		await flush();
+		expect(spies.cancelRun).toHaveBeenCalledWith("r1");
+	});
+
+	it("新建弹窗提交日程与目标目录；只读连接下不能新建", async () => {
+		const { data, spies } = createDataSource([], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
+		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
+		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		expect(name).not.toBeNull();
+		expect(prompt).not.toBeNull();
+		expect(directory).not.toBeNull();
+		act(() => {
+			if (name !== null) setInputValue(name, "晨间汇总");
+			if (prompt !== null) setTextareaValue(prompt, "汇总昨天的变更");
+			if (directory !== null) setInputValue(directory, "/work/app");
+		});
+		await flush();
+		act(() => textButton("保存")?.click());
+		await flush();
+		expect(spies.saveAutomation).toHaveBeenCalledTimes(1);
+		expect(spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({
+			name: "晨间汇总",
+			prompt: "汇总昨天的变更",
+			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+			enabled: true,
+			cwd: "/work/app",
+		});
+		// 新建草稿不带 id
+		expect(spies.saveAutomation.mock.calls[0]?.[0]).not.toHaveProperty("id");
+	});
+
+	it("只读连接下新建按钮置灰", async () => {
+		const { data } = createDataSource([{ automation: automation() }], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit={false} />);
+		});
+		await flush();
+		expect(textButton("新建自动化")?.disabled).toBe(true);
+		expect(textButton("立即运行")?.disabled).toBe(true);
+	});
+
+	it("删除需要二次确认，确认后调用 removeAutomation", async () => {
+		const { data, spies } = createDataSource([{ automation: automation() }], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		const deleteButton = container.querySelector<HTMLButtonElement>('button[aria-label="删除自动化"]');
+		expect(deleteButton).not.toBeNull();
+		act(() => deleteButton?.click());
+		await flush();
+		const dialog = document.body.querySelector(".modal-slot");
+		expect(dialog?.textContent).toContain("删除「每晚巡检」及其运行记录？");
+		const confirm = textButton("删除自动化", dialog ?? document.body);
+		act(() => confirm?.click());
+		await flush();
+		expect(spies.removeAutomation).toHaveBeenCalledWith("a1");
+	});
+});

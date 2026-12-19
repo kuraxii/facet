@@ -1,0 +1,357 @@
+/**
+ * 自动化任务的新建 / 编辑弹窗。
+ *
+ * 字段：名称、提示词、日程（预设档位或自定义 cron / RRULE）、目标目录、可选的模型与思考档位、
+ * 启用开关。日程与必填字段校验都在提交前做，失败就地给事实与重试。
+ */
+import type { AutomationDefinition, AutomationDraft, ModelInfo, ThinkingLevel } from "@facet/protocol";
+import { X } from "lucide-react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import { Button } from "../common/Button.tsx";
+import { IconButton } from "../common/IconButton.tsx";
+import { Input } from "../common/Input.tsx";
+import { Select } from "../common/select.tsx";
+import { useI18n } from "../i18n/I18nProvider.tsx";
+import { Modal } from "../modal.tsx";
+import { ICON_SIZE } from "../styles/visual-contract.ts";
+import {
+	DEFAULT_SCHEDULE_DRAFT,
+	type ScheduleDraft,
+	type ScheduleMode,
+	scheduleDraftExpression,
+	scheduleDraftFrom,
+	validateScheduleDraft,
+} from "./automation-schedule.ts";
+import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
+
+/** 星期下拉的展示顺序：周一到周日，值为 0-6（0 为周日）。 */
+const WEEKDAY_OPTIONS: readonly {
+	value: number;
+	labelKey:
+		| "settings.automationsPage.weekdayMon"
+		| "settings.automationsPage.weekdayTue"
+		| "settings.automationsPage.weekdayWed"
+		| "settings.automationsPage.weekdayThu"
+		| "settings.automationsPage.weekdayFri"
+		| "settings.automationsPage.weekdaySat"
+		| "settings.automationsPage.weekdaySun";
+}[] = [
+	{ value: 1, labelKey: "settings.automationsPage.weekdayMon" },
+	{ value: 2, labelKey: "settings.automationsPage.weekdayTue" },
+	{ value: 3, labelKey: "settings.automationsPage.weekdayWed" },
+	{ value: 4, labelKey: "settings.automationsPage.weekdayThu" },
+	{ value: 5, labelKey: "settings.automationsPage.weekdayFri" },
+	{ value: 6, labelKey: "settings.automationsPage.weekdaySat" },
+	{ value: 0, labelKey: "settings.automationsPage.weekdaySun" },
+];
+
+const SCHEDULE_MODES: readonly {
+	value: ScheduleMode;
+	labelKey:
+		| "settings.automationsPage.modeHourly"
+		| "settings.automationsPage.modeDaily"
+		| "settings.automationsPage.modeWeekdays"
+		| "settings.automationsPage.modeWeekly"
+		| "settings.automationsPage.modeCustom";
+}[] = [
+	{ value: "hourly", labelKey: "settings.automationsPage.modeHourly" },
+	{ value: "daily", labelKey: "settings.automationsPage.modeDaily" },
+	{ value: "weekdays", labelKey: "settings.automationsPage.modeWeekdays" },
+	{ value: "weekly", labelKey: "settings.automationsPage.modeWeekly" },
+	{ value: "custom", labelKey: "settings.automationsPage.modeCustom" },
+];
+
+/** 编辑弹窗参数。 */
+export interface AutomationEditorProps {
+	/** 是否打开 */
+	open: boolean;
+	/** 编辑已有任务；新建时缺省 */
+	initial?: AutomationDefinition;
+	/** 可选的模型清单；缺省时不显示模型选择 */
+	models?: readonly ModelInfo[];
+	/** 关闭弹窗 */
+	onClose: () => void;
+	/** 提交草稿；抛错时在弹窗内显示原文 */
+	onSubmit: (draft: AutomationDraft) => Promise<void>;
+}
+
+function modelKeyOf(initial: AutomationDefinition | undefined): string {
+	if (initial?.model === undefined) {
+		return "";
+	}
+	return `${initial.model.provider}/${initial.model.id}`;
+}
+
+export function AutomationEditor({
+	open,
+	initial,
+	models,
+	onClose,
+	onSubmit,
+}: AutomationEditorProps): ReactNode {
+	const { t } = useI18n();
+	const [name, setName] = useState("");
+	const [prompt, setPrompt] = useState("");
+	const [cwd, setCwd] = useState("");
+	const [schedule, setSchedule] = useState<ScheduleDraft>(DEFAULT_SCHEDULE_DRAFT);
+	const [modelKey, setModelKey] = useState("");
+	const [thinkingLevel, setThinkingLevel] = useState("");
+	const [enabled, setEnabled] = useState(true);
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [error, setError] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		if (!open) {
+			setError(undefined);
+			setIsSubmitting(false);
+			return;
+		}
+		setName(initial?.name ?? "");
+		setPrompt(initial?.prompt ?? "");
+		setCwd(initial?.cwd ?? "");
+		setSchedule(
+			scheduleDraftFrom(initial?.schedule.rrule ?? scheduleDraftExpression(DEFAULT_SCHEDULE_DRAFT)),
+		);
+		setModelKey(modelKeyOf(initial));
+		setThinkingLevel(initial?.thinkingLevel ?? "");
+		setEnabled(initial?.enabled ?? true);
+		setError(undefined);
+		setIsSubmitting(false);
+	}, [initial, open]);
+
+	const patchSchedule = (next: Partial<ScheduleDraft>): void => {
+		setSchedule((current) => ({ ...current, ...next }));
+		setError(undefined);
+	};
+
+	const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
+		event.preventDefault();
+		if (isSubmitting) {
+			return;
+		}
+		if (name.trim().length === 0 || prompt.trim().length === 0 || cwd.trim().length === 0) {
+			setError(t("settings.automationsPage.required"));
+			return;
+		}
+		const validated = validateScheduleDraft(schedule);
+		if (!validated.ok) {
+			setError(t("settings.automationsPage.invalidSchedule"));
+			return;
+		}
+		const [provider, ...rest] = modelKey.split("/");
+		const modelId = rest.join("/");
+		const draft: AutomationDraft = {
+			...(initial === undefined ? {} : { id: initial.id }),
+			name: name.trim(),
+			prompt,
+			rrule: validated.rrule,
+			dtstart: initial?.schedule.dtstart ?? Date.now(),
+			enabled,
+			cwd: cwd.trim(),
+			...(provider !== undefined && provider.length > 0 && modelId.length > 0
+				? { model: { provider, id: modelId } }
+				: {}),
+			...(thinkingLevel === "" ? {} : { thinkingLevel: thinkingLevel as ThinkingLevel }),
+		};
+		setIsSubmitting(true);
+		setError(undefined);
+		try {
+			await onSubmit(draft);
+			onClose();
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setIsSubmitting(false);
+		}
+	};
+
+	const title =
+		initial === undefined
+			? t("settings.automationsPage.newAutomation")
+			: t("settings.automationsPage.editAutomation");
+	const showTime = schedule.mode !== "hourly" && schedule.mode !== "custom";
+
+	return (
+		<Modal open={open} onClose={onClose} label={title} className="dialog is-provider">
+			<div className="prov-head">
+				<h3 className="dialog-title">{title}</h3>
+				<IconButton size="sm" aria-label={t("common.close")} onClick={onClose}>
+					<X size={ICON_SIZE.lg} />
+				</IconButton>
+			</div>
+
+			<form className="prov-body" onSubmit={(event) => void handleSubmit(event)}>
+				<label className="set-field">
+					<span className="set-label">{t("settings.automationsPage.name")}</span>
+					<Input
+						size="md"
+						value={name}
+						disabled={isSubmitting}
+						placeholder={t("settings.automationsPage.namePlaceholder")}
+						onChange={(event) => {
+							setName(event.target.value);
+							setError(undefined);
+						}}
+					/>
+				</label>
+
+				<label className="set-field">
+					<span className="set-label">{t("settings.automationsPage.prompt")}</span>
+					<textarea
+						className="ui-input automation-prompt"
+						value={prompt}
+						disabled={isSubmitting}
+						placeholder={t("settings.automationsPage.promptPlaceholder")}
+						onChange={(event) => {
+							setPrompt(event.target.value);
+							setError(undefined);
+						}}
+					/>
+				</label>
+
+				<div className="prov-pair">
+					<div className="set-field">
+						<span className="set-label">{t("settings.automationsPage.schedule")}</span>
+						<Select
+							value={schedule.mode}
+							options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+							ariaLabel={t("settings.automationsPage.schedule")}
+							onChange={(value) => patchSchedule({ mode: value as ScheduleMode })}
+						/>
+					</div>
+					{showTime ? (
+						<label className="set-field">
+							<span className="set-label">{t("settings.automationsPage.hour")}</span>
+							<Input
+								size="md"
+								type="number"
+								min={0}
+								max={23}
+								value={schedule.hour}
+								onChange={(event) => patchSchedule({ hour: Number(event.target.value) })}
+							/>
+						</label>
+					) : null}
+					{schedule.mode !== "custom" ? (
+						<label className="set-field">
+							<span className="set-label">{t("settings.automationsPage.minute")}</span>
+							<Input
+								size="md"
+								type="number"
+								min={0}
+								max={59}
+								value={schedule.minute}
+								onChange={(event) => patchSchedule({ minute: Number(event.target.value) })}
+							/>
+						</label>
+					) : null}
+					{schedule.mode === "weekly" ? (
+						<div className="set-field">
+							<span className="set-label">{t("settings.automationsPage.dayOfWeek")}</span>
+							<Select
+								value={String(schedule.dayOfWeek)}
+								options={WEEKDAY_OPTIONS.map((item) => ({
+									value: String(item.value),
+									label: t(item.labelKey),
+								}))}
+								ariaLabel={t("settings.automationsPage.dayOfWeek")}
+								onChange={(value) => patchSchedule({ dayOfWeek: Number(value) })}
+							/>
+						</div>
+					) : null}
+				</div>
+
+				{schedule.mode === "custom" ? (
+					<label className="set-field">
+						<span className="set-label">{t("settings.automationsPage.customExpression")}</span>
+						<Input
+							size="md"
+							className="mono"
+							value={schedule.custom}
+							disabled={isSubmitting}
+							placeholder={t("settings.automationsPage.customPlaceholder")}
+							onChange={(event) => patchSchedule({ custom: event.target.value })}
+						/>
+					</label>
+				) : null}
+
+				<label className="set-field">
+					<span className="set-label">{t("settings.automationsPage.directory")}</span>
+					<Input
+						size="md"
+						className="mono"
+						value={cwd}
+						disabled={isSubmitting}
+						placeholder={t("settings.automationsPage.directoryPlaceholder")}
+						onChange={(event) => {
+							setCwd(event.target.value);
+							setError(undefined);
+						}}
+					/>
+				</label>
+
+				<div className="prov-pair">
+					{models !== undefined ? (
+						<div className="set-field">
+							<span className="set-label">{t("settings.automationsPage.model")}</span>
+							<Select
+								value={modelKey}
+								options={[
+									{ value: "", label: t("settings.automationsPage.modelDefault") },
+									...models.map((model) => ({
+										value: `${model.provider}/${model.id}`,
+										label: `${model.name} (${model.provider})`,
+									})),
+								]}
+								ariaLabel={t("settings.automationsPage.model")}
+								onChange={setModelKey}
+							/>
+						</div>
+					) : null}
+					<div className="set-field">
+						<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
+						<Select
+							value={thinkingLevel}
+							options={[
+								{ value: "", label: t("settings.automationsPage.thinkingDefault") },
+								...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
+							]}
+							ariaLabel={t("settings.automationsPage.thinkingLevel")}
+							onChange={setThinkingLevel}
+						/>
+					</div>
+				</div>
+
+				<label className="set-item">
+					<span className="set-item-text">
+						<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
+					</span>
+					<input
+						type="checkbox"
+						role="switch"
+						aria-checked={enabled}
+						className="set-switch"
+						checked={enabled}
+						aria-label={t("settings.automationsPage.enabled")}
+						onChange={(event) => setEnabled(event.target.checked)}
+					/>
+				</label>
+
+				{error === undefined ? null : (
+					<div className="set-note is-error">
+						<span>{error}</span>
+					</div>
+				)}
+
+				<div className="prov-foot-actions">
+					<Button variant="secondary" size="md" disabled={isSubmitting} onClick={onClose}>
+						{t("settings.automationsPage.cancel")}
+					</Button>
+					<Button variant="primary" size="md" type="submit" disabled={isSubmitting}>
+						{isSubmitting ? t("settings.automationsPage.saving") : t("settings.automationsPage.save")}
+					</Button>
+				</div>
+			</form>
+		</Modal>
+	);
+}

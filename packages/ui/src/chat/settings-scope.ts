@@ -48,6 +48,7 @@ interface SectionScopeRule {
 
 const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	general: { hostScoped: false, needsHostSettings: false },
+	automations: { hostScoped: false, needsHostSettings: false },
 	appearance: { hostScoped: false, needsHostSettings: true, localOverride: "appearance" },
 	input: { hostScoped: false, needsHostSettings: true, localOverride: "input" },
 	terminal: { hostScoped: false, needsHostSettings: true, localOverride: "terminal" },

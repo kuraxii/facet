@@ -7,6 +7,10 @@ import type {
 	AcpAgentProfile,
 	AgentAvailability,
 	AgentDefaults,
+	AutomationDefinition,
+	AutomationDraft,
+	AutomationRun,
+	AutomationSummary,
 	CustomProviderInfo,
 	FacetSettings,
 	McpConfigScope,
@@ -143,4 +147,24 @@ export interface SettingsDataSource {
 	mcpOAuthCancel?: (loginId: string) => Promise<{ cancelled: boolean }>;
 	/** 清除 MCP 服务器的 OAuth Token */
 	mcpOAuthLogout?: (name: string, cwd?: string) => Promise<McpConfigState>;
+}
+
+/** 自动化页的数据源：只接本机 host runtime，与设置页的主机下拉无关。 */
+export interface AutomationsDataSource {
+	/** 全部任务与各自最近一次运行 */
+	loadAutomations: () => Promise<AutomationSummary[]>;
+	/** 某个任务的运行历史 */
+	loadRuns: (automationId: string, limit?: number) => Promise<AutomationRun[]>;
+	/** 新建或更新任务 */
+	saveAutomation: (draft: AutomationDraft) => Promise<AutomationDefinition>;
+	/** 删除任务及其运行历史 */
+	removeAutomation: (id: string) => Promise<void>;
+	/** 手动运行一次 */
+	runNow: (id: string) => Promise<AutomationRun>;
+	/** 取消一条未终态运行 */
+	cancelRun: (runId: string) => Promise<boolean>;
+	/** 订阅自动化变化，返回取消订阅函数 */
+	subscribe: (listener: () => void) => () => void;
+	/** 可选的模型清单；缺省时不显示模型选择 */
+	loadModels?: () => Promise<ModelInfo[]>;
 }

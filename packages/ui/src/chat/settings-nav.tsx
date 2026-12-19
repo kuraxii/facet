@@ -6,6 +6,7 @@
  * 跟选中主机走的设置分节；顶部提供实时设置搜索框，匹配分节或具体设置项后直接跳转并定位。
  */
 import {
+	AlarmClock,
 	Archive,
 	Blocks,
 	Bot,
@@ -37,6 +38,7 @@ import { filterSettingsSearch, type SettingsSearchMatch } from "./settings-searc
 /** 设置分节的键，对应左侧导航里的一行。 */
 export type SettingsSection =
 	| "general"
+	| "automations"
 	| "appearance"
 	| "input"
 	| "terminal"
@@ -55,6 +57,7 @@ interface SectionEntry {
 	key: SettingsSection;
 	labelKey:
 		| "settings.general"
+		| "settings.automations"
 		| "settings.appearance"
 		| "settings.input"
 		| "settings.terminal"
@@ -71,6 +74,7 @@ interface SectionEntry {
 
 const APP_SECTIONS: readonly SectionEntry[] = [
 	{ key: "general", labelKey: "settings.general", icon: SlidersHorizontal },
+	{ key: "automations", labelKey: "settings.automations", icon: AlarmClock },
 	{ key: "appearance", labelKey: "settings.appearance", icon: Palette },
 	{ key: "input", labelKey: "settings.input", icon: Keyboard },
 	{ key: "terminal", labelKey: "settings.terminal", icon: Terminal },

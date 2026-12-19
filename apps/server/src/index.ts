@@ -303,12 +303,19 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		}),
 		channel: automationsLog,
 		channelUri: automationsChannelFor(hostId),
-		releaseAutomationSessions: (automationId) => {
-			const released = sessionStore.releaseAutomationSessions(automationId);
-			for (const file of released) {
-				sessionIndex?.note(normalizeFile(file), "changed");
+		deleteAutomationSessions: async (automationId) => {
+			for (const file of sessionStore.automationSessionFiles(automationId)) {
+				try {
+					await hub.deleteSession(file);
+				} catch {
+					// 文件已经不在了：把会话记录清掉并通知清单移除，别留下带归属的孤儿行
+					const record = sessionStore.findByPath(normalizeFile(file));
+					if (record !== undefined) {
+						sessionStore.remove(record.id);
+					}
+					sessionIndex?.note(normalizeFile(file), "removed");
+				}
 			}
-			return released;
 		},
 	});
 

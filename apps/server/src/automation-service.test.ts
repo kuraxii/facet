@@ -90,7 +90,7 @@ async function createHarness(
 		runTimeoutMs?: number;
 		precheck?: PrecheckRunner;
 		eventProbe?: AutomationEventProbe;
-		releaseAutomationSessions?: (automationId: string) => readonly string[];
+		deleteAutomationSessions?: (automationId: string) => void | Promise<void>;
 	} = {},
 ): Promise<Harness> {
 	let now = START;
@@ -111,9 +111,9 @@ async function createHarness(
 		retention: 50,
 		...(options.precheck === undefined ? {} : { precheck: options.precheck }),
 		...(options.eventProbe === undefined ? {} : { eventProbe: options.eventProbe }),
-		...(options.releaseAutomationSessions === undefined
+		...(options.deleteAutomationSessions === undefined
 			? {}
-			: { releaseAutomationSessions: options.releaseAutomationSessions }),
+			: { deleteAutomationSessions: options.deleteAutomationSessions }),
 	});
 	service = created;
 	return {
@@ -363,7 +363,7 @@ describe("AutomationService 保存与运行控制", () => {
 		const run = harness.service.runNow("a1");
 		await flush();
 		const launch = harness.launcher.launches[0];
-		harness.service.remove("a1");
+		await harness.service.remove("a1");
 		await flush();
 		expect(launch?.abortCalls).toBe(1);
 		expect(harness.store.getAutomation("a1")).toBeUndefined();
@@ -373,17 +373,16 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(harness.store.getRun(run.id)).toBeUndefined();
 	});
 
-	it("删除任务时释放名下会话归属，把任务标识交给释放回调", async () => {
-		const released: string[] = [];
+	it("删除任务时把任务标识交给会话删除回调", async () => {
+		const deleted: string[] = [];
 		const harness = await createHarness({
-			releaseAutomationSessions: (automationId) => {
-				released.push(automationId);
-				return ["/sessions/owned.jsonl"];
+			deleteAutomationSessions: async (automationId) => {
+				deleted.push(automationId);
 			},
 		});
 		harness.store.saveAutomation(hourly());
-		harness.service.remove("a1");
-		expect(released).toEqual(["a1"]);
+		await harness.service.remove("a1");
+		expect(deleted).toEqual(["a1"]);
 	});
 
 	it("前置命令退出码非 0 时记 skipped_precheck，不建会话，错误带上退出码与输出尾部", async () => {

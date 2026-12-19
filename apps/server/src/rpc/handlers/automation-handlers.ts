@@ -48,6 +48,18 @@ function translate<T>(work: () => T): T {
 	}
 }
 
+/** 异步版本的错误翻译。 */
+async function translateAsync<T>(work: () => Promise<T>): Promise<T> {
+	try {
+		return await work();
+	} catch (error) {
+		if (error instanceof AutomationServiceError) {
+			throw new RequestError("rejected", error.message);
+		}
+		throw error;
+	}
+}
+
 export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 	listAutomations: (_params, context): RequestResults["listAutomations"] => ({
 		automations: serviceOf(context).listSummaries(),
@@ -112,8 +124,8 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 		return { automation };
 	},
 
-	removeAutomation: (params, context): RequestResults["removeAutomation"] => {
-		translate(() => serviceOf(context).remove(params.id));
+	removeAutomation: async (params, context): Promise<RequestResults["removeAutomation"]> => {
+		await translateAsync(() => serviceOf(context).remove(params.id));
 		return {};
 	},
 

@@ -103,8 +103,8 @@ export interface AutomationServiceOptions {
 	eventProbe?: AutomationEventProbe;
 	/** 本地事件轮询间隔（毫秒） */
 	eventPollMs?: number;
-	/** 释放任务名下会话归属的回调，返回被释放的会话路径；删除任务时调用 */
-	releaseAutomationSessions?: (automationId: string) => readonly string[];
+	/** 删除任务名下会话（会话文件、记录与归属）的回调；删除任务时调用 */
+	deleteAutomationSessions?: (automationId: string) => void | Promise<void>;
 }
 
 /** 在飞运行的控制块。 */
@@ -163,8 +163,8 @@ export class AutomationService {
 	private readonly precheck: PrecheckRunner;
 	private readonly eventProbe: AutomationEventProbe;
 	private readonly eventPollMs: number;
-	/** 释放任务名下会话归属的回调 */
-	private readonly releaseAutomationSessions: ((automationId: string) => readonly string[]) | undefined;
+	/** 删除任务名下会话的回调 */
+	private readonly deleteAutomationSessions: ((automationId: string) => void | Promise<void>) | undefined;
 	/** 全局并发上限；可经 saveSettings 运行期调整 */
 	private maxConcurrent: number;
 	/** 每个任务上一轮的事件签名（内存基线，重启后第一轮只立基线） */
@@ -190,7 +190,7 @@ export class AutomationService {
 		this.precheck = options.precheck ?? shellPrecheck;
 		this.eventProbe = options.eventProbe ?? defaultEventProbe;
 		this.eventPollMs = options.eventPollMs ?? AUTOMATION_EVENT_POLL_MS;
-		this.releaseAutomationSessions = options.releaseAutomationSessions;
+		this.deleteAutomationSessions = options.deleteAutomationSessions;
 	}
 
 	/** 启动：清理上次进程留下的未终态运行，立刻求一轮到期，然后按 tick 间隔轮询。 */
@@ -401,8 +401,8 @@ export class AutomationService {
 		return definition;
 	}
 
-	/** 删除任务：先取消未终态运行，再删库（外键级联删运行历史）。 */
-	remove(id: string): void {
+	/** 删除任务：先取消未终态运行，再删库（外键级联删运行历史），最后删该任务名下的会话。 */
+	async remove(id: string): Promise<void> {
 		if (this.store.getAutomation(id) === undefined) {
 			throw new AutomationServiceError("Automation not found");
 		}
@@ -415,7 +415,7 @@ export class AutomationService {
 			}
 		}
 		this.store.removeAutomation(id);
-		this.releaseAutomationSessions?.(id);
+		await this.deleteAutomationSessions?.(id);
 		this.publishChanged();
 	}
 

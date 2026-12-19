@@ -565,12 +565,11 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 			.run(recordId, path, automationId);
 	}
 
-	/** 释放某个任务名下的全部会话归属，返回被释放的会话路径。 */
-	releaseAutomationSessions(automationId: string): string[] {
+	/** 某个自动化任务名下的全部会话文件；删任务时据此删除这些会话。 */
+	automationSessionFiles(automationId: string): string[] {
 		const rows = this.db
 			.prepare("SELECT path FROM session WHERE automation_id = ?")
 			.all(automationId) as Row[];
-		this.db.prepare("UPDATE session SET automation_id = NULL WHERE automation_id = ?").run(automationId);
 		return rows
 			.map((row) => stringOrUndefined(row.path))
 			.filter((path): path is string => path !== undefined && path.length > 0);

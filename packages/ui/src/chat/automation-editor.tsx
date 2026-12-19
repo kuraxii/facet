@@ -4,7 +4,13 @@
  * 字段：名称、提示词、日程（预设档位或自定义 cron / RRULE）、目标目录、可选的模型与思考档位、
  * 启用开关。日程与必填字段校验都在提交前做，失败就地给事实与重试。
  */
-import type { AutomationDefinition, AutomationDraft, ModelInfo, ThinkingLevel } from "@facet/protocol";
+import type {
+	AutomationDefinition,
+	AutomationDraft,
+	AutomationEventTrigger,
+	ModelInfo,
+	ThinkingLevel,
+} from "@facet/protocol";
 import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
@@ -100,6 +106,9 @@ export function AutomationEditor({
 	const [enabled, setEnabled] = useState(true);
 	const [reuseSession, setReuseSession] = useState(false);
 	const [worktree, setWorktree] = useState(false);
+	const [eventKind, setEventKind] = useState<"none" | AutomationEventTrigger["kind"]>("none");
+	const [eventPath, setEventPath] = useState("");
+	const [eventCommand, setEventCommand] = useState("");
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 
@@ -121,6 +130,9 @@ export function AutomationEditor({
 		setEnabled(initial?.enabled ?? true);
 		setReuseSession(initial?.reuseSession === true);
 		setWorktree(initial?.worktree === true);
+		setEventKind(initial?.event?.kind ?? "none");
+		setEventPath(initial?.event?.kind === "file-change" ? (initial.event.path ?? "") : "");
+		setEventCommand(initial?.event?.kind === "command-failed" ? initial.event.command : "");
 		setError(undefined);
 		setIsSubmitting(false);
 	}, [initial, open]);
@@ -128,6 +140,20 @@ export function AutomationEditor({
 	const patchSchedule = (next: Partial<ScheduleDraft>): void => {
 		setSchedule((current) => ({ ...current, ...next }));
 		setError(undefined);
+	};
+
+	const buildEvent = (): AutomationEventTrigger | undefined => {
+		if (eventKind === "git-commit") {
+			return { kind: "git-commit" };
+		}
+		if (eventKind === "file-change") {
+			const path = eventPath.trim();
+			return path.length === 0 ? { kind: "file-change" } : { kind: "file-change", path };
+		}
+		if (eventKind === "command-failed") {
+			return { kind: "command-failed", command: eventCommand.trim() };
+		}
+		return undefined;
 	};
 
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
@@ -144,6 +170,11 @@ export function AutomationEditor({
 			setError(t("settings.automationsPage.invalidSchedule"));
 			return;
 		}
+		const eventTrigger = buildEvent();
+		if (eventTrigger?.kind === "command-failed" && eventTrigger.command.length === 0) {
+			setError(t("settings.automationsPage.eventCommandRequired"));
+			return;
+		}
 		const [provider, ...rest] = modelKey.split("/");
 		const modelId = rest.join("/");
 		const draft: AutomationDraft = {
@@ -157,6 +188,7 @@ export function AutomationEditor({
 			...(precheckCommand.trim().length === 0 ? {} : { precheckCommand: precheckCommand.trim() }),
 			...(reuseSession ? { reuseSession: true } : {}),
 			...(worktree ? { worktree: true } : {}),
+			...(eventTrigger === undefined ? {} : { event: eventTrigger }),
 			...(provider !== undefined && provider.length > 0 && modelId.length > 0
 				? { model: { provider, id: modelId } }
 				: {}),
@@ -345,6 +377,55 @@ export function AutomationEditor({
 						/>
 					</div>
 				</div>
+
+				<div className="prov-pair">
+					<div className="set-field">
+						<span className="set-label">{t("settings.automationsPage.eventTrigger")}</span>
+						<Select
+							value={eventKind}
+							options={[
+								{ value: "none", label: t("settings.automationsPage.eventNone") },
+								{ value: "git-commit", label: t("settings.automationsPage.eventGitCommit") },
+								{ value: "file-change", label: t("settings.automationsPage.eventFileChange") },
+								{ value: "command-failed", label: t("settings.automationsPage.eventCommandFailed") },
+							]}
+							ariaLabel={t("settings.automationsPage.eventTrigger")}
+							onChange={(value) => {
+								setEventKind(value as "none" | AutomationEventTrigger["kind"]);
+								setError(undefined);
+							}}
+						/>
+					</div>
+					{eventKind === "file-change" ? (
+						<label className="set-field">
+							<span className="set-label">{t("settings.automationsPage.eventPath")}</span>
+							<Input
+								size="md"
+								className="mono"
+								value={eventPath}
+								disabled={isSubmitting}
+								placeholder={t("settings.automationsPage.eventPathPlaceholder")}
+								onChange={(change) => setEventPath(change.target.value)}
+							/>
+						</label>
+					) : null}
+				</div>
+
+				{eventKind === "command-failed" ? (
+					<label className="set-field">
+						<span className="set-label">{t("settings.automationsPage.eventCommand")}</span>
+						<Input
+							size="md"
+							className="mono"
+							value={eventCommand}
+							disabled={isSubmitting}
+							onChange={(change) => {
+								setEventCommand(change.target.value);
+								setError(undefined);
+							}}
+						/>
+					</label>
+				) : null}
 
 				<label className="set-item">
 					<span className="set-item-text">

@@ -31,7 +31,7 @@ interface AutomationDefinition {
   name: string;
   /** 每次运行发给会话的提示词 */
   prompt: string;
-  /** 日程：规范化后的 RRULE 表达式与起算时刻 */
+  /** 日程：规范化表达式（RRULE 或完整 5 段 cron）与起算时刻 */
   schedule: { rrule: string; dtstart: number };
   /** 是否启用；停用的任务不触发定时运行，仍可手动 Run now */
   enabled: boolean;
@@ -138,7 +138,7 @@ interface AutomationTransfer {
 
 0. **运行前校验**（可选）：配置了 `precheckCommand` 时，在 `cwd` 里用系统 shell 跑这条命令（唯一出口 `apps/server/src/shell-exec.ts`，超时 60s，只留输出尾部 1000 字）。退出码 0 才继续；非 0 记 `skipped_precheck`（`error` 写 `Precheck exited with code <N>: <输出尾部>`），超时同样记 `skipped_precheck`（`Precheck timed out`），进程起不来记 `failed`；校验期间可取消，落 `cancelled`。跳过不建会话、不发通知。
 1. **目标目录**（决策 6）：保存时用主机的 `resolveProjectDirectory` 校验（与 `createSession` 同一条路径）；运行前再校验一次，目录已不存在则 run 记 `failed`（原因写事实）。
-2. **建会话**：每次运行新建一个普通 pi 会话（`session-hub.createSession`），`cwd` 为任务目标目录，`agentId` 固定内置 Pi，`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
+2. **建会话**：每次运行新建一个普通会话（`session-hub.createSession`），`cwd` 为任务目标目录；`agentId` 缺省为内置 Pi，也可选本机已配置的 ACP Agent（模型与思考档位只对 Pi 生效，ACP 不传）。`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
    **复用上次会话**（`reuseSession = true`）：上一次运行留下过会话文件时，用 `session-hub.openSession(file, cwd, { automation: true })` 按同一套自动化规则打开旧会话并继续追加回合，沿用会话记录的模型、档位与会话名；旧会话已删除、已归档或正被交互方式打开时退回新建会话，本次运行不失败。
    **每 run 新建 worktree**（`worktree = true`）：新建会话前用 `git-worktree` 为主项目建一条游离 HEAD worktree（登记为 managed，会话项目归属挂到主项目并广播清单），会话 `cwd` 用它；建会话失败时丢弃刚建的 worktree。worktree 不自动清理，交给现有的 worktree 管理界面。只对新建会话生效：复用上次会话时沿用旧会话的工作目录；前置校验命令在任务配置的 `cwd`（主项目）里跑，不在 worktree 里跑。
 3. **破坏性工具移除**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
@@ -150,12 +150,14 @@ interface AutomationTransfer {
 
 ## 5. 日程解析
 
-`packages/protocol` 里实现受限子集（零运行时依赖，纯函数）：
+`packages/protocol` 里实现（零运行时依赖，纯函数）：
 
 - preset：`hourly`（整点 `:mm`）、`daily`（`HH:mm`）、`weekdays`（周一到周五 `HH:mm`）、`weekly`（指定星期 `HH:mm`）；
 - RRULE 子集：只认 `FREQ=HOURLY|DAILY|WEEKLY`、`BYDAY`（仅 WEEKLY）、`BYHOUR`（DAILY / WEEKLY）、`BYMINUTE`；`INTERVAL` / `COUNT` / `UNTIL` 等一律拒绝并给出拒绝原因；
-- cron 表达式支持 5 段常用形态（`*`、数字列表、范围、`*/n`），其它形态拒绝；
-- 解析结果必须能求出一份**将来一定会出现**的时刻，否则视为非法日程（保存时拒绝）；
+- 完整 5 段 cron（vixie 方言）：`分钟 小时 日 月 星期`，每段支持 `*`、单值、列表、`a-b` 范围与 `/step` 步长（`N/step` 视作 `N-max/step`，步长不超过域的独立取值个数）；月支持 `JAN`–`DEC`，星期支持 `SU`/`SUN` 等名称，`0` 与 `7` 都归到周日；
+- **日与星期同时受限时按 Orca 的 OR 语义**：月份必须命中；日与星期都按词法受限（没有任何以 `*` 起头的项，`*/2` 算不受限）时取「日命中 **或** 星期命中」，否则取「日命中 **且** 星期命中」；例如 `0 9 1 * 1` 在每月 1 号或每个周一都触发；
+- **规范化**：能等价映射到 RRULE 子集的 cron（月不受限、分钟单值、日条件等价于每天或每周若干天）存成规范 RRULE（`0 9 * * 1-5`、`0 9 * * 1-7` 都映射成对应 RRULE）；表达不了的（按月限制、日与星期同时收窄、多分钟/步长等）原样存规范化的 cron 文本（字段大写、空白归一）；
+- 解析结果必须能求出一份**将来一定会出现**的时刻，否则视为非法日程（保存时拒绝；搜索窗口覆盖 8 年以容纳 2 月 29 日）；
 - 夏令时按本地日历求下一次（跳到不存在的本地时刻时取之后最近的有效时刻）。
 
 ## 6. 存储与协议

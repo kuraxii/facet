@@ -18,6 +18,7 @@ export {
 	parseCommandArgs,
 	resolveAgentSelection,
 } from "./chat/agents-model.ts";
+export { AutomationsPage } from "./chat/automations-page.tsx";
 export { AutomationsSection } from "./chat/automations-section.tsx";
 export type { ChatOutlineProps } from "./chat/ChatOutline.tsx";
 export { ChatOutline } from "./chat/ChatOutline.tsx";

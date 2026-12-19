@@ -5,7 +5,7 @@
  * 底部收起 `Settled` 归档抽屉与页脚设置按钮。
  */
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Plus, Settings } from "lucide-react";
+import { AlarmClock, Plus, Settings } from "lucide-react";
 import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -59,6 +59,9 @@ export interface SessionSidebarProps {
 	/** 打开设置页面 */
 	onOpenSettings?: () => void;
 	isSettingsOpen?: boolean;
+	/** 打开自动化弹窗 */
+	onOpenAutomations?: () => void;
+	isAutomationsOpen?: boolean;
 }
 
 export const SessionSidebar = memo(function SessionSidebar({
@@ -83,6 +86,8 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onPinSession,
 	onOpenSettings,
 	isSettingsOpen = false,
+	onOpenAutomations,
+	isAutomationsOpen = false,
 }: SessionSidebarProps) {
 	const { t } = useI18n();
 	const [sessionMenu, setSessionMenu] = useState<
@@ -172,6 +177,18 @@ export const SessionSidebar = memo(function SessionSidebar({
 					<Plus size={ICON_SIZE.md} />
 					{t("common.newSession")}
 				</Button>
+				{onOpenAutomations === undefined ? null : (
+					<Button
+						variant="secondary"
+						size="md"
+						className={isAutomationsOpen ? "sb-automations is-open" : "sb-automations"}
+						aria-pressed={isAutomationsOpen}
+						onClick={onOpenAutomations}
+					>
+						<AlarmClock size={ICON_SIZE.md} />
+						{t("settings.automations")}
+					</Button>
+				)}
 			</div>
 
 			<ScrollArea className="sb-queue" inset="var(--sidebar-edge)" ref={queueRef}>

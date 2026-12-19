@@ -114,7 +114,8 @@
 }
 
 /* 新建会话：几何来自 `common/Button.tsx`，采用沉稳卡片按钮且不额外加底阴影 */
-.sb-new {
+.sb-new,
+.sb-automations {
 	justify-content: flex-start;
 	width: 100%;
 	margin: 0;
@@ -125,7 +126,8 @@
 	font-weight: 500;
 }
 
-.sb-new:hover:not(:disabled) {
+.sb-new:hover:not(:disabled),
+.sb-automations:hover:not(:disabled) {
 	background: var(--bg-elevated);
 }
 

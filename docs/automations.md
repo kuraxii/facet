@@ -1,0 +1,179 @@
+# 自动化（定时任务）
+
+本文是 facet 自动化功能的设计真值：范围边界、数据模型、调度语义、执行路径、存储与协议、界面与测试口径，以及分期。
+
+## 1. 范围与决策
+
+自动化 = 在主机上按日程自动跑一条提示词，每个运行都会**新建一个普通 pi 会话**，用户稍后在自动化任务下看它的多次运行与各自会话。已定的边界：
+
+| # | 决策 | 含义 |
+| --- | --- | --- |
+| 1 | 自动化会话**移除需要确认与交互的工具** | 不注入 `tool-confirm`；交互类工具（`ask_user_question` 等）剔除；扩展询问由「立即取消」的 uiContext 兜底；注解为 destructive 的工具（MCP 等）不激活；pi 内置工具（含 `bash` / `write` / `edit`）默认保留 |
+| 2 | 调度器归属与生命周期**不变** | 调度器跑在本机 host daemon 里，随桌面进程启停；**Facet 开着才跑**，关着期间错过的不补跑 |
+| 3 | 自动化的会话**挂在自动化任务下** | 一个任务下有多次运行，每次运行对应一个会话；会话本身仍是普通 pi 会话 |
+| 4 | 现阶段只做**定时 + 手动 Run now** | 日程为 preset 与 cron/RRULE 受限子集；另有「Run now」手测入口 |
+| 5 | **仅管理本机** | 不接受远端主机上的自动化，不做跨主机归属/迁移 |
+| 6 | 目标**由用户选项目或执行路径** | 编辑时选已有项目或手填绝对路径，主机按自己的磁盘校验；不自动建 worktree |
+| 7 | 测试按**实际实现**设计 | 不复刻 Orca 的测试套件，纯逻辑单测 + 假时钟/假启动器 + 界面组件测试 |
+
+**不做**（后续需要再单独立项）：事件触发（Slack / GitHub / Linear / webhook / Gmail / Calendar）、bot 与一次等待、远端主机调度与跨主机所有权、`surface: terminal`、每 run 新建 worktree、额外 Agent 参数解析、CLI 子命令、错过补跑（missed-run catch-up）与打散（spread）。
+
+## 2. 数据模型
+
+放在 `packages/protocol/src/automation.ts`，与线格式同源。
+
+```ts
+/** 一条自动化任务的定义。 */
+interface AutomationDefinition {
+  /** 任务标识 */
+  id: string;
+  /** 展示名 */
+  name: string;
+  /** 每次运行发给会话的提示词 */
+  prompt: string;
+  /** 日程：规范化后的 RRULE 表达式与起算时刻 */
+  schedule: { rrule: string; dtstart: number };
+  /** 是否启用；停用的任务不触发定时运行，仍可手动 Run now */
+  enabled: boolean;
+  /** 下一次定时运行时刻（epoch ms），由主机在保存与每次运行后重算 */
+  nextRunAt: number;
+  /** 目标目录（主机上的绝对路径，已通过主机磁盘校验） */
+  cwd: string;
+  /** 模型与思考档位；缺省走主机 `agentDefaults` */
+  model?: ModelRef;
+  thinkingLevel?: ThinkingLevel;
+  /** 上次运行时刻（epoch ms），从未运行过则缺省 */
+  lastRunAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** 一次运行。 */
+interface AutomationRun {
+  /** 运行标识 */
+  id: string;
+  /** 所属任务 */
+  automationId: string;
+  /** 触发来源：定时或手动 */
+  trigger: "scheduled" | "manual";
+  /** 运行状态 */
+  status: "pending" | "running" | "completed" | "failed" | "cancelled" | "skipped_missed";
+  /** 本次运行对应的定时时刻（手动运行为发起时刻） */
+  scheduledFor: number;
+  /** 实际开始时刻 */
+  startedAt?: number;
+  /** 结束时刻 */
+  finishedAt?: number;
+  /** 本次运行新建的会话文件；启动前缺省 */
+  sessionFile?: string;
+  /** 失败原话或取消原因 */
+  error?: string;
+  /** 结束时抓的末条助手文本快照（截断保留，见 §4） */
+  output?: string;
+  createdAt: number;
+}
+```
+
+日程只存一份规范化表达：**`rrule` 字符串 + `dtstart`**。界面上的「每小时 / 每天 / 工作日 / 每周」preset 只是生成与展示的快捷方式，不另存一份。
+
+## 3. 调度语义
+
+- **归属**：`apps/server` 内的 `AutomationService`，随 host daemon 启停。桌面退出即停，因此本机定时只在 Facet 运行期间触发（决策 2）。
+- **时钟**：60s tick（`DEFAULT_TICK_MS = 60_000`）。到期判定为 `enabled && nextRunAt <= now`；全部按主机本机时区求下一次，不存时区字段，不处理「跨机同一时刻」的错峰。
+- **触发落盘顺序**：到期时先在同一事务里写入一条 `pending` run 并推进 `nextRunAt` 到下一次，再启动会话——重启后不会重复认领同一时刻。
+- **单飞**：同一个自动化任务同时只允许一条未终态的 run（`pending` / `running`）。已有在跑时本轮到期不再排队、不再记 run，等下一轮 tick 时若仍到期才触发。
+- **错过**：启动时若某任务 `nextRunAt` 已经过去（Facet 关着的时候到点了），不补跑：记一条 `skipped_missed` run，并把 `nextRunAt` 直接推进到 `now` 之后的下一次（不逐次补记）。
+- **全局并发**：同时最多 4 条自动化运行在跑（常量，超出则等下一轮 tick）。
+- **停用**：`enabled = false` 时 `nextRunAt` 仍维护但不触发；改回启用时从当前时刻重算。
+
+## 4. 执行路径
+
+1. **目标目录**（决策 6）：保存时用主机的 `resolveProjectDirectory` 校验（与 `createSession` 同一条路径）；运行前再校验一次，目录已不存在则 run 记 `failed`（原因写事实）。
+2. **建会话**：每次运行新建一个普通 pi 会话（`session-hub.createSession`），`cwd` 为任务目标目录，`agentId` 固定内置 Pi，`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
+3. **破坏性工具移除**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
+4. **发提示词**：创建成功后发送任务提示词，状态转 `running` 并记 `sessionFile`。
+5. **完成判定**：跟会话的轮次终局（`chat/turnFinished`）——正常收尾记 `completed`，报错记 `failed`，被取消记 `cancelled`。会话运行期间由调度器持有租约，不被空闲回收。
+6. **结果快照**：结束时取末条助手文本，截断后写入 `output`（上限常量，例如 4000 字），供列表与通知摘要用；完整内容仍在会话里。
+7. **取消**：取消一条 run 会中止该会话当前回合并结束 run（`cancelled`）；会话本身保留。
+8. **归属**（决策 3）：run 只记 `sessionFile`，不改会话表结构。界面在自动化任务详情下按时间列多次运行与各次新建的会话，点击直接打开对应会话；会话照常进侧栏、归档、删除。
+
+## 5. 日程解析
+
+`packages/protocol` 里实现受限子集（零运行时依赖，纯函数）：
+
+- preset：`hourly`（整点 `:mm`）、`daily`（`HH:mm`）、`weekdays`（周一到周五 `HH:mm`）、`weekly`（指定星期 `HH:mm`）；
+- RRULE 子集：只认 `FREQ=HOURLY|DAILY|WEEKLY`、`BYDAY`（仅 WEEKLY）、`BYHOUR`（DAILY / WEEKLY）、`BYMINUTE`；`INTERVAL` / `COUNT` / `UNTIL` 等一律拒绝并给出拒绝原因；
+- cron 表达式支持 5 段常用形态（`*`、数字列表、范围、`*/n`），其它形态拒绝；
+- 解析结果必须能求出一份**将来一定会出现**的时刻，否则视为非法日程（保存时拒绝）；
+- 夏令时按本地日历求下一次（跳到不存在的本地时刻时取之后最近的有效时刻）。
+
+## 6. 存储与协议
+
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+
+**状态机**：
+
+```
+pending ──► running ──► completed
+   │            ├─────► failed      （启动失败、回合报错、超时）
+   │            └─────► cancelled   （取消，或用户在界面中止回合）
+   ├─► failed     （cwd 校验失败等，建会话之前）
+   ├─► cancelled  （排队阶段被取消）
+   └─► skipped_missed（到点未跑，见 §3）
+```
+
+**保存与删除的边界**：
+
+- `saveAutomation`：新建时 `dtstart = 保存时刻`，`nextRunAt = firstOccurrenceAtOrAfter(rrule, dtstart, now)`。编辑时只有 `rrule` / `dtstart` 变更，或 `enabled` 由 `false → true` 才重算 `nextRunAt`（从 `now` 求下一次）；只改名称、提示词、`cwd`、模型/档位不碰 `nextRunAt`，避免在本分钟到期前改个名字把触发跳掉。
+- `removeAutomation`：先取消该任务全部未终态 run（中止回合、释放租约），再删库（外键级联删运行历史）；之后的 `turnFinished` 回调查不到 run 直接忽略；会话文件保留。
+
+**请求**（`packages/protocol/src/schema/contracts.ts`，改完跑 `gen:checks` 与 `mock:check`）：
+
+| 方法 | 档位 | 说明 |
+| --- | --- | --- |
+| `listAutomations` | public | 列出本机全部任务与各自的最近运行摘要 |
+| `listAutomationRuns` | public | 按任务分页取运行历史 |
+| `saveAutomation` | write | 新建或更新任务；保存时校验日程与目标目录，并重算 `nextRunAt` |
+| `removeAutomation` | write | 删除任务及其运行历史 |
+| `runAutomationNow` | write | 手动运行（不受 `enabled` 与日程限制） |
+| `cancelAutomationRun` | write | 取消一条未终态运行 |
+
+**推送**：新增通道种类 `automations`（`automationsChannelFor(hostId)`，一主机一条），动作 `automation/changed`；端收到后重取对应任务与运行历史。复用现有 `EventLog` / `replayAndSubscribe` 与客户端的订阅机制。
+
+**客户端绑定**：设置页「自动化」在应用组，订阅与请求都用**本机 host runtime 的 hostId**（不是设置页主机下拉的目标端点），主机下拉切换不影响自动化数据。
+
+## 7. 分层落点
+
+| 层 | 改动 |
+| --- | --- |
+| `packages/protocol` | `automation.ts`：定义/运行类型、日程解析与求值纯函数、拒绝原因；`channel.ts` 加 `automations` 通道种类；`action.ts` 加 `automation/changed`；`schema/contracts.ts` 加 6 个请求；重新生成 `generated/checks.ts` |
+| `packages/agent` | 会话创建选项加「自动化」标记：跳过 `tool-confirm` 与 `session-names` 内置扩展、传交互工具黑名单、绑定立即取消的 `uiContext`、初始化后按注解剔除破坏性工具（`runtime.ts` / `pi-agent.ts` / `agent-contract.ts`） |
+| `apps/server` | `automation-store.ts`（SQLite）、`automation-service.ts`（tick、到期、单飞、落盘顺序、取消、保留）、`automation-launch.ts`（建会话、发提示词、等终局、抓快照）、`automations-channel.ts`、RPC 处理器与网关接线 |
+| `packages/client-core` | 订阅 `automations` 通道；store 保存任务与运行历史快照并暴露刷新方法 |
+| `packages/ui` | 设置页「应用 → 自动化」分节：列表、任务详情（运行历史与会话入口）、编辑器（名称、提示词、日程、目标目录、模型/档位、启用）、Run now / 取消 / 删除；日程展示文案等纯逻辑抽成 `.ts` 带单测 |
+| `apps/desktop` | 自动化数据源（`useAutomationsData`）固定接本机 host runtime 并传给设置页；运行会话的通知复用既有会话通知链路 |
+| `packages/i18n`、`docs/` | 新增文案键（中英）；`docs/roadmap.md` 自动化缺口指向本文 |
+
+## 8. 界面
+
+- 位置：设置页「应用」组下新增「自动化」分节（`APP_SECTIONS`，与「通用」「外观」同级），不随主机下拉切换；数据仍走本机 host daemon 的 `automations` 通道与请求（决策 5：只管理本机）。
+- 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
+- 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
+- 编辑器：名称、提示词、日程（preset 与自定义 cron/RRULE）、目标目录（项目列表或手填绝对路径）、模型与思考档位（可选）、启用开关；保存失败就地给事实与重试。
+- 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）。
+- 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
+
+## 9. 测试与自检
+
+测试按本仓库实现写，不复制 Orca 的用例结构：
+
+- **协议纯函数**：preset 生成与解析、cron/RRULE 子集校验与拒绝原因、`nextOccurrence`（跨天、跨周、DST、非法表达式）、结果确定性。
+- **守卫对齐**：新增请求的 `gen:checks` 产物提交入库，`parity` 用例与 `mock:check` 通过。
+- **服务端**：`automation-store` 迁移与保留；`automation-service` 用假时钟与假启动器覆盖到期触发、容差窗口（超过 120s 记 `skipped_missed` 且只记一条）、单飞、并发上限 4、取消（pending / running）、保存时日程与非日程字段分流、删除时取消在跑运行、启动清理残留 `pending` / `running`、超时；`automation-launch` 用假 session-hub 覆盖建会话参数、工具隔离（`excludeTools`、跳过内置扩展、剔除注解破坏性工具）、完成 / 失败 / 取消（aborted）三种收尾与快照截断。
+- **客户端**：`client-core` 归约/重取；`packages/ui` 组件测试覆盖列表、编辑器校验、运行历史与会话入口。
+- **自检**：改 `packages/protocol` 跑 `mock:check` + `typecheck` + `test`；改界面跑 `typecheck` + `lint` + `test`。
+
+## 10. 分期
+
+- **A1（本次）**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、建议页分节界面、通知、i18n、文档与测试。
+- **A2（后续，任一需要时再立）**：precheck 命令（要新增 `shell-exec.ts` 单出口）、同一任务复用上次会话、每 run 新建 worktree、并发上限配置化、本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板。

@@ -16,6 +16,7 @@ import type {
 	AutomationDefinition,
 	AutomationDraft,
 	AutomationRun,
+	AutomationSettings,
 	AutomationSummary,
 	Capability,
 	Channel,
@@ -582,6 +583,18 @@ export class SessionClient {
 	async listAutomations(): Promise<AutomationSummary[]> {
 		const result = await this.transport.request("listAutomations", {});
 		return result.automations;
+	}
+
+	/** 自动化调度设置（全局并发上限）。 */
+	async getAutomationSettings(): Promise<AutomationSettings> {
+		const result = await this.transport.request("getAutomationSettings", {});
+		return result.settings;
+	}
+
+	/** 保存自动化调度设置。 */
+	async saveAutomationSettings(settings: AutomationSettings): Promise<AutomationSettings> {
+		const result = await this.transport.request("saveAutomationSettings", { settings });
+		return result.settings;
 	}
 
 	/** 某个自动化任务的运行历史。 */

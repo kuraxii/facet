@@ -71,6 +71,8 @@ export interface AutomationDefinition {
 	worktree?: boolean;
 	/** 本地事件触发源；缺省只在日程与手动运行时触发 */
 	event?: AutomationEventTrigger;
+	/** 代理后端标识；缺省为内置 Pi */
+	agentId?: string;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -107,6 +109,8 @@ export interface AutomationDraft {
 	worktree?: boolean;
 	/** 本地事件触发源；缺省不启用事件触发 */
 	event?: AutomationEventTrigger;
+	/** 代理后端标识；缺省为内置 Pi */
+	agentId?: string;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */

@@ -1867,6 +1867,12 @@
 						"type": {
 							"kind": "object",
 							"properties": {
+								"agentId": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
 								"cwd": {
 									"type": {
 										"kind": "string"
@@ -5562,6 +5568,12 @@
 						"type": {
 							"kind": "object",
 							"properties": {
+								"agentId": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"cwd": {
 									"optional": false,
 									"type": {
@@ -16163,6 +16175,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"agentId": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"createdAt": {
 										"optional": false,
 										"type": {
@@ -17121,6 +17139,12 @@
 										"type": {
 											"kind": "object",
 											"properties": {
+												"agentId": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
 												"createdAt": {
 													"optional": false,
 													"type": {
@@ -23165,6 +23189,12 @@
 						"type": {
 							"kind": "object",
 							"properties": {
+								"agentId": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"createdAt": {
 									"optional": false,
 									"type": {

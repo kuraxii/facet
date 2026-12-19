@@ -134,6 +134,7 @@ const AutomationDraftSchema = Unsafe<AutomationDraft>(
 		reuseSession: Type.Optional(Type.Boolean()),
 		worktree: Type.Optional(Type.Boolean()),
 		event: Type.Optional(AutomationEventTriggerSchema),
+		agentId: Type.Optional(Id),
 		model: Type.Optional(ModelRef),
 		thinkingLevel: Type.Optional(ThinkingLevel),
 	}),

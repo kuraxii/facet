@@ -32,6 +32,8 @@ export interface AutomationTransferItem {
 	worktree?: boolean;
 	/** 本地事件触发源 */
 	event?: AutomationEventTrigger;
+	/** 代理后端标识 */
+	agentId?: string;
 	/** 模型 */
 	model?: ModelRef;
 	/** 思考档位 */
@@ -136,6 +138,7 @@ export function exportAutomationTransfer(definitions: readonly AutomationDefinit
 			...(definition.reuseSession === true ? { reuseSession: true } : {}),
 			...(definition.worktree === true ? { worktree: true } : {}),
 			...(definition.event === undefined ? {} : { event: definition.event }),
+			...(definition.agentId === undefined ? {} : { agentId: definition.agentId }),
 			...(definition.model === undefined ? {} : { model: definition.model }),
 			...(definition.thinkingLevel === undefined ? {} : { thinkingLevel: definition.thinkingLevel }),
 		})),
@@ -197,6 +200,10 @@ export function parseAutomationTransfer(text: string): AutomationTransferParseRe
 		if (!parsed.ok) {
 			return { ok: false, reason: "invalid-schedule", index };
 		}
+		if (raw.agentId !== undefined && (typeof raw.agentId !== "string" || raw.agentId.trim().length === 0)) {
+			return { ok: false, reason: "invalid-shape", index };
+		}
+		const agentId = optionalString(raw.agentId);
 		const precheckCommand = optionalString(raw.precheckCommand);
 		items.push({
 			name,
@@ -208,6 +215,7 @@ export function parseAutomationTransfer(text: string): AutomationTransferParseRe
 			...(raw.reuseSession === true ? { reuseSession: true } : {}),
 			...(raw.worktree === true ? { worktree: true } : {}),
 			...(event === undefined ? {} : { event }),
+			...(agentId === undefined ? {} : { agentId }),
 			...(model === undefined ? {} : { model }),
 			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		});

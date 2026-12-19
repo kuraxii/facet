@@ -24,6 +24,7 @@ function definition(overrides: Partial<AutomationDefinition> = {}): AutomationDe
 		reuseSession: true,
 		worktree: true,
 		event: { kind: "file-change", path: "src" },
+		agentId: "claude-code",
 		model: { provider: "openai", id: "gpt-5" },
 		thinkingLevel: "high",
 		lastRunAt: 4_000,
@@ -49,6 +50,7 @@ describe("自动化导出导入", () => {
 					reuseSession: true,
 					worktree: true,
 					event: { kind: "file-change", path: "src" },
+					agentId: "claude-code",
 					model: { provider: "openai", id: "gpt-5" },
 					thinkingLevel: "high",
 				},
@@ -73,6 +75,7 @@ describe("自动化导出导入", () => {
 			reuseSession: true,
 			worktree: true,
 			event: { kind: "file-change", path: "src" },
+			agentId: "claude-code",
 		});
 		expect(parsed.transfer.automations[0]).not.toHaveProperty("precheckCommand");
 

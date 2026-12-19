@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
@@ -35,23 +35,22 @@ describe("SidebarFilters", () => {
 		const onProjectChange = vi.fn();
 		act(() => {
 			root.render(
-				createElement(I18nProvider, {
-					language: "en",
-					children: createElement(SidebarFilters, {
-						state: INITIAL_SIDEBAR_FILTER,
-						hostOptions: {
+				<I18nProvider language="en">
+					<SidebarFilters
+						state={INITIAL_SIDEBAR_FILTER}
+						hostOptions={{
 							all: 3,
 							items: [
 								{ endpoint: "local", label: "This computer", isLocal: true, count: 1 },
 								{ endpoint: "laptop", label: "laptop", isLocal: false, count: 2 },
 							],
-						},
-						projectOptions: { all: 3, noProject: 1, items: [{ name: "facet", count: 2 }] },
-						onHostChange,
-						onProjectChange,
-						...overrides,
-					}),
-				}),
+						}}
+						projectOptions={{ all: 3, noProject: 1, items: [{ name: "facet", count: 2 }] }}
+						onHostChange={onHostChange}
+						onProjectChange={onProjectChange}
+						{...overrides}
+					/>
+				</I18nProvider>,
 			);
 		});
 		return { onHostChange, onProjectChange };

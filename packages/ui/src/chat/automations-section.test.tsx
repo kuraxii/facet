@@ -136,27 +136,6 @@ describe("AutomationsSection", () => {
 		expect(spies.cancelRun).toHaveBeenCalledWith("r1");
 	});
 
-	it("有调度设置数据源时显示并发上限并按保存提交数值", async () => {
-		const base = createDataSource([], []);
-		const saveSettings = vi.fn(async (settings: { maxConcurrent: number }) => settings);
-		const data: AutomationsDataSource = {
-			...base.data,
-			loadSettings: async () => ({ maxConcurrent: 4 }),
-			saveSettings,
-		};
-		act(() => {
-			root.render(<AutomationsSection data={data} canEdit />);
-		});
-		await flush();
-		const input = container.querySelector<HTMLInputElement>('input[type="number"]');
-		expect(input?.value).toBe("4");
-		expect(container.textContent).toContain("并发运行数");
-		act(() => setInputValue(input as HTMLInputElement, "2"));
-		act(() => textButton("保存")?.click());
-		await flush();
-		expect(saveSettings).toHaveBeenCalledWith({ maxConcurrent: 2 });
-	});
-
 	it("有导出导入数据源时导出写文件、导入读文件并刷新列表", async () => {
 		const base = createDataSource([], []);
 		const saveText = vi.fn(async () => true);

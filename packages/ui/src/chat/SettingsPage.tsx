@@ -26,7 +26,7 @@ import { AboutSection } from "./settings-about-section.tsx";
 import { SettingsAgentsSection } from "./settings-agents-section.tsx";
 import { AppearanceSection } from "./settings-appearance-section.tsx";
 import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
-import type { SettingsDataSource } from "./settings-data-source.ts";
+import type { AutomationSettingsSource, SettingsDataSource } from "./settings-data-source.ts";
 import { GeneralSection } from "./settings-general-section.tsx";
 import {
 	type SettingsHostManager,
@@ -67,6 +67,8 @@ export interface SettingsPageProps {
 	onClose: () => void;
 	/** 数据来源 */
 	data: SettingsDataSource;
+	/** 自动化调度设置入口；不传时通用页不显示自动化分组 */
+	automationSettings?: AutomationSettingsSource;
 	/** 设置保存成功后通知宿主应用 */
 	onSettingsApplied?: (settings: FacetSettings) => void;
 	/** 外观改动时先带给宿主预览，保存之前不落盘 */
@@ -147,6 +149,7 @@ export function SettingsPage({
 	onSectionChange,
 	onClose,
 	data,
+	automationSettings,
 	onSettingsApplied,
 	onAppearancePreview,
 	about,
@@ -399,6 +402,7 @@ export function SettingsPage({
 						</div>
 						{section === "general" ? (
 							<GeneralSection
+								automationSettings={automationSettings}
 								uiScale={uiScale}
 								onUiScaleChange={onUiScaleChange}
 								languageSetting={languageSetting}

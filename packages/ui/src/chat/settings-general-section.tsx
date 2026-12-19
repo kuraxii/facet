@@ -1,12 +1,19 @@
 /**
  * 设置页的通用分节。
  *
- * 承载纯本机生效的通用偏好：界面语言、界面缩放与桌面通知过滤，不依赖主机连接与管理权限。
+ * 承载通用偏好（界面语言、界面缩放、桌面通知过滤）以及本机自动化的调度设置（并发上限）。
  */
 import type { LanguageSetting } from "@facet/i18n";
-import type { NotificationSettings } from "@facet/protocol";
+import {
+	AUTOMATION_MAX_CONCURRENT_LIMIT,
+	AUTOMATION_MIN_CONCURRENT,
+	type NotificationSettings,
+} from "@facet/protocol";
+import { useEffect, useState } from "react";
+import { Input } from "../common/Input.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import type { AutomationSettingsSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
 import { UI_SCALE_STEPS } from "./ui-scale.ts";
 
@@ -24,6 +31,81 @@ export interface GeneralSectionProps {
 	localNotifications?: NotificationSettings | undefined;
 	/** 修改本机桌面通知设置 */
 	onLocalNotificationsChange?: ((next: NotificationSettings) => void) | undefined;
+	/** 自动化调度设置入口；不传时不显示自动化分组 */
+	automationSettings?: AutomationSettingsSource | undefined;
+}
+
+/** 自动化调度设置分组：读并发上限，失焦或回车时保存。 */
+function AutomationSchedulerGroup({ source }: { source: AutomationSettingsSource }): React.JSX.Element {
+	const { t } = useI18n();
+	const [saved, setSaved] = useState<number | undefined>(undefined);
+	const [draft, setDraft] = useState("");
+	const [error, setError] = useState<string | undefined>(undefined);
+
+	useEffect(() => {
+		let cancelled = false;
+		void source
+			.load()
+			.then((loaded) => {
+				if (!cancelled) {
+					setSaved(loaded.maxConcurrent);
+					setDraft(String(loaded.maxConcurrent));
+				}
+			})
+			.catch((failure: unknown) => {
+				if (!cancelled) {
+					setError(failure instanceof Error ? failure.message : String(failure));
+				}
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [source]);
+
+	const commit = async (): Promise<void> => {
+		if (saved === undefined) {
+			return;
+		}
+		const parsed = Number(draft);
+		if (!Number.isFinite(parsed)) {
+			setDraft(String(saved));
+			return;
+		}
+		if (parsed === saved) {
+			return;
+		}
+		try {
+			const next = await source.save({ maxConcurrent: parsed });
+			setSaved(next.maxConcurrent);
+			setDraft(String(next.maxConcurrent));
+			setError(undefined);
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : String(failure));
+		}
+	};
+
+	return (
+		<SettingsGroup label={t("settings.automations")}>
+			<SettingsRow title={t("settings.automationsPage.maxConcurrent")} description={error}>
+				<Input
+					size="md"
+					type="number"
+					min={AUTOMATION_MIN_CONCURRENT}
+					max={AUTOMATION_MAX_CONCURRENT_LIMIT}
+					value={draft}
+					aria-label={t("settings.automationsPage.maxConcurrent")}
+					onChange={(event) => setDraft(event.target.value)}
+					onBlur={() => void commit()}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") {
+							event.preventDefault();
+							void commit();
+						}
+					}}
+				/>
+			</SettingsRow>
+		</SettingsGroup>
+	);
 }
 
 /** 通用设置。 */
@@ -34,6 +116,7 @@ export function GeneralSection({
 	onLanguageChange,
 	localNotifications,
 	onLocalNotificationsChange,
+	automationSettings,
 }: GeneralSectionProps): React.JSX.Element {
 	const { t } = useI18n();
 	const hasLocalGroup =
@@ -117,6 +200,8 @@ export function GeneralSection({
 					</SettingsRow>
 				</SettingsGroup>
 			) : null}
+
+			{automationSettings === undefined ? null : <AutomationSchedulerGroup source={automationSettings} />}
 		</section>
 	);
 }

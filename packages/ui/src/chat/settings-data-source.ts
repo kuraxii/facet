@@ -151,6 +151,14 @@ export interface SettingsDataSource {
 	mcpOAuthLogout?: (name: string, cwd?: string) => Promise<McpConfigState>;
 }
 
+/** 自动化调度设置的读写入口（设置页「自动化」分组用）。 */
+export interface AutomationSettingsSource {
+	/** 读调度设置 */
+	load: () => Promise<AutomationSettings>;
+	/** 保存调度设置 */
+	save: (settings: AutomationSettings) => Promise<AutomationSettings>;
+}
+
 /** 自动化页的数据源：只接本机 host runtime，与设置页的主机下拉无关。 */
 export interface AutomationsDataSource {
 	/** 全部任务与各自最近一次运行 */

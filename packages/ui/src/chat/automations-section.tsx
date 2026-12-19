@@ -5,20 +5,12 @@
  * 每次运行按状态点与时刻呈现，可打开对应会话、取消未终态的运行；另有新建 / 编辑弹窗与删除确认。
  * 数据由宿主给（本机 host runtime），组件只做呈现与触发。
  */
-import {
-	AUTOMATION_MAX_CONCURRENT_LIMIT,
-	AUTOMATION_MIN_CONCURRENT,
-	type AutomationDefinition,
-	type AutomationRun,
-	type AutomationSummary,
-	type ModelInfo,
-} from "@facet/protocol";
+import type { AutomationDefinition, AutomationRun, AutomationSummary, ModelInfo } from "@facet/protocol";
 import { Trash2 } from "lucide-react";
 import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
-import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { AutomationEditor } from "./automation-editor.tsx";
@@ -67,7 +59,6 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 	const [editing, setEditing] = useState<AutomationDefinition | undefined>(undefined);
 	const [pendingDelete, setPendingDelete] = useState<AutomationSummary | undefined>(undefined);
 	const [models, setModels] = useState<readonly ModelInfo[] | undefined>(undefined);
-	const [maxConcurrent, setMaxConcurrent] = useState("");
 	const loadSeq = useRef(0);
 	const runsSeq = useRef(0);
 	const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -128,24 +119,6 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 			void reloadRuns(selectedId);
 		});
 	}, [data, reloadRuns, selectedId]);
-
-	useEffect(() => {
-		if (data.loadSettings === undefined) {
-			return;
-		}
-		let cancelled = false;
-		void data
-			.loadSettings()
-			.then((loaded) => {
-				if (!cancelled) {
-					setMaxConcurrent(String(loaded.maxConcurrent));
-				}
-			})
-			.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	}, [data]);
 
 	useEffect(() => {
 		if (data.loadModels === undefined) {
@@ -278,34 +251,6 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 					</>
 				}
 			>
-				{data.loadSettings === undefined || data.saveSettings === undefined ? null : (
-					<SettingsRow title={t("settings.automationsPage.maxConcurrent")}>
-						<Input
-							size="sm"
-							type="number"
-							min={AUTOMATION_MIN_CONCURRENT}
-							max={AUTOMATION_MAX_CONCURRENT_LIMIT}
-							value={maxConcurrent}
-							disabled={!canEdit || busyId === "settings"}
-							aria-label={t("settings.automationsPage.maxConcurrent")}
-							onChange={(event) => setMaxConcurrent(event.target.value)}
-						/>
-						<Button
-							size="sm"
-							disabled={!canEdit || busyId === "settings"}
-							onClick={() =>
-								void run("settings", async () => {
-									const saved = await data.saveSettings?.({ maxConcurrent: Number(maxConcurrent) });
-									if (saved !== undefined) {
-										setMaxConcurrent(String(saved.maxConcurrent));
-									}
-								})
-							}
-						>
-							{t("settings.automationsPage.save")}
-						</Button>
-					</SettingsRow>
-				)}
 				{summaries.length === 0 ? (
 					<p className="set-hint">{t("settings.automationsPage.empty")}</p>
 				) : (

@@ -83,7 +83,7 @@ import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
 import { DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
-import { facetToolConfirm } from "./tool-confirm.ts";
+import { facetToolConfirm, needsDestructiveConfirmation } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
 
 /** 工厂的进程级配置。 */
@@ -129,6 +129,13 @@ export interface PiAgentLaunchOptions {
 	 * 临时会话用它避开会额外发起模型调用的扩展（如自动命名）。
 	 */
 	skipBuiltinExtensions?: string[];
+	/**
+	 * 自动化会话（无人值守）。
+	 *
+	 * 跳过 `tool-confirm` 与 `session-names` 内置扩展，剔除交互类工具（`ask_user_question`），
+	 * 初始化后把注解为破坏性的工具从激活清单移除，交互询问一律立即取消。标记不落盘。
+	 */
+	automation?: boolean;
 	onError?: (error: unknown) => void;
 }
 
@@ -200,6 +207,12 @@ export function thinkingLevelForModel(
  * 缺省就是这个），自动激活 `codemode`，所以配了 MCP 的目录里 `codemode` 不写 `defaultTools`
  * 也能用。
  */
+/** 自动化会话不注入的内置扩展：不做确认弹窗，也不自动命名（省一次模型调用）。 */
+const AUTOMATION_SKIPPED_BUILTINS: readonly string[] = ["tool-confirm", "session-names"];
+
+/** 自动化会话剔除的交互类工具：无人值守时没人能作答。 */
+const AUTOMATION_EXCLUDED_TOOLS: readonly string[] = ["ask_user_question"];
+
 const BUILTIN_EXTENSIONS: readonly Extract<InlineExtension, { name: string }>[] = [
 	{ name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
 	{ name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
@@ -788,13 +801,18 @@ export class PiAgentFactory {
 		const cwd = options.cwd ?? process.cwd();
 		const sessionDir = options.sessionDir ?? this.sessionDir;
 		const sessionManager = sessionDir ? SessionManager.create(cwd, sessionDir) : SessionManager.create(cwd);
+		const automation = options.automation === true;
 		const agent = await this.launch(sessionManager, options, {
 			model: options.model,
 			thinkingLevel: this.thinkingLevelFor(options.model, options.thinkingLevel),
 			tools: options.tools,
-			excludeTools: options.excludeTools,
+			excludeTools: [...(options.excludeTools ?? []), ...(automation ? AUTOMATION_EXCLUDED_TOOLS : [])],
 			name: options.name,
-			skipBuiltinExtensions: options.skipBuiltinExtensions,
+			skipBuiltinExtensions: [
+				...(options.skipBuiltinExtensions ?? []),
+				...(automation ? AUTOMATION_SKIPPED_BUILTINS : []),
+			],
+			automation,
 		});
 		return agent;
 	}
@@ -1104,6 +1122,7 @@ export class PiAgentFactory {
 			excludeTools?: string[];
 			name?: string;
 			skipBuiltinExtensions?: string[];
+			automation?: boolean;
 		},
 	): Promise<PiAgent> {
 		const skippedBuiltins = new Set(tuning.skipBuiltinExtensions ?? []);
@@ -1155,7 +1174,7 @@ export class PiAgentFactory {
 		const onError = options.onError ?? this.onError;
 		const ui =
 			options.deferInitialization && options.uiContext === undefined
-				? new ExtensionUi(session.extensionRunner.getUIContext())
+				? new ExtensionUi(session.extensionRunner.getUIContext(), { denyPrompts: tuning.automation === true })
 				: undefined;
 		const readExtensionIssues = (): string[] => {
 			const loaded = resourceLoader.getExtensions();
@@ -1175,8 +1194,8 @@ export class PiAgentFactory {
 			contextObserver: contextObserver.state,
 			turnContext: turnContextObserver,
 			mcpStatus: mcpMonitor,
-			initialize: () =>
-				session.bindExtensions({
+			initialize: async () => {
+				await session.bindExtensions({
 					uiContext: ui?.context ?? options.uiContext,
 					mode: "rpc",
 					commandContextActions: {
@@ -1198,7 +1217,22 @@ export class PiAgentFactory {
 						void agent.abort();
 					},
 					onError: (error) => onError?.(error),
-				}),
+				});
+				// 扩展注册完工具之后才拿得到注解：自动会话把注解为破坏性的工具从激活清单移除
+				if (tuning.automation === true) {
+					const destructive = new Set(
+						session
+							.getAllTools()
+							.filter((tool) => needsDestructiveConfirmation(tool.annotations))
+							.map((tool) => tool.name),
+					);
+					if (destructive.size > 0) {
+						session.setActiveToolsByName(
+							session.getActiveToolNames().filter((name) => !destructive.has(name)),
+						);
+					}
+				}
+			},
 		});
 
 		if (tuning.name) {

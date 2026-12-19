@@ -45,8 +45,11 @@ export class ExtensionUi {
 	private readonly listeners = new Set<(state: ExtensionUiState) => void>();
 	private readonly recentNotices = new Map<string, number>();
 	private lifecycle: "active" | "cancelled" | "disposed" = "active";
+	/** 自动化会话用：交互询问一律立即取消，不挂起等应答。 */
+	private readonly denyPrompts: boolean;
 
-	constructor(base: ExtensionUIContext) {
+	constructor(base: ExtensionUIContext, options: { denyPrompts?: boolean } = {}) {
+		this.denyPrompts = options.denyPrompts === true;
 		this.context = {
 			...base,
 			select: async (title, options, opts) => {
@@ -211,6 +214,7 @@ export class ExtensionUi {
 	}
 
 	private ask(input: PromptInput, opts?: ExtensionUIDialogOptions): Promise<UiResponse> {
+		if (this.denyPrompts) return Promise.resolve({ kind: "cancel" });
 		if (this.lifecycle !== "active" || opts?.signal?.aborted) return Promise.resolve({ kind: "cancel" });
 		if (this.pending.size >= 64) return Promise.resolve({ kind: "cancel" });
 		const timeout = opts?.timeout;

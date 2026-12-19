@@ -21,6 +21,19 @@ afterEach(() => {
 	vi.useRealTimers();
 });
 
+describe("自动化会话的拒绝模式", () => {
+	it("交互询问立即取消，不留下等答请求", async () => {
+		const ui = new ExtensionUi({} as ExtensionUIContext, { denyPrompts: true });
+		try {
+			await expect(ui.context.confirm("确认", "继续操作？")).resolves.toBe(false);
+			await expect(ui.context.select("选择", ["A"])).resolves.toBeUndefined();
+			expect(ui.snapshot().prompts).toEqual([]);
+		} finally {
+			ui.dispose();
+		}
+	});
+});
+
 describe("扩展交互", () => {
 	it("四种请求分别返回完整的用户应答", async () => {
 		const ui = bridge();

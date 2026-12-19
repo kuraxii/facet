@@ -237,6 +237,19 @@ describe("内置插件", () => {
 			agent.dispose();
 		}
 	});
+
+	it("自动化会话剔除交互类工具，保留内置读写与命令工具", async () => {
+		const cwd = join(root, "automation-session");
+		await mkdir(cwd);
+		const agent = await factory.create({ cwd, automation: true });
+		try {
+			const active = agent.activeToolNames();
+			expect(active).not.toContain("ask_user_question");
+			expect(active).toContain("bash");
+		} finally {
+			agent.dispose();
+		}
+	});
 });
 
 describe("新建会话的思考档位", () => {

@@ -585,6 +585,18 @@ export class SessionClient {
 		return result.automations;
 	}
 
+	/** 导出全部自动化任务为 JSON 文本。 */
+	async exportAutomations(): Promise<string> {
+		const result = await this.transport.request("exportAutomations", {});
+		return result.json;
+	}
+
+	/** 导入自动化任务 JSON；整份校验通过才写入，返回新建的任务定义。 */
+	async importAutomations(json: string): Promise<AutomationDefinition[]> {
+		const result = await this.transport.request("importAutomations", { json });
+		return result.automations;
+	}
+
 	/** 自动化调度设置（全局并发上限）。 */
 	async getAutomationSettings(): Promise<AutomationSettings> {
 		const result = await this.transport.request("getAutomationSettings", {});

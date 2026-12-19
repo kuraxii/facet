@@ -203,6 +203,18 @@ describe("AutomationStore", () => {
 		expect(store.readMaxConcurrent()).toBe(2);
 	});
 
+	it("listSessionFiles 去重列出全部运行留下的会话文件", async () => {
+		store = await AutomationStore.open({ file: join(dir, "automations.db") });
+		store.saveAutomation(definition());
+		store.insertRun(run({ id: "r1", status: "running", sessionFile: "/sessions/one.jsonl" }));
+		store.insertRun(run({ id: "r2", status: "running", sessionFile: "/sessions/two.jsonl" }));
+		store.insertRun(
+			run({ id: "r3", status: "running", sessionFile: "/sessions/one.jsonl", createdAt: 6_000 }),
+		);
+		store.insertRun(run({ id: "r4", status: "pending", createdAt: 7_000 }));
+		expect(store.listSessionFiles().sort()).toEqual(["/sessions/one.jsonl", "/sessions/two.jsonl"]);
+	});
+
 	it("lastSessionFile 取最近一条带会话文件的运行", async () => {
 		store = await AutomationStore.open({ file: join(dir, "automations.db") });
 		store.saveAutomation(definition());

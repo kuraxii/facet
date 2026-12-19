@@ -67,6 +67,30 @@ afterEach(async () => {
 	await rm(dir, { recursive: true, force: true });
 });
 
+describe("会话清单", () => {
+	it("自动化运行留下的会话不出现在侧栏清单里，普通会话照常列出", async () => {
+		store.upsertEvent({
+			id: "s2",
+			path: "/work/a/s2.jsonl",
+			cwd: "/work/a",
+			created: 1,
+			name: "普通会话",
+			firstMessage: "",
+			lastActivityAt: 3,
+			parentSessionPath: undefined,
+			size: 1,
+			mtimeMs: 1,
+		});
+		const contextWithAutomations = {
+			sessionStore: store,
+			hub: { statusOf: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }) },
+			automations: { automationSessionFiles: () => new Set([FILE]) },
+		} as unknown as RpcContext;
+		const result = await sessionHandlers.listSessions({}, contextWithAutomations, connection());
+		expect(result.sessions.map((item) => item.summary.path)).toEqual(["/work/a/s2.jsonl"]);
+	});
+});
+
 describe("收起命令", () => {
 	it("收起写标记与时刻，保留置顶", async () => {
 		store.noteIntent({ id: "s1", pinnedAt: 5 });

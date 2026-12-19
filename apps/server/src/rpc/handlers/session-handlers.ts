@@ -138,6 +138,10 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		// Pi 会话读记录表：名字、首条消息与最后活动时刻在事件发生时就记下了，这里不碰会话文件
 		const wantCwd = params.cwd === undefined ? undefined : normalizeProjectPath(params.cwd);
 		const scope = params.scope ?? "workspace";
+		// 自动化运行新建的会话挂在任务下，只在自动化页的运行历史里打开，不进侧栏会话清单
+		const automationSessions = new Set(
+			[...(context.automations?.automationSessionFiles() ?? [])].map(normalizeFile),
+		);
 		// Pi 记录已经完整拿在手里，直接按这一行算层级与置顶，不再对每条再查一次表
 		const piItems =
 			agentFilter === undefined || agentFilter === PI_AGENT_ID
@@ -145,6 +149,7 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 						.list(scope)
 						// ACP 的意图行也在这张表里（只有用户组），摘要得由它自己的索引给，这里跳过
 						.filter((record) => record.path.length > 0 && !isAcpLocator(record.path))
+						.filter((record) => !automationSessions.has(normalizeFile(record.path)))
 						.filter((record) => wantCwd === undefined || record.cwd === wantCwd)
 						.map((record) => {
 							const derivedProject = record.projectPath ?? resolveProjectPathForCwd(context, record.cwd);
@@ -168,6 +173,9 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		const acpItems =
 			agentFilter === undefined || agentFilter !== PI_AGENT_ID
 				? (context.acpRuntime?.index.list(params.cwd, agentFilter) ?? []).flatMap((summary) => {
+						if (automationSessions.has(normalizeFile(summary.path))) {
+							return [];
+						}
 						const record = context.sessionStore.findByPath(summary.path);
 						const tier = deriveTier({
 							archivedAt: record?.archivedAt,

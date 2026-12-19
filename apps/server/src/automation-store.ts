@@ -371,6 +371,16 @@ export class AutomationStore {
 		return rows.map(toRun);
 	}
 
+	/** 全部自动化运行留下过的会话文件；列表去重，供侧栏会话清单隐藏这些会话。 */
+	listSessionFiles(): string[] {
+		const rows = this.db
+			.prepare("SELECT DISTINCT session_file FROM automation_runs WHERE session_file IS NOT NULL")
+			.all() as Row[];
+		return rows
+			.map((row) => stringOrUndefined(row.session_file))
+			.filter((file): file is string => file !== undefined && file.length > 0);
+	}
+
 	/** 某个任务最近一次建出过会话的运行所留下的会话文件。 */
 	lastSessionFile(automationId: string): string | undefined {
 		const row = this.db

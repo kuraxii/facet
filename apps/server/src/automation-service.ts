@@ -228,6 +228,11 @@ export class AutomationService {
 		}
 	}
 
+	/** 自动化运行留下的会话文件集合：这些会话只挂在自动化任务下，不从侧栏会话清单露出。 */
+	automationSessionFiles(): ReadonlySet<string> {
+		return new Set(this.store.listSessionFiles());
+	}
+
 	/** 把全部任务导出为 JSON 文本（导出文件同时可当模板）。 */
 	exportAutomations(): string {
 		return serializeAutomationTransfer(this.store.listAutomations());

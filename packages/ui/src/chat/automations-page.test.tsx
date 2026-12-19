@@ -4,7 +4,7 @@
 
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { AutomationsPage } from "./automations-page.tsx";
 import type { AutomationsDataSource } from "./settings-data-source.ts";
 
@@ -56,23 +56,20 @@ function stubData(): AutomationsDataSource {
 }
 
 describe("AutomationsPage", () => {
-	it("整页渲染自动化内容，页头关闭按钮通知宿主", async () => {
-		const onClose = vi.fn();
+	it("整页渲染自动化内容，页头不放关闭按钮", async () => {
 		act(() => {
-			root.render(<AutomationsPage data={stubData()} onClose={onClose} />);
+			root.render(<AutomationsPage data={stubData()} />);
 		});
 		await flush();
 		expect(container.querySelector(".auto-page")).not.toBeNull();
 		expect(container.textContent).toContain("自动化");
 		expect(container.textContent).toContain("还没有自动化任务");
-		const close = container.querySelector<HTMLButtonElement>(".auto-head button");
-		act(() => close?.click());
-		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(container.querySelector(".auto-head button")).toBeNull();
 	});
 
 	it("没有数据源时给不可用提示", async () => {
 		act(() => {
-			root.render(<AutomationsPage onClose={() => undefined} />);
+			root.render(<AutomationsPage />);
 		});
 		await flush();
 		expect(container.textContent).toContain("这台主机不支持自动化");

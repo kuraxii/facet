@@ -101,6 +101,7 @@ describe("自动化日程草稿", () => {
 		expect(runStatusView("failed").tone).toBe("failed");
 		expect(runStatusView("cancelled").tone).toBe("cancelled");
 		expect(runStatusView("skipped_missed").tone).toBe("skipped");
+		expect(runStatusView("skipped_precheck")).toMatchObject({ tone: "skipped" });
 		expect(runStatusView("running").tone).toBe("running");
 		expect(runStatusView("pending").tone).toBe("pending");
 	});

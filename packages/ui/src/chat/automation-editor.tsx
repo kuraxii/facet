@@ -93,6 +93,7 @@ export function AutomationEditor({
 	const [name, setName] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [cwd, setCwd] = useState("");
+	const [precheckCommand, setPrecheckCommand] = useState("");
 	const [schedule, setSchedule] = useState<ScheduleDraft>(DEFAULT_SCHEDULE_DRAFT);
 	const [modelKey, setModelKey] = useState("");
 	const [thinkingLevel, setThinkingLevel] = useState("");
@@ -109,6 +110,7 @@ export function AutomationEditor({
 		setName(initial?.name ?? "");
 		setPrompt(initial?.prompt ?? "");
 		setCwd(initial?.cwd ?? "");
+		setPrecheckCommand(initial?.precheckCommand ?? "");
 		setSchedule(
 			scheduleDraftFrom(initial?.schedule.rrule ?? scheduleDraftExpression(DEFAULT_SCHEDULE_DRAFT)),
 		);
@@ -148,6 +150,7 @@ export function AutomationEditor({
 			dtstart: initial?.schedule.dtstart ?? Date.now(),
 			enabled,
 			cwd: cwd.trim(),
+			...(precheckCommand.trim().length === 0 ? {} : { precheckCommand: precheckCommand.trim() }),
 			...(provider !== undefined && provider.length > 0 && modelId.length > 0
 				? { model: { provider, id: modelId } }
 				: {}),
@@ -285,6 +288,21 @@ export function AutomationEditor({
 						placeholder={t("settings.automationsPage.directoryPlaceholder")}
 						onChange={(event) => {
 							setCwd(event.target.value);
+							setError(undefined);
+						}}
+					/>
+				</label>
+
+				<label className="set-field">
+					<span className="set-label">{t("settings.automationsPage.precheck")}</span>
+					<Input
+						size="md"
+						className="mono"
+						value={precheckCommand}
+						disabled={isSubmitting}
+						placeholder={t("settings.automationsPage.precheckPlaceholder")}
+						onChange={(event) => {
+							setPrecheckCommand(event.target.value);
 							setError(undefined);
 						}}
 					/>

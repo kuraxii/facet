@@ -188,6 +188,8 @@ export function runStatusView(status: AutomationRunStatus): RunStatusView {
 			return { tone: "cancelled", labelKey: "settings.automationsPage.runCancelled" };
 		case "skipped_missed":
 			return { tone: "skipped", labelKey: "settings.automationsPage.runSkipped" };
+		case "skipped_precheck":
+			return { tone: "skipped", labelKey: "settings.automationsPage.runSkippedPrecheck" };
 		case "running":
 			return { tone: "running", labelKey: "settings.automationsPage.runRunning" };
 		case "pending":

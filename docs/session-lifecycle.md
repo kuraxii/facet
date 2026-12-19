@@ -144,7 +144,7 @@ CREATE INDEX worktree_project ON worktree(project_path, last_used_at DESC);
 PRAGMA user_version = 4;
 ```
 
-v3 升级到 v4 时在 `session` 表上新增 `automation_id` 列：自动化任务建出或复用的会话由 `session-hub` 在创建/打开时把归属写进会话行（尚无事件行的 ACP/新建会话先建行），`listSessions`、清单推送与状态推送都只读这一列；删除自动化任务时按 `automation_id` 清空归属（置 NULL）并把会话重新推回普通清单，旧库启动时按 `automation_runs.session_file` 回填缺失归属（只补无归属的行，已有归属不被覆盖，运行历史裁剪不影响归属）。
+v3 升级到 v4 时在 `session` 表上新增 `automation_id` 列：自动化任务建出或复用的会话由 `session-hub` 在创建/打开时把归属写进会话行（尚无事件行的 ACP/新建会话先建行），`listSessions`、清单推送与状态推送都只读这一列；删除自动化任务时按 `automation_id` 删除该任务名下的会话（文件与记录一起清掉），旧库启动时按 `automation_runs.session_file` 回填缺失归属（只补无归属的行，已有归属不被覆盖，运行历史裁剪不影响归属）。
 
 `project` 表与 `session` 表并存、互相解耦：v1 升级到 v2 时从现有非归档、非 `scratch` 会话目录一次性回填；之后仅由显式添加、改名、移除与 `createSession` 维护，某项目下会话全部归档或删除不会移除该项目，显式移除的项目也不会被历史扫描复活。
 

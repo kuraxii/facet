@@ -146,7 +146,7 @@ interface AutomationTransfer {
 5. **完成判定**：跟会话的轮次终局（`chat/turnFinished`）——正常收尾记 `completed`，报错记 `failed`，被取消记 `cancelled`。会话运行期间由调度器持有租约，不被空闲回收。
 6. **结果快照**：结束时取末条助手文本，截断后写入 `output`（上限常量，例如 4000 字），供列表与通知摘要用；完整内容仍在会话里。
 7. **取消**：取消一条 run 会中止该会话当前回合并结束 run（`cancelled`）；会话本身保留。
-8. **归属**（决策 3）：run 记 `sessionFile`，会话归属写成会话行的 `automation_id` 列（`session.db`，非空即归该自动化任务）。任务建出或复用的会话由 `session-hub` 在创建/打开时写入归属（Pi 与 ACP 都写；还没有事件行的会话先建行）；`listSessions`、清单推送与状态推送统一只读这一列，归属中的会话不进侧栏清单——打开它时清单推送按「已移除」把它从端上清掉，只从自动化运行历史打开；会话文件照常留盘，删除自动化任务时把该任务名下会话行的 `automation_id` 清空并把会话重新推回普通会话清单。旧库启动时按现有 `automation_runs.session_file` 回填缺失归属，之后运行历史裁剪不影响归属。worktree 照常出现在项目的 worktree 管理里。
+8. **归属**（决策 3）：run 记 `sessionFile`，会话归属写成会话行的 `automation_id` 列（`session.db`，非空即归该自动化任务）。任务建出或复用的会话由 `session-hub` 在创建/打开时写入归属（Pi 与 ACP 都写；还没有事件行的会话先建行）；`listSessions`、清单推送与状态推送统一只读这一列，归属中的会话不进侧栏清单——打开它时清单推送按「已移除」把它从端上清掉，只从自动化运行历史打开；删除自动化任务时一并删除该任务名下的会话（会话文件、会话记录与 ACP 索引条目，清单按「已移除」推送），不会回到普通会话清单。旧库启动时按现有 `automation_runs.session_file` 回填缺失归属，之后运行历史裁剪不影响归属。worktree 照常出现在项目的 worktree 管理里。
 
 ## 5. 日程解析
 

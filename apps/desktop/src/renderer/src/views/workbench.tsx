@@ -1472,6 +1472,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							onSectionChange={shell.setSettingsSection}
 							onClose={shell.closeSettings}
 							data={settingsData}
+							automationSettings={
+								automationsData.loadSettings !== undefined && automationsData.saveSettings !== undefined
+									? { load: automationsData.loadSettings, save: automationsData.saveSettings }
+									: undefined
+							}
 							onSettingsApplied={(next) => settingsRuntime.applySettings(next)}
 							onAppearancePreview={(appearance) => {
 								applyAppearance(appearance);

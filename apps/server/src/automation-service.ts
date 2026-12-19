@@ -247,6 +247,7 @@ export class AutomationService {
 			cwd,
 			...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 			...(draft.reuseSession === true ? { reuseSession: true } : {}),
+			...(draft.worktree === true ? { worktree: true } : {}),
 			...(draft.model === undefined ? {} : { model: draft.model }),
 			...(draft.thinkingLevel === undefined ? {} : { thinkingLevel: draft.thinkingLevel }),
 			...(existing?.lastRunAt === undefined ? {} : { lastRunAt: existing.lastRunAt }),

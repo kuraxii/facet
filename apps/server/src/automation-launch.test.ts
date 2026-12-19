@@ -13,6 +13,7 @@ import {
 } from "@facet/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { automationRunSessionName, createAutomationLauncher } from "./automation-launch.ts";
+import type { AutomationWorktreeManager } from "./automation-worktree.ts";
 import type { ActionSink, SessionHub } from "./session-hub.ts";
 
 function automation(overrides: Partial<AutomationDefinition> = {}): AutomationDefinition {
@@ -205,6 +206,96 @@ describe("createAutomationLauncher", () => {
 		});
 		expect(fresh.openSession).not.toHaveBeenCalled();
 		expect(fresh.createSession).toHaveBeenCalledTimes(1);
+	});
+
+	it("开启 worktree 时先建 worktree，用它的目录建会话并登记", async () => {
+		const fake = fakeHub();
+		const create = vi.fn(async (projectPath: string) => ({
+			projectPath,
+			path: "/worktrees/automation-1",
+			branch: "(detached)",
+			baseRef: "main",
+			baseCommit: "abc123",
+		}));
+		const record = vi.fn();
+		const discard = vi.fn(async () => undefined);
+		const manager: AutomationWorktreeManager = { create, record, discard };
+		const launched = await createAutomationLauncher({ hub: fake.hub, worktree: manager }).launch({
+			automation: automation({ worktree: true }),
+			run: run(),
+		});
+		expect(create).toHaveBeenCalledWith("/work");
+		expect(fake.createSession).toHaveBeenCalledWith(
+			expect.objectContaining({ cwd: "/worktrees/automation-1", automation: true }),
+		);
+		expect(record).toHaveBeenCalledWith(
+			expect.objectContaining({ path: "/worktrees/automation-1" }),
+			expect.objectContaining({ id: "s1", file: "/sessions/s1.jsonl" }),
+		);
+		expect(discard).not.toHaveBeenCalled();
+		expect(launched.sessionFile).toBe("/sessions/s1.jsonl");
+	});
+
+	it("worktree 建不出来记 failed；会话建不起来则丢弃刚建的 worktree；未配置托管目录也记 failed", async () => {
+		const fake = fakeHub();
+		const create = vi.fn(async (projectPath: string) => ({
+			projectPath,
+			path: "/worktrees/automation-2",
+			branch: "(detached)",
+			baseRef: "main",
+			baseCommit: "abc123",
+		}));
+		const discard = vi.fn(async () => undefined);
+		const manager: AutomationWorktreeManager = { create, record: vi.fn(), discard };
+
+		const broken = fakeHub();
+		broken.createSession.mockRejectedValueOnce(new Error("cwd missing"));
+		const failedLaunch = await createAutomationLauncher({ hub: broken.hub, worktree: manager }).launch({
+			automation: automation({ worktree: true }),
+			run: run(),
+		});
+		expect(discard).toHaveBeenCalledTimes(1);
+		await expect(failedLaunch.done).resolves.toEqual({ status: "failed", error: "cwd missing" });
+
+		const noCreate = createAutomationLauncher({
+			hub: fake.hub,
+			worktree: {
+				create: async () => {
+					throw new Error("Project is not a Git repository");
+				},
+				record: vi.fn(),
+				discard: vi.fn(),
+			},
+		});
+		const notRepo = await noCreate.launch({ automation: automation({ worktree: true }), run: run() });
+		await expect(notRepo.done).resolves.toEqual({
+			status: "failed",
+			error: "Project is not a Git repository",
+		});
+		expect(fake.createSession).not.toHaveBeenCalled();
+
+		const unconfigured = await createAutomationLauncher({ hub: fake.hub }).launch({
+			automation: automation({ worktree: true }),
+			run: run(),
+		});
+		await expect(unconfigured.done).resolves.toEqual({
+			status: "failed",
+			error: "Worktree directory is not configured",
+		});
+	});
+
+	it("复用会话时不建新 worktree，沿用旧会话", async () => {
+		const fake = fakeHub();
+		const create = vi.fn();
+		const manager: AutomationWorktreeManager = { create, record: vi.fn(), discard: vi.fn() };
+		await createAutomationLauncher({ hub: fake.hub, worktree: manager }).launch({
+			automation: automation({ worktree: true, reuseSession: true }),
+			run: run(),
+			previousSessionFile: "/sessions/old.jsonl",
+		});
+		expect(create).not.toHaveBeenCalled();
+		expect(fake.openSession).toHaveBeenCalledTimes(1);
+		expect(fake.createSession).not.toHaveBeenCalled();
 	});
 
 	it("aborted 的轮次记 cancelled，不写输出", async () => {

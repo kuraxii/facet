@@ -11,6 +11,7 @@ import { automationsChannelFor, isAcpLocator, modelsChannelFor, sessionsChannelF
 import { createAutomationLauncher } from "./automation-launch.ts";
 import { AutomationService } from "./automation-service.ts";
 import { AutomationStore } from "./automation-store.ts";
+import { createAutomationWorktreeManager } from "./automation-worktree.ts";
 import { AutomationsChannel } from "./automations-channel.ts";
 import { loadServerConfig, type ServerConfig } from "./config.ts";
 import { type EndpointHandle, startEndpoint } from "./endpoint.ts";
@@ -253,7 +254,15 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	const automationStore = await AutomationStore.open({ file: join(config.dataDir, "automations.db") });
 	const automationService = new AutomationService({
 		store: automationStore,
-		launcher: createAutomationLauncher({ hub }),
+		launcher: createAutomationLauncher({
+			hub,
+			worktree: createAutomationWorktreeManager({
+				sessionStore,
+				worktreeDir: config.worktreeDir,
+				hostId,
+				sessions,
+			}),
+		}),
 		channel: automationsLog,
 		channelUri: automationsChannelFor(hostId),
 	});

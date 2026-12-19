@@ -59,6 +59,7 @@ describe("AutomationStore", () => {
 				thinkingLevel: "high",
 				precheckCommand: "npm test",
 				reuseSession: true,
+				worktree: true,
 				lastRunAt: 2_000,
 			}),
 		);
@@ -69,6 +70,7 @@ describe("AutomationStore", () => {
 				thinkingLevel: "high",
 				precheckCommand: "npm test",
 				reuseSession: true,
+				worktree: true,
 				lastRunAt: 2_000,
 			}),
 		);
@@ -131,7 +133,7 @@ describe("AutomationStore", () => {
 		expect(store.getAutomation("a1")?.precheckCommand).toBe("npm test");
 	});
 
-	it("v2 库升级到 v3 补出 reuse_session 列，旧行按不复用读出", async () => {
+	it("v2 库升级到 v4 补出 reuse_session 与 worktree 列，旧行按否读出", async () => {
 		const file = join(dir, "automations.db");
 		const legacy = new DatabaseSync(file);
 		legacy.exec(`
@@ -174,8 +176,8 @@ describe("AutomationStore", () => {
 
 		store = await AutomationStore.open({ file });
 		expect(store.getAutomation("a1")).toEqual(definition({ precheckCommand: "npm test" }));
-		store.saveAutomation(definition({ precheckCommand: "npm test", reuseSession: true }));
-		expect(store.getAutomation("a1")?.reuseSession).toBe(true);
+		store.saveAutomation(definition({ precheckCommand: "npm test", reuseSession: true, worktree: true }));
+		expect(store.getAutomation("a1")).toMatchObject({ reuseSession: true, worktree: true });
 	});
 
 	it("lastSessionFile 取最近一条带会话文件的运行", async () => {

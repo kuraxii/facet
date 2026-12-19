@@ -15,6 +15,7 @@ import {
 	makeChannel,
 	type SessionSnapshot,
 } from "@facet/protocol";
+import type { AutomationWorktreeManager } from "./automation-worktree.ts";
 import type { ActionSink, SessionHub } from "./session-hub.ts";
 
 /** 一次运行的启动输入。 */
@@ -57,6 +58,8 @@ export interface AutomationLauncher {
 export interface AutomationLauncherOptions {
 	/** 会话中枢 */
 	hub: SessionHub;
+	/** 每 run 新建 worktree 的管理器；缺省时开启 worktree 的任务会失败 */
+	worktree?: AutomationWorktreeManager;
 	/** 输出快照上限字符数 */
 	maxOutputChars?: number;
 }
@@ -77,7 +80,7 @@ export function automationRunSessionName(name: string, scheduledFor: number): st
 
 /** 用会话中枢执行自动化的启动器。 */
 export function createAutomationLauncher(options: AutomationLauncherOptions): AutomationLauncher {
-	const { hub } = options;
+	const { hub, worktree } = options;
 	const maxOutputChars = options.maxOutputChars ?? AUTOMATION_OUTPUT_MAX_CHARS;
 	return {
 		async launch({ automation, run, previousSessionFile }): Promise<RunningAutomation> {
@@ -91,19 +94,47 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 				}
 			}
 			if (snapshot === undefined) {
+				let sessionCwd = automation.cwd;
+				let preparedWorktree: Awaited<ReturnType<AutomationWorktreeManager["create"]>> | undefined;
+				if (automation.worktree === true) {
+					if (worktree === undefined) {
+						return {
+							done: Promise.resolve({ status: "failed", error: "Worktree directory is not configured" }),
+							abort: async () => {},
+						};
+					}
+					try {
+						preparedWorktree = await worktree.create(automation.cwd);
+						sessionCwd = preparedWorktree.path;
+					} catch (error) {
+						return {
+							done: Promise.resolve({ status: "failed", error: errorMessage(error) }),
+							abort: async () => {},
+						};
+					}
+				}
 				try {
 					snapshot = await hub.createSession({
-						cwd: automation.cwd,
+						cwd: sessionCwd,
 						name: automationRunSessionName(automation.name, run.scheduledFor),
 						...(automation.model === undefined ? {} : { model: automation.model }),
 						...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
 						automation: true,
 					});
 				} catch (error) {
+					if (preparedWorktree !== undefined) {
+						await worktree?.discard(preparedWorktree).catch(() => undefined);
+					}
 					return {
 						done: Promise.resolve({ status: "failed", error: errorMessage(error) }),
 						abort: async () => {},
 					};
+				}
+				if (preparedWorktree !== undefined) {
+					worktree?.record(preparedWorktree, {
+						id: snapshot.id,
+						...(snapshot.file === undefined ? {} : { file: snapshot.file }),
+					});
 				}
 			}
 

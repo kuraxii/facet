@@ -18,8 +18,8 @@ import type {
 } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 
-/** 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`。 */
-const SCHEMA_VERSION = 3;
+/** 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`，v4 加 `worktree`。 */
+const SCHEMA_VERSION = 4;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS automations (
 	cwd TEXT NOT NULL,
 	precheck_command TEXT,
 	reuse_session INTEGER NOT NULL DEFAULT 0,
+	worktree INTEGER NOT NULL DEFAULT 0,
 	model_provider TEXT,
 	model_id TEXT,
 	thinking_level TEXT,
@@ -102,6 +103,7 @@ function toDefinition(row: Row): AutomationDefinition {
 	const thinkingLevel = stringOrUndefined(row.thinking_level) as ThinkingLevel | undefined;
 	const precheckCommand = stringOrUndefined(row.precheck_command);
 	const reuseSession = Number(row.reuse_session) !== 0;
+	const worktree = Number(row.worktree) !== 0;
 	const lastRunAt = numberOrUndefined(row.last_run_at);
 	return {
 		id: String(row.id),
@@ -113,6 +115,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		cwd: String(row.cwd),
 		...(precheckCommand === undefined || precheckCommand.length === 0 ? {} : { precheckCommand }),
 		...(reuseSession ? { reuseSession: true } : {}),
+		...(worktree ? { worktree: true } : {}),
 		...(model === undefined ? {} : { model }),
 		...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		...(lastRunAt === undefined ? {} : { lastRunAt }),
@@ -187,6 +190,10 @@ export class AutomationStore {
 					// v1 / v2 的 automations 表没有复用会话列；v0 走 SCHEMA 建表时已经带上
 					db.exec("ALTER TABLE automations ADD COLUMN reuse_session INTEGER NOT NULL DEFAULT 0");
 				}
+				if (current !== 0 && current < 4) {
+					// v1 / v2 / v3 的 automations 表没有 worktree 列；v0 走 SCHEMA 建表时已经带上
+					db.exec("ALTER TABLE automations ADD COLUMN worktree INTEGER NOT NULL DEFAULT 0");
+				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -230,8 +237,8 @@ export class AutomationStore {
 			.prepare(
 				`INSERT INTO automations (
 					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command, reuse_session,
-					model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					worktree, model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(id) DO UPDATE SET
 					name = excluded.name,
 					prompt = excluded.prompt,
@@ -242,6 +249,7 @@ export class AutomationStore {
 					cwd = excluded.cwd,
 					precheck_command = excluded.precheck_command,
 					reuse_session = excluded.reuse_session,
+					worktree = excluded.worktree,
 					model_provider = excluded.model_provider,
 					model_id = excluded.model_id,
 					thinking_level = excluded.thinking_level,
@@ -260,6 +268,7 @@ export class AutomationStore {
 				definition.cwd,
 				definition.precheckCommand ?? null,
 				definition.reuseSession === true ? 1 : 0,
+				definition.worktree === true ? 1 : 0,
 				definition.model?.provider ?? null,
 				definition.model?.id ?? null,
 				definition.thinkingLevel ?? null,

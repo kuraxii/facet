@@ -399,6 +399,9 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 				open={editorOpen}
 				initial={editing}
 				models={models}
+				{...(data.loadProjects === undefined ? {} : { loadProjects: data.loadProjects })}
+				{...(data.pickFolder === undefined ? {} : { pickFolder: data.pickFolder })}
+				{...(data.addProject === undefined ? {} : { addProject: data.addProject })}
 				onClose={() => setEditorOpen(false)}
 				onSubmit={async (draft) => {
 					const saved = await data.saveAutomation(draft);

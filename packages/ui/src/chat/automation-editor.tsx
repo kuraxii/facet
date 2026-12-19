@@ -9,6 +9,7 @@ import type {
 	AutomationDraft,
 	AutomationEventTrigger,
 	ModelInfo,
+	ProjectRecord,
 	ThinkingLevel,
 } from "@facet/protocol";
 import { X } from "lucide-react";
@@ -20,6 +21,7 @@ import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { AutomationDirectoryPicker } from "./automation-directory-picker.tsx";
 import {
 	DEFAULT_SCHEDULE_DRAFT,
 	type ScheduleDraft,
@@ -28,6 +30,7 @@ import {
 	scheduleDraftFrom,
 	validateScheduleDraft,
 } from "./automation-schedule.ts";
+import { type DraftProjectOption, resolveDraftProjects } from "./draft-project-options.ts";
 import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
 
 /** 星期下拉的展示顺序：周一到周日，值为 0-6（0 为周日）。 */
@@ -75,6 +78,12 @@ export interface AutomationEditorProps {
 	initial?: AutomationDefinition;
 	/** 可选的模型清单；缺省时不显示模型选择 */
 	models?: readonly ModelInfo[];
+	/** 读本机已登记项目；与 `pickFolder` 都缺省时目标目录退化为手填输入 */
+	loadProjects?: () => Promise<readonly ProjectRecord[]>;
+	/** 弹出本机目录选择；取消返回 undefined */
+	pickFolder?: () => Promise<string | undefined>;
+	/** 把目录登记为项目并返回规范化路径 */
+	addProject?: (path: string) => Promise<string>;
 	/** 关闭弹窗 */
 	onClose: () => void;
 	/** 提交草稿；抛错时在弹窗内显示原文 */
@@ -92,6 +101,9 @@ export function AutomationEditor({
 	open,
 	initial,
 	models,
+	loadProjects,
+	pickFolder,
+	addProject,
 	onClose,
 	onSubmit,
 }: AutomationEditorProps): ReactNode {
@@ -99,6 +111,8 @@ export function AutomationEditor({
 	const [name, setName] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [cwd, setCwd] = useState("");
+	const [projects, setProjects] = useState<readonly DraftProjectOption[]>([]);
+	const [isPicking, setIsPicking] = useState(false);
 	const [precheckCommand, setPrecheckCommand] = useState("");
 	const [schedule, setSchedule] = useState<ScheduleDraft>(DEFAULT_SCHEDULE_DRAFT);
 	const [modelKey, setModelKey] = useState("");
@@ -112,12 +126,40 @@ export function AutomationEditor({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 
+	const refreshProjects = async (): Promise<void> => {
+		if (loadProjects === undefined) {
+			return;
+		}
+		try {
+			const loaded = await loadProjects();
+			setProjects(
+				resolveDraftProjects(
+					loaded.map((item) => ({ path: item.path, name: item.name })),
+					[],
+				),
+			);
+		} catch {
+			// 读不到项目清单时仍可手填或选路径
+		}
+	};
+
 	useEffect(() => {
 		if (!open) {
 			setError(undefined);
 			setIsSubmitting(false);
 			return;
 		}
+		setProjects([]);
+		void loadProjects?.()
+			.then((loaded) => {
+				setProjects(
+					resolveDraftProjects(
+						loaded.map((item) => ({ path: item.path, name: item.name })),
+						[],
+					),
+				);
+			})
+			.catch(() => undefined);
 		setName(initial?.name ?? "");
 		setPrompt(initial?.prompt ?? "");
 		setCwd(initial?.cwd ?? "");
@@ -135,12 +177,32 @@ export function AutomationEditor({
 		setEventCommand(initial?.event?.kind === "command-failed" ? initial.event.command : "");
 		setError(undefined);
 		setIsSubmitting(false);
-	}, [initial, open]);
+	}, [initial, open, loadProjects]);
 
 	const patchSchedule = (next: Partial<ScheduleDraft>): void => {
 		setSchedule((current) => ({ ...current, ...next }));
 		setError(undefined);
 	};
+
+	const handlePickPath = async (): Promise<void> => {
+		if (pickFolder === undefined || isPicking) {
+			return;
+		}
+		setIsPicking(true);
+		setError(undefined);
+		try {
+			const picked = await pickFolder();
+			if (picked !== undefined) {
+				setCwd(picked);
+			}
+		} catch (failure) {
+			setError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setIsPicking(false);
+		}
+	};
+
+	const usesDirectoryPicker = loadProjects !== undefined || pickFolder !== undefined;
 
 	const buildEvent = (): AutomationEventTrigger | undefined => {
 		if (eventKind === "git-commit") {
@@ -316,20 +378,48 @@ export function AutomationEditor({
 					</label>
 				) : null}
 
-				<label className="set-field">
+				<div className="set-field">
 					<span className="set-label">{t("settings.automationsPage.directory")}</span>
-					<Input
-						size="md"
-						className="mono"
-						value={cwd}
-						disabled={isSubmitting}
-						placeholder={t("settings.automationsPage.directoryPlaceholder")}
-						onChange={(event) => {
-							setCwd(event.target.value);
-							setError(undefined);
-						}}
-					/>
-				</label>
+					{usesDirectoryPicker ? (
+						<div className="automation-dir-row">
+							<AutomationDirectoryPicker
+								value={cwd}
+								projects={projects}
+								disabled={isSubmitting || isPicking}
+								onChange={(path) => {
+									setCwd(path);
+									setError(undefined);
+								}}
+								{...(pickFolder === undefined ? {} : { pickFolder })}
+								{...(addProject === undefined ? {} : { addProject })}
+								onProjectsChanged={refreshProjects}
+							/>
+							{pickFolder === undefined ? null : (
+								<Button
+									variant="secondary"
+									size="md"
+									type="button"
+									disabled={isSubmitting || isPicking}
+									onClick={() => void handlePickPath()}
+								>
+									{t("settings.automationsPage.pickPath")}
+								</Button>
+							)}
+						</div>
+					) : (
+						<Input
+							size="md"
+							className="mono"
+							value={cwd}
+							disabled={isSubmitting}
+							placeholder={t("settings.automationsPage.directoryPlaceholder")}
+							onChange={(event) => {
+								setCwd(event.target.value);
+								setError(undefined);
+							}}
+						/>
+					)}
+				</div>
 
 				<label className="set-field">
 					<span className="set-label">{t("settings.automationsPage.precheck")}</span>

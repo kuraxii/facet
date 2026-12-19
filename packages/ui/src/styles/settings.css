@@ -2186,6 +2186,61 @@ dialog.dialog.is-mcp-edit[open] {
 	word-break: break-word;
 }
 
+.automation-dir-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+.auto-dir-field {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-width: 0;
+}
+
+.auto-dir-trigger {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+	text-align: left;
+}
+
+.auto-dir-trigger .ell {
+	flex: 1;
+	min-width: 0;
+}
+
+.auto-dir-placeholder {
+	color: var(--fg-subtle);
+}
+
+.auto-dir-field .auto-dir-pop {
+	top: calc(100% + var(--space-2));
+	right: 0;
+	bottom: auto;
+	left: 0;
+	min-width: 0;
+	max-height: 360px;
+	gap: 0;
+}
+
+.auto-dir-search {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-2) var(--space-3) 0;
+	color: var(--fg-subtle);
+}
+
+.auto-dir-search .ui-input {
+	flex: 1;
+	min-width: 0;
+}
+
 .automation-prompt {
 	min-height: calc(var(--control-lg) * 4);
 	padding: var(--space-4) var(--space-5);

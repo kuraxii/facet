@@ -223,6 +223,76 @@ describe("AutomationsSection", () => {
 		expect(spies.saveAutomation.mock.calls[0]?.[0]).not.toHaveProperty("id");
 	});
 
+	it("目标目录用项目选择器：可搜索选项目、选路径按钮挑目录、菜单里添加项目", async () => {
+		const base = createDataSource([], []);
+		const pickFolder = vi
+			.fn<() => Promise<string | undefined>>()
+			.mockResolvedValueOnce("/picked/raw")
+			.mockResolvedValueOnce("/picked/added");
+		const addProject = vi.fn(async (path: string) => path);
+		const data: AutomationsDataSource = {
+			...base.data,
+			loadProjects: async () => [
+				{ path: "/work/app", name: "工作台", createdAt: 1, lastUsedAt: 2 },
+				{ path: "/work/other", name: undefined, createdAt: 1, lastUsedAt: 1 },
+			],
+			pickFolder,
+			addProject,
+		};
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
+		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
+		const trigger = () => document.body.querySelector<HTMLButtonElement>('button[aria-label="目录"]');
+		expect(name).not.toBeNull();
+		expect(prompt).not.toBeNull();
+		expect(trigger()).not.toBeNull();
+		expect(trigger()?.textContent).toContain("选择项目或路径");
+		act(() => {
+			if (name !== null) setInputValue(name, "巡检");
+			if (prompt !== null) setTextareaValue(prompt, "检查");
+		});
+
+		// 打开菜单：搜索过滤后点选项目
+		act(() => trigger()?.click());
+		await flush();
+		const search = document.body.querySelector<HTMLInputElement>('input[aria-label="搜索项目"]');
+		expect(search).not.toBeNull();
+		act(() => {
+			if (search !== null) setInputValue(search, "工作");
+		});
+		await flush();
+		expect(textButton("/work/other")).toBeUndefined();
+		act(() => textButton("工作台")?.click());
+		await flush();
+		expect(trigger()?.textContent).toContain("工作台");
+
+		// 菜单外的「选择路径」只挑目录，不登记项目
+		act(() => textButton("选择路径")?.click());
+		await flush();
+		expect(pickFolder).toHaveBeenCalledTimes(1);
+		expect(addProject).not.toHaveBeenCalled();
+		expect(trigger()?.textContent).toContain("/picked/raw");
+
+		// 菜单里的「添加项目」挑目录并登记
+		act(() => trigger()?.click());
+		await flush();
+		act(() => textButton("添加项目")?.click());
+		await flush();
+		expect(pickFolder).toHaveBeenCalledTimes(2);
+		expect(addProject).toHaveBeenCalledWith("/picked/added");
+		expect(trigger()?.textContent).toContain("/picked/added");
+
+		act(() => textButton("保存")?.click());
+		await flush();
+		expect(base.spies.saveAutomation).toHaveBeenCalledTimes(1);
+		expect(base.spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({ cwd: "/picked/added" });
+	});
+
 	it("只读连接下新建按钮置灰", async () => {
 		const { data } = createDataSource([{ automation: automation() }], []);
 		act(() => {

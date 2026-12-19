@@ -24,6 +24,7 @@ import type {
 	McpServerConfig,
 	ModelInfo,
 	ModelRef,
+	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginState,
 	ProviderLoginType,
@@ -160,6 +161,12 @@ export interface AutomationsDataSource {
 	importJson?: (json: string) => Promise<AutomationDefinition[]>;
 	/** 把文本保存为用户选定的文件；缺省时不显示导出按钮 */
 	saveText?: (suggestedName: string, text: string) => Promise<boolean>;
+	/** 读本机已登记项目（自动化目标目录选择用）；缺省时退化为手填路径输入 */
+	loadProjects?: () => Promise<readonly ProjectRecord[]>;
+	/** 弹出本机目录选择；取消返回 undefined */
+	pickFolder?: () => Promise<string | undefined>;
+	/** 把目录登记为项目并返回规范化路径；失败抛错 */
+	addProject?: (path: string) => Promise<string>;
 	/** 读自动化调度设置（并发上限）；缺省时不显示该控件 */
 	loadSettings?: () => Promise<AutomationSettings>;
 	/** 保存自动化调度设置 */

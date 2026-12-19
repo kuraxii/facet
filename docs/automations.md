@@ -162,7 +162,7 @@ interface AutomationTransfer {
 
 ## 6. 存储与协议
 
-**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`，v6 起带 `event_json`，v7 起带 `agent_id`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`，v6 起带 `event_json`，v7 起带 `agent_id`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。运行历史不设保留上限，全部运行记录长期保留。
 
 **状态机**：
 
@@ -179,7 +179,7 @@ pending ──► running ──► completed
 **保存与删除的边界**：
 
 - `saveAutomation`：新建时 `dtstart = 保存时刻`，`nextRunAt = firstOccurrenceAtOrAfter(rrule, dtstart, now)`。编辑时只有 `rrule` / `dtstart` 变更，或 `enabled` 由 `false → true` 才重算 `nextRunAt`（从 `now` 求下一次）；只改名称、提示词、`cwd`、模型/档位不碰 `nextRunAt`，避免在本分钟到期前改个名字把触发跳掉。
-- `removeAutomation`：先取消该任务全部未终态 run（中止回合、释放租约），再删库（外键级联删运行历史）；之后的 `turnFinished` 回调查不到 run 直接忽略；会话文件保留。
+- `removeAutomation`：先取消该任务全部未终态 run（中止回合、释放租约），再删库（外键级联删运行历史），最后删该任务名下的会话；之后的 `turnFinished` 回调查不到 run 直接忽略。
 
 **请求**（`packages/protocol/src/schema/contracts.ts`，改完跑 `gen:checks` 与 `mock:check`）：
 
@@ -206,7 +206,7 @@ pending ──► running ──► completed
 | --- | --- |
 | `packages/protocol` | `automation.ts`：定义/运行类型、日程解析与求值纯函数、拒绝原因；`channel.ts` 加 `automations` 通道种类；`action.ts` 加 `automation/changed`；`schema/contracts.ts` 加 6 个请求；重新生成 `generated/checks.ts` |
 | `packages/agent` | 会话创建选项加「自动化」标记：跳过 `tool-confirm` 内置扩展、传交互工具黑名单、绑定立即取消的 `uiContext`、初始化后按注解剔除破坏性工具（`runtime.ts` / `pi-agent.ts` / `agent-contract.ts`） |
-| `apps/server` | `automation-store.ts`（SQLite）、`automation-service.ts`（tick、到期、单飞、落盘顺序、取消、保留）、`automation-launch.ts`（建会话、发提示词、等终局、抓快照）、`automations-channel.ts`、RPC 处理器与网关接线 |
+| `apps/server` | `automation-store.ts`（SQLite）、`automation-service.ts`（tick、到期、单飞、落盘顺序、取消）、`automation-launch.ts`（建会话、发提示词、等终局、抓快照）、`automations-channel.ts`、RPC 处理器与网关接线 |
 | `packages/client-core` | 订阅 `automations` 通道；store 保存任务与运行历史快照并暴露刷新方法 |
 | `packages/ui` | 设置页「应用 → 自动化」分节：列表、任务详情（运行历史与会话入口）、编辑器（名称、提示词、日程、目标目录、模型/档位、启用）、Run now / 取消 / 删除；日程展示文案等纯逻辑抽成 `.ts` 带单测 |
 | `apps/desktop` | 自动化数据源（`useAutomationsData`）固定接本机 host runtime 并传给设置页；运行会话的通知复用既有会话通知链路 |
@@ -227,7 +227,7 @@ pending ──► running ──► completed
 
 - **协议纯函数**：preset 生成与解析、cron/RRULE 子集校验与拒绝原因、`nextOccurrence`（跨天、跨周、DST、非法表达式）、结果确定性。
 - **守卫对齐**：新增请求的 `gen:checks` 产物提交入库，`parity` 用例与 `mock:check` 通过。
-- **服务端**：`automation-store` 迁移与保留；`automation-service` 用假时钟与假启动器覆盖到期触发、容差窗口（超过 120s 记 `skipped_missed` 且只记一条）、单飞、并发上限 4、取消（pending / running）、保存时日程与非日程字段分流、删除时取消在跑运行、启动清理残留 `pending` / `running`、超时；`automation-launch` 用假 session-hub 覆盖建会话参数、工具隔离（`excludeTools`、跳过内置扩展、剔除注解破坏性工具）、完成 / 失败 / 取消（aborted）三种收尾与快照截断。
+- **服务端**：`automation-store` 迁移；`automation-service` 用假时钟与假启动器覆盖到期触发、容差窗口（超过 120s 记 `skipped_missed` 且只记一条）、单飞、并发上限 4、取消（pending / running）、保存时日程与非日程字段分流、删除时取消在跑运行、启动清理残留 `pending` / `running`、超时；`automation-launch` 用假 session-hub 覆盖建会话参数、工具隔离（`excludeTools`、跳过内置扩展、剔除注解破坏性工具）、完成 / 失败 / 取消（aborted）三种收尾与快照截断。
 - **客户端**：`client-core` 归约/重取；`packages/ui` 组件测试覆盖列表、编辑器校验、运行历史与会话入口。
 - **自检**：改 `packages/protocol` 跑 `mock:check` + `typecheck` + `test`；改界面跑 `typecheck` + `lint` + `test`。
 

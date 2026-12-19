@@ -233,7 +233,6 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 			)}
 
 			<SettingsGroup
-				label={t("settings.automations")}
 				action={
 					<>
 						{data.importJson === undefined ? null : (

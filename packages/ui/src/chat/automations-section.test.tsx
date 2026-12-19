@@ -361,6 +361,7 @@ describe("AutomationsSection", () => {
 		await flush();
 		expect(document.body.querySelector("dialog.is-automation")).toBeNull();
 		expect(document.body.querySelector(".modal-slot dialog")).toBeNull();
+		expect(container.querySelector(".set-group-title")).toBeNull();
 		act(() => textButton("新建自动化")?.click());
 		await flush();
 		const dialog = document.body.querySelector("dialog.is-automation");

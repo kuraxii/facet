@@ -15,6 +15,14 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bridge } from "../../bridge.ts";
 import { prefersLight } from "./appearance.ts";
+import {
+	closeAutomationsRoute,
+	closeSettingsRoute,
+	INITIAL_CHROME_ROUTES,
+	openAutomationsRoute,
+	openSettingsRoute,
+	type ShellMainView,
+} from "./chrome-routes.ts";
 import { shouldPreventSelectAll } from "./select-all-guard.ts";
 
 /** 缩放浮层的停留时间，毫秒。 */
@@ -24,8 +32,10 @@ const ZOOM_BADGE_MS = 1200;
 export interface ShellChrome {
 	/** 会话搜索框是否展开 */
 	isSearchOpen: boolean;
-	/** 主区域显示对话、设置还是自动化 */
-	view: "chat" | "settings" | "automations";
+	/** 主栏显示对话还是自动化整页 */
+	mainView: ShellMainView;
+	/** 设置弹窗是否打开（独立叠加层，不影响 mainView） */
+	settingsOpen: boolean;
 	/** 设置页停在哪一节 */
 	settingsSection: SettingsSection;
 	/** 本机界面缩放百分比 */
@@ -38,19 +48,21 @@ export interface ShellChrome {
 	setSearchOpen: (open: boolean) => void;
 	/** 换设置页的分节 */
 	setSettingsSection: (section: SettingsSection) => void;
-	/** 打开设置视图 */
+	/** 打开设置弹窗，不动主栏 */
 	openSettings: () => void;
-	/** 打开自动化视图 */
-	openAutomations: () => void;
-	/** 回到对话视图 */
+	/** 关闭设置弹窗，不动主栏 */
 	closeSettings: () => void;
+	/** 主栏切到自动化整页（幂等） */
+	openAutomations: () => void;
+	/** 主栏回到对话 */
+	closeAutomations: () => void;
 	/** 应用本机界面缩放 */
 	changeUiScale: (next: number) => void;
 }
 
 export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
-	const [view, setView] = useState<"chat" | "settings" | "automations">("chat");
+	const [routes, setRoutes] = useState(INITIAL_CHROME_ROUTES);
 	const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
 	const [uiScale, setUiScale] = useState(bridge.uiScale);
 	const [zoomBadge, setZoomBadge] = useState<number | undefined>(undefined);
@@ -145,9 +157,10 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	}, []);
 
 	const setSearchOpen = useCallback((open: boolean) => setIsSearchOpen(open), []);
-	const openSettings = useCallback(() => setView("settings"), []);
-	const openAutomations = useCallback(() => setView("automations"), []);
-	const closeSettings = useCallback(() => setView("chat"), []);
+	const openSettings = useCallback(() => setRoutes(openSettingsRoute), []);
+	const closeSettings = useCallback(() => setRoutes(closeSettingsRoute), []);
+	const openAutomations = useCallback(() => setRoutes(openAutomationsRoute), []);
+	const closeAutomations = useCallback(() => setRoutes(closeAutomationsRoute), []);
 
 	/** 代码编辑器主题跟着本机外观走，解析后交给正文与代码块共用。 */
 	const codeTheme = useMemo<CodeThemeValue>(() => {
@@ -157,7 +170,8 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 
 	return {
 		isSearchOpen,
-		view,
+		mainView: routes.mainView,
+		settingsOpen: routes.settingsOpen,
 		settingsSection,
 		uiScale,
 		zoomBadge,
@@ -165,8 +179,9 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		setSearchOpen,
 		setSettingsSection,
 		openSettings,
-		openAutomations,
 		closeSettings,
+		openAutomations,
+		closeAutomations,
 		changeUiScale,
 	};
 }

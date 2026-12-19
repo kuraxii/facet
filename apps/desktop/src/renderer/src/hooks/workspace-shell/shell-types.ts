@@ -128,8 +128,10 @@ export interface WorkspaceShell {
 	sidebarWidth: number;
 	/** 会话搜索框是否展开 */
 	isSearchOpen: boolean;
-	/** 主区域显示对话、设置还是自动化 */
-	view: "chat" | "settings" | "automations";
+	/** 主栏显示对话还是自动化整页 */
+	mainView: "chat" | "automations";
+	/** 设置弹窗是否打开（独立叠加层，不影响 mainView） */
+	settingsOpen: boolean;
 	/** 设置页停在哪一节 */
 	settingsSection: SettingsSection;
 	/** 右栏的状态：展开、开着哪些标签、宽度 */
@@ -144,12 +146,14 @@ export interface WorkspaceShell {
 	updateSidebarWidth: (next: number) => void;
 	/** 展开或收起会话搜索 */
 	setSearchOpen: (open: boolean) => void;
-	/** 打开设置视图 */
+	/** 打开设置弹窗，不动主栏 */
 	openSettings: () => void;
-	/** 打开自动化视图 */
-	openAutomations: () => void;
-	/** 回到对话视图 */
+	/** 关闭设置弹窗，不动主栏 */
 	closeSettings: () => void;
+	/** 主栏切到自动化整页（幂等） */
+	openAutomations: () => void;
+	/** 主栏回到对话 */
+	closeAutomations: () => void;
 	/** 换设置页的分节 */
 	setSettingsSection: (section: SettingsSection) => void;
 	/**

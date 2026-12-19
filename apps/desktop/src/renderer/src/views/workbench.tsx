@@ -297,8 +297,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onActiveTargetChange,
 		settingsEndpoint,
 		settingsHostOnline,
-		settingsOpen: shell.view === "settings",
-		archivedOpen: shell.view === "settings" && shell.settingsSection === "archived",
+		settingsOpen: shell.settingsOpen,
+		archivedOpen: shell.settingsOpen && shell.settingsSection === "archived",
 		searchOpen: shell.isSearchOpen,
 	});
 	const {
@@ -494,7 +494,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	const remoteAccess = useRemoteAccess({
 		runtime: hosts.localRuntime,
-		active: shell.view === "settings" && shell.settingsSection === "remoteServers",
+		active: shell.settingsOpen && shell.settingsSection === "remoteServers",
 	});
 
 	const hostManagerProps = useMemo(
@@ -1092,13 +1092,13 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	/** 主区的内容：自动化视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
 	const mainContent =
-		shell.view === "automations" ? (
+		shell.mainView === "automations" ? (
 			<AutomationsPage
 				data={automationsData}
 				canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
-				onClose={shell.closeSettings}
+				onClose={shell.closeAutomations}
 				onOpenSession={(file: string) => {
-					shell.closeSettings();
+					shell.closeAutomations();
 					session.selectSession(file);
 				}}
 			/>
@@ -1264,7 +1264,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			void docs.refreshChanges({ force: true });
 		}
 	}, [docs, hasSessionWorkspace]);
-	const settingsOpen = shell.view === "settings";
+	const settingsOpen = shell.settingsOpen;
 	const settingsMounted = useModalPresence(settingsOpen);
 	const shellRef = useRef<HTMLDivElement | null>(null);
 	const panelPresence = usePanelPresence(hasPanelColumn, shellRef, loadState.panelContextKey);
@@ -1356,13 +1356,13 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						settledItems={inbox.settledItems}
 						activeKey={activeKey}
 						onSelectTarget={(endpoint, file, knownCwd) => {
-							shell.closeSettings();
+							shell.closeAutomations();
 							handleSelectTarget(endpoint, file, knownCwd);
 						}}
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
-							shell.closeSettings();
+							shell.closeAutomations();
 							const normalized = resolveProjectRootForTarget(client, undefined, draftCwd);
 							const safeDraft =
 								normalized !== undefined &&
@@ -1388,9 +1388,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onArchiveSession={archiveSessionFor}
 						onPinSession={pinSessionFor}
 						onOpenSettings={shell.openSettings}
-						isSettingsOpen={shell.view === "settings"}
+						isSettingsOpen={shell.settingsOpen}
 						onOpenAutomations={shell.openAutomations}
-						isAutomationsOpen={shell.view === "automations"}
+						isAutomationsOpen={shell.mainView === "automations"}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

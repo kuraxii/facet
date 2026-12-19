@@ -66,7 +66,8 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		togglePanelExpanded: layout.togglePanelExpanded,
 		panel: panels.panel,
 		isSearchOpen: chrome.isSearchOpen,
-		view: chrome.view,
+		mainView: chrome.mainView,
+		settingsOpen: chrome.settingsOpen,
 		settingsSection: chrome.settingsSection,
 		uiScale: chrome.uiScale,
 		zoomBadge: chrome.zoomBadge,
@@ -74,8 +75,9 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		setSearchOpen: chrome.setSearchOpen,
 		setSettingsSection: chrome.setSettingsSection,
 		openSettings: chrome.openSettings,
-		openAutomations: chrome.openAutomations,
 		closeSettings: chrome.closeSettings,
+		openAutomations: chrome.openAutomations,
+		closeAutomations: chrome.closeAutomations,
 		changeUiScale: chrome.changeUiScale,
 	};
 }

@@ -29,7 +29,6 @@ import {
 	SettingsManager,
 } from "@earendil-works/pi-coding-agent";
 import { facetAskUserQuestion } from "@facet/plugin-ask-user-question";
-import sessionNames from "@facet/plugin-session-names";
 import type {
 	AgentDefaults,
 	McpConfigScope,
@@ -80,6 +79,7 @@ import { createTurnContextObserver } from "./pi-turn-context.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
+import { completeSessionName, type SessionNameCompletionInput } from "./session-name.ts";
 import { readSessionHeader } from "./session-scan.ts";
 import { DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
@@ -126,13 +126,13 @@ export interface PiAgentLaunchOptions {
 	 * 按名字跳过哪些内置扩展。
 	 *
 	 * 只作用于 `BUILTIN_EXTENSIONS`：文件里的扩展与 `extensionFactories` 不受影响。
-	 * 临时会话用它避开会额外发起模型调用的扩展（如自动命名）。
+	 * 临时会话用它避开不需要的内置扩展（如交互提问）。
 	 */
 	skipBuiltinExtensions?: string[];
 	/**
 	 * 自动化会话（无人值守）。
 	 *
-	 * 跳过 `tool-confirm` 与 `session-names` 内置扩展，剔除交互类工具（`ask_user_question`），
+	 * 跳过 `tool-confirm` 内置扩展，剔除交互类工具（`ask_user_question`），
 	 * 初始化后把注解为破坏性的工具从激活清单移除，交互询问一律立即取消。标记不落盘。
 	 */
 	automation?: boolean;
@@ -155,7 +155,7 @@ export interface OpenPiAgentOptions {
 	/**
 	 * 按自动化会话的规则打开（无人值守复用上次会话）。
 	 *
-	 * 与 `PiAgentLaunchOptions.automation` 同义：跳过 `tool-confirm` 与 `session-names`，剔除交互类
+	 * 与 `PiAgentLaunchOptions.automation` 同义：跳过 `tool-confirm`，剔除交互类
 	 * 与注解为破坏性的工具，交互询问立即取消。不落盘。
 	 */
 	automation?: boolean;
@@ -214,8 +214,8 @@ export function thinkingLevelForModel(
  * 缺省就是这个），自动激活 `codemode`，所以配了 MCP 的目录里 `codemode` 不写 `defaultTools`
  * 也能用。
  */
-/** 自动化会话不注入的内置扩展：不做确认弹窗，也不自动命名（省一次模型调用）。 */
-const AUTOMATION_SKIPPED_BUILTINS: readonly string[] = ["tool-confirm", "session-names"];
+/** 自动化会话不注入的内置扩展：不做确认弹窗。 */
+const AUTOMATION_SKIPPED_BUILTINS: readonly string[] = ["tool-confirm"];
 
 /** 自动化会话剔除的交互类工具：无人值守时没人能作答。 */
 const AUTOMATION_EXCLUDED_TOOLS: readonly string[] = ["ask_user_question"];
@@ -225,7 +225,6 @@ const BUILTIN_EXTENSIONS: readonly Extract<InlineExtension, { name: string }>[] 
 	{ name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
 	{ name: "tool-confirm", factory: facetToolConfirm, builtin: true },
 	{ name: "ask-user-question", factory: facetAskUserQuestion, builtin: true },
-	{ name: "session-names", factory: sessionNames, builtin: true, replaceable: true },
 ];
 
 /** 内置扩展里不允许被同名用户扩展替换的路径。 */
@@ -468,6 +467,16 @@ export class PiAgentFactory {
 		delete this.customBaseUrls[providerId];
 		await this.modelRuntime.logout(providerId);
 		await this.modelRuntime.refresh({ allowNetwork: false });
+	}
+
+	/**
+	 * 生成会话名。
+	 *
+	 * 按候选模型顺序选第一个有凭证的聊天模型发一次最小补全，返回未经清理的原始文本；
+	 * 没有可用模型或调用失败时返回 undefined，不抛错。
+	 */
+	async completeSessionName(input: SessionNameCompletionInput): Promise<string | undefined> {
+		return await completeSessionName(this.modelRuntime, input);
 	}
 
 	/**

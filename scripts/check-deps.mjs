@@ -189,7 +189,6 @@ const WORKSPACE_RULES = [
 		allowedWorkspaceDeps: [
 			"@facet/protocol",
 			"@facet/plugin-ask-user-question",
-			"@facet/plugin-session-names",
 		],
 		importRule({ specifier }) {
 			const pkg = packageNameOf(specifier);

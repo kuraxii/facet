@@ -52,6 +52,7 @@ export type {
 } from "./runtime.ts";
 export { PiAgentFactory } from "./runtime.ts";
 export { SessionCatalog } from "./session-catalog.ts";
+export type { SessionNameCompletionInput } from "./session-name.ts";
 export { renamePersistedSession } from "./session-rename.ts";
 export type { SessionFileHeader, SessionFileStats } from "./session-scan.ts";
 export {

@@ -311,7 +311,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 			</SettingsGroup>
 
 			{selected === undefined ? null : (
-				<SettingsGroup label={`${t("settings.automationsPage.runs")} · ${selected.automation.name}`}>
+				<SettingsGroup>
 					{runs.length === 0 ? (
 						<p className="set-hint">{t("settings.automationsPage.noRuns")}</p>
 					) : (

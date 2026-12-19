@@ -132,7 +132,7 @@ describe("AutomationsSection", () => {
 
 		act(() => textButton("历史")?.click());
 		await flush();
-		expect(container.textContent).toContain("运行记录");
+		expect(textButton("取消运行")).toBeDefined();
 
 		act(() => textButton("打开会话")?.click());
 		expect(onOpenSession).toHaveBeenCalledWith("/sessions/r1.jsonl");

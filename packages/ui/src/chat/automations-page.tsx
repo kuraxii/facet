@@ -22,6 +22,15 @@ export interface AutomationsPageProps {
 
 export function AutomationsPage({ data, canEdit = true, onOpenSession }: AutomationsPageProps): ReactNode {
 	const { t } = useI18n();
+	if (data !== undefined) {
+		return (
+			<AutomationsSection
+				data={data}
+				canEdit={canEdit}
+				{...(onOpenSession === undefined ? {} : { onOpenSession })}
+			/>
+		);
+	}
 	return (
 		<div className="auto-page">
 			<header className="auto-head">
@@ -29,15 +38,7 @@ export function AutomationsPage({ data, canEdit = true, onOpenSession }: Automat
 			</header>
 			<ScrollArea className="auto-body">
 				<div className="auto-inner">
-					{data === undefined ? (
-						<p className="auto-hint">{t("settings.automationsPage.unavailable")}</p>
-					) : (
-						<AutomationsSection
-							data={data}
-							canEdit={canEdit}
-							{...(onOpenSession === undefined ? {} : { onOpenSession })}
-						/>
-					)}
+					<p className="auto-hint">{t("settings.automationsPage.unavailable")}</p>
 				</div>
 			</ScrollArea>
 		</div>

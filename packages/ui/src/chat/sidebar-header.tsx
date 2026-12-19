@@ -5,8 +5,8 @@
  * 主体里，这里只负责开合它。
  */
 import { Plus, Search } from "lucide-react";
-import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { ChromeIconButton } from "../panel/chrome-icon-button.tsx";
 import { PanelEdgeGlyph } from "../panel/top-bar.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
@@ -33,39 +33,23 @@ export function SidebarHeader({
 			{onCollapse === undefined ? null : (
 				<span className="sb-head-lead">
 					<span className="sb-title">Facet</span>
-					<IconButton
-						variant="ghost"
-						size="sm"
-						className="chrome-toggle"
-						aria-label={t("sidebar.collapse")}
-						aria-expanded={true}
-						onClick={onCollapse}
-					>
+					<ChromeIconButton aria-label={t("sidebar.collapse")} aria-expanded={true} onClick={onCollapse}>
 						<PanelEdgeGlyph side="left" isOpen={true} />
-					</IconButton>
+					</ChromeIconButton>
 				</span>
 			)}
 			<span className="sb-tools">
-				<IconButton
-					variant="ghost"
-					size="sm"
-					className="chrome-toggle"
+				<ChromeIconButton
 					aria-label={t("sidebar.searchSessions")}
 					aria-expanded={isSearchOpen}
 					onClick={onToggleSearch}
 				>
 					<Search size={ICON_SIZE.lg} />
-				</IconButton>
+				</ChromeIconButton>
 				{onNewSession === undefined ? null : (
-					<IconButton
-						variant="ghost"
-						size="sm"
-						className="chrome-toggle"
-						aria-label={t("common.newSession")}
-						onClick={onNewSession}
-					>
+					<ChromeIconButton aria-label={t("common.newSession")} onClick={onNewSession}>
 						<Plus size={ICON_SIZE.lg} />
-					</IconButton>
+					</ChromeIconButton>
 				)}
 			</span>
 		</div>

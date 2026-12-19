@@ -8,6 +8,7 @@ import {
 	INITIAL_CHROME_ROUTES,
 	openAutomationsRoute,
 	openSettingsRoute,
+	resolveChromeView,
 } from "./chrome-routes.ts";
 
 describe("chrome-routes", () => {
@@ -35,5 +36,27 @@ describe("chrome-routes", () => {
 		expect(openSettingsRoute(open)).toBe(open);
 		expect(closeSettingsRoute(INITIAL_CHROME_ROUTES)).toBe(INITIAL_CHROME_ROUTES);
 		expect(closeAutomationsRoute(INITIAL_CHROME_ROUTES)).toBe(INITIAL_CHROME_ROUTES);
+	});
+});
+
+describe("resolveChromeView", () => {
+	const session = { key: "local::/work/a/s1.jsonl", title: "会话一", projectLabel: "facet" };
+
+	it("会话页透传当前会话作为侧栏高亮与顶栏文案", () => {
+		expect(resolveChromeView({ mainView: "chat", activeSession: session })).toEqual({
+			page: "chat",
+			activeSessionKey: session.key,
+			title: "会话一",
+			projectLabel: "facet",
+		});
+	});
+
+	it("自动化页不挂会话高亮，顶栏不显示标题与项目前缀", () => {
+		expect(resolveChromeView({ mainView: "automations", activeSession: session })).toEqual({
+			page: "automations",
+			activeSessionKey: undefined,
+			title: undefined,
+			projectLabel: undefined,
+		});
 	});
 });

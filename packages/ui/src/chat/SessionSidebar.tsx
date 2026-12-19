@@ -15,11 +15,14 @@ import { SHELL_DATA_ATTRS } from "../layout/layout-contract.ts";
 import { PaneResizer } from "../panel/pane-resizer.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { InboxCard } from "./InboxCard.tsx";
+import { isSidebarFilterActive } from "./inbox-filter.ts";
 import type { SidebarSettledItem, SidebarTaskCard } from "./inbox-model.ts";
 import { SettledDrawer } from "./SettledDrawer.tsx";
+import { SidebarFilters } from "./SidebarFilters.tsx";
 import { type MenuPosition, menuPositionOf, SessionMenu } from "./SidebarMenus.tsx";
 import type { SidebarSession } from "./sidebar-model.ts";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "./sidebar-state.ts";
+import { useSidebarFilter } from "./use-sidebar-filter.ts";
 
 /** 视口外预渲染的任务卡片数 */
 const SIDEBAR_OVERSCAN = 12;
@@ -94,9 +97,11 @@ export const SessionSidebar = memo(function SessionSidebar({
 		{ card: SidebarTaskCard; position: MenuPosition } | undefined
 	>(undefined);
 	const queueRef = useRef<HTMLDivElement>(null);
+	const filtered = useSidebarFilter(activeCards, settledItems);
+	const isFiltered = isSidebarFilterActive(filtered.state);
 
 	const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
-		count: activeCards.length,
+		count: filtered.cards.length,
 		getScrollElement: () => queueRef.current,
 		overscan: SIDEBAR_OVERSCAN,
 		initialRect: { width: 0, height: 800 },
@@ -191,11 +196,21 @@ export const SessionSidebar = memo(function SessionSidebar({
 				)}
 			</div>
 
+			<SidebarFilters
+				state={filtered.state}
+				hostOptions={filtered.hostOptions}
+				projectOptions={filtered.projectOptions}
+				onHostChange={filtered.setHost}
+				onProjectChange={filtered.setProject}
+			/>
+
 			<ScrollArea className="sb-queue" inset="var(--sidebar-edge)" ref={queueRef}>
-				{activeCards.length === 0 ? <p className="sb-empty">{t("inbox.empty")}</p> : null}
+				{filtered.cards.length === 0 ? (
+					<p className="sb-empty">{isFiltered ? t("inbox.emptyFiltered") : t("inbox.empty")}</p>
+				) : null}
 				<div className="sb-canvas inbox-canvas" style={{ height: totalSize }}>
 					{virtualItems.map((item) => {
-						const card = activeCards[item.index];
+						const card = filtered.cards[item.index];
 						if (card === undefined) {
 							return null;
 						}
@@ -203,7 +218,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 							<div
 								key={card.key}
 								className={
-									item.index === activeCards.length - 1
+									item.index === filtered.cards.length - 1
 										? "sb-item is-inbox is-last scroll-row"
 										: "sb-item is-inbox scroll-row"
 								}
@@ -225,7 +240,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 			</ScrollArea>
 
 			<SettledDrawer
-				items={settledItems}
+				items={filtered.settled}
 				activeKey={activeKey}
 				onSelect={openSettled}
 				onReopen={onReopen}

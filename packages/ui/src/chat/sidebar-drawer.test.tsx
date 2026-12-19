@@ -34,7 +34,8 @@ describe("侧栏页脚设置按钮", () => {
 	it("页脚渲染占据整行的设置按钮且不挂悬浮提示，并反映激活态", () => {
 		const idleHtml = render(false);
 		expect(idleHtml).toContain('class="ui-row sb-settings"');
-		expect(idleHtml).not.toContain("ui-icon-btn");
+		const footHtml = idleHtml.slice(idleHtml.indexOf("<footer"), idleHtml.indexOf("</footer>"));
+		expect(footHtml).not.toContain("ui-icon-btn");
 		expect(idleHtml).not.toContain("pop-tip");
 		expect(idleHtml).not.toContain("sb-foot-btn");
 		expect(idleHtml).not.toContain('data-active="true"');

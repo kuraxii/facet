@@ -26,6 +26,7 @@ import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
+import { ChromeIconButton } from "./chrome-icon-button.tsx";
 import { hasReviewDiffStats, orderOverviewItems, type ReviewOverviewStats } from "./workspace-overview.ts";
 import type { WorkspaceTabId, WorkspaceTabItem } from "./workspace-tab-bar.tsx";
 
@@ -315,10 +316,8 @@ export function WorkspaceOverviewButton({
 
 	return (
 		<>
-			<IconButton
+			<ChromeIconButton
 				ref={triggerRef}
-				variant="ghost"
-				size="xs"
 				className="chrome-overview-btn"
 				active={isOpen}
 				aria-haspopup="menu"
@@ -336,7 +335,7 @@ export function WorkspaceOverviewButton({
 				}}
 			>
 				<SquareText size={ICON_SIZE.md} />
-			</IconButton>
+			</ChromeIconButton>
 
 			{!isOpen
 				? null

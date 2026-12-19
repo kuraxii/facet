@@ -6,9 +6,9 @@
  * 支持原地连续点击。它们各自标 `no-drag`，中间空白可拖动窗口。
  */
 import type { ReactNode } from "react";
-import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { ChromeIconButton } from "./chrome-icon-button.tsx";
 
 /**
  * 侧栏开合线框图标：`panel-left / panel-right`（展开）与 `square-padding-left /
@@ -37,16 +37,9 @@ export function SidebarToggle({ isOpen, onToggle }: { isOpen: boolean; onToggle:
 	const { t } = useI18n();
 	const label = isOpen ? t("panel.collapseSidebar") : t("panel.expandSidebar");
 	return (
-		<IconButton
-			variant="ghost"
-			size="sm"
-			className="chrome-toggle is-sidebar"
-			aria-label={label}
-			aria-expanded={isOpen}
-			onClick={onToggle}
-		>
+		<ChromeIconButton className="is-sidebar" aria-label={label} aria-expanded={isOpen} onClick={onToggle}>
 			<PanelEdgeGlyph side="left" isOpen={isOpen} />
-		</IconButton>
+		</ChromeIconButton>
 	);
 }
 
@@ -55,16 +48,8 @@ export function PanelToggle({ isOpen, onToggle }: { isOpen: boolean; onToggle: (
 	const { t } = useI18n();
 	const label = isOpen ? t("panel.collapsePanel") : t("panel.expandPanel");
 	return (
-		<IconButton
-			variant="ghost"
-			size="sm"
-			radius="pill"
-			className="chrome-toggle is-panel"
-			aria-label={label}
-			aria-expanded={isOpen}
-			onClick={onToggle}
-		>
+		<ChromeIconButton className="is-panel" aria-label={label} aria-expanded={isOpen} onClick={onToggle}>
 			<PanelEdgeGlyph side="right" isOpen={isOpen} />
-		</IconButton>
+		</ChromeIconButton>
 	);
 }

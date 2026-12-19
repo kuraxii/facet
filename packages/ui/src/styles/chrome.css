@@ -276,6 +276,12 @@
 	-webkit-app-region: no-drag;
 }
 
+/* 顶带图标悬停底色比通用 ghost 略深一档，与窗口按钮的悬停反馈一致 */
+.chrome-toggle:hover:not(:disabled),
+.chrome-overview-btn:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
+}
+
 /* 双态开关按住时只换颜色：宽展开是否生效由它自己看得出来 */
 .chrome-toggle[aria-pressed="true"] {
 	color: var(--accent-fg);
@@ -321,7 +327,7 @@
 }
 
 .chrome-open-btn:hover:not(:disabled) {
-	background: var(--bg-hover);
+	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
 	color: var(--fg-default);
 }
 
@@ -550,8 +556,27 @@
 	color: var(--fg-muted);
 }
 
+.window-btn-icon {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: var(--chrome-icon-stroke-width);
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* 顶带图标统一细描边，与窗口按钮自绘字形保持同一笔画重量 */
+.chrome-toggle svg,
+.chrome-open-btn svg,
+.chrome-overview-btn svg {
+	stroke-width: var(--chrome-icon-stroke-width);
+}
+
+.window-btn:hover:not(.is-close) {
+	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
+}
+
 .window-btn.is-close:hover {
-	background: color-mix(in srgb, var(--status-err-fg) 24%, transparent);
+	background: color-mix(in srgb, var(--status-err-fg) 38%, transparent);
 	color: var(--status-err-fg);
 }
 

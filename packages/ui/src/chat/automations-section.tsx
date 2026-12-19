@@ -11,6 +11,7 @@ import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useR
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { AutomationEditor } from "./automation-editor.tsx";
@@ -219,146 +220,152 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 	};
 
 	return (
-		<section className="set-section">
-			{loadError === undefined ? null : (
-				<StatusNote
-					message={t("settings.automationsPage.loadFailed", { error: loadError })}
-					onRetry={() => void reload()}
-				/>
-			)}
-			{actionError === undefined ? null : (
-				<div className="set-note is-error">
-					<span>{actionError}</span>
+		<div className="auto-page">
+			<header className="auto-head">
+				<h1 className="auto-title">{t("settings.automations")}</h1>
+				<div className="auto-head-actions">
+					{data.importJson === undefined ? null : (
+						<input
+							ref={fileInputRef}
+							type="file"
+							accept="application/json,.json"
+							hidden
+							onChange={handleImportFile}
+						/>
+					)}
+					{data.importJson === undefined ? null : (
+						<Button size="sm" disabled={!canEdit} onClick={() => fileInputRef.current?.click()}>
+							{t("settings.automationsPage.importAction")}
+						</Button>
+					)}
+					{data.exportJson === undefined || data.saveText === undefined ? null : (
+						<Button
+							size="sm"
+							disabled={busyId === "export"}
+							onClick={() =>
+								void run("export", async () => {
+									const json = await data.exportJson?.();
+									if (json !== undefined) {
+										await data.saveText?.("automations.json", json);
+									}
+								})
+							}
+						>
+							{t("settings.automationsPage.exportAction")}
+						</Button>
+					)}
+					<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
+						{t("settings.automationsPage.newAutomation")}
+					</Button>
 				</div>
-			)}
-
-			<SettingsGroup
-				action={
-					<>
-						{data.importJson === undefined ? null : (
-							<input
-								ref={fileInputRef}
-								type="file"
-								accept="application/json,.json"
-								hidden
-								onChange={handleImportFile}
+			</header>
+			<ScrollArea className="auto-body">
+				<div className="auto-inner">
+					<section className="set-section">
+						{loadError === undefined ? null : (
+							<StatusNote
+								message={t("settings.automationsPage.loadFailed", { error: loadError })}
+								onRetry={() => void reload()}
 							/>
 						)}
-						{data.importJson === undefined ? null : (
-							<Button size="sm" disabled={!canEdit} onClick={() => fileInputRef.current?.click()}>
-								{t("settings.automationsPage.importAction")}
-							</Button>
+						{actionError === undefined ? null : (
+							<div className="set-note is-error">
+								<span>{actionError}</span>
+							</div>
 						)}
-						{data.exportJson === undefined || data.saveText === undefined ? null : (
-							<Button
-								size="sm"
-								disabled={busyId === "export"}
-								onClick={() =>
-									void run("export", async () => {
-										const json = await data.exportJson?.();
-										if (json !== undefined) {
-											await data.saveText?.("automations.json", json);
-										}
-									})
-								}
-							>
-								{t("settings.automationsPage.exportAction")}
-							</Button>
-						)}
-						<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
-							{t("settings.automationsPage.newAutomation")}
-						</Button>
-					</>
-				}
-			>
-				{summaries.length === 0 ? (
-					<p className="set-hint">{t("settings.automationsPage.empty")}</p>
-				) : (
-					summaries.map((summary) => {
-						const automation = summary.automation;
-						const key = automation.id;
-						return (
-							<SettingsRow key={key} title={automation.name} description={descriptionOf(summary)}>
-								<Button
-									size="sm"
-									disabled={!canEdit || busyId === `run:${key}`}
-									onClick={() =>
-										void run(`run:${key}`, async () => {
-											await data.runNow(automation.id);
-										})
-									}
-								>
-									{t("settings.automationsPage.runNow")}
-								</Button>
-								<Button size="sm" onClick={() => setSelectedId(selectedId === key ? undefined : key)}>
-									{t("settings.automationsPage.history")}
-								</Button>
-								<Button size="sm" disabled={!canEdit} onClick={() => startEdit(automation)}>
-									{t("settings.automationsPage.edit")}
-								</Button>
-								<IconButton
-									size="xs"
-									aria-label={t("settings.automationsPage.delete")}
-									disabled={!canEdit}
-									onClick={() => setPendingDelete(summary)}
-								>
-									<Trash2 size={ICON_SIZE.sm} />
-								</IconButton>
-							</SettingsRow>
-						);
-					})
-				)}
-			</SettingsGroup>
 
-			{selected === undefined ? null : (
-				<SettingsGroup>
-					{runs.length === 0 ? (
-						<p className="set-hint">{t("settings.automationsPage.noRuns")}</p>
-					) : (
-						runs.map((item) => {
-							const view = runStatusView(item.status);
-							const preview = previewRunText(item);
-							return (
-								<SettingsRow
-									key={item.id}
-									leading={
-										<span
-											className={`automation-run-dot is-${view.tone}`}
-											role="img"
-											aria-label={t(view.labelKey)}
-										/>
-									}
-									title={formatRunMoment(item.scheduledFor)}
-									description={
-										preview === undefined ? undefined : (
-											<span className="automation-run-output">{preview}</span>
-										)
-									}
-								>
-									{item.status === "pending" || item.status === "running" ? (
-										<Button
-											size="sm"
-											disabled={!canEdit || busyId === `cancel:${item.id}`}
-											onClick={() =>
-												void run(`cancel:${item.id}`, async () => {
-													await data.cancelRun(item.id);
-												})
-											}
-										>
-											{t("settings.automationsPage.cancelRun")}
-										</Button>
-									) : null}
-									{item.sessionFile !== undefined && onOpenSession !== undefined ? (
-										<Button size="sm" onClick={() => onOpenSession(item.sessionFile ?? "")}>
-											{t("settings.automationsPage.openSession")}
-										</Button>
-									) : null}
-								</SettingsRow>
-							);
-						})
-					)}
-				</SettingsGroup>
-			)}
+						<SettingsGroup>
+							{summaries.length === 0 ? (
+								<p className="set-hint">{t("settings.automationsPage.empty")}</p>
+							) : (
+								summaries.map((summary) => {
+									const automation = summary.automation;
+									const key = automation.id;
+									return (
+										<SettingsRow key={key} title={automation.name} description={descriptionOf(summary)}>
+											<Button
+												size="sm"
+												disabled={!canEdit || busyId === `run:${key}`}
+												onClick={() =>
+													void run(`run:${key}`, async () => {
+														await data.runNow(automation.id);
+													})
+												}
+											>
+												{t("settings.automationsPage.runNow")}
+											</Button>
+											<Button size="sm" onClick={() => setSelectedId(selectedId === key ? undefined : key)}>
+												{t("settings.automationsPage.history")}
+											</Button>
+											<Button size="sm" disabled={!canEdit} onClick={() => startEdit(automation)}>
+												{t("settings.automationsPage.edit")}
+											</Button>
+											<IconButton
+												size="xs"
+												aria-label={t("settings.automationsPage.delete")}
+												disabled={!canEdit}
+												onClick={() => setPendingDelete(summary)}
+											>
+												<Trash2 size={ICON_SIZE.sm} />
+											</IconButton>
+										</SettingsRow>
+									);
+								})
+							)}
+						</SettingsGroup>
+
+						{selected === undefined ? null : (
+							<SettingsGroup>
+								{runs.length === 0 ? (
+									<p className="set-hint">{t("settings.automationsPage.noRuns")}</p>
+								) : (
+									runs.map((item) => {
+										const view = runStatusView(item.status);
+										const preview = previewRunText(item);
+										return (
+											<SettingsRow
+												key={item.id}
+												leading={
+													<span
+														className={`automation-run-dot is-${view.tone}`}
+														role="img"
+														aria-label={t(view.labelKey)}
+													/>
+												}
+												title={formatRunMoment(item.scheduledFor)}
+												description={
+													preview === undefined ? undefined : (
+														<span className="automation-run-output">{preview}</span>
+													)
+												}
+											>
+												{item.status === "pending" || item.status === "running" ? (
+													<Button
+														size="sm"
+														disabled={!canEdit || busyId === `cancel:${item.id}`}
+														onClick={() =>
+															void run(`cancel:${item.id}`, async () => {
+																await data.cancelRun(item.id);
+															})
+														}
+													>
+														{t("settings.automationsPage.cancelRun")}
+													</Button>
+												) : null}
+												{item.sessionFile !== undefined && onOpenSession !== undefined ? (
+													<Button size="sm" onClick={() => onOpenSession(item.sessionFile ?? "")}>
+														{t("settings.automationsPage.openSession")}
+													</Button>
+												) : null}
+											</SettingsRow>
+										);
+									})
+								)}
+							</SettingsGroup>
+						)}
+					</section>
+				</div>
+			</ScrollArea>
 
 			<AutomationEditor
 				open={editorOpen}
@@ -400,6 +407,6 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 					});
 				}}
 			/>
-		</section>
+		</div>
 	);
 }

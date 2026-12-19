@@ -22,10 +22,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Badge } from "../common/Badge.tsx";
-import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
+import { ChromeIconButton } from "./chrome-icon-button.tsx";
 import type { WorkspaceTabId, WorkspaceTabItem } from "./workspace-tab-bar.tsx";
 
 /** `+` 菜单的参数。 */
@@ -164,7 +164,7 @@ export function WorkspaceTabMenu({
 		next?.focus();
 	}, []);
 
-	const classes = ["chrome-toggle", "workspace-menu-anchor", className]
+	const classes = ["workspace-menu-anchor", className]
 		.filter((name): name is string => name !== undefined && name.length > 0)
 		.join(" ");
 	const style =
@@ -174,11 +174,9 @@ export function WorkspaceTabMenu({
 
 	return (
 		<>
-			<IconButton
+			<ChromeIconButton
 				ref={anchorRef}
-				variant="ghost"
 				size="xs"
-				radius="pill"
 				className={classes}
 				aria-haspopup="menu"
 				aria-expanded={isOpen}
@@ -193,7 +191,7 @@ export function WorkspaceTabMenu({
 				}}
 			>
 				<Plus size={ICON_SIZE.md} />
-			</IconButton>
+			</ChromeIconButton>
 			{!isOpen
 				? null
 				: createPortal(

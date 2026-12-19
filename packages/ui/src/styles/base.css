@@ -117,6 +117,8 @@
 	/* 顶部那条带的高度与每个窗口按钮的宽度 */
 	--chrome-height: 36px;
 	--window-button-width: 44px;
+	/* 顶带与窗口控件图标的统一细描边，避免小尺寸下显得厚重 */
+	--chrome-icon-stroke-width: 1.5px;
 	/* 会话行首状态标记：槽位尺寸固定，环由 6 的点加内外各一圈描边与留白算出来 */
 	--status-slot: 12px;
 	/* 输入区的待发图片：缩略图边长、两张之间的距离、圆角与移除按钮的边长 */
@@ -226,6 +228,8 @@
 	/* 环的半径：外缘落在环的尺寸上，描边以这条半径居中画 */
 	--status-ring-radius: calc(var(--status-ring-size) / 2 - var(--status-ring-stroke) / 2);
 	--sidebar-edge: 10px;
+	/* 侧栏主机 / 项目筛选菜单的最大高度，超出在菜单内部滚动 */
+	--sidebar-filter-menu-max-height: 320px;
 	/* 顶带左上角常驻品牌槽宽（Facet 字样）与左栏开关右侧让位宽 */
 	--chrome-brand-width: 40px;
 	--chrome-sidebar-toggle-clearance: calc(

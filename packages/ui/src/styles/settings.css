@@ -578,7 +578,10 @@ dialog.dialog.is-host-add[open] {
 }
 
 .set-group-action {
+	display: flex;
 	flex: none;
+	align-items: center;
+	gap: var(--space-3);
 }
 
 /* 卡片对齐 Orca SettingsGroup：净底、1px 细描边与 20px 内距，行间以 1px 发丝线区隔 */

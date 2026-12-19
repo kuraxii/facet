@@ -293,6 +293,8 @@ export {
 	resolveEffectiveScope,
 	resolveGitToolbarState,
 } from "./panel/changes-git-controls.ts";
+export type { ChromeIconButtonProps } from "./panel/chrome-icon-button.tsx";
+export { ChromeIconButton } from "./panel/chrome-icon-button.tsx";
 export type { ExternalOpenButtonProps } from "./panel/external-open-button.tsx";
 export { ExternalOpenButton } from "./panel/external-open-button.tsx";
 export type { ExternalOpenTarget, FileTreeStorage } from "./panel/file-tree-state.ts";

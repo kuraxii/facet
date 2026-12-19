@@ -105,6 +105,7 @@ import type { Transcript } from "../hooks/useTranscript.ts";
 import type { WorkspaceDocs } from "../hooks/useWorkspaceDocs.ts";
 import type { WorkspaceShell } from "../hooks/useWorkspaceShell.ts";
 import { applyAppearance } from "../hooks/useWorkspaceShell.ts";
+import { resolveChromeView } from "../hooks/workspace-shell/chrome-routes.ts";
 import { usePanelPresence } from "../hooks/workspace-shell/usePanelPresence.ts";
 import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
@@ -382,8 +383,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	 * 直接取侧栏那一份投影的结论：标题在 `buildInbox` 里已经按名字 / 首条消息 / 占位词算过一遍，
 	 * 这里再按 client store 自己算一次就是两份投影，改一处忘一处时界面会一半新一半旧。
 	 */
-	const chromeTitle = activeCard?.title ?? activeSettled?.title;
-
 	const settingsRuntime = hosts.getRuntime(settingsEndpoint);
 	const [defaultsRevision, setDefaultsRevision] = useState(0);
 	const refreshAgentsCallback = useCallback(() => {
@@ -1012,7 +1011,18 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				client.store.sessionList().find((entry) => entry.summary.path === sessionView.state.file)?.summary
 					.projectPath ??
 				sessionCwd);
-	const activeProjectLabel = resolveProjectDisplayName(activeSessionProjectCwd, session.projects);
+	const chromeView = resolveChromeView({
+		mainView: shell.mainView,
+		...(activeKey === undefined
+			? {}
+			: {
+					activeSession: {
+						key: activeKey,
+						title: activeCard?.title ?? activeSettled?.title,
+						projectLabel: resolveProjectDisplayName(activeSessionProjectCwd, session.projects),
+					},
+				}),
+	});
 	const [externalOpenTarget, setExternalOpenTarget] = useState<ExternalOpenTarget>(() =>
 		readExternalOpenTarget(appStorage),
 	);
@@ -1092,7 +1102,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	/** 主区的内容：自动化视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
 	const mainContent =
-		shell.mainView === "automations" ? (
+		chromeView.page === "automations" ? (
 			<AutomationsPage
 				data={automationsData}
 				canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
@@ -1292,15 +1302,15 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							/>
 						</div>
 						<div className="chrome-slot is-main">
-							{chromeTitle === undefined ? null : (
+							{chromeView.title === undefined ? null : (
 								<>
-									{activeProjectLabel === undefined ? null : (
+									{chromeView.projectLabel === undefined ? null : (
 										<>
-											<span className="chrome-project">{activeProjectLabel}</span>
+											<span className="chrome-project">{chromeView.projectLabel}</span>
 											<span className="chrome-crumb-sep">/</span>
 										</>
 									)}
-									<span className="chrome-title">{chromeTitle}</span>
+									<span className="chrome-title">{chromeView.title}</span>
 								</>
 							)}
 							<span className="chrome-spacer" />
@@ -1353,7 +1363,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					<SessionSidebar
 						activeCards={inbox.activeCards}
 						settledItems={inbox.settledItems}
-						activeKey={activeKey}
+						activeKey={chromeView.activeSessionKey}
 						onSelectTarget={(endpoint, file, knownCwd) => {
 							shell.closeAutomations();
 							handleSelectTarget(endpoint, file, knownCwd);
@@ -1389,7 +1399,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onOpenSettings={shell.openSettings}
 						isSettingsOpen={shell.settingsOpen}
 						onOpenAutomations={shell.openAutomations}
-						isAutomationsOpen={shell.mainView === "automations"}
+						isAutomationsOpen={chromeView.page === "automations"}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

@@ -38,3 +38,57 @@ export function openAutomationsRoute(state: ChromeRoutes): ChromeRoutes {
 export function closeAutomationsRoute(state: ChromeRoutes): ChromeRoutes {
 	return state.mainView === "chat" ? state : { ...state, mainView: "chat" };
 }
+
+/** 顶栏与侧栏需要的当前会话展示信息。 */
+export interface ChromeViewSession {
+	/** 联合会话键 `<endpoint>::<file>` */
+	key: string;
+	/** 顶栏显示的会话标题（来自侧栏投影） */
+	title: string | undefined;
+	/** 顶栏显示的项目前缀 */
+	projectLabel: string | undefined;
+}
+
+/** 主视图投影的输入。 */
+export interface ChromeViewInput {
+	/** 当前主栏路由 */
+	mainView: ShellMainView;
+	/** 当前会话页选中的会话；自动化页时忽略 */
+	activeSession?: ChromeViewSession;
+}
+
+/** 由路由推导出的界面状态：主栏页面、侧栏高亮会话与顶栏文案。 */
+export interface ChromeView {
+	/** 主栏当前页 */
+	page: ShellMainView;
+	/** 侧栏应高亮的会话键；自动化页为空 */
+	activeSessionKey: string | undefined;
+	/** 顶栏标题；自动化页不显示顶栏文案 */
+	title: string | undefined;
+	/** 顶栏项目前缀 */
+	projectLabel: string | undefined;
+}
+
+/**
+ * 把路由与当前会话合成一份界面投影。
+ *
+ * 主栏是自动化页时，页面由页面自己的页头表达：侧栏不挂会话高亮，顶栏不显示标题与
+ * 项目前缀；回到会话页再恢复选中会话的展示。所有消费者读同一份投影，不在各处
+ * 再按 `mainView` 分叉。
+ */
+export function resolveChromeView(input: ChromeViewInput): ChromeView {
+	if (input.mainView === "automations") {
+		return {
+			page: "automations",
+			activeSessionKey: undefined,
+			title: undefined,
+			projectLabel: undefined,
+		};
+	}
+	return {
+		page: "chat",
+		activeSessionKey: input.activeSession?.key,
+		title: input.activeSession?.title,
+		projectLabel: input.activeSession?.projectLabel,
+	};
+}

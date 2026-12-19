@@ -62,9 +62,11 @@ describe("AutomationsPage", () => {
 		});
 		await flush();
 		expect(container.querySelector(".auto-page")).not.toBeNull();
-		expect(container.textContent).toContain("自动化");
+		const head = container.querySelector(".auto-head");
+		expect(head?.textContent).toContain("自动化");
+		expect(head?.textContent).toContain("新建自动化");
 		expect(container.textContent).toContain("还没有自动化任务");
-		expect(container.querySelector(".auto-head button")).toBeNull();
+		expect(head?.querySelector(".ui-icon-btn")).toBeNull();
 	});
 
 	it("没有数据源时给不可用提示", async () => {

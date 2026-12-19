@@ -39,6 +39,8 @@ interface AutomationDefinition {
   nextRunAt: number;
   /** 目标目录（主机上的绝对路径，已通过主机磁盘校验） */
   cwd: string;
+  /** 运行前校验命令（shell）；退出码非 0 或超时则跳过本次运行，不建会话；缺省表示不校验 */
+  precheckCommand?: string;
   /** 模型与思考档位；缺省走主机 `agentDefaults` */
   model?: ModelRef;
   thinkingLevel?: ThinkingLevel;
@@ -57,7 +59,14 @@ interface AutomationRun {
   /** 触发来源：定时或手动 */
   trigger: "scheduled" | "manual";
   /** 运行状态 */
-  status: "pending" | "running" | "completed" | "failed" | "cancelled" | "skipped_missed";
+  status:
+    | "pending"
+    | "running"
+    | "completed"
+    | "failed"
+    | "cancelled"
+    | "skipped_missed"
+    | "skipped_precheck";
   /** 本次运行对应的定时时刻（手动运行为发起时刻） */
   scheduledFor: number;
   /** 实际开始时刻 */
@@ -88,6 +97,7 @@ interface AutomationRun {
 
 ## 4. 执行路径
 
+0. **运行前校验**（可选）：配置了 `precheckCommand` 时，在 `cwd` 里用系统 shell 跑这条命令（唯一出口 `apps/server/src/shell-exec.ts`，超时 60s，只留输出尾部 1000 字）。退出码 0 才继续；非 0 记 `skipped_precheck`（`error` 写 `Precheck exited with code <N>: <输出尾部>`），超时同样记 `skipped_precheck`（`Precheck timed out`），进程起不来记 `failed`；校验期间可取消，落 `cancelled`。跳过不建会话、不发通知。
 1. **目标目录**（决策 6）：保存时用主机的 `resolveProjectDirectory` 校验（与 `createSession` 同一条路径）；运行前再校验一次，目录已不存在则 run 记 `failed`（原因写事实）。
 2. **建会话**：每次运行新建一个普通 pi 会话（`session-hub.createSession`），`cwd` 为任务目标目录，`agentId` 固定内置 Pi，`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
 3. **破坏性工具移除**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
@@ -109,7 +119,7 @@ interface AutomationRun {
 
 ## 6. 存储与协议
 
-**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
 
 **状态机**：
 
@@ -118,8 +128,9 @@ pending ──► running ──► completed
    │            ├─────► failed      （启动失败、回合报错、超时）
    │            └─────► cancelled   （取消，或用户在界面中止回合）
    ├─► failed     （cwd 校验失败等，建会话之前）
-   ├─► cancelled  （排队阶段被取消）
-   └─► skipped_missed（到点未跑，见 §3）
+   ├─► cancelled  （排队或前置校验阶段被取消）
+   ├─► skipped_missed  （到点未跑，见 §3）
+   └─► skipped_precheck（前置校验命令退出码非 0 / 超时，见 §4）
 ```
 
 **保存与删除的边界**：
@@ -175,5 +186,5 @@ pending ──► running ──► completed
 
 ## 10. 分期
 
-- **A1（本次）**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、建议页分节界面、通知、i18n、文档与测试。
-- **A2（后续，任一需要时再立）**：precheck 命令（要新增 `shell-exec.ts` 单出口）、同一任务复用上次会话、每 run 新建 worktree、并发上限配置化、本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板。
+- **A1**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、设置页分节界面、通知、i18n、文档与测试。
+- **A2**：precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）已完成；同一任务复用上次会话、每 run 新建 worktree、并发上限配置化、本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板待做，任一需要时再立。

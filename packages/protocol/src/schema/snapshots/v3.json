@@ -584,6 +584,13 @@
 				"properties": {}
 			}
 		},
+		"getAutomationSettings": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"getMcpConfig": {
 			"auth": "public",
 			"params": {
@@ -1954,6 +1961,30 @@
 										"kind": "boolean"
 									},
 									"optional": true
+								}
+							}
+						},
+						"optional": false
+					}
+				}
+			}
+		},
+		"saveAutomationSettings": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"settings": {
+						"type": {
+							"kind": "object",
+							"properties": {
+								"maxConcurrent": {
+									"type": {
+										"kind": "number",
+										"minimum": 1,
+										"maximum": 16
+									},
+									"optional": false
 								}
 							}
 						},
@@ -4371,6 +4402,13 @@
 					"kind": "never"
 				}
 			},
+			"getAutomationSettings": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"getMcpConfig": {
 				"kind": "object",
 				"properties": {
@@ -5543,6 +5581,25 @@
 									"optional": true,
 									"type": {
 										"kind": "boolean"
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"saveAutomationSettings": {
+				"kind": "object",
+				"properties": {
+					"settings": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"maxConcurrent": {
+									"optional": false,
+									"type": {
+										"kind": "number"
 									}
 								}
 							}
@@ -14274,6 +14331,25 @@
 					}
 				}
 			},
+			"getAutomationSettings": {
+				"kind": "object",
+				"properties": {
+					"settings": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"maxConcurrent": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"getMcpConfig": {
 				"kind": "object",
 				"properties": {
@@ -22785,6 +22861,25 @@
 									"optional": true,
 									"type": {
 										"kind": "boolean"
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"saveAutomationSettings": {
+				"kind": "object",
+				"properties": {
+					"settings": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"maxConcurrent": {
+									"optional": false,
+									"type": {
+										"kind": "number"
 									}
 								}
 							}

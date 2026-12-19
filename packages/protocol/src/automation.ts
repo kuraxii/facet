@@ -15,8 +15,12 @@ export const AUTOMATION_MISSED_GRACE_MS = 120_000;
 export const AUTOMATION_RUN_TIMEOUT_MS = 30 * 60 * 1000;
 /** 运行结果快照最多保留的字符数。 */
 export const AUTOMATION_OUTPUT_MAX_CHARS = 4000;
-/** 同时处于 running 的运行数上限。 */
+/** 同时处于 running 的运行数上限缺省值。 */
 export const AUTOMATION_MAX_CONCURRENT = 4;
+/** 可配置的全局并发上限最小值。 */
+export const AUTOMATION_MIN_CONCURRENT = 1;
+/** 可配置的全局并发上限最大值。 */
+export const AUTOMATION_MAX_CONCURRENT_LIMIT = 16;
 /** 每个任务保留的终态运行条数。 */
 export const AUTOMATION_RUN_RETENTION = 50;
 /** 运行前校验命令的超时（毫秒），超时视为校验未通过。 */
@@ -138,6 +142,12 @@ export interface AutomationRun {
 	output?: string;
 	/** 行创建时刻 */
 	createdAt: number;
+}
+
+/** 自动化调度设置。 */
+export interface AutomationSettings {
+	/** 同时处于运行中的自动化条数上限（1..AUTOMATION_MAX_CONCURRENT_LIMIT） */
+	maxConcurrent: number;
 }
 
 /** 列表里的一行：任务定义与它最近一次运行。 */

@@ -1587,6 +1587,32 @@ function buildRequestListAutomations(): (value: unknown) => boolean {
 const checkRequestListAutomations = buildRequestListAutomations();
 
 /**
+ * getAutomationSettings 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetAutomationSettings(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestGetAutomationSettings = buildRequestGetAutomationSettings();
+
+/**
+ * saveAutomationSettings 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSaveAutomationSettings(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("settings" in value && ((typeof value.settings === "object" && value.settings !== null && !(Array.isArray(value.settings))) && ("maxConcurrent" in value.settings && (Number.isFinite(value.settings.maxConcurrent) && (value.settings.maxConcurrent <= 16 && value.settings.maxConcurrent >= 1)))))));
+	return check_0;
+}
+
+const checkRequestSaveAutomationSettings = buildRequestSaveAutomationSettings();
+
+/**
  * listAutomationRuns 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2185,6 +2211,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"mcpOAuthCancel": { auth: "admin", check: checkRequestMcpOAuthCancel },
 	"mcpOAuthLogout": { auth: "admin", check: checkRequestMcpOAuthLogout },
 	"listAutomations": { auth: "public", check: checkRequestListAutomations },
+	"getAutomationSettings": { auth: "public", check: checkRequestGetAutomationSettings },
+	"saveAutomationSettings": { auth: "write", check: checkRequestSaveAutomationSettings },
 	"listAutomationRuns": { auth: "public", check: checkRequestListAutomationRuns },
 	"saveAutomation": { auth: "write", check: checkRequestSaveAutomation },
 	"removeAutomation": { auth: "write", check: checkRequestRemoveAutomation },

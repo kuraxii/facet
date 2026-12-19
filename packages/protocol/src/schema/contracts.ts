@@ -16,7 +16,11 @@
 
 import type { TSchema } from "typebox";
 import { Type, Unsafe } from "typebox";
-import type { AutomationDraft } from "../automation.ts";
+import {
+	AUTOMATION_MAX_CONCURRENT_LIMIT,
+	AUTOMATION_MIN_CONCURRENT,
+	type AutomationDraft,
+} from "../automation.ts";
 import type { Channel } from "../channel.ts";
 import type { AuthTier } from "../contract.ts";
 import type { McpOverridePatch, McpServerConfig } from "../mcp.ts";
@@ -729,6 +733,18 @@ export const REQUEST_SCHEMAS = {
 		nonEmpty: ["name"],
 	},
 	listAutomations: { auth: "public", params: NoParams },
+	getAutomationSettings: { auth: "public", params: NoParams },
+	saveAutomationSettings: {
+		auth: "write",
+		params: Type.Object({
+			settings: Type.Object({
+				maxConcurrent: Type.Number({
+					minimum: AUTOMATION_MIN_CONCURRENT,
+					maximum: AUTOMATION_MAX_CONCURRENT_LIMIT,
+				}),
+			}),
+		}),
+	},
 	listAutomationRuns: {
 		auth: "public",
 		params: Type.Object({

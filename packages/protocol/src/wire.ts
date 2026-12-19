@@ -9,7 +9,12 @@
 import type { Static, TSchema } from "typebox";
 import type { Action, ActionOrigin } from "./action.ts";
 import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability } from "./agent.ts";
-import type { AutomationDefinition, AutomationRun, AutomationSummary } from "./automation.ts";
+import type {
+	AutomationDefinition,
+	AutomationRun,
+	AutomationSettings,
+	AutomationSummary,
+} from "./automation.ts";
 import type { Channel } from "./channel.ts";
 import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
@@ -469,6 +474,8 @@ export interface RequestResults {
 	mcpOAuthLogout: McpConfigState;
 	/** 本机全部自动化任务与各自最近一次运行 */
 	listAutomations: { automations: AutomationSummary[] };
+	getAutomationSettings: { settings: AutomationSettings };
+	saveAutomationSettings: { settings: AutomationSettings };
 	/** 某个自动化任务的运行历史，从新到旧 */
 	listAutomationRuns: { runs: AutomationRun[] };
 	/** 保存后的任务定义 */

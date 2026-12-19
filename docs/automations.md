@@ -91,6 +91,18 @@ interface AutomationRun {
 
 **调度设置**（`AutomationSettings`）：`{ maxConcurrent: number }`，同时处于运行中的自动化条数上限，取值 1..16，缺省 4；存 `automation_meta` 表的 `max_concurrent` 键。
 
+**导出 / 导入的交换格式**（`AutomationTransfer`，`packages/protocol/src/automation-transfer.ts` 纯函数）：
+
+```ts
+interface AutomationTransfer {
+  /** 交换格式版本，当前为 1 */
+  version: number;
+  automations: AutomationTransferItem[];
+}
+```
+
+单条只带可复用的定义字段：`name` / `prompt` / `rrule` / `enabled` / `cwd`，可选 `precheckCommand` / `reuseSession` / `worktree` / `model` / `thinkingLevel`；不带 `id`、日程起算时刻与运行时刻。导入按本机当前时刻重新起算日程；导出文件本身就是模板，改完再导入即可。整份先整体校验（JSON、版本、字段形状、日程子集、每条的 `cwd` 是否存在），任一条不合法整份拒绝，不做半截导入；每条按新建保存。
+
 ## 3. 调度语义
 
 - **归属**：`apps/server` 内的 `AutomationService`，随 host daemon 启停。桌面退出即停，因此本机定时只在 Facet 运行期间触发（决策 2）。
@@ -152,6 +164,8 @@ pending ──► running ──► completed
 | --- | --- | --- |
 | `listAutomations` | public | 列出本机全部任务与各自的最近运行摘要 |
 | `listAutomationRuns` | public | 按任务分页取运行历史 |
+| `exportAutomations` | public | 导出全部任务为 `AutomationTransfer` 的 JSON 文本 |
+| `importAutomations` | write | 整体校验后导入 JSON 文本，返回新建的任务定义 |
 | `getAutomationSettings` | public | 读调度设置（并发上限） |
 | `saveAutomationSettings` | write | 保存调度设置；上限取 1..16 的整数，立即生效并落库 |
 | `saveAutomation` | write | 新建或更新任务；保存时校验日程与目标目录，并重算 `nextRunAt` |
@@ -181,7 +195,7 @@ pending ──► running ──► completed
 - 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
 - 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
 - 编辑器：名称、提示词、日程（preset 与自定义 cron/RRULE）、目标目录（项目列表或手填绝对路径）、模型与思考档位（可选）、启用开关；保存失败就地给事实与重试。
-- 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；任务列表组顶部有「并发运行数」数字输入与保存按钮（1..16）。
+- 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；任务列表组顶部有「并发运行数」数字输入与保存按钮（1..16）；组标题旁有「导入 / 导出」按钮（导入选 `.json` 文件，整份校验；导出走主进程保存文本，导出文件可当模板）。
 - 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
 
 ## 9. 测试与自检
@@ -197,4 +211,4 @@ pending ──► running ──► completed
 ## 10. 分期
 
 - **A1**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、设置页分节界面、通知、i18n、文档与测试。
-- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）与并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）；本地事件触发（git hook / 文件变更 / 命令失败）、导入导出与模板待做，任一需要时再立。
+- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）、并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）与导入导出（`automation-transfer.ts`、`exportAutomations` / `importAutomations`，导出文件即模板）；本地事件触发（git hook / 文件变更 / 命令失败）待做。

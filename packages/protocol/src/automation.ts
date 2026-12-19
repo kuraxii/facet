@@ -52,6 +52,8 @@ export interface AutomationDefinition {
 	precheckCommand?: string;
 	/** 是否复用上一次运行的会话继续跑；第一次运行或上次会话不可用时新建会话 */
 	reuseSession?: boolean;
+	/** 是否每次运行（新建会话时）为项目新建一条 worktree 并在其中运行；缺省在目标目录直接运行 */
+	worktree?: boolean;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -84,6 +86,8 @@ export interface AutomationDraft {
 	precheckCommand?: string;
 	/** 是否复用上一次运行的会话继续跑；缺省为否 */
 	reuseSession?: boolean;
+	/** 是否每次运行（新建会话时）新建一条 worktree；缺省为否 */
+	worktree?: boolean;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */

@@ -1948,6 +1948,12 @@
 										]
 									},
 									"optional": true
+								},
+								"worktree": {
+									"type": {
+										"kind": "boolean"
+									},
+									"optional": true
 								}
 							}
 						},
@@ -5531,6 +5537,12 @@
 												"value": "xhigh"
 											}
 										]
+									}
+								},
+								"worktree": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
 									}
 								}
 							}
@@ -16788,6 +16800,12 @@
 													"type": {
 														"kind": "number"
 													}
+												},
+												"worktree": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
 												}
 											}
 										}
@@ -22761,6 +22779,12 @@
 									"optional": false,
 									"type": {
 										"kind": "number"
+									}
+								},
+								"worktree": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
 									}
 								}
 							}

@@ -250,6 +250,23 @@ describe("内置插件", () => {
 			agent.dispose();
 		}
 	});
+
+	it("按自动化规则打开已有会话时同样剔除交互类工具，保留内置读写与命令工具", async () => {
+		const cwd = join(root, "automation-open");
+		await mkdir(cwd);
+		const first = await factory.create({ cwd });
+		const file = first.file;
+		expect(file).toBeDefined();
+		first.dispose();
+		const reopened = await factory.open({ sessionFile: file as string, cwd, automation: true });
+		try {
+			const active = reopened.activeToolNames();
+			expect(active).not.toContain("ask_user_question");
+			expect(active).toContain("bash");
+		} finally {
+			reopened.dispose();
+		}
+	});
 });
 
 describe("新建会话的思考档位", () => {

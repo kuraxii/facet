@@ -152,6 +152,13 @@ export interface OpenPiAgentOptions {
 	deferInitialization?: boolean;
 	noExtensions?: boolean;
 	extensionFactories?: InlineExtension[];
+	/**
+	 * 按自动化会话的规则打开（无人值守复用上次会话）。
+	 *
+	 * 与 `PiAgentLaunchOptions.automation` 同义：跳过 `tool-confirm` 与 `session-names`，剔除交互类
+	 * 与注解为破坏性的工具，交互询问立即取消。不落盘。
+	 */
+	automation?: boolean;
 	onError?: (error: unknown) => void;
 }
 
@@ -864,7 +871,12 @@ export class PiAgentFactory {
 	async open(options: OpenPiAgentOptions): Promise<PiAgent> {
 		this.assertAlive();
 		const sessionManager = SessionManager.open(options.sessionFile, options.sessionDir, options.cwd);
-		return await this.launch(sessionManager, options, {});
+		const automation = options.automation === true;
+		return await this.launch(sessionManager, options, {
+			excludeTools: automation ? [...AUTOMATION_EXCLUDED_TOOLS] : undefined,
+			skipBuiltinExtensions: automation ? [...AUTOMATION_SKIPPED_BUILTINS] : undefined,
+			automation,
+		});
 	}
 
 	/**

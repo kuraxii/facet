@@ -23,6 +23,7 @@ import { ModelsChannel } from "./models-channel.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
 import { RemoteAccessStore } from "./remote-access.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
+import { SessionAutoNamer } from "./session-auto-name.ts";
 import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
 import { normalizeFile } from "./session-hub/types.ts";
 import { SessionHub } from "./session-hub.ts";
@@ -111,6 +112,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			.map(({ automationId, sessionFile }) => ({ automationId, path: normalizeFile(sessionFile) })),
 	);
 	let sessionIndex: SessionIndex | undefined;
+	let autoNamer: SessionAutoNamer | undefined;
 	const hub = new SessionHub({
 		factory,
 		acpRuntime,
@@ -118,13 +120,41 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		replayLimit: config.replayLimit,
 		idleCloseMs: config.sessionIdleMs,
 		onSessionChanged: (file, change) => sessionIndex?.note(file, change),
-		onStatusChanged: (file, status) => sessionIndex?.noteStatus(file, status),
+		onStatusChanged: (file, status) => {
+			sessionIndex?.noteStatus(file, status);
+			// 一轮跑完（有终局结果，不是用户中止）后触发自动命名；分叉与自动化会话在命名器里跳过
+			if (status.activity === "idle" && status.turnOutcome !== undefined) {
+				void autoNamer?.noteTurnFinished(file);
+			}
+		},
 		archivedOf: (file) => sessionStore.findByPath(file)?.archivedAt !== undefined,
 		seenWatermarks: sessionStore,
 		records: sessionStore,
 	});
 	// 层级判定：清单读取与每次推送都走同一份实现，两边算出来的结果不会分叉
 	const tiers = new SessionTiers(sessionStore);
+	const sessionAutoNamer = new SessionAutoNamer({
+		agentDir: factory.agentDir,
+		generate: (input) => factory.completeSessionName(input),
+		modelOf: (file) => {
+			const sessionId = hub.sessionIdByFile(file);
+			if (sessionId === undefined) {
+				return undefined;
+			}
+			try {
+				const model = hub.agent(sessionId).snapshot().model;
+				return model === undefined ? undefined : { provider: model.provider, id: model.id };
+			} catch {
+				return undefined;
+			}
+		},
+		nameOf: (file) => sessionStore.findByPath(file)?.name,
+		skip: (file) => sessionStore.findByPath(file)?.automationId !== undefined,
+		rename: async (file, name) => {
+			await hub.renameSession(file, name);
+		},
+	});
+	autoNamer = sessionAutoNamer;
 	// 索引要读会话目录与运行状态，两样都在 hub 建好之后才齐
 	sessionIndex = new SessionIndex({
 		channel: sessions,

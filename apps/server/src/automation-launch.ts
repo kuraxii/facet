@@ -1,7 +1,7 @@
 /**
  * 自动化运行的实际执行：建会话、发提示词、等轮次终局、抓输出快照。
  *
- * 会话是普通 pi 会话，建的时候带 `automation: true`：不注入 `tool-confirm` 与 `session-names`，
+ * 会话是普通 pi 会话，建的时候带 `automation: true`：不注入 `tool-confirm`，
  * 剔除交互类工具，交互询问直接取消，注解为破坏性的工具不激活（见 `packages/agent` 的 runtime）。
  * 运行期间持会话租约，避免空闲回收；结束（或启动失败）后归还租约并退订对话通道。
  */

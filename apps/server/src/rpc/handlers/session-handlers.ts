@@ -275,7 +275,6 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 					entries,
 					...(model === undefined ? {} : { model }),
 					thinkingLevel: params.thinkingLevel ?? source.thinkingLevel,
-					skipBuiltinExtensions: ["session-names"],
 					deferInitialization: true,
 				});
 				return { agent: side, leafId };
@@ -298,12 +297,21 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		return await context.hub.reloadSession(params.sessionId);
 	},
 
-	forkSession: async (params, context: RpcContext): Promise<RequestResults["forkSession"]> =>
-		await context.hub.forkSession({
+	forkSession: async (params, context: RpcContext): Promise<RequestResults["forkSession"]> => {
+		const parentName = context.sessionStore.findByPath(normalizeFile(params.sessionFile))?.name?.trim();
+		const snapshot = await context.hub.forkSession({
 			sessionFile: params.sessionFile,
 			...(params.beforeEntryId === undefined ? {} : { beforeEntryId: params.beforeEntryId }),
 			cwd: params.cwd,
-		}),
+		});
+		// 分叉会话直接带上来源名字的后缀，不再走自动命名
+		if (parentName !== undefined && parentName.length > 0 && snapshot.file !== undefined) {
+			const name = `${parentName}-fork`;
+			await context.hub.renameSession(snapshot.file, name);
+			return { ...snapshot, name };
+		}
+		return snapshot;
+	},
 
 	snapshot: async (params, context: RpcContext): Promise<RequestResults["snapshot"]> =>
 		await context.hub.snapshot(params.sessionId),

@@ -92,6 +92,36 @@ describe("会话清单", () => {
 	});
 });
 
+describe("分叉命名", () => {
+	it("分叉会话命名为父会话名加 -fork", async () => {
+		store.upsertEvent({
+			id: "s1",
+			path: normalizeFile(FILE),
+			cwd: "/work/a",
+			created: 1,
+			name: "压测脚本",
+			firstMessage: "",
+			lastActivityAt: 2,
+			parentSessionPath: undefined,
+			size: 1,
+			mtimeMs: 1,
+		});
+		const renaming: Array<{ file: string; name: string }> = [];
+		const contextWithFork = {
+			sessionStore: store,
+			hub: {
+				forkSession: async () => ({ id: "s2", file: "/work/a/s2.jsonl", name: undefined }),
+				renameSession: async (file: string, name: string) => {
+					renaming.push({ file, name });
+				},
+			},
+		} as unknown as RpcContext;
+		const result = await sessionHandlers.forkSession({ sessionFile: FILE }, contextWithFork, connection());
+		expect(renaming).toEqual([{ file: "/work/a/s2.jsonl", name: "压测脚本-fork" }]);
+		expect(result.name).toBe("压测脚本-fork");
+	});
+});
+
 describe("收起命令", () => {
 	it("收起写标记与时刻，保留置顶", async () => {
 		store.noteIntent({ id: "s1", pinnedAt: 5 });

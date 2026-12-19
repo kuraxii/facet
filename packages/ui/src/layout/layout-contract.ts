@@ -75,6 +75,17 @@ export const LAYOUT_PX = {
 		 */
 		compactTools: 300,
 	},
+	/** 设置页内容列：最挤时的一档容器折点。 */
+	settingsContent: {
+		/**
+		 * 内容列窄于它时，下拉最小宽回退到 `--set-select-narrow-min-width`、卡片左右内边距收到
+		 * `--space-8`。
+		 *
+		 * 量的是 `.set-content` 的内容盒宽。窗口压到最窄（`minWidth` 640）时它只剩 328px：180px
+		 * 最小宽的下拉会把行标题挤没，所以这一档省出 8px 并放宽下拉下限。
+		 */
+		narrow: 450,
+	},
 	/** 右栏顶栏的标签：最挤时的一档容器折点。 */
 	workspaceTabBar: {
 		/**

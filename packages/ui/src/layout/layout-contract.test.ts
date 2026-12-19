@@ -20,6 +20,7 @@ function css(name: string): string {
 
 const panel = css("panel.css");
 const composer = css("composer.css");
+const settings = css("settings.css");
 const base = css("base.css");
 const chrome = css("chrome.css");
 const sidebar = css("sidebar.css");
@@ -47,6 +48,10 @@ describe("样式表与布局契约一致", () => {
 		// 新增一个折点必须先进契约再改样式，否则这里会红
 		expect(new Set(containerBreakpoints(panel))).toEqual(new Set([LAYOUT_PX.workspaceTabBar.tight]));
 		expect(new Set(containerBreakpoints(composer))).toEqual(new Set([LAYOUT_PX.composer.compactTools]));
+	});
+
+	it("设置页内容列的容器折点", () => {
+		expect(new Set(containerBreakpoints(settings))).toEqual(new Set([LAYOUT_PX.settingsContent.narrow]));
 	});
 
 	it("正文最小可用宽与 `--main-min` 是同一个数", () => {

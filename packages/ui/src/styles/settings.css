@@ -740,7 +740,7 @@ dialog.dialog.is-host-add[open] {
 	outline: var(--focus-ring);
 }
 
-/* 设置页内的表单按钮统一与下拉、输入框落在同一 36px 高度与 8px 圆角刻度上（对齐 Orca h-9） */
+/* 设置页内的表单按钮统一与下拉、输入框落在同一 `--set-control-height` 高度（表单控件档）与 8px 圆角刻度上 */
 .set-page .set-item .ui-btn:where([data-size="sm"]),
 .set-page .set-models-row .ui-btn:where([data-size="sm"]),
 .set-page .set-group-head .ui-btn:where([data-size="sm"]),
@@ -755,16 +755,16 @@ dialog.dialog.is-host-add[open] {
 /*
  * 设置行：左名字、右控件的一对。
  *
- * 高度对齐 Orca 52px 行高节奏（py-2.5 + 36px 控件），让按钮、下拉、输入框与开关落在同一竖向基线上；
- * 不锁死死高度以便色板与折叠表单自由换行。
+ * 纵向内距固定为 12px：1 行（32px 控件）高 56px、2 行文本高 66px，控件与两行文字块距分隔线
+ * 都是 12px；不锁死高度以便色板与折叠表单自由换行。
  */
 .set-item {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-8);
-	min-height: calc(var(--set-control-height) + var(--space-8));
-	padding: var(--space-4) 0;
+	min-height: calc(var(--set-control-height) + var(--space-12));
+	padding: var(--space-6) 0;
 }
 
 .set-card > .set-item + .set-item {
@@ -833,13 +833,14 @@ dialog.dialog.is-host-add[open] {
 	white-space: nowrap;
 }
 
-/* 分段切换控件：外框与 36px 表单控件等高，选中态使用清晰抬升底色与轻边框 */
+/* 分段切换控件：外框锁在 `--set-control-height`，选中态使用清晰抬升底色与轻边框 */
 .set-seg {
 	display: inline-flex;
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-1);
 	min-inline-size: 0;
+	min-height: var(--set-control-height);
 	margin: 0;
 	padding: var(--space-1);
 	border: 1px solid var(--border-subtle);
@@ -847,8 +848,9 @@ dialog.dialog.is-host-add[open] {
 	background: var(--seg-track-bg);
 }
 
+/* 按钮高度扣除外框的上下内距与边框，一行选项时外框正好是控件高 */
 .set-seg-btn {
-	height: var(--control-md);
+	height: calc(var(--set-control-height) - var(--space-1) * 2 - 2px);
 	padding: 0 var(--space-6);
 	border: 0;
 	border-radius: var(--radius-md);
@@ -901,6 +903,7 @@ dialog.dialog.is-host-add[open] {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	container-type: inline-size;
 	min-width: 0;
 	min-height: 0;
 	/* 滚动条在卡片内缘，始终留出沟槽，切分区时不左右跳动；右侧再扣掉沟槽宽度 */
@@ -922,6 +925,20 @@ dialog.dialog.is-host-add[open] {
 	flex-direction: column;
 	gap: var(--set-section-gap);
 	width: 100%;
+}
+
+/*
+ * 内容列窄过折点时（见 `LAYOUT_PX.settingsContent`）：下拉最小宽回退，卡片左右内距收到 16px，
+ * 把宽度还给行标题。
+ */
+@container (width < 450px) {
+	.set-content-inner {
+		--set-select-min-width: var(--set-select-narrow-min-width);
+	}
+
+	.set-card {
+		padding: 0 var(--space-8);
+	}
 }
 
 /* 开关：对齐 Orca 尺寸与无描边轨道 + 白滑块结构，开启态保留强调蓝 */
@@ -1009,7 +1026,7 @@ select.ui-input::picker(select) {
 	appearance: base-select;
 }
 
-/* 触发器：36px 高度配自然内容宽（w-fit min-w-32），对齐 Orca SelectTrigger default */
+/* 触发器：`--set-control-height` 高度配自然内容宽（w-fit min-w-32） */
 select.ui-input {
 	position: relative;
 	display: flex;
@@ -1585,8 +1602,8 @@ select.ui-input option::checkmark {
 	align-items: center;
 	gap: var(--set-models-mark-gap);
 	min-width: 0;
-	min-height: calc(var(--set-control-height) + var(--space-8));
-	padding: var(--space-4) 0;
+	min-height: calc(var(--set-control-height) + var(--space-12));
+	padding: var(--space-6) 0;
 	background: transparent;
 }
 
@@ -2021,7 +2038,7 @@ dialog.dialog.is-provider[open] {
 
 .archived-row {
 	height: auto;
-	padding: var(--space-4) 0;
+	padding: var(--space-6) 0;
 	border-radius: 0;
 }
 

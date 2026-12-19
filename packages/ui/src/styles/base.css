@@ -417,15 +417,20 @@
 	--indent-rail-icon: 14px;
 	--indent-rail-gap: 8px;
 	--indent-rail-label: calc(var(--indent-rail-icon) + var(--indent-rail-gap));
-	/* 设置页里的下拉与控件统一 36px 高度（对齐 Orca h-9），自然内容宽配 136px 最小宽与 240px 上限 */
+	/*
+	 * 设置页里的下拉与控件统一走表单控件档 `--control-md`（32px），自然内容宽配 180px 最小宽与
+	 * 240px 上限。内容列窄过折点时由 settings.css 的容器查询回退到 `--set-select-narrow-min-width`
+	 * （折点见 `LAYOUT_PX.settingsContent`）。
+	 */
 	--set-select-inset: 12px;
 	--set-select-icon-slot: 30px;
 	--set-select-icon: 14px;
 	--set-select-icon-inset: 10px;
-	--set-select-min-width: 136px;
+	--set-select-min-width: 180px;
+	--set-select-narrow-min-width: 136px;
 	--set-select-max-width: 240px;
 	--set-select-menu-min-width: 168px;
-	--set-control-height: 36px;
+	--set-control-height: var(--control-md);
 	/* 指令编辑框：最小高度取三行行高，最大高度取控件大档的 12 倍并受视口一半限制 */
 	--set-prompt-min-height: calc(var(--leading-ui) * 3);
 	--set-prompt-max-height: calc(var(--control-lg) * 12);
@@ -442,12 +447,12 @@
 	--set-content-max-width: 720px;
 	--set-sidebar-width: 232px;
 	/* 设置页正文留白，以及页面标题、分节与分组标题之间的距离 */
-	--set-content-padding-top: 0;
+	--set-content-padding-top: var(--space-4);
 	--set-content-padding-bottom: var(--space-12);
 	--set-content-padding-inline: var(--space-10);
-	--set-content-gap: var(--space-6);
-	--set-section-gap: var(--space-6);
-	--set-group-gap: var(--space-4);
+	--set-content-gap: var(--space-8);
+	--set-section-gap: var(--space-10);
+	--set-group-gap: var(--space-5);
 	/* 设置页开关：对齐 Orca h-5 w-9 轨道宽高、14px 滑块直径与 2px 内缩 */
 	--set-switch-width: 36px;
 	--set-switch-height: 20px;

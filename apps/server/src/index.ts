@@ -7,7 +7,11 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { AcpAgentRuntime, listSessionFiles, PiAgentFactory } from "@facet/agent";
-import { isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
+import { automationsChannelFor, isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
+import { createAutomationLauncher } from "./automation-launch.ts";
+import { AutomationService } from "./automation-service.ts";
+import { AutomationStore } from "./automation-store.ts";
+import { AutomationsChannel } from "./automations-channel.ts";
 import { loadServerConfig, type ServerConfig } from "./config.ts";
 import { type EndpointHandle, startEndpoint } from "./endpoint.ts";
 import { IGNORED_DIRECTORIES } from "./files.ts";
@@ -51,6 +55,9 @@ export interface ServerHandle extends EndpointHandle {
 	readonly sessions: SessionsChannel;
 	/** 模型通道，所有端订阅同一条：提供方登录的进展从这里推 */
 	readonly modelLog: ModelsChannel;
+	/** 自动化调度服务与它的运行历史存储 */
+	readonly automationService: AutomationService;
+	readonly automationStore: AutomationStore;
 	/** 终端登记与终端通道 */
 	readonly terminals: TerminalService;
 	/** 关闭端点并释放全部会话与运行时 */
@@ -82,6 +89,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	const hostId = hostIdentity.id;
 	const sessions = new SessionsChannel(config.replayLimit);
 	const modelLog = new ModelsChannel(config.replayLimit);
+	const automationsLog = new AutomationsChannel(config.replayLimit);
 	// 登录进展从工厂流向模型通道，所有端看到同一份顺序；回放缓冲让断线重连补齐
 	const stopProviderLogin = factory.onProviderLogin((update) => {
 		modelLog.publishLogin(modelsChannelFor(hostId), update.loginId, update.providerId, update.event);
@@ -241,6 +249,15 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	});
 	await remoteAccessStore.load();
 
+	// 自动化：存储、调度与执行都跑在本机 host daemon 里，随 Facet 启停
+	const automationStore = await AutomationStore.open({ file: join(config.dataDir, "automations.db") });
+	const automationService = new AutomationService({
+		store: automationStore,
+		launcher: createAutomationLauncher({ hub }),
+		channel: automationsLog,
+		channelUri: automationsChannelFor(hostId),
+	});
+
 	const endpoint = await startEndpoint({
 		config,
 		factory,
@@ -255,11 +272,13 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		hostSource: hostIdentity.source,
 		sessions,
 		modelLog,
+		automations: { channel: automationsLog, service: automationService },
 		terminals,
 		workspaces,
 		gitRefresh,
 		remoteAccessStore,
 	});
+	automationService.start();
 	infoLog("server", "Host endpoint ready", {
 		endpoint: endpoint.socketPath ?? `ws://${endpoint.host}:${endpoint.port}/endpoint`,
 		webPort: endpoint.webPort,
@@ -278,14 +297,18 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		settingsStore,
 		sessions,
 		modelLog,
+		automationService,
+		automationStore,
 		terminals,
 		close: async () => {
 			clearInterval(evictionTimer);
+			automationService.stop();
 			// 先让补行在当前批结束后收手，再关库：否则它会把下一批写到已经关掉的连接上
 			backfill.stop();
 			await backfillTask;
 			// 关库会先把攒着的更新落盘：不等它结束，进程可能在写到一半时退出
 			await sessionStore.close();
+			automationStore.close();
 			stopProviderLogin();
 			sweep.stop();
 			sessionIndex?.stop();

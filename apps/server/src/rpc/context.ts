@@ -21,6 +21,8 @@ import type {
 	RemoteAccessStatus,
 } from "@facet/protocol";
 import type { AuditLog } from "../audit.ts";
+import type { AutomationService } from "../automation-service.ts";
+import type { AutomationsChannel } from "../automations-channel.ts";
 import type { ServerConfig } from "../config.ts";
 import type { GitRefreshService } from "../git-refresh.ts";
 import { WorktreeDirtyError } from "../git-worktree.ts";
@@ -132,6 +134,10 @@ export interface RpcContext {
 	readonly audit: AuditLog;
 	/** 远程 TCP 接入与配对设备控制，由端点启动后挂载 */
 	remoteAccess?: RemoteAccessController;
+	/** 自动化调度服务；未接入自动化的主机（如测试用的最小上下文）缺省 */
+	automations?: AutomationService;
+	/** 自动化通道；与 `automations` 成对出现 */
+	automationsLog?: AutomationsChannel;
 }
 
 /** 请求被拒绝时带出的错误。未捕获的其他错误统一归类为内部错误。 */

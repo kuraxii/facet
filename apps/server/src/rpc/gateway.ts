@@ -33,6 +33,7 @@ import {
 } from "./context.ts";
 import { DispatchLog } from "./dispatch-log.ts";
 import { agentHandlers } from "./handlers/agent-handlers.ts";
+import { automationHandlers } from "./handlers/automation-handlers.ts";
 import type { DispatchHandlerMap } from "./handlers/chat-handlers.ts";
 import { chatHandlers } from "./handlers/chat-handlers.ts";
 import { mcpHandlers } from "./handlers/mcp-handlers.ts";
@@ -64,6 +65,7 @@ export const REQUEST_HANDLERS: RequestHandlerMap = {
 	...agentHandlers,
 	...mcpHandlers,
 	...remoteAccessHandlers,
+	...automationHandlers,
 };
 
 /** 判断这条连接能不能调用某个权限档的方法。 */

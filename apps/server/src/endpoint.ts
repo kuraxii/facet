@@ -30,6 +30,8 @@ import {
 } from "@facet/protocol";
 import { WebSocket, WebSocketServer } from "ws";
 import { AuditLog } from "./audit.ts";
+import type { AutomationService } from "./automation-service.ts";
+import type { AutomationsChannel } from "./automations-channel.ts";
 import type { ServerConfig } from "./config.ts";
 import { IGNORED_DIRECTORIES } from "./files.ts";
 import { GitRefreshService } from "./git-refresh.ts";
@@ -358,6 +360,8 @@ export async function startEndpoint(options: {
 	sessions: SessionsChannel;
 	/** 模型通道：提供方登录的进展从这里推给所有端 */
 	modelLog: ModelsChannel;
+	/** 自动化通道与调度服务；未接入自动化的嵌入方可不传 */
+	automations?: { channel: AutomationsChannel; service: AutomationService };
 	/** 终端登记与终端通道 */
 	terminals?: TerminalService;
 	/** 工作树通道：按项目目录盯住工作树 */
@@ -393,6 +397,8 @@ export async function startEndpoint(options: {
 		connections: new Set(),
 		sessions: options.sessions,
 		modelLog: options.modelLog,
+		automations: options.automations?.service,
+		automationsLog: options.automations?.channel,
 		terminals:
 			options.terminals ??
 			new TerminalService({ backend: new DisabledPtyBackend("This host has no terminal backend") }),

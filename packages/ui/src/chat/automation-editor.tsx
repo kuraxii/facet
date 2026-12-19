@@ -19,6 +19,7 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
@@ -328,7 +329,7 @@ export function AutomationEditor({
 						</label>
 					</div>
 
-					<div className="auto-form-right">
+					<ScrollArea className="auto-form-right">
 						<AutomationSchedulePicker
 							draft={schedule}
 							disabled={isSubmitting}
@@ -531,7 +532,7 @@ export function AutomationEditor({
 								onChange={(event) => setWorktree(event.target.checked)}
 							/>
 						</label>
-					</div>
+					</ScrollArea>
 				</div>
 
 				<div className="auto-form-foot">

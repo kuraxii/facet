@@ -379,6 +379,7 @@ describe("AutomationsSection", () => {
 		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
 		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
 		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		expect(document.body.querySelector(".auto-form-right.scroll-y")).not.toBeNull();
 		const cadence = document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
 		expect(cadence).not.toBeNull();
 		expect(document.body.querySelector<HTMLSelectElement>('select[aria-label="天"]')).toBeNull();

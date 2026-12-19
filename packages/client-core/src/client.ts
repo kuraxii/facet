@@ -13,6 +13,10 @@ import type {
 	ActionFrame,
 	AgentAvailability,
 	AgentDefaults,
+	AutomationDefinition,
+	AutomationDraft,
+	AutomationRun,
+	AutomationSummary,
 	Capability,
 	Channel,
 	ClientRole,
@@ -61,6 +65,7 @@ import type {
 	WorktreeRecord,
 } from "@facet/protocol";
 import {
+	automationsChannelFor,
 	makeChannel,
 	modelsChannelFor,
 	parseChannel,
@@ -450,6 +455,9 @@ export class SessionClient {
 		void this.followModelLog().catch((error: unknown) => {
 			debugLog("client", "Failed to subscribe to the model log", { error: String(error) });
 		});
+		void this.followAutomationLog().catch((error: unknown) => {
+			debugLog("client", "Failed to subscribe to the automation log", { error: String(error) });
+		});
 	}
 
 	/**
@@ -496,6 +504,26 @@ export class SessionClient {
 			since: this.state.providerLoginSeq,
 		});
 		this.state.markProviderLoginSeq(result.seq);
+	}
+
+	/**
+	 * 订阅自动化通道。
+	 *
+	 * 任务或运行历史变化时主机只推「变了」；补不上缺口按整体变了处理，让界面重取一次快照。
+	 */
+	async followAutomationLog(): Promise<void> {
+		const hostId = this.handshake?.hostId;
+		if (hostId === undefined) {
+			return;
+		}
+		const result = await this.transport.request("subscribe", {
+			channel: automationsChannelFor(hostId),
+			since: this.state.automationSeq,
+		});
+		this.state.markAutomationSeq(result.seq);
+		if (result.resync) {
+			this.state.bumpAutomations();
+		}
 	}
 
 	/**
@@ -548,6 +576,44 @@ export class SessionClient {
 		const items = await this.listSessions(cwd);
 		this.state.replaceSessionList(items);
 		return items.map((item) => item.summary);
+	}
+
+	/** 本机全部自动化任务与各自最近一次运行。 */
+	async listAutomations(): Promise<AutomationSummary[]> {
+		const result = await this.transport.request("listAutomations", {});
+		return result.automations;
+	}
+
+	/** 某个自动化任务的运行历史。 */
+	async listAutomationRuns(automationId: string, limit?: number): Promise<AutomationRun[]> {
+		const result = await this.transport.request("listAutomationRuns", {
+			automationId,
+			...(limit === undefined ? {} : { limit }),
+		});
+		return result.runs;
+	}
+
+	/** 新建或更新自动化任务。 */
+	async saveAutomation(draft: AutomationDraft): Promise<AutomationDefinition> {
+		const result = await this.transport.request("saveAutomation", { draft });
+		return result.automation;
+	}
+
+	/** 删除自动化任务及其运行历史。 */
+	async removeAutomation(id: string): Promise<void> {
+		await this.transport.request("removeAutomation", { id });
+	}
+
+	/** 手动运行一次自动化任务。 */
+	async runAutomationNow(id: string): Promise<AutomationRun> {
+		const result = await this.transport.request("runAutomationNow", { id });
+		return result.run;
+	}
+
+	/** 取消一条未终态的自动化运行。 */
+	async cancelAutomationRun(runId: string): Promise<boolean> {
+		const result = await this.transport.request("cancelAutomationRun", { runId });
+		return result.cancelled;
 	}
 
 	/** 列出会话。指定 cwd / agentId 时仅取匹配子集，scope 缺省是侧栏那一份（不含归档）。 */
@@ -1360,6 +1426,11 @@ export class SessionClient {
 		});
 		await this.followModelLog().catch((error: unknown) => {
 			debugLog("client", "Failed to subscribe to the model log after reconnect", { error: String(error) });
+		});
+		await this.followAutomationLog().catch((error: unknown) => {
+			debugLog("client", "Failed to subscribe to the automation log after reconnect", {
+				error: String(error),
+			});
 		});
 		for (const cwd of this.watchedCwds) {
 			await this.followWorkspace(cwd).catch((error: unknown) => {

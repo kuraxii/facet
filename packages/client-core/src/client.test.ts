@@ -303,8 +303,13 @@ describe("SessionClient", () => {
 		const subscriptions = transport.calls
 			.filter((call) => call.method === "subscribe")
 			.map((call) => (call.params as { channel: Channel }).channel)
-			// 清单通道与模型通道在 attach 时就订上了，与打开会话无关
-			.filter((channel) => !channel.startsWith("sessions:") && !channel.startsWith("models:"));
+			// 清单、模型与自动化通道在 attach 时就订上了，与打开会话无关
+			.filter(
+				(channel) =>
+					!channel.startsWith("sessions:") &&
+					!channel.startsWith("models:") &&
+					!channel.startsWith("automations:"),
+			);
 		expect(subscriptions).toEqual([SESSION, CHAT]);
 		expect(client.current?.sessionId).toBe("s1");
 	});
@@ -983,7 +988,12 @@ describe("SessionClient", () => {
 			.slice(before)
 			.filter((call) => call.method === "subscribe")
 			.map((call) => call.params as { channel: Channel; since?: number })
-			.filter((call) => !call.channel.startsWith("sessions:") && !call.channel.startsWith("models:"));
+			.filter(
+				(call) =>
+					!call.channel.startsWith("sessions:") &&
+					!call.channel.startsWith("models:") &&
+					!call.channel.startsWith("automations:"),
+			);
 		expect(subscriptions.map((call) => call.since)).toEqual([2, 1]);
 	});
 
@@ -996,9 +1006,27 @@ describe("SessionClient", () => {
 			.slice(before)
 			.filter((call) => call.method === "subscribe")
 			.map((call) => (call.params as { channel: Channel }).channel)
-			.filter((channel) => !channel.startsWith("sessions:") && !channel.startsWith("models:"));
+			.filter(
+				(channel) =>
+					!channel.startsWith("sessions:") &&
+					!channel.startsWith("models:") &&
+					!channel.startsWith("automations:"),
+			);
 		// 两个通道各订阅一次，重复的那次并在同一个流程里
 		expect(subscribes).toEqual([SESSION, CHAT]);
+	});
+
+	it("自动化通道在 attach 时订阅，收到变化推高自动化版本号", () => {
+		const { transport, client } = createClient(2);
+		const channel = "automations:/h" as Channel;
+		expect(
+			transport.calls.some(
+				(call) => call.method === "subscribe" && (call.params as { channel: Channel }).channel === channel,
+			),
+		).toBe(true);
+		const before = client.store.automationRevisionCount;
+		transport.emit(channel, { type: "automation/changed" });
+		expect(client.store.automationRevisionCount).toBe(before + 1);
 	});
 
 	it("attach 之后订阅清单，收到推送就更新列表", async () => {

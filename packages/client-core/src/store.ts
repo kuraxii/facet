@@ -147,6 +147,10 @@ export class SessionStore {
 	private readonly providerLogins = new Map<string, ProviderLoginState>();
 	/** 模型通道已应用到的序号，重连时据此续订 */
 	private modelLogSeq = 0;
+	/** 自动化通道已应用到的序号 */
+	private automationLogSeq = 0;
+	/** 自动化变化版本号，界面据此重取任务与运行历史 */
+	private automationRevision = 0;
 	/** 清单通道已应用的序号 */
 	private sessionIndexSeq = 0;
 	/** 工作树通道：按目录记下变化次数与已应用到的序号 */
@@ -312,6 +316,27 @@ export class SessionStore {
 		this.modelLogSeq = seq;
 	}
 
+	/** 自动化通道已应用到的序号，重连时据此续订。 */
+	get automationSeq(): number {
+		return this.automationLogSeq;
+	}
+
+	/** 记录自动化通道订阅返回的序号。 */
+	markAutomationSeq(seq: number): void {
+		this.automationLogSeq = Math.max(this.automationLogSeq, seq);
+	}
+
+	/** 自动化变化的版本号：`automation/changed` 与补齐缺口各推一次，界面据此重取任务与运行历史。 */
+	get automationRevisionCount(): number {
+		return this.automationRevision;
+	}
+
+	/** 记一次自动化变化。 */
+	bumpAutomations(): void {
+		this.automationRevision += 1;
+		this.markChanged();
+	}
+
 	/** 工作树通道已应用到的序号，重连时据此续订。 */
 	workspaceSeq(channel: Channel): number {
 		return this.workspaces.get(channel)?.lastSeq ?? 0;
@@ -426,6 +451,14 @@ export class SessionStore {
 			}
 			this.applyProviderLogin(frame.action);
 			this.modelLogSeq = Math.max(this.modelLogSeq, frame.serverSeq);
+			return;
+		}
+		if (parsed.kind === "automations") {
+			if (frame.serverSeq <= this.automationLogSeq) {
+				return;
+			}
+			this.automationLogSeq = Math.max(this.automationLogSeq, frame.serverSeq);
+			this.bumpAutomations();
 			return;
 		}
 		if (parsed.kind === "workspace") {
@@ -744,6 +777,8 @@ export class SessionStore {
 		this.workspaces.clear();
 		this.sessionIndexSeq = 0;
 		this.modelLogSeq = 0;
+		this.automationLogSeq = 0;
+		this.automationRevision += 1;
 		if (had) {
 			this.markChanged();
 		}

@@ -448,7 +448,10 @@ export function useSessionLifecycle(options: SessionLifecycleOptions): SessionLi
 		setProjects(resolved.projects);
 		setWorktrees(client.store.worktreeList());
 		setStatuses(statusesOf(client));
-		setSelectedBackendId(readStoredSessionPath(storage, SELECTED_BACKEND_KEY) ?? PI_AGENT_ID);
+		// 后端清单按主机各自拉取：先清回默认那份，避免下拉里摆着上一台主机的 agent；
+		// 选中的后端不跟着换主机带过去，一律回到内置 Pi
+		setBackends(DEFAULT_BACKENDS);
+		setSelectedBackendId(PI_AGENT_ID);
 		const nextCwd = snapshot?.createCwd ?? readStoredSessionPath(storage, CREATE_CWD_KEY) ?? projectDir ?? "";
 		createCwdChosen.current = nextCwd.length > 0;
 		setCreateCwd(nextCwd);

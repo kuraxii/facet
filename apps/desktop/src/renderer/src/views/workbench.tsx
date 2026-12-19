@@ -615,11 +615,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				if (cancelled) {
 					return;
 				}
-				const picked = pickDraftModel({
-					memory: draftContexts.byEndpoint[draftEndpoint],
-					defaults,
-					models: host.catalog.models,
-				});
+				const picked = pickDraftModel({ defaults, models: host.catalog.models });
 				setDraftModel(picked.model);
 				setDraftThinkingLevel(picked.thinkingLevel);
 			})
@@ -627,15 +623,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		return () => {
 			cancelled = true;
 		};
-	}, [
-		client,
-		defaultsRevision,
-		draftContexts.byEndpoint,
-		draftEndpoint,
-		host.catalog.models,
-		host.phase,
-		session.selectedAgentId,
-	]);
+	}, [client, defaultsRevision, host.catalog.models, host.phase, session.selectedAgentId]);
 
 	useEffect(() => {
 		if (host.phase !== "ready" || session.selectedAgentId === PI_AGENT_ID || sessionView !== undefined) {
@@ -772,20 +760,26 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[openedSessionId, runtime.sideSessions, serverSideSessionId, shell],
 	);
 
+	/** 本次会话里是否手动切过引导页主机（切过之后项目一律从「无项目」开始） */
+	const draftHostSwitched = useRef(false);
+
 	const handleSelectDraftHost = useCallback(
 		(endpoint: string) => {
-			onDraftEndpointChange(endpoint);
 			if (endpoint !== LOCAL_TARGET) {
 				hosts.connectHost(endpoint);
 			}
-			const remembered = draftContexts.byEndpoint[endpoint];
-			const targetRuntime = endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(endpoint);
-			onDraftCwdChange(resolveProjectRootForTarget(targetRuntime?.client, undefined, remembered?.cwd));
-			if (remembered?.agentId !== undefined) {
-				session.selectAgent(remembered.agentId);
+			// 点的就是当前主机：只当重连，不动项目选择
+			if (endpoint === draftEndpoint) {
+				return;
 			}
+			draftHostSwitched.current = true;
+			onDraftEndpointChange(endpoint);
+			// 项目清单按主机各存一份：切主机先清成「无项目」，不把上一台主机的目录带过去，
+			// 也不直接拿目标主机的记忆目录落值（它可能已不在该主机清单里）；Agent、模型与
+			// 思考档位跟着新主机回到内置 Pi 与该主机的默认配置，见 useSessionLifecycle 与回填逻辑
+			onDraftCwdChange(undefined);
 		},
-		[draftContexts.byEndpoint, hosts, onDraftCwdChange, onDraftEndpointChange, session],
+		[draftEndpoint, hosts, onDraftCwdChange, onDraftEndpointChange],
 	);
 
 	const handleSelectDraftCwd = useCallback(
@@ -833,14 +827,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			}
 		},
 		[draftCwd, handleSelectDraftCwd, session],
-	);
-
-	const handleSelectDraftAgent = useCallback(
-		(agentId: string) => {
-			session.selectAgent(agentId);
-			updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { agentId }));
-		},
-		[draftContexts, draftEndpoint, session, updateDraftContexts],
 	);
 
 	const [draftBranches, setDraftBranches] = useState<GitBranchesResult | undefined>(undefined);
@@ -956,13 +942,13 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[removeDraftWorktree],
 	);
 
-	/** 已经回填过引导页选择器的主机：只在该主机上做一次，不复写用户之后的选择 */
+	/** 已经回填过引导页项目的主机：只在该主机上做一次，不复写用户之后的选择 */
 	const refilledDraftEndpoint = useRef<string | undefined>(undefined);
 	/**
-	 * 进入引导页时把该主机记住的那套上下文回填到 Project / Agent 选择器上。
+	 * 进入引导页时把该主机记住的项目目录回填到 Project 选择器上。
 	 *
-	 * 逐字段匹配：目录已不在清单里、Agent 已被禁用时那一项保持默认（未选择目录 / 首个
-	 * 可用 Agent），不把选择器带到一个不存在的值上。
+	 * 逐字段匹配：目录已不在清单里时保持「无项目」，不把选择器带到一个不存在的值上。项目只在
+	 * 没手动切过主机时回填：切过主机之后停在「无项目」，不把另一台主机的记忆带进来。
 	 */
 	useEffect(() => {
 		if (sessionView !== undefined || host.phase !== "ready") {
@@ -976,8 +962,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			return;
 		}
 		const projectsReady = session.projectsLoaded || session.directories.length > 0;
-		// 目录与 Agent 清单是连接就绪后异步取回的，缺一份会把对应字段误判成「匹配不上」
-		if (session.agents.length === 0 || (memory.cwd !== undefined && !projectsReady)) {
+		// 项目清单是连接就绪后异步取回的，缺它会把目录误判成「匹配不上」
+		if (memory.cwd !== undefined && !projectsReady) {
 			return;
 		}
 		refilledDraftEndpoint.current = draftEndpoint;
@@ -987,13 +973,10 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				session.projectsLoaded || memory.cwd === undefined
 					? session.directories
 					: [...session.directories, memory.cwd],
-			agentIds: session.agents.filter((agent) => agent.enabled && agent.available).map((agent) => agent.id),
 		});
-		if (target.cwd !== undefined && target.cwd !== draftCwd) {
+		// 项目只在没切过主机时按记忆回填；切过主机后停在「无项目」，等用户自己选
+		if (!draftHostSwitched.current && target.cwd !== undefined && target.cwd !== draftCwd) {
 			onDraftCwdChange(target.cwd);
-		}
-		if (target.agentId !== undefined && target.agentId !== session.selectedAgentId) {
-			session.selectAgent(target.agentId);
 		}
 	}, [
 		draftContexts.byEndpoint,
@@ -1001,11 +984,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		draftEndpoint,
 		host.phase,
 		onDraftCwdChange,
-		session.agents,
 		session.directories,
 		session.projectsLoaded,
-		session.selectAgent,
-		session.selectedAgentId,
 		sessionView,
 	]);
 
@@ -1123,7 +1103,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				agents={session.agents}
 				selectedAgentId={session.selectedAgentId}
 				onSelectCwd={handleSelectDraftCwd}
-				onSelectAgent={handleSelectDraftAgent}
+				onSelectAgent={session.selectAgent}
 				canCreate={host.phase === "ready"}
 				value={composer.draft}
 				mentions={composer.draftMentions}
@@ -1131,16 +1111,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				onDraftChange={composer.updateDraftContent}
 				onEnsureInlineFileRef={composer.ensureInlineFileRef}
 				onSend={async (text, mentions): Promise<boolean> => {
-					updateDraftContexts(
-						updateEndpointDraftMemory(draftContexts, draftEndpoint, {
-							cwd: draftCwd,
-							agentId: session.selectedAgentId,
-							...(draftModel !== undefined
-								? { modelProvider: draftModel.provider, modelId: draftModel.id }
-								: {}),
-							...(draftThinkingLevel !== undefined ? { thinkingLevel: draftThinkingLevel } : {}),
-						}),
-					);
+					updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { cwd: draftCwd }));
 					const draftKeyBeforeCreate = composer.draftKey;
 					const refs = composer.peekPendingRefs(mentions);
 					const images = await composer.encodePendingImages(composer.pendingImages);
@@ -1196,21 +1167,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				thinkingLevel={session.selectedAgentId === PI_AGENT_ID ? draftThinkingLevel : undefined}
 				thinkingLevels={session.selectedAgentId === PI_AGENT_ID ? draftModel?.thinkingLevels : undefined}
 				providerAuth={session.selectedAgentId === PI_AGENT_ID ? host.catalog.auth : undefined}
-				onModelChange={(next) => {
-					setDraftModel(next);
-					updateDraftContexts(
-						updateEndpointDraftMemory(draftContexts, draftEndpoint, {
-							modelProvider: next.provider,
-							modelId: next.id,
-						}),
-					);
-				}}
-				onThinkingLevelChange={(level) => {
-					setDraftThinkingLevel(level);
-					updateDraftContexts(
-						updateEndpointDraftMemory(draftContexts, draftEndpoint, { thinkingLevel: level }),
-					);
-				}}
+				onModelChange={setDraftModel}
+				onThinkingLevelChange={setDraftThinkingLevel}
 				attachments={composer.pendingImages.map((item) => ({
 					id: item.id,
 					name: item.name,

@@ -25,71 +25,24 @@ const models: ModelInfo[] = [
 ];
 
 describe("pickDraftModel", () => {
-	it("没有记住的选择时用主机给的默认模型与档位", () => {
+	it("用主机给的默认模型与档位", () => {
 		const defaults: AgentDefaults = {
 			initialModel: { provider: "linx-ipc", id: "worker" },
 			initialThinkingLevel: "max",
 		};
-		const picked = pickDraftModel({ memory: undefined, defaults, models });
+		const picked = pickDraftModel({ defaults, models });
 		expect(picked.model?.id).toBe("worker");
 		expect(picked.thinkingLevel).toBe("max");
 	});
 
-	it("记住的选择优先于主机默认，档位跟着它走", () => {
+	it("默认模型不在可用清单里时留空", () => {
 		const defaults: AgentDefaults = {
-			initialModel: { provider: "linx-ipc", id: "worker" },
-			initialThinkingLevel: "max",
+			initialModel: { provider: "newapi", id: "gone" },
+			initialThinkingLevel: "low",
 		};
-		const picked = pickDraftModel({
-			memory: { modelProvider: "newapi", modelId: "deepseek-flash", thinkingLevel: "low" },
-			defaults,
-			models,
-		});
-		expect(picked.model?.id).toBe("deepseek-flash");
-		expect(picked.thinkingLevel).toBe("low");
-	});
-
-	it("记住的模型已不在清单里时回到主机默认，档位仍按记住的算", () => {
-		const defaults: AgentDefaults = {
-			initialModel: { provider: "linx-ipc", id: "worker" },
-			initialThinkingLevel: "max",
-		};
-		const picked = pickDraftModel({
-			memory: { modelProvider: "newapi", modelId: "gone", thinkingLevel: "low" },
-			defaults,
-			models,
-		});
-		expect(picked.model?.id).toBe("worker");
-		// worker 只支持 off / max，low 往上最近的是 max
-		expect(picked.thinkingLevel).toBe("max");
-	});
-
-	it("只记住档位、还没选过模型时，档位不被主机默认顶掉", () => {
-		const defaults: AgentDefaults = {
-			initialModel: { provider: "linx-ipc", id: "worker" },
-			initialThinkingLevel: "max",
-		};
-		const picked = pickDraftModel({
-			memory: { agentId: "pi", thinkingLevel: "off" },
-			defaults,
-			models,
-		});
-		expect(picked.model?.id).toBe("worker");
-		expect(picked.thinkingLevel).toBe("off");
-	});
-
-	it("记住的档位在当前模型上不支持时夹紧到它支持的那一档", () => {
-		const defaults: AgentDefaults = {
-			initialModel: { provider: "newapi", id: "deepseek-flash" },
-			initialThinkingLevel: "high",
-		};
-		const picked = pickDraftModel({
-			memory: { modelProvider: "linx-ipc", modelId: "worker", thinkingLevel: "high" },
-			defaults,
-			models,
-		});
-		expect(picked.model?.id).toBe("worker");
-		expect(picked.thinkingLevel).toBe("max");
+		const picked = pickDraftModel({ defaults, models });
+		expect(picked.model).toBeUndefined();
+		expect(picked.thinkingLevel).toBeUndefined();
 	});
 
 	it("模型不支持的档位按最近的可用档夹紧，不回到空白", () => {
@@ -97,7 +50,7 @@ describe("pickDraftModel", () => {
 			initialModel: { provider: "linx-ipc", id: "worker" },
 			initialThinkingLevel: "high",
 		};
-		const picked = pickDraftModel({ memory: undefined, defaults, models });
+		const picked = pickDraftModel({ defaults, models });
 		// high 往上最近的可用档是 max
 		expect(picked.thinkingLevel).toBe("max");
 	});
@@ -107,13 +60,12 @@ describe("pickDraftModel", () => {
 			initialModel: { provider: "plain", id: "text-only" },
 			initialThinkingLevel: "medium",
 		};
-		const picked = pickDraftModel({ memory: undefined, defaults, models });
+		const picked = pickDraftModel({ defaults, models });
 		expect(picked.thinkingLevel).toBe("off");
 	});
 
 	it("主机没有可用模型时留空，不拿清单外的值兜底", () => {
 		const picked = pickDraftModel({
-			memory: { modelProvider: "newapi", modelId: "deepseek-flash" },
 			defaults: {
 				initialModel: { provider: "newapi", id: "deepseek-flash" },
 				initialThinkingLevel: "low",

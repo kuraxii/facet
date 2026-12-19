@@ -1,25 +1,15 @@
 /**
  * 新建会话引导页的上下文记忆（纯逻辑，不依赖 React 或 DOM）。
  *
- * 按主机端点记住上次使用的项目目录、Agent 与模型参数，并把这条记忆回填到引导页的选择器上，
- * 切主机或重启后不用重新选一遍。
+ * 只按主机端点记住上次使用的项目目录，重启后首次进引导页时回填到 Project 选择器上。
+ * 切主机一律从「无项目」开始；Agent、模型与思考档位不进记忆，总是回到各自的默认值。
  */
-import type { ThinkingLevel } from "@facet/protocol";
-
 const DRAFT_CONTEXT_KEY = "facet.draftContext.v1";
 
 /** 单台主机记住的新建会话参数。 */
 export interface DraftContextMemory {
 	/** 项目目录（空串或未设表示未关联项目） */
 	cwd?: string;
-	/** Agent 标识 */
-	agentId?: string;
-	/** Pi 模型提供方 */
-	modelProvider?: string;
-	/** Pi 模型标识 */
-	modelId?: string;
-	/** Pi 思考档位 */
-	thinkingLevel?: ThinkingLevel;
 }
 
 /** 持久化的新建会话上下文仓库。 */
@@ -90,28 +80,24 @@ export function updateEndpointDraftMemory(
 /**
  * 从某台主机的记忆回填到引导页选择器的值。
  *
- * 字段缺省表示「匹配不上」，调用方保持它自己的默认值（未选择项目 / 首个可用 Agent）。
+ * 字段缺省表示「匹配不上」，调用方保持它自己的默认值（未选择项目）。
  */
 export interface DraftSelectionTarget {
 	/** 匹配到的项目目录 */
 	cwd?: string;
-	/** 匹配到的 Agent 标识 */
-	agentId?: string;
 }
 
 /** 参与匹配的候选集合：值只有落在集合里才算匹配得上。 */
 export interface DraftSelectionOptions {
 	/** 目标主机上的项目目录 */
 	cwds: readonly string[];
-	/** 当前可用且启用的 Agent 标识 */
-	agentIds: readonly string[];
 }
 
 /**
- * 把一台主机记住的上下文逐字段匹配到引导页的选择器。
+ * 把一台主机记住的上下文匹配到引导页的选择器。
  *
- * 只回填立得住的字段：项目目录已从清单里消失、Agent 已被禁用时那个字段就留空，避免把选择器
- * 带到一个不存在的值上。
+ * 只回填立得住的字段：项目目录已从清单里消失时那个字段就留空，避免把选择器带到一个
+ * 不存在的值上。
  */
 export function matchDraftContext(
 	memory: DraftContextMemory | undefined,
@@ -123,9 +109,6 @@ export function matchDraftContext(
 	const target: DraftSelectionTarget = {};
 	if (memory.cwd !== undefined && memory.cwd.length > 0 && options.cwds.includes(memory.cwd)) {
 		target.cwd = memory.cwd;
-	}
-	if (memory.agentId !== undefined && options.agentIds.includes(memory.agentId)) {
-		target.agentId = memory.agentId;
 	}
 	return target;
 }

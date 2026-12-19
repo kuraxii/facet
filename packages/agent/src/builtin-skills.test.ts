@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { loadSkills } from "@earendil-works/pi-coding-agent";
 import { describe, expect, it } from "vitest";
 import { builtinSkillPaths, isBuiltinSkillFile } from "./builtin-skills.ts";
@@ -8,7 +8,7 @@ describe("builtinSkillPaths", () => {
 	it("源码形态下指向仓库的 plugins/skills", () => {
 		const paths = builtinSkillPaths();
 		expect(paths.length).toBeGreaterThan(0);
-		expect(paths[0]?.endsWith(join("plugins", "skills") + "/")).toBe(true);
+		expect(paths[0]?.endsWith(`${join("plugins", "skills")}${sep}`)).toBe(true);
 	});
 
 	it("四个内置 skill 都在目录里且 frontmatter 带 name 与 description", async () => {

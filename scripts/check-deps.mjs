@@ -186,10 +186,7 @@ const WORKSPACE_RULES = [
 	},
 	{
 		dir: "packages/agent",
-		allowedWorkspaceDeps: [
-			"@facet/protocol",
-			"@facet/plugin-ask-user-question",
-		],
+		allowedWorkspaceDeps: ["@facet/protocol", "@facet/plugin-ask-user-question"],
 		importRule({ specifier }) {
 			const pkg = packageNameOf(specifier);
 			if (

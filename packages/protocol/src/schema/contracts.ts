@@ -16,6 +16,7 @@
 
 import type { TSchema } from "typebox";
 import { Type, Unsafe } from "typebox";
+import type { AutomationDraft } from "../automation.ts";
 import type { Channel } from "../channel.ts";
 import type { AuthTier } from "../contract.ts";
 import type { McpOverridePatch, McpServerConfig } from "../mcp.ts";
@@ -107,6 +108,21 @@ const StreamingBehaviorSchema = Type.Union([Type.Literal("steer"), Type.Literal(
 
 /** 模型定位键。 */
 const ModelRef = Type.Object({ provider: Id, id: Id });
+
+/** 自动化任务草稿：日程的 rrule 与 dtstart 由处理器再做语义校验（表达式子集、cwd 是否存在）。 */
+const AutomationDraftSchema = Unsafe<AutomationDraft>(
+	Type.Object({
+		id: Type.Optional(Id),
+		name: Type.String(),
+		prompt: Type.String(),
+		rrule: Type.String(),
+		dtstart: Type.Number(),
+		enabled: Type.Boolean(),
+		cwd: Id,
+		model: Type.Optional(ModelRef),
+		thinkingLevel: Type.Optional(ThinkingLevel),
+	}),
+);
 
 /**
  * 结构化上下文引用的 Schema，与 `../context.ts` 的 `ContextRef` 一一对应。
@@ -709,6 +725,22 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ name: Id, cwd: Type.Optional(Cwd) }),
 		nonEmpty: ["name"],
 	},
+	listAutomations: { auth: "public", params: NoParams },
+	listAutomationRuns: {
+		auth: "public",
+		params: Type.Object({
+			automationId: Id,
+			limit: Type.Optional(Type.Number({ minimum: 1, maximum: 200 })),
+		}),
+		nonEmpty: ["automationId"],
+	},
+	saveAutomation: {
+		auth: "write",
+		params: Type.Object({ draft: AutomationDraftSchema }),
+	},
+	removeAutomation: { auth: "write", params: Type.Object({ id: Id }), nonEmpty: ["id"] },
+	runAutomationNow: { auth: "write", params: Type.Object({ id: Id }), nonEmpty: ["id"] },
+	cancelAutomationRun: { auth: "write", params: Type.Object({ runId: Id }), nonEmpty: ["runId"] },
 	listTerminals: { auth: "public", params: NoParams },
 	listTerminalProfiles: { auth: "public", params: NoParams },
 	createTerminal: {

@@ -59,6 +59,13 @@ export type ModelsAction =
 	{ type: "models/loginEvent"; loginId: string; providerId: string; event: ProviderLoginEvent };
 
 /**
+ * 自动化动作。一个主机一条通道，任务或运行变化时推给订阅的端。
+ *
+ * 只推「变了」这一件事，不带具体行：快照由端用 `listAutomations` / `listAutomationRuns` 自己取。
+ */
+export type AutomationAction = { type: "automation/changed" };
+
+/**
  * 工作树动作。一个项目目录一条通道，主机盯着这个目录并推出变化。
  *
  * 只推“变了”这一件事，不带具体文件与状态：状态由端自己按需取，多个端因此拿到各自时刻
@@ -189,7 +196,8 @@ export type Action =
 	| SessionsAction
 	| TerminalAction
 	| ModelsAction
-	| WorkspaceAction;
+	| WorkspaceAction
+	| AutomationAction;
 
 /** 动作来源。缺省表示主机侧产生。 */
 export interface ActionOrigin {
@@ -199,10 +207,10 @@ export interface ActionOrigin {
 	clientSeq: number;
 }
 
-/** 通道种类与动作前缀的对应关系。终端、清单、模型与工作树动作只由主机产生，不参与端的派发。 */
+/** 通道种类与动作前缀的对应关系。终端、清单、模型、工作树与自动化动作只由主机产生，不参与端的派发。 */
 export function channelKindForAction(
 	action: Action,
-): "session" | "chat" | "terminal" | "sessions" | "models" | "workspace" {
+): "session" | "chat" | "terminal" | "sessions" | "models" | "workspace" | "automations" {
 	if (action.type.startsWith("terminal/")) {
 		return "terminal";
 	}
@@ -214,6 +222,9 @@ export function channelKindForAction(
 	}
 	if (action.type.startsWith("workspace/")) {
 		return "workspace";
+	}
+	if (action.type.startsWith("automation/")) {
+		return "automations";
 	}
 	return action.type.startsWith("session/") ? "session" : "chat";
 }

@@ -197,6 +197,7 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 		case "terminal/resized":
 		case "workspace/changed":
 		case "workspace/missing":
+		case "automation/changed":
 			return view;
 		default:
 			assertExhaustive(action);
@@ -403,6 +404,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "terminal/resized":
 		case "workspace/changed":
 		case "workspace/missing":
+		case "automation/changed":
 			return view;
 		default:
 			assertExhaustive(action);

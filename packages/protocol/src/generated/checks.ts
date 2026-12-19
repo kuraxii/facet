@@ -1574,6 +1574,108 @@ function buildRequestMcpOAuthLogout(): (value: unknown) => boolean {
 const checkRequestMcpOAuthLogout = buildRequestMcpOAuthLogout();
 
 /**
+ * listAutomations 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListAutomations(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestListAutomations = buildRequestListAutomations();
+
+/**
+ * listAutomationRuns 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListAutomationRuns(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("automationId" in value && (typeof value.automationId === "string" && (value.limit === undefined || (!("limit" in value) || (Number.isFinite(value.limit) && (value.limit <= 200 && value.limit >= 1))))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.automationId === "string" && source.automationId.length > 0
+		);
+	};
+}
+
+const checkRequestListAutomationRuns = buildRequestListAutomationRuns();
+
+/**
+ * saveAutomation 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSaveAutomation(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("draft" in value && ((typeof value.draft === "object" && value.draft !== null && !(Array.isArray(value.draft))) && (((((("name" in value.draft && "prompt" in value.draft) && "rrule" in value.draft) && "dtstart" in value.draft) && "enabled" in value.draft) && "cwd" in value.draft) && (((((((((value.draft.id === undefined || (!("id" in value.draft) || typeof value.draft.id === "string")) && typeof value.draft.name === "string") && typeof value.draft.prompt === "string") && typeof value.draft.rrule === "string") && Number.isFinite(value.draft.dtstart)) && typeof value.draft.enabled === "boolean") && typeof value.draft.cwd === "string") && (value.draft.model === undefined || (!("model" in value.draft) || ((typeof value.draft.model === "object" && value.draft.model !== null && !(Array.isArray(value.draft.model))) && (("provider" in value.draft.model && "id" in value.draft.model) && (typeof value.draft.model.provider === "string" && typeof value.draft.model.id === "string")))))) && (value.draft.thinkingLevel === undefined || (!("thinkingLevel" in value.draft) || (((((((typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "off") || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "minimal")) || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "low")) || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "medium")) || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "high")) || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "xhigh")) || (typeof value.draft.thinkingLevel === "string" && value.draft.thinkingLevel === "max"))))))))));
+	return check_0;
+}
+
+const checkRequestSaveAutomation = buildRequestSaveAutomation();
+
+/**
+ * removeAutomation 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemoveAutomation(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.id === "string" && source.id.length > 0
+		);
+	};
+}
+
+const checkRequestRemoveAutomation = buildRequestRemoveAutomation();
+
+/**
+ * runAutomationNow 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRunAutomationNow(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("id" in value && typeof value.id === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.id === "string" && source.id.length > 0
+		);
+	};
+}
+
+const checkRequestRunAutomationNow = buildRequestRunAutomationNow();
+
+/**
+ * cancelAutomationRun 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestCancelAutomationRun(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("runId" in value && typeof value.runId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.runId === "string" && source.runId.length > 0
+		);
+	};
+}
+
+const checkRequestCancelAutomationRun = buildRequestCancelAutomationRun();
+
+/**
  * listTerminals 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2082,6 +2184,12 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"mcpOAuthSubmitRedirect": { auth: "admin", check: checkRequestMcpOAuthSubmitRedirect },
 	"mcpOAuthCancel": { auth: "admin", check: checkRequestMcpOAuthCancel },
 	"mcpOAuthLogout": { auth: "admin", check: checkRequestMcpOAuthLogout },
+	"listAutomations": { auth: "public", check: checkRequestListAutomations },
+	"listAutomationRuns": { auth: "public", check: checkRequestListAutomationRuns },
+	"saveAutomation": { auth: "write", check: checkRequestSaveAutomation },
+	"removeAutomation": { auth: "write", check: checkRequestRemoveAutomation },
+	"runAutomationNow": { auth: "write", check: checkRequestRunAutomationNow },
+	"cancelAutomationRun": { auth: "write", check: checkRequestCancelAutomationRun },
 	"listTerminals": { auth: "public", check: checkRequestListTerminals },
 	"listTerminalProfiles": { auth: "public", check: checkRequestListTerminalProfiles },
 	"createTerminal": { auth: "write", check: checkRequestCreateTerminal },

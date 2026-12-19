@@ -6,6 +6,7 @@
  */
 export type * from "./action.ts";
 export * from "./agent.ts";
+export * from "./automation.ts";
 export * from "./channel.ts";
 export type * from "./command.ts";
 export type * from "./content.ts";

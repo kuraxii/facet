@@ -123,6 +123,21 @@
 				"properties": {}
 			}
 		},
+		"cancelAutomationRun": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"runId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["runId"]
+		},
 		"contextDetails": {
 			"auth": "public",
 			"params": {
@@ -942,6 +957,36 @@
 				"properties": {}
 			}
 		},
+		"listAutomationRuns": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"automationId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"limit": {
+						"type": {
+							"kind": "number",
+							"minimum": 1,
+							"maximum": 200
+						},
+						"optional": true
+					}
+				}
+			},
+			"nonEmpty": ["automationId"]
+		},
+		"listAutomations": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"listCommands": {
 			"auth": "public",
 			"params": {
@@ -1397,6 +1442,21 @@
 			},
 			"nonEmpty": ["sessionId"]
 		},
+		"removeAutomation": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"id": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["id"]
+		},
 		"removeCustomProvider": {
 			"auth": "admin",
 			"params": {
@@ -1754,6 +1814,135 @@
 				}
 			},
 			"nonEmpty": ["deviceId"]
+		},
+		"runAutomationNow": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"id": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["id"]
+		},
+		"saveAutomation": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"draft": {
+						"type": {
+							"kind": "object",
+							"properties": {
+								"cwd": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": false
+								},
+								"dtstart": {
+									"type": {
+										"kind": "number"
+									},
+									"optional": false
+								},
+								"enabled": {
+									"type": {
+										"kind": "boolean"
+									},
+									"optional": false
+								},
+								"id": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
+								"model": {
+									"type": {
+										"kind": "object",
+										"properties": {
+											"id": {
+												"type": {
+													"kind": "string"
+												},
+												"optional": false
+											},
+											"provider": {
+												"type": {
+													"kind": "string"
+												},
+												"optional": false
+											}
+										}
+									},
+									"optional": true
+								},
+								"name": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": false
+								},
+								"prompt": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": false
+								},
+								"rrule": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": false
+								},
+								"thinkingLevel": {
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "high"
+											},
+											{
+												"kind": "literal",
+												"value": "low"
+											},
+											{
+												"kind": "literal",
+												"value": "max"
+											},
+											{
+												"kind": "literal",
+												"value": "medium"
+											},
+											{
+												"kind": "literal",
+												"value": "minimal"
+											},
+											{
+												"kind": "literal",
+												"value": "off"
+											},
+											{
+												"kind": "literal",
+												"value": "xhigh"
+											}
+										]
+									},
+									"optional": true
+								}
+							}
+						},
+						"optional": false
+					}
+				}
+			}
 		},
 		"saveCredential": {
 			"auth": "admin",
@@ -3751,6 +3940,17 @@
 					"kind": "never"
 				}
 			},
+			"cancelAutomationRun": {
+				"kind": "object",
+				"properties": {
+					"runId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"contextDetails": {
 				"kind": "object",
 				"properties": {
@@ -4466,6 +4666,30 @@
 					"kind": "never"
 				}
 			},
+			"listAutomationRuns": {
+				"kind": "object",
+				"properties": {
+					"automationId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"limit": {
+						"optional": true,
+						"type": {
+							"kind": "number"
+						}
+					}
+				}
+			},
+			"listAutomations": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"listCommands": {
 				"kind": "object",
 				"properties": {
@@ -4841,6 +5065,17 @@
 					}
 				}
 			},
+			"removeAutomation": {
+				"kind": "object",
+				"properties": {
+					"id": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"removeCustomProvider": {
 				"kind": "object",
 				"properties": {
@@ -5153,6 +5388,128 @@
 						"optional": false,
 						"type": {
 							"kind": "string"
+						}
+					}
+				}
+			},
+			"runAutomationNow": {
+				"kind": "object",
+				"properties": {
+					"id": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"saveAutomation": {
+				"kind": "object",
+				"properties": {
+					"draft": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"cwd": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"dtstart": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"id": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"model": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"id": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"provider": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"prompt": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"rrule": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"thinkingLevel": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "high"
+											},
+											{
+												"kind": "literal",
+												"value": "low"
+											},
+											{
+												"kind": "literal",
+												"value": "max"
+											},
+											{
+												"kind": "literal",
+												"value": "medium"
+											},
+											{
+												"kind": "literal",
+												"value": "minimal"
+											},
+											{
+												"kind": "literal",
+												"value": "off"
+											},
+											{
+												"kind": "literal",
+												"value": "xhigh"
+											}
+										]
+									}
+								}
+							}
 						}
 					}
 				}
@@ -5840,6 +6197,10 @@
 							"variants": [
 								{
 									"kind": "template",
+									"pattern": "automations:/${string}"
+								},
+								{
+									"kind": "template",
 									"pattern": "chat:/${string}"
 								},
 								{
@@ -5931,6 +6292,10 @@
 						"type": {
 							"kind": "union",
 							"variants": [
+								{
+									"kind": "template",
+									"pattern": "automations:/${string}"
+								},
 								{
 									"kind": "template",
 									"pattern": "chat:/${string}"
@@ -6671,6 +7036,17 @@
 							"element": {
 								"kind": "string"
 							}
+						}
+					}
+				}
+			},
+			"cancelAutomationRun": {
+				"kind": "object",
+				"properties": {
+					"cancelled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
 						}
 					}
 				}
@@ -16110,6 +16486,388 @@
 					}
 				}
 			},
+			"listAutomationRuns": {
+				"kind": "object",
+				"properties": {
+					"runs": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"automationId": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"createdAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"finishedAt": {
+										"optional": true,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"output": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"scheduledFor": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"sessionFile": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"startedAt": {
+										"optional": true,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "cancelled"
+												},
+												{
+													"kind": "literal",
+													"value": "completed"
+												},
+												{
+													"kind": "literal",
+													"value": "failed"
+												},
+												{
+													"kind": "literal",
+													"value": "pending"
+												},
+												{
+													"kind": "literal",
+													"value": "running"
+												},
+												{
+													"kind": "literal",
+													"value": "skipped_missed"
+												}
+											]
+										}
+									},
+									"trigger": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "manual"
+												},
+												{
+													"kind": "literal",
+													"value": "scheduled"
+												}
+											]
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"listAutomations": {
+				"kind": "object",
+				"properties": {
+					"automations": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"automation": {
+										"optional": false,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"createdAt": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"cwd": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"enabled": {
+													"optional": false,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"lastRunAt": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"model": {
+													"optional": true,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"id": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															},
+															"provider": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"name": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"nextRunAt": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"prompt": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"schedule": {
+													"optional": false,
+													"type": {
+														"kind": "object",
+														"properties": {
+															"dtstart": {
+																"optional": false,
+																"type": {
+																	"kind": "number"
+																}
+															},
+															"rrule": {
+																"optional": false,
+																"type": {
+																	"kind": "string"
+																}
+															}
+														}
+													}
+												},
+												"thinkingLevel": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "high"
+															},
+															{
+																"kind": "literal",
+																"value": "low"
+															},
+															{
+																"kind": "literal",
+																"value": "max"
+															},
+															{
+																"kind": "literal",
+																"value": "medium"
+															},
+															{
+																"kind": "literal",
+																"value": "minimal"
+															},
+															{
+																"kind": "literal",
+																"value": "off"
+															},
+															{
+																"kind": "literal",
+																"value": "xhigh"
+															}
+														]
+													}
+												},
+												"updatedAt": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												}
+											}
+										}
+									},
+									"lastRun": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"automationId": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"createdAt": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"error": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"finishedAt": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"output": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"scheduledFor": {
+													"optional": false,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"sessionFile": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"startedAt": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"status": {
+													"optional": false,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "cancelled"
+															},
+															{
+																"kind": "literal",
+																"value": "completed"
+															},
+															{
+																"kind": "literal",
+																"value": "failed"
+															},
+															{
+																"kind": "literal",
+																"value": "pending"
+															},
+															{
+																"kind": "literal",
+																"value": "running"
+															},
+															{
+																"kind": "literal",
+																"value": "skipped_missed"
+															}
+														]
+													}
+												},
+												"trigger": {
+													"optional": false,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "manual"
+															},
+															{
+																"kind": "literal",
+																"value": "scheduled"
+															}
+														]
+													}
+												}
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"listCommands": {
 				"kind": "object",
 				"properties": {
@@ -20805,6 +21563,13 @@
 					}
 				}
 			},
+			"removeAutomation": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"removeCustomProvider": {
 				"kind": "object",
 				"properties": {
@@ -21681,6 +22446,264 @@
 						"optional": false,
 						"type": {
 							"kind": "number"
+						}
+					}
+				}
+			},
+			"runAutomationNow": {
+				"kind": "object",
+				"properties": {
+					"run": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"automationId": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"createdAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"finishedAt": {
+									"optional": true,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"output": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"scheduledFor": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"sessionFile": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"startedAt": {
+									"optional": true,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "cancelled"
+											},
+											{
+												"kind": "literal",
+												"value": "completed"
+											},
+											{
+												"kind": "literal",
+												"value": "failed"
+											},
+											{
+												"kind": "literal",
+												"value": "pending"
+											},
+											{
+												"kind": "literal",
+												"value": "running"
+											},
+											{
+												"kind": "literal",
+												"value": "skipped_missed"
+											}
+										]
+									}
+								},
+								"trigger": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "manual"
+											},
+											{
+												"kind": "literal",
+												"value": "scheduled"
+											}
+										]
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"saveAutomation": {
+				"kind": "object",
+				"properties": {
+					"automation": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"createdAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"cwd": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"lastRunAt": {
+									"optional": true,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"model": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"id": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											},
+											"provider": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"nextRunAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"prompt": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"schedule": {
+									"optional": false,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"dtstart": {
+												"optional": false,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"rrule": {
+												"optional": false,
+												"type": {
+													"kind": "string"
+												}
+											}
+										}
+									}
+								},
+								"thinkingLevel": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "high"
+											},
+											{
+												"kind": "literal",
+												"value": "low"
+											},
+											{
+												"kind": "literal",
+												"value": "max"
+											},
+											{
+												"kind": "literal",
+												"value": "medium"
+											},
+											{
+												"kind": "literal",
+												"value": "minimal"
+											},
+											{
+												"kind": "literal",
+												"value": "off"
+											},
+											{
+												"kind": "literal",
+												"value": "xhigh"
+											}
+										]
+									}
+								},
+								"updatedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								}
+							}
 						}
 					}
 				}
@@ -26915,6 +27938,10 @@
 							"type": {
 								"kind": "union",
 								"variants": [
+									{
+										"kind": "template",
+										"pattern": "automations:/${string}"
+									},
 									{
 										"kind": "template",
 										"pattern": "chat:/${string}"
@@ -33393,6 +34420,18 @@
 												"optional": false,
 												"type": {
 													"kind": "literal",
+													"value": "automation/changed"
+												}
+											}
+										}
+									},
+									{
+										"kind": "object",
+										"properties": {
+											"type": {
+												"optional": false,
+												"type": {
+													"kind": "literal",
 													"value": "chat/turnCancelled"
 												}
 											}
@@ -33939,6 +34978,10 @@
 								"variants": [
 									{
 										"kind": "template",
+										"pattern": "automations:/${string}"
+									},
+									{
+										"kind": "template",
 										"pattern": "chat:/${string}"
 									},
 									{
@@ -34088,6 +35131,10 @@
 							"type": {
 								"kind": "union",
 								"variants": [
+									{
+										"kind": "template",
+										"pattern": "automations:/${string}"
+									},
 									{
 										"kind": "template",
 										"pattern": "chat:/${string}"
@@ -40776,6 +41823,18 @@
 							"type": {
 								"kind": "literal",
 								"value": "session/titleChanged"
+							}
+						}
+					}
+				},
+				{
+					"kind": "object",
+					"properties": {
+						"type": {
+							"optional": false,
+							"type": {
+								"kind": "literal",
+								"value": "automation/changed"
 							}
 						}
 					}

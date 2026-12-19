@@ -6,12 +6,19 @@
  */
 
 /** 通道的种类。每种对应一类可独立定序、独立订阅的资源。 */
-export type ChannelKind = "session" | "chat" | "terminal" | "sessions" | "models" | "workspace";
+export type ChannelKind =
+	| "session"
+	| "chat"
+	| "terminal"
+	| "sessions"
+	| "models"
+	| "workspace"
+	| "automations";
 
 /** 通道 URI,形如 `chat:/<sessionId>`。 */
 export type Channel = `${ChannelKind}:/${string}`;
 
-const CHANNEL_PATTERN = /^(session|chat|terminal|sessions|models|workspace):\/(.+)$/;
+const CHANNEL_PATTERN = /^(session|chat|terminal|sessions|models|workspace|automations):\/(.+)$/;
 
 /** 拼出通道 URI。 */
 export function makeChannel(kind: ChannelKind, id: string): Channel {
@@ -31,6 +38,15 @@ export function sessionsChannelFor(hostId: string): Channel {
  */
 export function modelsChannelFor(hostId: string): Channel {
 	return makeChannel("models", hostId);
+}
+
+/**
+ * 自动化通道,一个主机一条,id 是主机标识。
+ *
+ * 任务定义与运行历史变化都从这里推给订阅的端,端收到后重取快照。
+ */
+export function automationsChannelFor(hostId: string): Channel {
+	return makeChannel("automations", hostId);
 }
 
 /**

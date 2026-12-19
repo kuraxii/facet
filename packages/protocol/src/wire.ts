@@ -9,6 +9,7 @@
 import type { Static, TSchema } from "typebox";
 import type { Action, ActionOrigin } from "./action.ts";
 import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability } from "./agent.ts";
+import type { AutomationDefinition, AutomationRun, AutomationSummary } from "./automation.ts";
 import type { Channel } from "./channel.ts";
 import type { SlashCommand } from "./command.ts";
 import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
@@ -466,6 +467,17 @@ export interface RequestResults {
 	mcpOAuthSubmitRedirect: McpOAuthStatus;
 	mcpOAuthCancel: { cancelled: boolean };
 	mcpOAuthLogout: McpConfigState;
+	/** 本机全部自动化任务与各自最近一次运行 */
+	listAutomations: { automations: AutomationSummary[] };
+	/** 某个自动化任务的运行历史，从新到旧 */
+	listAutomationRuns: { runs: AutomationRun[] };
+	/** 保存后的任务定义 */
+	saveAutomation: { automation: AutomationDefinition };
+	removeAutomation: Record<string, never>;
+	/** 手动运行刚创建的运行记录 */
+	runAutomationNow: { run: AutomationRun };
+	/** cancelled 为假表示那条运行已经结束 */
+	cancelAutomationRun: { cancelled: boolean };
 	listTerminals: { terminals: TerminalInfo[] };
 	/** 主机上可用的终端，顺序即「更可能是用户想要的」顺序 */
 	listTerminalProfiles: { profiles: TerminalProfileInfo[] };

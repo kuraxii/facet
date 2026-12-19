@@ -1,0 +1,159 @@
+// @vitest-environment node
+/**
+ * 自动化日程纯函数的用例。
+ *
+ * 全部按本机时区构造本地时刻（`new Date(y, m, d, h, min)`），不依赖运行环境所在的时区。
+ */
+import { describe, expect, it } from "vitest";
+import {
+	buildRrule,
+	firstOccurrenceAtOrAfter,
+	nextOccurrenceAfter,
+	parseScheduleExpression,
+	scheduleShape,
+	validateRrule,
+} from "./automation.ts";
+
+describe("自动化日程解析", () => {
+	it("RRULE 子集规范化为固定字段顺序，可省略 BYMINUTE 与对 BYDAY 重排", () => {
+		expect(parseScheduleExpression("FREQ=WEEKLY;BYDAY=FR,MO;BYHOUR=9,18;BYMINUTE=30")).toEqual({
+			ok: true,
+			rrule: "FREQ=WEEKLY;BYDAY=MO,FR;BYHOUR=9,18;BYMINUTE=30",
+		});
+		expect(parseScheduleExpression("rrule:freq=daily;byhour=9")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+		});
+		expect(parseScheduleExpression("FREQ=HOURLY;BYMINUTE=15")).toEqual({
+			ok: true,
+			rrule: "FREQ=HOURLY;BYMINUTE=15",
+		});
+	});
+
+	it("cron 子集映射到 RRULE：每小时、每天、工作日、指定星期（0 与 7 都是周日）", () => {
+		expect(parseScheduleExpression("30 * * * *")).toEqual({ ok: true, rrule: "FREQ=HOURLY;BYMINUTE=30" });
+		expect(parseScheduleExpression("0 9 * * *")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+		});
+		expect(parseScheduleExpression("15 9,18 * * *")).toEqual({
+			ok: true,
+			rrule: "FREQ=DAILY;BYHOUR=9,18;BYMINUTE=15",
+		});
+		expect(parseScheduleExpression("0 9 * * 1-5")).toEqual({
+			ok: true,
+			rrule: "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0",
+		});
+		// 0 与 7 同为周日，归一去重后只剩 SU
+		expect(parseScheduleExpression("0 9 * * 0,7")).toEqual({
+			ok: true,
+			rrule: "FREQ=WEEKLY;BYDAY=SU;BYHOUR=9;BYMINUTE=0",
+		});
+	});
+
+	it("拒绝原因码覆盖空串、不支持字段、越界与无法表达的形态", () => {
+		const reasonOf = (text: string): string | undefined => {
+			const parsed = parseScheduleExpression(text);
+			return parsed.ok ? undefined : parsed.reason;
+		};
+		expect(reasonOf("   ")).toBe("empty");
+		expect(reasonOf("FREQ=DAILY;INTERVAL=2;BYHOUR=9")).toBe("unsupported-field");
+		expect(reasonOf("FREQ=DAILY;COUNT=3;BYHOUR=9")).toBe("unsupported-field");
+		expect(reasonOf("FREQ=MINUTELY;BYMINUTE=0")).toBe("bad-frequency");
+		expect(reasonOf("FREQ=HOURLY;BYHOUR=9")).toBe("bad-byhour");
+		expect(reasonOf("FREQ=HOURLY;BYDAY=MO")).toBe("bad-byday");
+		expect(reasonOf("FREQ=DAILY")).toBe("bad-byhour");
+		expect(reasonOf("FREQ=DAILY;BYHOUR=24")).toBe("bad-byhour");
+		expect(reasonOf("FREQ=DAILY;BYDAY=MO;BYHOUR=9")).toBe("bad-byday");
+		expect(reasonOf("FREQ=WEEKLY;BYHOUR=9")).toBe("bad-byday");
+		expect(reasonOf("FREQ=WEEKLY;BYDAY=XX;BYHOUR=9")).toBe("bad-byday");
+		expect(reasonOf("FREQ=DAILY;BYHOUR=9;BYMINUTE=1,2")).toBe("bad-byminute");
+		expect(reasonOf("0 9 * *")).toBe("bad-cron-shape");
+		expect(reasonOf("*/5 * * * *")).toBe("bad-cron-minute");
+		expect(reasonOf("0 */2 * * *")).toBe("bad-cron-hour");
+		expect(reasonOf("0 9 1 * *")).toBe("bad-cron-dom");
+		expect(reasonOf("0 9 * 3 *")).toBe("bad-cron-month");
+		expect(reasonOf("0 * * * 1")).toBe("bad-cron-dow");
+		expect(reasonOf("0 9 * * MON")).toBe("bad-cron-dow");
+	});
+
+	it("preset 生成与校验", () => {
+		expect(buildRrule({ kind: "hourly", minute: 5 })).toBe("FREQ=HOURLY;BYMINUTE=5");
+		expect(buildRrule({ kind: "daily", hours: [18, 9], minute: 0 })).toBe(
+			"FREQ=DAILY;BYHOUR=9,18;BYMINUTE=0",
+		);
+		expect(buildRrule({ kind: "weekly", days: [5, 1, 2, 3, 4], hours: [9], minute: 30 })).toBe(
+			"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=30",
+		);
+		expect(buildRrule({ kind: "hourly", minute: 60 })).toBeUndefined();
+		expect(buildRrule({ kind: "daily", hours: [], minute: 0 })).toBeUndefined();
+		expect(buildRrule({ kind: "weekly", days: [7], hours: [9], minute: 0 })).toBeUndefined();
+		expect(validateRrule("FREQ=DAILY;BYHOUR=9;BYMINUTE=0")).toBeUndefined();
+		expect(validateRrule("FREQ=DAILY;INTERVAL=2;BYHOUR=9")).toBe("unsupported-field");
+	});
+
+	it("日程形状供界面拼文案；非法表达式返回 invalid", () => {
+		expect(scheduleShape("FREQ=HOURLY;BYMINUTE=5")).toEqual({ kind: "hourly", minute: 5 });
+		expect(scheduleShape("FREQ=DAILY;BYHOUR=9,18;BYMINUTE=30")).toEqual({
+			kind: "daily",
+			hours: [9, 18],
+			minute: 30,
+		});
+		expect(scheduleShape("0 9 * * 1-5")).toEqual({
+			kind: "weekly",
+			days: [1, 2, 3, 4, 5],
+			hours: [9],
+			minute: 0,
+		});
+		expect(scheduleShape("FREQ=NOPE")).toEqual({ kind: "invalid" });
+	});
+});
+
+describe("下一次触发时刻", () => {
+	it("每小时日程：严格晚于 after，且不早于 dtstart", () => {
+		const dtstart = new Date(2026, 0, 5, 10, 20, 0, 0).getTime();
+		const rrule = "FREQ=HOURLY;BYMINUTE=15";
+		// dtstart 早于当日 09:15 的下一档：第一次是 11:15
+		expect(nextOccurrenceAfter(rrule, dtstart, dtstart)).toBe(new Date(2026, 0, 5, 11, 15, 0, 0).getTime());
+		// 正好落在触发点上时取下一次
+		const exact = new Date(2026, 0, 5, 11, 15, 0, 0).getTime();
+		expect(nextOccurrenceAfter(rrule, dtstart, exact)).toBe(new Date(2026, 0, 5, 12, 15, 0, 0).getTime());
+		// 早于 dtstart 的触发点不算
+		const lateStart = new Date(2026, 0, 5, 10, 50, 0, 0).getTime();
+		expect(nextOccurrenceAfter(rrule, lateStart, new Date(2026, 0, 5, 10, 0, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 5, 11, 15, 0, 0).getTime(),
+		);
+	});
+
+	it("每天多个小时：按升序取当天更晚的一档，否则跨天", () => {
+		const rrule = "FREQ=DAILY;BYHOUR=9,18;BYMINUTE=30";
+		const dtstart = new Date(2026, 0, 5, 0, 0, 0, 0).getTime();
+		expect(firstOccurrenceAtOrAfter(rrule, dtstart, new Date(2026, 0, 5, 9, 0, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 5, 9, 30, 0, 0).getTime(),
+		);
+		expect(nextOccurrenceAfter(rrule, dtstart, new Date(2026, 0, 5, 9, 30, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 5, 18, 30, 0, 0).getTime(),
+		);
+		expect(nextOccurrenceAfter(rrule, dtstart, new Date(2026, 0, 5, 18, 30, 0, 0).getTime())).toBe(
+			new Date(2026, 0, 6, 9, 30, 0, 0).getTime(),
+		);
+	});
+
+	it("工作日日程从周五跳到周一", () => {
+		const rrule = "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0";
+		const dtstart = new Date(2026, 0, 1, 0, 0, 0, 0).getTime();
+		// 2026-01-09 是周五
+		const friday = new Date(2026, 0, 9, 9, 0, 0, 0).getTime();
+		expect(new Date(friday).getDay()).toBe(5);
+		expect(nextOccurrenceAfter(rrule, dtstart, friday)).toBe(new Date(2026, 0, 12, 9, 0, 0, 0).getTime());
+	});
+
+	it("跨夏令时也能给出本地日历上的下一次；非法表达式返回 undefined", () => {
+		const rrule = "FREQ=DAILY;BYHOUR=9;BYMINUTE=0";
+		const dtstart = new Date(2026, 2, 1, 0, 0, 0, 0).getTime();
+		const next = nextOccurrenceAfter(rrule, dtstart, new Date(2026, 2, 7, 10, 0, 0, 0).getTime());
+		expect(next).toBe(new Date(2026, 2, 8, 9, 0, 0, 0).getTime());
+		expect(nextOccurrenceAfter("FREQ=NOPE", dtstart, dtstart)).toBeUndefined();
+		expect(firstOccurrenceAtOrAfter("0 9 1 * *", dtstart, dtstart)).toBeUndefined();
+	});
+});

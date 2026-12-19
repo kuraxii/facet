@@ -45,6 +45,8 @@ interface AutomationDefinition {
   reuseSession?: boolean;
   /** 是否每次新建会话时为项目新建一条 worktree 并在其中运行；缺省为否 */
   worktree?: boolean;
+  /** 本地事件触发源；缺省只在日程与手动运行时触发 */
+  event?: AutomationEventTrigger;
   /** 模型与思考档位；缺省走主机 `agentDefaults` */
   model?: ModelRef;
   thinkingLevel?: ThinkingLevel;
@@ -54,14 +56,23 @@ interface AutomationDefinition {
   updatedAt: number;
 }
 
+/** 本地事件触发源。 */
+type AutomationEventTrigger =
+  /** 任务目录所在仓库 HEAD 变化（新提交或切换分支） */
+  | { kind: "git-commit" }
+  /** 相对 cwd 的路径（缺省 cwd 顶层目录项）变化；只看一层不递归 */
+  | { kind: "file-change"; path?: string }
+  /** 每轮事件轮询在 cwd 跑这条命令，由成功转为失败时触发一次 */
+  | { kind: "command-failed"; command: string };
+
 /** 一次运行。 */
 interface AutomationRun {
   /** 运行标识 */
   id: string;
   /** 所属任务 */
   automationId: string;
-  /** 触发来源：定时或手动 */
-  trigger: "scheduled" | "manual";
+  /** 触发来源：定时、手动或本地事件 */
+  trigger: "scheduled" | "manual" | "event";
   /** 运行状态 */
   status:
     | "pending"
@@ -113,6 +124,14 @@ interface AutomationTransfer {
 - **全局并发**：同时最多 `AUTOMATION_MAX_CONCURRENT`（缺省 4）条自动化运行在跑，超出则等下一轮 tick；上限可在设置页「自动化」里调（1..16 的整数，存 `automation_meta` 表，服务启动时读回，运行期立即生效）。
 - **停用**：`enabled = false` 时 `nextRunAt` 仍维护但不触发；改回启用时从当前时刻重算。
 
+### 本地事件触发
+
+- **轮询**：`AUTOMATION_EVENT_POLL_MS`（15s）一轮，`AutomationEventProbe` 观察每个启用且配了 `event` 的任务；停用或未配事件的任务不观察。
+- **基线**：每个任务的上一轮签名只存内存，进程启动后的第一轮只立基线不触发（重启不补报）。
+- **三类源**：`git-commit` 看 `git rev-parse HEAD` 哈希变化；`file-change` 看目标路径（缺省 `cwd`，只看顶层目录项或单文件的 mtime+size）签名变化；`command-failed` 每轮用 `shell-exec` 在 `cwd` 跑命令，只有由 `ok` 转 `failed`（含超时）才触发，持续失败不重复，恢复后再失败再触发。
+- **触发运行**：写一条 `trigger = "event"` 的 `pending` 运行（`scheduledFor = 触发时刻`），更新 `lastRunAt`，不动 `nextRunAt`；之后走同一条启动路径（前置校验、单飞、并发上限、超时、保留、复用/worktree 规则都一样）。
+- **跳过**：全局并发槽满时保留旧签名，腾出槽位后再看这一轮；同一任务已有未终态运行 / 前置校验在跑时事件丢掉不排队（签名照常更新）。
+
 ## 4. 执行路径
 
 0. **运行前校验**（可选）：配置了 `precheckCommand` 时，在 `cwd` 里用系统 shell 跑这条命令（唯一出口 `apps/server/src/shell-exec.ts`，超时 60s，只留输出尾部 1000 字）。退出码 0 才继续；非 0 记 `skipped_precheck`（`error` 写 `Precheck exited with code <N>: <输出尾部>`），超时同样记 `skipped_precheck`（`Precheck timed out`），进程起不来记 `failed`；校验期间可取消，落 `cancelled`。跳过不建会话、不发通知。
@@ -139,7 +158,7 @@ interface AutomationTransfer {
 
 ## 6. 存储与协议
 
-**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
+**存储**：主机数据目录下的 `automations.db`（`node:sqlite`，与 `session.db` 同一套做法：`user_version` 迁移、坏库改名留档）。连接开启 `PRAGMA foreign_keys = ON` 与 `journal_mode = WAL`。表：`automations`（定义，v2 起带 `precheck_command`，v3 起带 `reuse_session`，v4 起带 `worktree`，v6 起带 `event_json`）、`automation_runs`（运行历史，`automation_id` 外键 `ON DELETE CASCADE`）、`automation_meta`（v5 起，键值对存调度设置如 `max_concurrent`）。每个任务保留最近 50 条终态 run，更旧的删除；未终态行不删。
 
 **状态机**：
 
@@ -194,7 +213,7 @@ pending ──► running ──► completed
 - 位置：设置页「应用」组下新增「自动化」分节（`APP_SECTIONS`，与「通用」「外观」同级），不随主机下拉切换；数据仍走本机 host daemon 的 `automations` 通道与请求（决策 5：只管理本机）。
 - 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
 - 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
-- 编辑器：名称、提示词、日程（preset 与自定义 cron/RRULE）、目标目录（项目列表或手填绝对路径）、模型与思考档位（可选）、启用开关；保存失败就地给事实与重试。
+- 编辑器：名称、提示词、日程（preset 与自定义 cron/RRULE）、目标目录（项目列表或手填绝对路径）、模型与思考档位（可选）、前置命令、复用上次会话 / 每 run 新建 worktree 开关、事件触发（不启用 / 新提交 / 文件变更 + 可选路径 / 命令失败 + 命令）、启用开关；保存失败就地给事实与重试。
 - 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；任务列表组顶部有「并发运行数」数字输入与保存按钮（1..16）；组标题旁有「导入 / 导出」按钮（导入选 `.json` 文件，整份校验；导出走主进程保存文本，导出文件可当模板）。
 - 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
 
@@ -211,4 +230,4 @@ pending ──► running ──► completed
 ## 10. 分期
 
 - **A1**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、设置页分节界面、通知、i18n、文档与测试。
-- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）、并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）与导入导出（`automation-transfer.ts`、`exportAutomations` / `importAutomations`，导出文件即模板）；本地事件触发（git hook / 文件变更 / 命令失败）待做。
+- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）、并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）、导入导出（`automation-transfer.ts`、`exportAutomations` / `importAutomations`，导出文件即模板）与本地事件触发（`automation-events.ts` 轮询、`git-commit` / `file-change` / `command-failed`、`trigger: "event"`、存储 v6 迁移）。

@@ -6,6 +6,7 @@
  */
 import type { AutomationsDataSource } from "@facet/ui";
 import { useMemo } from "react";
+import { bridge } from "../bridge.ts";
 import type { HostRuntime } from "../host-runtime.ts";
 
 /** 为本机运行时生成自动化页数据源。 */
@@ -14,6 +15,9 @@ export function useAutomationsData(runtime: HostRuntime): AutomationsDataSource 
 	return useMemo<AutomationsDataSource>(() => {
 		return {
 			loadAutomations: () => client.listAutomations(),
+			exportJson: () => client.exportAutomations(),
+			importJson: (json) => client.importAutomations(json),
+			saveText: (suggestedName, text) => bridge.saveText(suggestedName, text),
 			loadSettings: () => client.getAutomationSettings(),
 			saveSettings: (settings) => client.saveAutomationSettings(settings),
 			loadRuns: (automationId, limit) => client.listAutomationRuns(automationId, limit),

@@ -87,6 +87,7 @@ import { AppFrame } from "../app-frame.tsx";
 import { bridge } from "../bridge.ts";
 import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import { pickDraftModel } from "../hooks/draft-model.ts";
+import { useAutomationsData } from "../hooks/useAutomationsData.ts";
 import type { Composer } from "../hooks/useComposer.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
@@ -391,6 +392,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		setDefaultsRevision((version) => version + 1);
 	}, []);
 	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback, refreshDefaultsCallback);
+	// 自动化只管理本机：数据源固定接本机运行时，不随设置页主机下拉切换
+	const automationsData = useAutomationsData(hosts.localRuntime);
 	const settingsProjects = useRuntimeProjects(settingsRuntime);
 	const mcpProjects = useMemo<readonly McpProjectChoice[]>(
 		() =>
@@ -1447,6 +1450,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							onSectionChange={shell.setSettingsSection}
 							onClose={shell.closeSettings}
 							data={settingsData}
+							automations={automationsData}
+							onOpenSession={(file) => {
+								shell.closeSettings();
+								session.selectSession(file);
+							}}
 							onSettingsApplied={(next) => settingsRuntime.applySettings(next)}
 							onAppearancePreview={(appearance) => {
 								applyAppearance(appearance);

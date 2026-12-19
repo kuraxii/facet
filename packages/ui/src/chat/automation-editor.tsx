@@ -27,54 +27,17 @@ import { AutomationDirectoryPicker } from "./automation-directory-picker.tsx";
 import {
 	DEFAULT_SCHEDULE_DRAFT,
 	type ScheduleDraft,
-	type ScheduleMode,
 	scheduleDraftExpression,
 	scheduleDraftFrom,
 	validateScheduleDraft,
 } from "./automation-schedule.ts";
+import { AutomationSchedulePicker } from "./automation-schedule-picker.tsx";
 import { type DraftProjectOption, resolveDraftProjects } from "./draft-project-options.ts";
 import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
 
 /** 没有 Agent 清单数据源时的兜底：只有内置 Pi。 */
 const DEFAULT_AGENTS: readonly AgentAvailability[] = [
 	{ id: PI_AGENT_ID, kind: "pi", name: "Pi", available: true, enabled: true, builtIn: true },
-];
-
-/** 星期下拉的展示顺序：周一到周日，值为 0-6（0 为周日）。 */
-const WEEKDAY_OPTIONS: readonly {
-	value: number;
-	labelKey:
-		| "settings.automationsPage.weekdayMon"
-		| "settings.automationsPage.weekdayTue"
-		| "settings.automationsPage.weekdayWed"
-		| "settings.automationsPage.weekdayThu"
-		| "settings.automationsPage.weekdayFri"
-		| "settings.automationsPage.weekdaySat"
-		| "settings.automationsPage.weekdaySun";
-}[] = [
-	{ value: 1, labelKey: "settings.automationsPage.weekdayMon" },
-	{ value: 2, labelKey: "settings.automationsPage.weekdayTue" },
-	{ value: 3, labelKey: "settings.automationsPage.weekdayWed" },
-	{ value: 4, labelKey: "settings.automationsPage.weekdayThu" },
-	{ value: 5, labelKey: "settings.automationsPage.weekdayFri" },
-	{ value: 6, labelKey: "settings.automationsPage.weekdaySat" },
-	{ value: 0, labelKey: "settings.automationsPage.weekdaySun" },
-];
-
-const SCHEDULE_MODES: readonly {
-	value: ScheduleMode;
-	labelKey:
-		| "settings.automationsPage.modeHourly"
-		| "settings.automationsPage.modeDaily"
-		| "settings.automationsPage.modeWeekdays"
-		| "settings.automationsPage.modeWeekly"
-		| "settings.automationsPage.modeCustom";
-}[] = [
-	{ value: "hourly", labelKey: "settings.automationsPage.modeHourly" },
-	{ value: "daily", labelKey: "settings.automationsPage.modeDaily" },
-	{ value: "weekdays", labelKey: "settings.automationsPage.modeWeekdays" },
-	{ value: "weekly", labelKey: "settings.automationsPage.modeWeekly" },
-	{ value: "custom", labelKey: "settings.automationsPage.modeCustom" },
 ];
 
 /** 编辑弹窗参数。 */
@@ -202,11 +165,6 @@ export function AutomationEditor({
 		setIsSubmitting(false);
 	}, [initial, open, loadAgents, loadProjects]);
 
-	const patchSchedule = (next: Partial<ScheduleDraft>): void => {
-		setSchedule((current) => ({ ...current, ...next }));
-		setError(undefined);
-	};
-
 	const handlePickPath = async (): Promise<void> => {
 		if (pickFolder === undefined || isPicking) {
 			return;
@@ -324,7 +282,6 @@ export function AutomationEditor({
 		initial === undefined
 			? t("settings.automationsPage.newAutomation")
 			: t("settings.automationsPage.editAutomation");
-	const showTime = schedule.mode !== "hourly" && schedule.mode !== "custom";
 
 	if (!modalMounted) {
 		return null;
@@ -372,71 +329,14 @@ export function AutomationEditor({
 					</div>
 
 					<div className="auto-form-right">
-						<div className="prov-pair">
-							<div className="set-field">
-								<span className="set-label">{t("settings.automationsPage.schedule")}</span>
-								<Select
-									value={schedule.mode}
-									options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-									ariaLabel={t("settings.automationsPage.schedule")}
-									onChange={(value) => patchSchedule({ mode: value as ScheduleMode })}
-								/>
-							</div>
-							{showTime ? (
-								<label className="set-field">
-									<span className="set-label">{t("settings.automationsPage.hour")}</span>
-									<Input
-										size="md"
-										type="number"
-										min={0}
-										max={23}
-										value={schedule.hour}
-										onChange={(event) => patchSchedule({ hour: Number(event.target.value) })}
-									/>
-								</label>
-							) : null}
-							{schedule.mode !== "custom" ? (
-								<label className="set-field">
-									<span className="set-label">{t("settings.automationsPage.minute")}</span>
-									<Input
-										size="md"
-										type="number"
-										min={0}
-										max={59}
-										value={schedule.minute}
-										onChange={(event) => patchSchedule({ minute: Number(event.target.value) })}
-									/>
-								</label>
-							) : null}
-							{schedule.mode === "weekly" ? (
-								<div className="set-field">
-									<span className="set-label">{t("settings.automationsPage.dayOfWeek")}</span>
-									<Select
-										value={String(schedule.dayOfWeek)}
-										options={WEEKDAY_OPTIONS.map((item) => ({
-											value: String(item.value),
-											label: t(item.labelKey),
-										}))}
-										ariaLabel={t("settings.automationsPage.dayOfWeek")}
-										onChange={(value) => patchSchedule({ dayOfWeek: Number(value) })}
-									/>
-								</div>
-							) : null}
-						</div>
-
-						{schedule.mode === "custom" ? (
-							<label className="set-field">
-								<span className="set-label">{t("settings.automationsPage.customExpression")}</span>
-								<Input
-									size="md"
-									className="mono"
-									value={schedule.custom}
-									disabled={isSubmitting}
-									placeholder={t("settings.automationsPage.customPlaceholder")}
-									onChange={(event) => patchSchedule({ custom: event.target.value })}
-								/>
-							</label>
-						) : null}
+						<AutomationSchedulePicker
+							draft={schedule}
+							disabled={isSubmitting}
+							onChange={(next) => {
+								setSchedule(next);
+								setError(undefined);
+							}}
+						/>
 
 						<div className="set-field">
 							<span className="set-label">{t("settings.automationsPage.directory")}</span>

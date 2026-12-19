@@ -35,6 +35,12 @@ function setInputValue(input: HTMLInputElement, value: string): void {
 	input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+function setSelectValue(select: HTMLSelectElement, value: string): void {
+	const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+	setter?.call(select, value);
+	select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 function setTextareaValue(textarea: HTMLTextAreaElement, value: string): void {
 	const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
 	setter?.call(textarea, value);
@@ -360,6 +366,109 @@ describe("AutomationsSection", () => {
 		const dialog = document.body.querySelector("dialog.is-automation");
 		expect(dialog).not.toBeNull();
 		expect(dialog?.textContent).toContain("新建自动化");
+	});
+
+	it("日程按 Orca 排布：每周选天、时间框用 12 小时制与 AM/PM，每小时只显示分钟", async () => {
+		const { data, spies } = createDataSource([], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
+		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
+		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		const cadence = document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
+		expect(cadence).not.toBeNull();
+		expect(document.body.querySelector<HTMLSelectElement>('select[aria-label="天"]')).toBeNull();
+		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]')?.value).toBe("9");
+		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="分钟"]')?.value).toBe("00");
+		const period = () => document.body.querySelector<HTMLButtonElement>('button[aria-label^="上午或下午"]');
+		expect(period()?.textContent?.trim()).toBe("AM");
+		act(() => period()?.click());
+		expect(period()?.textContent?.trim()).toBe("PM");
+
+		act(() => {
+			if (cadence !== null) setSelectValue(cadence, "weekly");
+		});
+		await flush();
+		const day = document.body.querySelector<HTMLSelectElement>('select[aria-label="天"]');
+		expect(day).not.toBeNull();
+		expect([...(day?.options ?? [])].map((option) => option.textContent)).toEqual([
+			"周日",
+			"周一",
+			"周二",
+			"周三",
+			"周四",
+			"周五",
+			"周六",
+		]);
+		act(() => {
+			if (day !== null) setSelectValue(day, "3");
+			if (name !== null) setInputValue(name, "巡检");
+			if (prompt !== null) setTextareaValue(prompt, "检查");
+			if (directory !== null) setInputValue(directory, "/work/app");
+		});
+		await flush();
+		act(() => textButton("保存")?.click());
+		await flush();
+		expect(spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({
+			rrule: "FREQ=WEEKLY;BYDAY=WE;BYHOUR=21;BYMINUTE=0",
+		});
+
+		// 每小时档位只显示分钟，不显示小时与 AM/PM
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const hourlyCadence = document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
+		act(() => {
+			if (hourlyCadence !== null) setSelectValue(hourlyCadence, "hourly");
+		});
+		await flush();
+		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]')).toBeNull();
+		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="分钟"]')).not.toBeNull();
+		expect(document.body.querySelector('button[aria-label^="上午或下午"]')).toBeNull();
+	});
+
+	it("自定义 cron 面板拆出五段字段并按状态行给出描述或错误", async () => {
+		const { data } = createDataSource([], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const cadence = document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
+		act(() => {
+			if (cadence !== null) setSelectValue(cadence, "custom");
+		});
+		await flush();
+		const cronInput = document.body.querySelector<HTMLInputElement>('input[aria-label="cron"]');
+		expect(cronInput).not.toBeNull();
+		expect(cronInput?.value).toBe("0 9 * * *");
+		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("每天 9:00");
+		act(() => {
+			if (cronInput !== null) setInputValue(cronInput, "");
+		});
+		await flush();
+		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("输入一个五字段 cron");
+		act(() => {
+			if (cronInput !== null) setInputValue(cronInput, "0 9 * * 1-5");
+		});
+		await flush();
+		const chips = [...document.body.querySelectorAll(".auto-cron-field")].map(
+			(item) => item.textContent ?? "",
+		);
+		expect(chips).toEqual(["分钟0", "小时9", "日*", "月*", "星期1-5"]);
+		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("工作日 9:00");
+		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
+
+		act(() => {
+			if (cronInput !== null) setInputValue(cronInput, "0 9 * *");
+		});
+		await flush();
+		const status = document.body.querySelector(".auto-cron-status.is-error");
+		expect(status?.textContent).toContain("保存前输入有效的五字段 cron");
 	});
 
 	it("只读连接下新建按钮置灰", async () => {

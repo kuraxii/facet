@@ -2265,6 +2265,114 @@ dialog.dialog.is-automation[open] {
 	margin: 0;
 }
 
+.auto-cron-field-wrap {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.auto-cron-fields {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: var(--space-2);
+}
+
+.auto-cron-field {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: var(--space-1);
+	min-width: 0;
+	padding: var(--space-2);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+}
+
+.auto-cron-field-label {
+	max-width: 100%;
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.auto-cron-field-value {
+	max-width: 100%;
+	color: var(--fg-default);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.auto-cron-status {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: var(--control-sm);
+	padding: var(--space-1) var(--space-3);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.auto-cron-status > svg {
+	flex: none;
+}
+
+.auto-cron-status.is-error {
+	border-color: color-mix(in srgb, var(--status-err-fg) 40%, transparent);
+	background: var(--status-err-bg);
+	color: var(--status-err-fg);
+}
+
+.auto-time-shell {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.auto-time-shell > svg {
+	flex: none;
+	color: var(--fg-muted);
+}
+
+.auto-time-sep {
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+.auto-time-digit.ui-input {
+	width: var(--control-md);
+	padding: 0;
+	border-color: transparent;
+	background: transparent;
+	text-align: center;
+	font-variant-numeric: tabular-nums;
+}
+
+.set-page .auto-time-digit.ui-input:focus-visible {
+	border-color: transparent;
+	background: var(--bg-hover);
+	outline: none;
+}
+
+.auto-time-period.ui-btn {
+	margin-left: auto;
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	font-weight: 500;
+}
+
 .automation-dir-row {
 	display: flex;
 	align-items: center;

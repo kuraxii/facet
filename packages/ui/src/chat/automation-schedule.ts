@@ -38,7 +38,7 @@ export const DEFAULT_SCHEDULE_DRAFT: ScheduleDraft = {
 	minute: 0,
 	hour: 9,
 	dayOfWeek: 1,
-	custom: "0 9 * * *",
+	custom: "",
 };
 
 /** 两段式数字格式。 */
@@ -57,6 +57,46 @@ export function formatRunMoment(at: number): string {
 	return `${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
+/** 不带前导零的 `H:mm`，日程状态文案用（对齐 Orca 的 9:00 写法）。 */
+export function formatLooseTime(hour: number, minute: number): string {
+	return `${hour}:${pad2(minute)}`;
+}
+
+/** 自定义 cron 输入拆成的五个字段值；缺的位显示 `...`。 */
+export function cronFieldValues(text: string): string[] {
+	const tokens = text.trim().length === 0 ? [] : text.trim().split(/\s+/);
+	return Array.from({ length: 5 }, (_, index) => tokens[index] ?? "...");
+}
+
+/** 自定义 cron 的合法描述形状。 */
+export type CronStatusDescriptor =
+	| { kind: "hourly"; minute: number }
+	| { kind: "daily"; hour: number; minute: number }
+	| { kind: "weekdays"; hour: number; minute: number }
+	| { kind: "weekly"; dayOfWeek: number; hour: number; minute: number }
+	| { kind: "custom" };
+
+/** 把规范化后的日程归成自定义 cron 状态行要的形状；认不出的合法日程算 custom。 */
+export function describeCronStatus(rrule: string): CronStatusDescriptor {
+	const shape = scheduleShape(rrule);
+	if (shape.kind === "hourly") {
+		return { kind: "hourly", minute: shape.minute };
+	}
+	if (shape.kind === "daily" && shape.hours.length === 1) {
+		return { kind: "daily", hour: shape.hours[0] ?? 9, minute: shape.minute };
+	}
+	if (shape.kind === "weekly" && shape.hours.length === 1) {
+		const hour = shape.hours[0] ?? 9;
+		if (isWeekdaySet(shape.days)) {
+			return { kind: "weekdays", hour, minute: shape.minute };
+		}
+		if (shape.days.length === 1) {
+			return { kind: "weekly", dayOfWeek: shape.days[0] ?? 1, hour, minute: shape.minute };
+		}
+	}
+	return { kind: "custom" };
+}
+
 /** 判断星期集合是不是周一到周五。 */
 function isWeekdaySet(days: readonly number[]): boolean {
 	return days.length === 5 && [1, 2, 3, 4, 5].every((day) => days.includes(day));
@@ -66,7 +106,7 @@ function isWeekdaySet(days: readonly number[]): boolean {
 export function scheduleDraftFrom(rrule: string): ScheduleDraft {
 	const shape = scheduleShape(rrule);
 	if (shape.kind === "hourly") {
-		return { ...DEFAULT_SCHEDULE_DRAFT, mode: "hourly", minute: shape.minute, custom: rrule };
+		return { ...DEFAULT_SCHEDULE_DRAFT, mode: "hourly", minute: shape.minute };
 	}
 	if (shape.kind === "daily" && shape.hours.length === 1) {
 		return {
@@ -74,7 +114,6 @@ export function scheduleDraftFrom(rrule: string): ScheduleDraft {
 			mode: "daily",
 			hour: shape.hours[0] ?? 9,
 			minute: shape.minute,
-			custom: rrule,
 		};
 	}
 	if (shape.kind === "weekly" && shape.hours.length === 1) {
@@ -85,7 +124,6 @@ export function scheduleDraftFrom(rrule: string): ScheduleDraft {
 				mode: "weekdays",
 				hour,
 				minute: shape.minute,
-				custom: rrule,
 			};
 		}
 		if (shape.days.length === 1) {
@@ -95,11 +133,28 @@ export function scheduleDraftFrom(rrule: string): ScheduleDraft {
 				hour,
 				dayOfWeek: shape.days[0] ?? 1,
 				minute: shape.minute,
-				custom: rrule,
 			};
 		}
 	}
 	return { ...DEFAULT_SCHEDULE_DRAFT, mode: "custom", custom: rrule };
+}
+
+/** 从当前预设档位推一条五字段 cron，切到「自定义 cron」时作初值，与 Orca 一致。 */
+export function cronExpressionForDraft(draft: ScheduleDraft): string {
+	const minute = draft.minute;
+	const hour = draft.hour;
+	switch (draft.mode) {
+		case "hourly":
+			return `${minute} * * * *`;
+		case "daily":
+			return `${minute} ${hour} * * *`;
+		case "weekdays":
+			return `${minute} ${hour} * * 1-5`;
+		case "weekly":
+			return `${minute} ${hour} * * ${draft.dayOfWeek}`;
+		case "custom":
+			return draft.custom;
+	}
 }
 
 /** 把编辑器草稿写成表达式；预设档位由 `buildRrule` 生成规范化 RRULE。 */

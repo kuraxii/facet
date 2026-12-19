@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+	cronExpressionForDraft,
+	cronFieldValues,
 	DEFAULT_SCHEDULE_DRAFT,
+	describeCronStatus,
 	formatRunMoment,
 	formatTimeOfDay,
 	runStatusView,
@@ -52,6 +55,37 @@ describe("自动化日程草稿", () => {
 			mode: "weekly",
 			dayOfWeek: 5,
 		});
+	});
+
+	it("自定义 cron 的五段拆解、状态形状与切入时的 cron 初值", () => {
+		expect(cronFieldValues("0 9 * * 1-5")).toEqual(["0", "9", "*", "*", "1-5"]);
+		expect(cronFieldValues("")).toEqual(["...", "...", "...", "...", "..."]);
+		expect(describeCronStatus("FREQ=HOURLY;BYMINUTE=5")).toEqual({ kind: "hourly", minute: 5 });
+		expect(describeCronStatus("FREQ=DAILY;BYHOUR=9;BYMINUTE=0")).toEqual({
+			kind: "daily",
+			hour: 9,
+			minute: 0,
+		});
+		expect(describeCronStatus("FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=0")).toEqual({
+			kind: "weekdays",
+			hour: 9,
+			minute: 0,
+		});
+		expect(describeCronStatus("FREQ=WEEKLY;BYDAY=MO;BYHOUR=8;BYMINUTE=30")).toEqual({
+			kind: "weekly",
+			dayOfWeek: 1,
+			hour: 8,
+			minute: 30,
+		});
+		expect(describeCronStatus("FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=8;BYMINUTE=30")).toEqual({
+			kind: "custom",
+		});
+		expect(cronExpressionForDraft({ ...DEFAULT_SCHEDULE_DRAFT, mode: "weekdays", hour: 9, minute: 0 })).toBe(
+			"0 9 * * 1-5",
+		);
+		expect(cronExpressionForDraft({ ...DEFAULT_SCHEDULE_DRAFT, mode: "hourly", minute: 5 })).toBe(
+			"5 * * * *",
+		);
 	});
 
 	it("认不出的形态落到自定义并保留原表达式；多天多小时的周程也用自定义", () => {

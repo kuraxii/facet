@@ -21,8 +21,6 @@ export const AUTOMATION_MAX_CONCURRENT = 4;
 export const AUTOMATION_MIN_CONCURRENT = 1;
 /** 可配置的全局并发上限最大值。 */
 export const AUTOMATION_MAX_CONCURRENT_LIMIT = 16;
-/** 每个任务保留的终态运行条数。 */
-export const AUTOMATION_RUN_RETENTION = 50;
 /** 本地事件触发的轮询间隔（毫秒）。 */
 export const AUTOMATION_EVENT_POLL_MS = 15_000;
 /** 运行前校验命令的超时（毫秒），超时视为校验未通过。 */

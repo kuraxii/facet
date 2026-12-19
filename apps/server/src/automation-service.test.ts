@@ -108,7 +108,6 @@ async function createHarness(
 		graceMs: options.graceMs ?? AUTOMATION_MISSED_GRACE_MS,
 		maxConcurrent: options.maxConcurrent ?? 4,
 		runTimeoutMs: options.runTimeoutMs ?? 60_000,
-		retention: 50,
 		...(options.precheck === undefined ? {} : { precheck: options.precheck }),
 		...(options.eventProbe === undefined ? {} : { eventProbe: options.eventProbe }),
 		...(options.deleteAutomationSessions === undefined

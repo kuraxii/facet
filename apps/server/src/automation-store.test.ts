@@ -262,30 +262,6 @@ describe("AutomationStore", () => {
 		expect(store.listRuns("a1", 10)).toEqual([]);
 	});
 
-	it("保留策略只删最旧的终态运行，未终态行不动", async () => {
-		store = await AutomationStore.open({ file: join(dir, "automations.db") });
-		store.saveAutomation(definition());
-		for (let index = 0; index < 5; index += 1) {
-			store.insertRun(
-				run({
-					id: `old-${index}`,
-					status: "completed",
-					createdAt: 1_000 + index,
-					finishedAt: 1_100 + index,
-				}),
-			);
-		}
-		store.insertRun(run({ id: "pending", status: "pending", createdAt: 500 }));
-		store.insertRun(run({ id: "running", status: "running", createdAt: 600 }));
-		store.pruneRuns("a1", 2);
-		const ids = store.listRuns("a1", 10).map((item) => item.id);
-		expect(ids).toContain("old-4");
-		expect(ids).toContain("old-3");
-		expect(ids).toContain("pending");
-		expect(ids).toContain("running");
-		expect(ids).not.toContain("old-0");
-	});
-
 	it("记定时触发时在同一事务里写运行并推进 next_run_at 与 last_run_at", async () => {
 		store = await AutomationStore.open({ file: join(dir, "automations.db") });
 		store.saveAutomation(definition());

@@ -15,7 +15,6 @@ import {
 	AUTOMATION_MISSED_GRACE_MS,
 	AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS,
 	AUTOMATION_PRECHECK_TIMEOUT_MS,
-	AUTOMATION_RUN_RETENTION,
 	AUTOMATION_RUN_TIMEOUT_MS,
 	AUTOMATION_TICK_MS,
 	type AutomationDefinition,
@@ -95,8 +94,6 @@ export interface AutomationServiceOptions {
 	maxConcurrent?: number;
 	/** 单次运行超时（毫秒） */
 	runTimeoutMs?: number;
-	/** 每个任务保留的终态运行条数 */
-	retention?: number;
 	/** 运行前校验执行器 */
 	precheck?: PrecheckRunner;
 	/** 本地事件探测器 */
@@ -159,7 +156,6 @@ export class AutomationService {
 	private readonly tickMs: number;
 	private readonly graceMs: number;
 	private readonly runTimeoutMs: number;
-	private readonly retention: number;
 	private readonly precheck: PrecheckRunner;
 	private readonly eventProbe: AutomationEventProbe;
 	private readonly eventPollMs: number;
@@ -186,7 +182,6 @@ export class AutomationService {
 		this.graceMs = options.graceMs ?? AUTOMATION_MISSED_GRACE_MS;
 		this.maxConcurrent = options.maxConcurrent ?? this.store.readMaxConcurrent() ?? AUTOMATION_MAX_CONCURRENT;
 		this.runTimeoutMs = options.runTimeoutMs ?? AUTOMATION_RUN_TIMEOUT_MS;
-		this.retention = options.retention ?? AUTOMATION_RUN_RETENTION;
 		this.precheck = options.precheck ?? shellPrecheck;
 		this.eventProbe = options.eventProbe ?? defaultEventProbe;
 		this.eventPollMs = options.eventPollMs ?? AUTOMATION_EVENT_POLL_MS;
@@ -325,9 +320,9 @@ export class AutomationService {
 		});
 	}
 
-	/** 某个任务的运行历史。 */
+	/** 某个任务的运行历史；不给 limit 时返回全部记录。 */
 	listRuns(automationId: string, limit?: number): AutomationRun[] {
-		return this.store.listRuns(automationId, Math.min(limit ?? this.retention, this.retention));
+		return this.store.listRuns(automationId, limit);
 	}
 
 	/** 新建或更新任务；日程字段变更或停用转启用时从当前时刻重算 `nextRunAt`。 */
@@ -530,7 +525,6 @@ export class AutomationService {
 		};
 		this.store.recordScheduledTrigger(automation.id, run, nextRunAt);
 		this.publishChanged();
-		this.store.pruneRuns(automation.id, this.retention);
 	}
 
 	/** 事件触发：写一条 trigger 为 event 的 pending 运行，不动日程，再启动运行。 */
@@ -676,7 +670,6 @@ export class AutomationService {
 			return;
 		}
 		this.publishChanged();
-		this.store.pruneRuns(automationId, this.retention);
 	}
 
 	private publishChanged(): void {

@@ -362,12 +362,13 @@ export class AutomationStore {
 	}
 
 	/** 某个任务的运行历史，从新到旧。 */
-	listRuns(automationId: string, limit: number): AutomationRun[] {
-		const rows = this.db
-			.prepare(
-				"SELECT * FROM automation_runs WHERE automation_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
-			)
-			.all(automationId, limit) as Row[];
+	listRuns(automationId: string, limit?: number): AutomationRun[] {
+		const base = "SELECT * FROM automation_runs WHERE automation_id = ? ORDER BY created_at DESC, rowid DESC";
+		const rows = (
+			limit === undefined
+				? this.db.prepare(base).all(automationId)
+				: this.db.prepare(`${base} LIMIT ?`).all(automationId, limit)
+		) as Row[];
 		return rows.map(toRun);
 	}
 
@@ -534,21 +535,5 @@ export class AutomationStore {
 	/** 只更新任务的上次运行时刻。 */
 	touchLastRun(automationId: string, lastRunAt: number): void {
 		this.db.prepare("UPDATE automations SET last_run_at = ? WHERE id = ?").run(lastRunAt, automationId);
-	}
-
-	/** 每个任务只保留最近 `keep` 条终态运行；未终态行不动。 */
-	pruneRuns(automationId: string, keep: number): void {
-		this.db
-			.prepare(
-				`DELETE FROM automation_runs
-				 WHERE automation_id = ?
-				   AND status NOT IN ('pending', 'running')
-				   AND id NOT IN (
-					 SELECT id FROM automation_runs
-					 WHERE automation_id = ? AND status NOT IN ('pending', 'running')
-					 ORDER BY created_at DESC, rowid DESC LIMIT ?
-				   )`,
-			)
-			.run(automationId, automationId, keep);
 	}
 }

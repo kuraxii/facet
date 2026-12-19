@@ -113,6 +113,13 @@ const StreamingBehaviorSchema = Type.Union([Type.Literal("steer"), Type.Literal(
 /** 模型定位键。 */
 const ModelRef = Type.Object({ provider: Id, id: Id });
 
+/** 自动化任务草稿的本地事件触发源。 */
+const AutomationEventTriggerSchema = Type.Union([
+	Type.Object({ kind: Type.Literal("git-commit") }),
+	Type.Object({ kind: Type.Literal("file-change"), path: Type.Optional(Type.String()) }),
+	Type.Object({ kind: Type.Literal("command-failed"), command: Type.String() }),
+]);
+
 /** 自动化任务草稿：日程的 rrule 与 dtstart 由处理器再做语义校验（表达式子集、cwd 是否存在）。 */
 const AutomationDraftSchema = Unsafe<AutomationDraft>(
 	Type.Object({
@@ -126,6 +133,7 @@ const AutomationDraftSchema = Unsafe<AutomationDraft>(
 		precheckCommand: Type.Optional(Type.String()),
 		reuseSession: Type.Optional(Type.Boolean()),
 		worktree: Type.Optional(Type.Boolean()),
+		event: Type.Optional(AutomationEventTriggerSchema),
 		model: Type.Optional(ModelRef),
 		thinkingLevel: Type.Optional(ThinkingLevel),
 	}),

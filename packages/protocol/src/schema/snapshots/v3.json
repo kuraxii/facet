@@ -1885,6 +1885,62 @@
 									},
 									"optional": false
 								},
+								"event": {
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "object",
+												"properties": {
+													"command": {
+														"type": {
+															"kind": "string"
+														},
+														"optional": false
+													},
+													"kind": {
+														"type": {
+															"kind": "literal",
+															"value": "command-failed"
+														},
+														"optional": false
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"type": {
+															"kind": "literal",
+															"value": "file-change"
+														},
+														"optional": false
+													},
+													"path": {
+														"type": {
+															"kind": "string"
+														},
+														"optional": true
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"type": {
+															"kind": "literal",
+															"value": "git-commit"
+														},
+														"optional": false
+													}
+												}
+											}
+										]
+									},
+									"optional": true
+								},
 								"id": {
 									"type": {
 										"kind": "string"
@@ -5522,6 +5578,62 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"event": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "object",
+												"properties": {
+													"command": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "command-failed"
+														}
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "file-change"
+														}
+													},
+													"path": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "git-commit"
+														}
+													}
+												}
+											}
+										]
 									}
 								},
 								"id": {
@@ -16069,6 +16181,62 @@
 											"kind": "boolean"
 										}
 									},
+									"event": {
+										"optional": true,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "object",
+													"properties": {
+														"command": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "command-failed"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "file-change"
+															}
+														},
+														"path": {
+															"optional": true,
+															"type": {
+																"kind": "string"
+															}
+														}
+													}
+												},
+												{
+													"kind": "object",
+													"properties": {
+														"kind": {
+															"optional": false,
+															"type": {
+																"kind": "literal",
+																"value": "git-commit"
+															}
+														}
+													}
+												}
+											]
+										}
+									},
 									"id": {
 										"optional": false,
 										"type": {
@@ -16919,6 +17087,10 @@
 											"variants": [
 												{
 													"kind": "literal",
+													"value": "event"
+												},
+												{
+													"kind": "literal",
 													"value": "manual"
 												},
 												{
@@ -16965,6 +17137,62 @@
 													"optional": false,
 													"type": {
 														"kind": "boolean"
+													}
+												},
+												"event": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "object",
+																"properties": {
+																	"command": {
+																		"optional": false,
+																		"type": {
+																			"kind": "string"
+																		}
+																	},
+																	"kind": {
+																		"optional": false,
+																		"type": {
+																			"kind": "literal",
+																			"value": "command-failed"
+																		}
+																	}
+																}
+															},
+															{
+																"kind": "object",
+																"properties": {
+																	"kind": {
+																		"optional": false,
+																		"type": {
+																			"kind": "literal",
+																			"value": "file-change"
+																		}
+																	},
+																	"path": {
+																		"optional": true,
+																		"type": {
+																			"kind": "string"
+																		}
+																	}
+																}
+															},
+															{
+																"kind": "object",
+																"properties": {
+																	"kind": {
+																		"optional": false,
+																		"type": {
+																			"kind": "literal",
+																			"value": "git-commit"
+																		}
+																	}
+																}
+															}
+														]
 													}
 												},
 												"id": {
@@ -17200,6 +17428,10 @@
 													"type": {
 														"kind": "union",
 														"variants": [
+															{
+																"kind": "literal",
+																"value": "event"
+															},
 															{
 																"kind": "literal",
 																"value": "manual"
@@ -22907,6 +23139,10 @@
 										"variants": [
 											{
 												"kind": "literal",
+												"value": "event"
+											},
+											{
+												"kind": "literal",
 												"value": "manual"
 											},
 											{
@@ -22945,6 +23181,62 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"event": {
+									"optional": true,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "object",
+												"properties": {
+													"command": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "command-failed"
+														}
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "file-change"
+														}
+													},
+													"path": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											},
+											{
+												"kind": "object",
+												"properties": {
+													"kind": {
+														"optional": false,
+														"type": {
+															"kind": "literal",
+															"value": "git-commit"
+														}
+													}
+												}
+											}
+										]
 									}
 								},
 								"id": {

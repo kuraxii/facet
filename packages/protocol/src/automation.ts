@@ -23,6 +23,8 @@ export const AUTOMATION_MIN_CONCURRENT = 1;
 export const AUTOMATION_MAX_CONCURRENT_LIMIT = 16;
 /** 每个任务保留的终态运行条数。 */
 export const AUTOMATION_RUN_RETENTION = 50;
+/** 本地事件触发的轮询间隔（毫秒）。 */
+export const AUTOMATION_EVENT_POLL_MS = 15_000;
 /** 运行前校验命令的超时（毫秒），超时视为校验未通过。 */
 export const AUTOMATION_PRECHECK_TIMEOUT_MS = 60_000;
 /** 运行前校验失败时保留的输出尾部字符数。 */
@@ -35,6 +37,15 @@ export interface AutomationSchedule {
 	/** 日程起算时刻（epoch ms）；早于它的时刻不算触发点 */
 	dtstart: number;
 }
+
+/** 本地事件触发源。 */
+export type AutomationEventTrigger =
+	/** 任务目录所在仓库的 HEAD 变化（新提交或切换分支）时触发 */
+	| { kind: "git-commit" }
+	/** 相对 cwd 的路径（缺省 cwd 顶层目录项）发生变化时触发；只看一层，不递归 */
+	| { kind: "file-change"; path?: string }
+	/** 每隔事件轮询在 cwd 里跑这条命令，由成功变为失败时触发一次 */
+	| { kind: "command-failed"; command: string };
 
 /** 一条自动化任务的定义。 */
 export interface AutomationDefinition {
@@ -58,6 +69,8 @@ export interface AutomationDefinition {
 	reuseSession?: boolean;
 	/** 是否每次运行（新建会话时）为项目新建一条 worktree 并在其中运行；缺省在目标目录直接运行 */
 	worktree?: boolean;
+	/** 本地事件触发源；缺省只在日程与手动运行时触发 */
+	event?: AutomationEventTrigger;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -92,6 +105,8 @@ export interface AutomationDraft {
 	reuseSession?: boolean;
 	/** 是否每次运行（新建会话时）新建一条 worktree；缺省为否 */
 	worktree?: boolean;
+	/** 本地事件触发源；缺省不启用事件触发 */
+	event?: AutomationEventTrigger;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -99,7 +114,13 @@ export interface AutomationDraft {
 }
 
 /** 运行的触发来源。 */
-export type AutomationRunTrigger = "scheduled" | "manual";
+export type AutomationRunTrigger =
+	/** 日程到点 */
+	| "scheduled"
+	/** 手动 Run now */
+	| "manual"
+	/** 本地事件触发（git 提交 / 文件变更 / 命令失败） */
+	| "event";
 
 /** 一次运行的状态。 */
 export type AutomationRunStatus =

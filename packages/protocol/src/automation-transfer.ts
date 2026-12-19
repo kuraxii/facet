@@ -5,7 +5,7 @@
  * 导入时按本机当前时刻重新起算日程，由主机再校验目标目录是否存在。整份文件先整体校验，
  * 任一条不合法就整份拒绝，不做半截导入。导出的 JSON 同时可当模板改动后再导入。
  */
-import type { AutomationDefinition } from "./automation.ts";
+import type { AutomationDefinition, AutomationEventTrigger } from "./automation.ts";
 import { parseScheduleExpression } from "./automation.ts";
 import type { ModelRef, ThinkingLevel } from "./model.ts";
 
@@ -30,6 +30,8 @@ export interface AutomationTransferItem {
 	reuseSession?: boolean;
 	/** 是否每 run 新建 worktree */
 	worktree?: boolean;
+	/** 本地事件触发源 */
+	event?: AutomationEventTrigger;
 	/** 模型 */
 	model?: ModelRef;
 	/** 思考档位 */
@@ -86,6 +88,30 @@ function parseModel(value: unknown): ModelRef | undefined | null {
 	return { provider, id };
 }
 
+function parseEvent(value: unknown): AutomationEventTrigger | undefined | null {
+	if (value === undefined) {
+		return undefined;
+	}
+	if (!isRecord(value)) {
+		return null;
+	}
+	if (value.kind === "git-commit") {
+		return { kind: "git-commit" };
+	}
+	if (value.kind === "file-change") {
+		if (value.path !== undefined && typeof value.path !== "string") {
+			return null;
+		}
+		const path = optionalString(value.path);
+		return path === undefined ? { kind: "file-change" } : { kind: "file-change", path };
+	}
+	if (value.kind === "command-failed") {
+		const command = typeof value.command === "string" ? value.command.trim() : "";
+		return command.length === 0 ? null : { kind: "command-failed", command };
+	}
+	return null;
+}
+
 function parseThinkingLevel(value: unknown): ThinkingLevel | undefined | null {
 	if (value === undefined) {
 		return undefined;
@@ -109,6 +135,7 @@ export function exportAutomationTransfer(definitions: readonly AutomationDefinit
 			...(definition.precheckCommand === undefined ? {} : { precheckCommand: definition.precheckCommand }),
 			...(definition.reuseSession === true ? { reuseSession: true } : {}),
 			...(definition.worktree === true ? { worktree: true } : {}),
+			...(definition.event === undefined ? {} : { event: definition.event }),
 			...(definition.model === undefined ? {} : { model: definition.model }),
 			...(definition.thinkingLevel === undefined ? {} : { thinkingLevel: definition.thinkingLevel }),
 		})),
@@ -162,7 +189,8 @@ export function parseAutomationTransfer(text: string): AutomationTransferParseRe
 		}
 		const model = parseModel(raw.model);
 		const thinkingLevel = parseThinkingLevel(raw.thinkingLevel);
-		if (model === null || thinkingLevel === null) {
+		const event = parseEvent(raw.event);
+		if (model === null || thinkingLevel === null || event === null) {
 			return { ok: false, reason: "invalid-shape", index };
 		}
 		const parsed = parseScheduleExpression(rruleInput);
@@ -179,6 +207,7 @@ export function parseAutomationTransfer(text: string): AutomationTransferParseRe
 			...(precheckCommand === undefined ? {} : { precheckCommand }),
 			...(raw.reuseSession === true ? { reuseSession: true } : {}),
 			...(raw.worktree === true ? { worktree: true } : {}),
+			...(event === undefined ? {} : { event }),
 			...(model === undefined ? {} : { model }),
 			...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		});

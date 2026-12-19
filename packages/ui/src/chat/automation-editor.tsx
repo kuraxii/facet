@@ -275,7 +275,7 @@ export function AutomationEditor({
 	const showTime = schedule.mode !== "hourly" && schedule.mode !== "custom";
 
 	return (
-		<Modal open={open} onClose={onClose} label={title} className="dialog is-provider">
+		<Modal open={open} onClose={onClose} label={title} className="dialog is-provider is-automation">
 			<div className="prov-head">
 				<h3 className="dialog-title">{title}</h3>
 				<IconButton size="sm" aria-label={t("common.close")} onClick={onClose}>
@@ -283,298 +283,305 @@ export function AutomationEditor({
 				</IconButton>
 			</div>
 
-			<form className="prov-body" onSubmit={(event) => void handleSubmit(event)}>
-				<label className="set-field">
-					<span className="set-label">{t("settings.automationsPage.name")}</span>
-					<Input
-						size="md"
-						value={name}
-						disabled={isSubmitting}
-						placeholder={t("settings.automationsPage.namePlaceholder")}
-						onChange={(event) => {
-							setName(event.target.value);
-							setError(undefined);
-						}}
-					/>
-				</label>
-
-				<label className="set-field">
-					<span className="set-label">{t("settings.automationsPage.prompt")}</span>
-					<textarea
-						className="ui-input automation-prompt"
-						value={prompt}
-						disabled={isSubmitting}
-						placeholder={t("settings.automationsPage.promptPlaceholder")}
-						onChange={(event) => {
-							setPrompt(event.target.value);
-							setError(undefined);
-						}}
-					/>
-				</label>
-
-				<div className="prov-pair">
-					<div className="set-field">
-						<span className="set-label">{t("settings.automationsPage.schedule")}</span>
-						<Select
-							value={schedule.mode}
-							options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-							ariaLabel={t("settings.automationsPage.schedule")}
-							onChange={(value) => patchSchedule({ mode: value as ScheduleMode })}
-						/>
-					</div>
-					{showTime ? (
+			<form className="auto-form" onSubmit={(event) => void handleSubmit(event)}>
+				<div className="auto-form-body">
+					<div className="auto-form-left">
 						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.hour")}</span>
+							<span className="set-label">{t("settings.automationsPage.name")}</span>
 							<Input
 								size="md"
-								type="number"
-								min={0}
-								max={23}
-								value={schedule.hour}
-								onChange={(event) => patchSchedule({ hour: Number(event.target.value) })}
-							/>
-						</label>
-					) : null}
-					{schedule.mode !== "custom" ? (
-						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.minute")}</span>
-							<Input
-								size="md"
-								type="number"
-								min={0}
-								max={59}
-								value={schedule.minute}
-								onChange={(event) => patchSchedule({ minute: Number(event.target.value) })}
-							/>
-						</label>
-					) : null}
-					{schedule.mode === "weekly" ? (
-						<div className="set-field">
-							<span className="set-label">{t("settings.automationsPage.dayOfWeek")}</span>
-							<Select
-								value={String(schedule.dayOfWeek)}
-								options={WEEKDAY_OPTIONS.map((item) => ({
-									value: String(item.value),
-									label: t(item.labelKey),
-								}))}
-								ariaLabel={t("settings.automationsPage.dayOfWeek")}
-								onChange={(value) => patchSchedule({ dayOfWeek: Number(value) })}
-							/>
-						</div>
-					) : null}
-				</div>
-
-				{schedule.mode === "custom" ? (
-					<label className="set-field">
-						<span className="set-label">{t("settings.automationsPage.customExpression")}</span>
-						<Input
-							size="md"
-							className="mono"
-							value={schedule.custom}
-							disabled={isSubmitting}
-							placeholder={t("settings.automationsPage.customPlaceholder")}
-							onChange={(event) => patchSchedule({ custom: event.target.value })}
-						/>
-					</label>
-				) : null}
-
-				<div className="set-field">
-					<span className="set-label">{t("settings.automationsPage.directory")}</span>
-					{usesDirectoryPicker ? (
-						<div className="automation-dir-row">
-							<AutomationDirectoryPicker
-								value={cwd}
-								projects={projects}
-								disabled={isSubmitting || isPicking}
-								onChange={(path) => {
-									setCwd(path);
+								value={name}
+								disabled={isSubmitting}
+								placeholder={t("settings.automationsPage.namePlaceholder")}
+								onChange={(event) => {
+									setName(event.target.value);
 									setError(undefined);
 								}}
-								{...(pickFolder === undefined ? {} : { pickFolder })}
-								{...(addProject === undefined ? {} : { addProject })}
-								onProjectsChanged={refreshProjects}
 							/>
-							{pickFolder === undefined ? null : (
-								<Button
-									variant="secondary"
+						</label>
+
+						<label className="set-field">
+							<span className="set-label">{t("settings.automationsPage.prompt")}</span>
+							<textarea
+								className="ui-input automation-prompt"
+								value={prompt}
+								disabled={isSubmitting}
+								placeholder={t("settings.automationsPage.promptPlaceholder")}
+								onChange={(event) => {
+									setPrompt(event.target.value);
+									setError(undefined);
+								}}
+							/>
+						</label>
+					</div>
+
+					<div className="auto-form-right">
+						<div className="prov-pair">
+							<div className="set-field">
+								<span className="set-label">{t("settings.automationsPage.schedule")}</span>
+								<Select
+									value={schedule.mode}
+									options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+									ariaLabel={t("settings.automationsPage.schedule")}
+									onChange={(value) => patchSchedule({ mode: value as ScheduleMode })}
+								/>
+							</div>
+							{showTime ? (
+								<label className="set-field">
+									<span className="set-label">{t("settings.automationsPage.hour")}</span>
+									<Input
+										size="md"
+										type="number"
+										min={0}
+										max={23}
+										value={schedule.hour}
+										onChange={(event) => patchSchedule({ hour: Number(event.target.value) })}
+									/>
+								</label>
+							) : null}
+							{schedule.mode !== "custom" ? (
+								<label className="set-field">
+									<span className="set-label">{t("settings.automationsPage.minute")}</span>
+									<Input
+										size="md"
+										type="number"
+										min={0}
+										max={59}
+										value={schedule.minute}
+										onChange={(event) => patchSchedule({ minute: Number(event.target.value) })}
+									/>
+								</label>
+							) : null}
+							{schedule.mode === "weekly" ? (
+								<div className="set-field">
+									<span className="set-label">{t("settings.automationsPage.dayOfWeek")}</span>
+									<Select
+										value={String(schedule.dayOfWeek)}
+										options={WEEKDAY_OPTIONS.map((item) => ({
+											value: String(item.value),
+											label: t(item.labelKey),
+										}))}
+										ariaLabel={t("settings.automationsPage.dayOfWeek")}
+										onChange={(value) => patchSchedule({ dayOfWeek: Number(value) })}
+									/>
+								</div>
+							) : null}
+						</div>
+
+						{schedule.mode === "custom" ? (
+							<label className="set-field">
+								<span className="set-label">{t("settings.automationsPage.customExpression")}</span>
+								<Input
 									size="md"
-									type="button"
-									disabled={isSubmitting || isPicking}
-									onClick={() => void handlePickPath()}
-								>
-									{t("settings.automationsPage.pickPath")}
-								</Button>
+									className="mono"
+									value={schedule.custom}
+									disabled={isSubmitting}
+									placeholder={t("settings.automationsPage.customPlaceholder")}
+									onChange={(event) => patchSchedule({ custom: event.target.value })}
+								/>
+							</label>
+						) : null}
+
+						<div className="set-field">
+							<span className="set-label">{t("settings.automationsPage.directory")}</span>
+							{usesDirectoryPicker ? (
+								<div className="automation-dir-row">
+									<AutomationDirectoryPicker
+										value={cwd}
+										projects={projects}
+										disabled={isSubmitting || isPicking}
+										onChange={(path) => {
+											setCwd(path);
+											setError(undefined);
+										}}
+										{...(pickFolder === undefined ? {} : { pickFolder })}
+										{...(addProject === undefined ? {} : { addProject })}
+										onProjectsChanged={refreshProjects}
+									/>
+									{pickFolder === undefined ? null : (
+										<Button
+											variant="secondary"
+											size="md"
+											type="button"
+											disabled={isSubmitting || isPicking}
+											onClick={() => void handlePickPath()}
+										>
+											{t("settings.automationsPage.pickPath")}
+										</Button>
+									)}
+								</div>
+							) : (
+								<Input
+									size="md"
+									className="mono"
+									value={cwd}
+									disabled={isSubmitting}
+									placeholder={t("settings.automationsPage.directoryPlaceholder")}
+									onChange={(event) => {
+										setCwd(event.target.value);
+										setError(undefined);
+									}}
+								/>
 							)}
 						</div>
-					) : (
-						<Input
-							size="md"
-							className="mono"
-							value={cwd}
-							disabled={isSubmitting}
-							placeholder={t("settings.automationsPage.directoryPlaceholder")}
-							onChange={(event) => {
-								setCwd(event.target.value);
-								setError(undefined);
-							}}
-						/>
-					)}
-				</div>
 
-				<label className="set-field">
-					<span className="set-label">{t("settings.automationsPage.precheck")}</span>
-					<Input
-						size="md"
-						className="mono"
-						value={precheckCommand}
-						disabled={isSubmitting}
-						placeholder={t("settings.automationsPage.precheckPlaceholder")}
-						onChange={(event) => {
-							setPrecheckCommand(event.target.value);
-							setError(undefined);
-						}}
-					/>
-				</label>
-
-				<div className="prov-pair">
-					{models !== undefined ? (
-						<div className="set-field">
-							<span className="set-label">{t("settings.automationsPage.model")}</span>
-							<Select
-								value={modelKey}
-								options={[
-									{ value: "", label: t("settings.automationsPage.modelDefault") },
-									...models.map((model) => ({
-										value: `${model.provider}/${model.id}`,
-										label: `${model.name} (${model.provider})`,
-									})),
-								]}
-								ariaLabel={t("settings.automationsPage.model")}
-								onChange={setModelKey}
-							/>
-						</div>
-					) : null}
-					<div className="set-field">
-						<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
-						<Select
-							value={thinkingLevel}
-							options={[
-								{ value: "", label: t("settings.automationsPage.thinkingDefault") },
-								...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
-							]}
-							ariaLabel={t("settings.automationsPage.thinkingLevel")}
-							onChange={setThinkingLevel}
-						/>
-					</div>
-				</div>
-
-				<div className="prov-pair">
-					<div className="set-field">
-						<span className="set-label">{t("settings.automationsPage.eventTrigger")}</span>
-						<Select
-							value={eventKind}
-							options={[
-								{ value: "none", label: t("settings.automationsPage.eventNone") },
-								{ value: "git-commit", label: t("settings.automationsPage.eventGitCommit") },
-								{ value: "file-change", label: t("settings.automationsPage.eventFileChange") },
-								{ value: "command-failed", label: t("settings.automationsPage.eventCommandFailed") },
-							]}
-							ariaLabel={t("settings.automationsPage.eventTrigger")}
-							onChange={(value) => {
-								setEventKind(value as "none" | AutomationEventTrigger["kind"]);
-								setError(undefined);
-							}}
-						/>
-					</div>
-					{eventKind === "file-change" ? (
 						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.eventPath")}</span>
+							<span className="set-label">{t("settings.automationsPage.precheck")}</span>
 							<Input
 								size="md"
 								className="mono"
-								value={eventPath}
+								value={precheckCommand}
 								disabled={isSubmitting}
-								placeholder={t("settings.automationsPage.eventPathPlaceholder")}
-								onChange={(change) => setEventPath(change.target.value)}
+								placeholder={t("settings.automationsPage.precheckPlaceholder")}
+								onChange={(event) => {
+									setPrecheckCommand(event.target.value);
+									setError(undefined);
+								}}
 							/>
 						</label>
-					) : null}
+
+						<div className="prov-pair">
+							{models !== undefined ? (
+								<div className="set-field">
+									<span className="set-label">{t("settings.automationsPage.model")}</span>
+									<Select
+										value={modelKey}
+										options={[
+											{ value: "", label: t("settings.automationsPage.modelDefault") },
+											...models.map((model) => ({
+												value: `${model.provider}/${model.id}`,
+												label: `${model.name} (${model.provider})`,
+											})),
+										]}
+										ariaLabel={t("settings.automationsPage.model")}
+										onChange={setModelKey}
+									/>
+								</div>
+							) : null}
+							<div className="set-field">
+								<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
+								<Select
+									value={thinkingLevel}
+									options={[
+										{ value: "", label: t("settings.automationsPage.thinkingDefault") },
+										...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
+									]}
+									ariaLabel={t("settings.automationsPage.thinkingLevel")}
+									onChange={setThinkingLevel}
+								/>
+							</div>
+						</div>
+
+						<div className="prov-pair">
+							<div className="set-field">
+								<span className="set-label">{t("settings.automationsPage.eventTrigger")}</span>
+								<Select
+									value={eventKind}
+									options={[
+										{ value: "none", label: t("settings.automationsPage.eventNone") },
+										{ value: "git-commit", label: t("settings.automationsPage.eventGitCommit") },
+										{ value: "file-change", label: t("settings.automationsPage.eventFileChange") },
+										{ value: "command-failed", label: t("settings.automationsPage.eventCommandFailed") },
+									]}
+									ariaLabel={t("settings.automationsPage.eventTrigger")}
+									onChange={(value) => {
+										setEventKind(value as "none" | AutomationEventTrigger["kind"]);
+										setError(undefined);
+									}}
+								/>
+							</div>
+							{eventKind === "file-change" ? (
+								<label className="set-field">
+									<span className="set-label">{t("settings.automationsPage.eventPath")}</span>
+									<Input
+										size="md"
+										className="mono"
+										value={eventPath}
+										disabled={isSubmitting}
+										placeholder={t("settings.automationsPage.eventPathPlaceholder")}
+										onChange={(change) => setEventPath(change.target.value)}
+									/>
+								</label>
+							) : null}
+						</div>
+
+						{eventKind === "command-failed" ? (
+							<label className="set-field">
+								<span className="set-label">{t("settings.automationsPage.eventCommand")}</span>
+								<Input
+									size="md"
+									className="mono"
+									value={eventCommand}
+									disabled={isSubmitting}
+									onChange={(change) => {
+										setEventCommand(change.target.value);
+										setError(undefined);
+									}}
+								/>
+							</label>
+						) : null}
+
+						<label className="set-item">
+							<span className="set-item-text">
+								<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
+							</span>
+							<input
+								type="checkbox"
+								role="switch"
+								aria-checked={enabled}
+								className="set-switch"
+								checked={enabled}
+								aria-label={t("settings.automationsPage.enabled")}
+								onChange={(event) => setEnabled(event.target.checked)}
+							/>
+						</label>
+
+						<label className="set-item">
+							<span className="set-item-text">
+								<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
+							</span>
+							<input
+								type="checkbox"
+								role="switch"
+								aria-checked={reuseSession}
+								className="set-switch"
+								checked={reuseSession}
+								aria-label={t("settings.automationsPage.reuseSession")}
+								onChange={(event) => setReuseSession(event.target.checked)}
+							/>
+						</label>
+
+						<label className="set-item">
+							<span className="set-item-text">
+								<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
+							</span>
+							<input
+								type="checkbox"
+								role="switch"
+								aria-checked={worktree}
+								className="set-switch"
+								checked={worktree}
+								aria-label={t("settings.automationsPage.worktree")}
+								onChange={(event) => setWorktree(event.target.checked)}
+							/>
+						</label>
+					</div>
 				</div>
 
-				{eventKind === "command-failed" ? (
-					<label className="set-field">
-						<span className="set-label">{t("settings.automationsPage.eventCommand")}</span>
-						<Input
-							size="md"
-							className="mono"
-							value={eventCommand}
-							disabled={isSubmitting}
-							onChange={(change) => {
-								setEventCommand(change.target.value);
-								setError(undefined);
-							}}
-						/>
-					</label>
-				) : null}
-
-				<label className="set-item">
-					<span className="set-item-text">
-						<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
-					</span>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={enabled}
-						className="set-switch"
-						checked={enabled}
-						aria-label={t("settings.automationsPage.enabled")}
-						onChange={(event) => setEnabled(event.target.checked)}
-					/>
-				</label>
-
-				<label className="set-item">
-					<span className="set-item-text">
-						<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
-					</span>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={reuseSession}
-						className="set-switch"
-						checked={reuseSession}
-						aria-label={t("settings.automationsPage.reuseSession")}
-						onChange={(event) => setReuseSession(event.target.checked)}
-					/>
-				</label>
-
-				<label className="set-item">
-					<span className="set-item-text">
-						<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
-					</span>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={worktree}
-						className="set-switch"
-						checked={worktree}
-						aria-label={t("settings.automationsPage.worktree")}
-						onChange={(event) => setWorktree(event.target.checked)}
-					/>
-				</label>
-
-				{error === undefined ? null : (
-					<div className="set-note is-error">
-						<span>{error}</span>
+				<div className="auto-form-foot">
+					{error === undefined ? null : (
+						<div className="set-note is-error">
+							<span>{error}</span>
+						</div>
+					)}
+					<div className="prov-foot-actions">
+						<Button variant="secondary" size="md" disabled={isSubmitting} onClick={onClose}>
+							{t("settings.automationsPage.cancel")}
+						</Button>
+						<Button variant="primary" size="md" type="submit" disabled={isSubmitting}>
+							{isSubmitting ? t("settings.automationsPage.saving") : t("settings.automationsPage.save")}
+						</Button>
 					</div>
-				)}
-
-				<div className="prov-foot-actions">
-					<Button variant="secondary" size="md" disabled={isSubmitting} onClick={onClose}>
-						{t("settings.automationsPage.cancel")}
-					</Button>
-					<Button variant="primary" size="md" type="submit" disabled={isSubmitting}>
-						{isSubmitting ? t("settings.automationsPage.saving") : t("settings.automationsPage.save")}
-					</Button>
 				</div>
 			</form>
 		</Modal>

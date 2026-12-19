@@ -475,6 +475,8 @@
 	--set-models-dot-gap: 12px;
 	/* 提供方编辑弹窗：宽度，以及头部与正文的左右内边距 */
 	--prov-dialog-width: 720px;
+	--automation-dialog-width: 880px;
+	--automation-dialog-height: 620px;
 	--prov-dialog-padding-x: 24px;
 	--prov-dialog-padding-y: 18px;
 	/* 弹窗里字段之间、并排两个字段之间与各分区之间的距离 */

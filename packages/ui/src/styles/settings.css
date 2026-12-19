@@ -2186,6 +2186,85 @@ dialog.dialog.is-mcp-edit[open] {
 	word-break: break-word;
 }
 
+.automation-prompt {
+	min-height: calc(var(--control-lg) * 4);
+	padding: var(--space-4) var(--space-5);
+	line-height: var(--leading-ui);
+	resize: vertical;
+}
+
+dialog.dialog.is-automation[open] {
+	display: flex;
+	flex-direction: column;
+	width: min(var(--automation-dialog-width), calc(100vw - 48px));
+	height: min(var(--automation-dialog-height), calc(100vh - 48px));
+	padding: 0;
+	overflow: hidden;
+}
+
+/* 左列写标题与提示词，右列放日程、目录、模型、触发与开关，底部通栏给错误提示与保存按钮 */
+.auto-form {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-height: 0;
+}
+
+.auto-form-body {
+	display: grid;
+	flex: 1;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: var(--space-8);
+	min-height: 0;
+	padding: var(--prov-field-gap) var(--prov-dialog-padding-x) 0;
+}
+
+.auto-form-left {
+	display: flex;
+	flex-direction: column;
+	gap: var(--prov-field-gap);
+	min-width: 0;
+	min-height: 0;
+}
+
+.auto-form-left > .set-field:last-child {
+	flex: 1;
+	min-height: 0;
+}
+
+.auto-form-left .automation-prompt {
+	flex: 1;
+	min-height: 0;
+	resize: none;
+}
+
+.auto-form-right {
+	display: flex;
+	flex-direction: column;
+	gap: var(--prov-field-gap);
+	min-width: 0;
+	min-height: 0;
+	overflow-y: auto;
+	padding-right: var(--space-2);
+}
+
+.auto-form-right .set-item + .set-item {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.auto-form-foot {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-4);
+	padding: var(--prov-field-gap) var(--prov-dialog-padding-x) var(--prov-dialog-padding-y);
+}
+
+.auto-form-foot .set-note {
+	flex: 1;
+	margin: 0;
+}
+
 .automation-dir-row {
 	display: flex;
 	align-items: center;
@@ -2239,11 +2318,4 @@ dialog.dialog.is-mcp-edit[open] {
 .auto-dir-search .ui-input {
 	flex: 1;
 	min-width: 0;
-}
-
-.automation-prompt {
-	min-height: calc(var(--control-lg) * 4);
-	padding: var(--space-4) var(--space-5);
-	line-height: var(--leading-ui);
-	resize: vertical;
 }

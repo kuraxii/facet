@@ -14,7 +14,7 @@ import {
 	type ModelInfo,
 } from "@facet/protocol";
 import { Trash2 } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
@@ -70,6 +70,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 	const [maxConcurrent, setMaxConcurrent] = useState("");
 	const loadSeq = useRef(0);
 	const runsSeq = useRef(0);
+	const fileInputRef = useRef<HTMLInputElement | null>(null);
 
 	const reload = useCallback(async (): Promise<void> => {
 		loadSeq.current += 1;
@@ -193,6 +194,22 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 		setEditorOpen(true);
 	};
 
+	const handleImportFile = (event: ChangeEvent<HTMLInputElement>): void => {
+		const file = event.target.files?.[0];
+		event.target.value = "";
+		if (file === undefined || data.importJson === undefined) {
+			return;
+		}
+		const reader = new FileReader();
+		reader.onload = () => {
+			const text = typeof reader.result === "string" ? reader.result : "";
+			void run("import", async () => {
+				await data.importJson?.(text);
+			});
+		};
+		reader.readAsText(file);
+	};
+
 	const descriptionOf = (summary: AutomationSummary): string => {
 		const { automation, lastRun } = summary;
 		const parts = [
@@ -224,9 +241,41 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 			<SettingsGroup
 				label={t("settings.automations")}
 				action={
-					<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
-						{t("settings.automationsPage.newAutomation")}
-					</Button>
+					<>
+						{data.importJson === undefined ? null : (
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept="application/json,.json"
+								hidden
+								onChange={handleImportFile}
+							/>
+						)}
+						{data.importJson === undefined ? null : (
+							<Button size="sm" disabled={!canEdit} onClick={() => fileInputRef.current?.click()}>
+								{t("settings.automationsPage.importAction")}
+							</Button>
+						)}
+						{data.exportJson === undefined || data.saveText === undefined ? null : (
+							<Button
+								size="sm"
+								disabled={busyId === "export"}
+								onClick={() =>
+									void run("export", async () => {
+										const json = await data.exportJson?.();
+										if (json !== undefined) {
+											await data.saveText?.("automations.json", json);
+										}
+									})
+								}
+							>
+								{t("settings.automationsPage.exportAction")}
+							</Button>
+						)}
+						<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
+							{t("settings.automationsPage.newAutomation")}
+						</Button>
+					</>
 				}
 			>
 				{data.loadSettings === undefined || data.saveSettings === undefined ? null : (

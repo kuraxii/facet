@@ -154,6 +154,12 @@ export interface SettingsDataSource {
 export interface AutomationsDataSource {
 	/** 全部任务与各自最近一次运行 */
 	loadAutomations: () => Promise<AutomationSummary[]>;
+	/** 导出全部任务为 JSON 文本；缺省时不显示导出按钮 */
+	exportJson?: () => Promise<string>;
+	/** 导入任务 JSON；整份校验通过才写入 */
+	importJson?: (json: string) => Promise<AutomationDefinition[]>;
+	/** 把文本保存为用户选定的文件；缺省时不显示导出按钮 */
+	saveText?: (suggestedName: string, text: string) => Promise<boolean>;
 	/** 读自动化调度设置（并发上限）；缺省时不显示该控件 */
 	loadSettings?: () => Promise<AutomationSettings>;
 	/** 保存自动化调度设置 */

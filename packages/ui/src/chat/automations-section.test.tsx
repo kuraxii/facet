@@ -157,6 +157,37 @@ describe("AutomationsSection", () => {
 		expect(saveSettings).toHaveBeenCalledWith({ maxConcurrent: 2 });
 	});
 
+	it("有导出导入数据源时导出写文件、导入读文件并刷新列表", async () => {
+		const base = createDataSource([], []);
+		const saveText = vi.fn(async () => true);
+		const importJson = vi.fn(async () => []);
+		const data: AutomationsDataSource = {
+			...base.data,
+			exportJson: async () => '{"version":1,"automations":[]}',
+			importJson,
+			saveText,
+		};
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		act(() => textButton("导出")?.click());
+		await flush();
+		expect(saveText).toHaveBeenCalledWith("automations.json", '{"version":1,"automations":[]}');
+
+		const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+		expect(fileInput).not.toBeNull();
+		const file = new File(['{"version":1,"automations":[]}'], "automations.json", {
+			type: "application/json",
+		});
+		Object.defineProperty(fileInput, "files", { value: [file], configurable: true });
+		act(() => {
+			fileInput?.dispatchEvent(new Event("change", { bubbles: true }));
+		});
+		await flush();
+		expect(importJson).toHaveBeenCalledWith('{"version":1,"automations":[]}');
+	});
+
 	it("新建弹窗提交日程与目标目录；只读连接下不能新建", async () => {
 		const { data, spies } = createDataSource([], []);
 		act(() => {

@@ -500,6 +500,52 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(harness.launcher.launches).toHaveLength(2);
 	});
 
+	it("导出全部任务为 JSON，导入按新建各自落库并重算日程", async () => {
+		const harness = await createHarness();
+		harness.service.save({
+			name: "Guarded",
+			prompt: "Check",
+			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			precheckCommand: "npm test",
+			reuseSession: true,
+			worktree: true,
+		});
+		const json = harness.service.exportAutomations();
+		expect(json).not.toContain('"id"');
+		const originalId = harness.store.listAutomations()[0]?.id ?? "";
+		harness.store.removeAutomation(originalId);
+
+		const parsed = JSON.parse(json) as { automations: unknown[] };
+		expect(parsed.automations).toHaveLength(1);
+		harness.setNow(new Date(2026, 0, 5, 12, 0, 0, 0).getTime());
+		const imported = harness.service.importAutomations([
+			{
+				name: "Guarded",
+				prompt: "Check",
+				rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
+				dtstart: 0,
+				enabled: true,
+				cwd: "/work",
+				precheckCommand: "npm test",
+				reuseSession: true,
+				worktree: true,
+			},
+		]);
+		expect(imported).toHaveLength(1);
+		expect(imported[0]?.id).not.toBe(originalId);
+		expect(imported[0]).toMatchObject({
+			name: "Guarded",
+			precheckCommand: "npm test",
+			reuseSession: true,
+			worktree: true,
+			nextRunAt: new Date(2026, 0, 6, 9, 0, 0, 0).getTime(),
+		});
+		expect(harness.store.listAutomations()).toHaveLength(1);
+	});
+
 	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {
 		const harness = await createHarness();
 		const saved = harness.service.save({

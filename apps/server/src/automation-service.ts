@@ -27,6 +27,7 @@ import {
 	firstOccurrenceAtOrAfter,
 	nextOccurrenceAfter,
 	parseScheduleExpression,
+	serializeAutomationTransfer,
 } from "@facet/protocol";
 import type { AutomationLauncher, RunningAutomation } from "./automation-launch.ts";
 import type { AutomationRunPatch, AutomationStore } from "./automation-store.ts";
@@ -184,6 +185,19 @@ export class AutomationService {
 			entry.cancelRequested = true;
 			void entry.handle?.abort().catch(() => undefined);
 		}
+	}
+
+	/** 把全部任务导出为 JSON 文本（导出文件同时可当模板）。 */
+	exportAutomations(): string {
+		return serializeAutomationTransfer(this.store.listAutomations());
+	}
+
+	/** 批量导入：调用方已完成日程与目录校验，这里逐条按新建保存并返回定义。 */
+	importAutomations(drafts: readonly AutomationDraft[]): AutomationDefinition[] {
+		return drafts.map((draft) => {
+			const { id: _ignored, ...rest } = draft;
+			return this.save(rest);
+		});
 	}
 
 	/** 调度设置。 */

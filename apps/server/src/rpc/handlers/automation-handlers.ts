@@ -4,7 +4,12 @@
  * 参数形状由生成物校验；这里只做语义：目标目录按主机磁盘核对（与 `createSession` 同一条路），
  * 日程表达式必须落在子集里，服务层的业务错误翻成 `rejected`。
  */
-import { parseScheduleExpression, type RequestResults } from "@facet/protocol";
+import {
+	type AutomationDraft,
+	parseAutomationTransfer,
+	parseScheduleExpression,
+	type RequestResults,
+} from "@facet/protocol";
 import { type AutomationService, AutomationServiceError } from "../../automation-service.ts";
 import { RequestError, type RpcContext } from "../context.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
@@ -14,6 +19,8 @@ import { resolveProjectDirectory } from "../helpers.ts";
 type AutomationMethod =
 	| "listAutomations"
 	| "listAutomationRuns"
+	| "exportAutomations"
+	| "importAutomations"
 	| "getAutomationSettings"
 	| "saveAutomationSettings"
 	| "saveAutomation"
@@ -57,6 +64,37 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 	saveAutomationSettings: (params, context): RequestResults["saveAutomationSettings"] => ({
 		settings: translate(() => serviceOf(context).saveSettings(params.settings)),
 	}),
+
+	exportAutomations: (_params, context): RequestResults["exportAutomations"] => ({
+		json: translate(() => serviceOf(context).exportAutomations()),
+	}),
+
+	importAutomations: async (params, context): Promise<RequestResults["importAutomations"]> => {
+		const parsed = parseAutomationTransfer(params.json);
+		if (!parsed.ok) {
+			const where = parsed.index === undefined ? "" : ` at #${String(parsed.index + 1)}`;
+			throw new RequestError("rejected", `Invalid automation file (${parsed.reason}${where})`);
+		}
+		const drafts: AutomationDraft[] = [];
+		for (const item of parsed.transfer.automations) {
+			const cwd = await resolveProjectDirectory(item.cwd);
+			drafts.push({
+				name: item.name,
+				prompt: item.prompt,
+				rrule: item.rrule,
+				dtstart: 0,
+				enabled: item.enabled,
+				cwd,
+				...(item.precheckCommand === undefined ? {} : { precheckCommand: item.precheckCommand }),
+				...(item.reuseSession === true ? { reuseSession: true } : {}),
+				...(item.worktree === true ? { worktree: true } : {}),
+				...(item.model === undefined ? {} : { model: item.model }),
+				...(item.thinkingLevel === undefined ? {} : { thinkingLevel: item.thinkingLevel }),
+			});
+		}
+		const automations = translate(() => serviceOf(context).importAutomations(drafts));
+		return { automations };
+	},
 
 	saveAutomation: async (params, context): Promise<RequestResults["saveAutomation"]> => {
 		const draft = params.draft;

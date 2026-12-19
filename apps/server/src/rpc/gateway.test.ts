@@ -487,7 +487,7 @@ describe("派发去重", () => {
 
 describe("契约表", () => {
 	it("每个方法的权限档只在生成物里声明一次", () => {
-		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(106);
+		expect(Object.keys(REQUEST_CONTRACTS)).toHaveLength(108);
 		expect(REQUEST_CONTRACTS.reloadSession?.auth).toBe("write");
 		expect(REQUEST_CONTRACTS.getMcpConfig?.auth).toBe("public");
 		expect(REQUEST_CONTRACTS.saveMcpServer?.auth).toBe("admin");

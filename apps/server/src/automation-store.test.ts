@@ -61,6 +61,7 @@ describe("AutomationStore", () => {
 				reuseSession: true,
 				worktree: true,
 				event: { kind: "command-failed", command: "npm test" },
+				agentId: "claude-code",
 				lastRunAt: 2_000,
 			}),
 		);
@@ -73,6 +74,7 @@ describe("AutomationStore", () => {
 				reuseSession: true,
 				worktree: true,
 				event: { kind: "command-failed", command: "npm test" },
+				agentId: "claude-code",
 				lastRunAt: 2_000,
 			}),
 		);
@@ -135,7 +137,7 @@ describe("AutomationStore", () => {
 		expect(store.getAutomation("a1")?.precheckCommand).toBe("npm test");
 	});
 
-	it("v2 库升级到 v4 补出 reuse_session 与 worktree 列，旧行按否读出", async () => {
+	it("v2 库升级到最新结构补齐后加的各列，旧行按缺省值读出", async () => {
 		const file = join(dir, "automations.db");
 		const legacy = new DatabaseSync(file);
 		legacy.exec(`
@@ -178,8 +180,14 @@ describe("AutomationStore", () => {
 
 		store = await AutomationStore.open({ file });
 		expect(store.getAutomation("a1")).toEqual(definition({ precheckCommand: "npm test" }));
-		store.saveAutomation(definition({ precheckCommand: "npm test", reuseSession: true, worktree: true }));
-		expect(store.getAutomation("a1")).toMatchObject({ reuseSession: true, worktree: true });
+		store.saveAutomation(
+			definition({ precheckCommand: "npm test", reuseSession: true, worktree: true, agentId: "claude-code" }),
+		);
+		expect(store.getAutomation("a1")).toMatchObject({
+			reuseSession: true,
+			worktree: true,
+			agentId: "claude-code",
+		});
 	});
 
 	it("调度设置的并发上限落库，重启打开仍读得到", async () => {

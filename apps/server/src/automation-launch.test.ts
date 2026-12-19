@@ -171,6 +171,17 @@ describe("createAutomationLauncher", () => {
 		expect(fake.release).toHaveBeenCalledTimes(1);
 	});
 
+	it("配置了非 Pi 代理后端时建会话带上 agentId", async () => {
+		const fake = fakeHub();
+		await createAutomationLauncher({ hub: fake.hub }).launch({
+			automation: automation({ agentId: "claude-code" }),
+			run: run(),
+		});
+		expect(fake.createSession).toHaveBeenCalledWith(
+			expect.objectContaining({ agentId: "claude-code", automation: true }),
+		);
+	});
+
 	it("开启复用会话且有上次会话文件时打开旧会话继续，不再新建", async () => {
 		const fake = fakeHub();
 		const launcher = createAutomationLauncher({ hub: fake.hub });

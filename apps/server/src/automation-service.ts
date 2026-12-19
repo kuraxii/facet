@@ -28,6 +28,7 @@ import {
 	type Channel,
 	firstOccurrenceAtOrAfter,
 	nextOccurrenceAfter,
+	PI_AGENT_ID,
 	parseScheduleExpression,
 	serializeAutomationTransfer,
 } from "@facet/protocol";
@@ -331,6 +332,11 @@ export class AutomationService {
 		const prompt = draft.prompt.trim();
 		const cwd = draft.cwd.trim();
 		const precheckCommand = draft.precheckCommand?.trim();
+		const rawAgentId = draft.agentId?.trim();
+		const agentId =
+			rawAgentId === undefined || rawAgentId.length === 0 || rawAgentId === PI_AGENT_ID
+				? undefined
+				: rawAgentId;
 		if (name.length === 0 || prompt.length === 0 || cwd.length === 0) {
 			throw new AutomationServiceError("Name, prompt and directory are required");
 		}
@@ -378,6 +384,7 @@ export class AutomationService {
 			...(draft.reuseSession === true ? { reuseSession: true } : {}),
 			...(draft.worktree === true ? { worktree: true } : {}),
 			...(draft.event === undefined ? {} : { event: normalizeEvent(draft.event) }),
+			...(agentId === undefined ? {} : { agentId }),
 			...(draft.model === undefined ? {} : { model: draft.model }),
 			...(draft.thinkingLevel === undefined ? {} : { thinkingLevel: draft.thinkingLevel }),
 			...(existing?.lastRunAt === undefined ? {} : { lastRunAt: existing.lastRunAt }),

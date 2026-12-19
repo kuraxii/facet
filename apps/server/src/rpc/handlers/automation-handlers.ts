@@ -89,6 +89,7 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 				...(item.reuseSession === true ? { reuseSession: true } : {}),
 				...(item.worktree === true ? { worktree: true } : {}),
 				...(item.event === undefined ? {} : { event: item.event }),
+				...(item.agentId === undefined ? {} : { agentId: item.agentId }),
 				...(item.model === undefined ? {} : { model: item.model }),
 				...(item.thinkingLevel === undefined ? {} : { thinkingLevel: item.thinkingLevel }),
 			});

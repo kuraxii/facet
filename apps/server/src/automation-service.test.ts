@@ -617,6 +617,30 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(saved.event).toEqual({ kind: "file-change" });
 	});
 
+	it("代理后端：Pi 不落字段，其它 Agent 原样保存", async () => {
+		const harness = await createHarness();
+		const pi = harness.service.save({
+			name: "Pi",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			agentId: " pi ",
+		});
+		expect(pi.agentId).toBeUndefined();
+		const acp = harness.service.save({
+			name: "ACP",
+			prompt: "Check",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "/work",
+			agentId: " claude-code ",
+		});
+		expect(acp.agentId).toBe("claude-code");
+	});
+
 	it("保存时前置命令为空白字符串按未填处理，不落字段", async () => {
 		const harness = await createHarness();
 		const saved = harness.service.save({

@@ -21,9 +21,9 @@ import { warnLog } from "./log.ts";
 
 /**
  * 库结构版本，写进 `PRAGMA user_version`；v2 加 `precheck_command`，v3 加 `reuse_session`，
- * v4 加 `worktree`，v5 加调度设置表 `automation_meta`，v6 加 `event_json`。
+ * v4 加 `worktree`，v5 加调度设置表 `automation_meta`，v6 加 `event_json`，v7 加 `agent_id`。
  */
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 /** 写冲突时的排队上限（毫秒）。 */
 const BUSY_TIMEOUT_MS = 5000;
@@ -43,6 +43,7 @@ CREATE TABLE IF NOT EXISTS automations (
 	reuse_session INTEGER NOT NULL DEFAULT 0,
 	worktree INTEGER NOT NULL DEFAULT 0,
 	event_json TEXT,
+	agent_id TEXT,
 	model_provider TEXT,
 	model_id TEXT,
 	thinking_level TEXT,
@@ -143,6 +144,7 @@ function toDefinition(row: Row): AutomationDefinition {
 	const reuseSession = Number(row.reuse_session) !== 0;
 	const worktree = Number(row.worktree) !== 0;
 	const event = parseEvent(row.event_json);
+	const agentId = stringOrUndefined(row.agent_id);
 	const lastRunAt = numberOrUndefined(row.last_run_at);
 	return {
 		id: String(row.id),
@@ -156,6 +158,7 @@ function toDefinition(row: Row): AutomationDefinition {
 		...(reuseSession ? { reuseSession: true } : {}),
 		...(worktree ? { worktree: true } : {}),
 		...(event === undefined ? {} : { event }),
+		...(agentId === undefined || agentId.length === 0 ? {} : { agentId }),
 		...(model === undefined ? {} : { model }),
 		...(thinkingLevel === undefined ? {} : { thinkingLevel }),
 		...(lastRunAt === undefined ? {} : { lastRunAt }),
@@ -238,6 +241,10 @@ export class AutomationStore {
 					// v1..v5 的 automations 表没有事件触发源列；v0 走 SCHEMA 建表时已经带上
 					db.exec("ALTER TABLE automations ADD COLUMN event_json TEXT");
 				}
+				if (current !== 0 && current < 7) {
+					// v1..v6 的 automations 表没有代理后端列；v0 走 SCHEMA 建表时已经带上
+					db.exec("ALTER TABLE automations ADD COLUMN agent_id TEXT");
+				}
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -281,8 +288,9 @@ export class AutomationStore {
 			.prepare(
 				`INSERT INTO automations (
 					id, name, prompt, rrule, dtstart, enabled, next_run_at, cwd, precheck_command, reuse_session,
-					worktree, event_json, model_provider, model_id, thinking_level, last_run_at, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					worktree, event_json, agent_id, model_provider, model_id, thinking_level, last_run_at, created_at,
+					updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				ON CONFLICT(id) DO UPDATE SET
 					name = excluded.name,
 					prompt = excluded.prompt,
@@ -295,6 +303,7 @@ export class AutomationStore {
 					reuse_session = excluded.reuse_session,
 					worktree = excluded.worktree,
 					event_json = excluded.event_json,
+					agent_id = excluded.agent_id,
 					model_provider = excluded.model_provider,
 					model_id = excluded.model_id,
 					thinking_level = excluded.thinking_level,
@@ -315,6 +324,7 @@ export class AutomationStore {
 				definition.reuseSession === true ? 1 : 0,
 				definition.worktree === true ? 1 : 0,
 				definition.event === undefined ? null : JSON.stringify(definition.event),
+				definition.agentId ?? null,
 				definition.model?.provider ?? null,
 				definition.model?.id ?? null,
 				definition.thinkingLevel ?? null,

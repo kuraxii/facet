@@ -117,6 +117,7 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 					snapshot = await hub.createSession({
 						cwd: sessionCwd,
 						name: automationRunSessionName(automation.name, run.scheduledFor),
+						...(automation.agentId === undefined ? {} : { agentId: automation.agentId }),
 						...(automation.model === undefined ? {} : { model: automation.model }),
 						...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
 						automation: true,

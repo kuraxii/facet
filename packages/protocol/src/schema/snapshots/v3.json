@@ -1901,6 +1901,12 @@
 									},
 									"optional": false
 								},
+								"reuseSession": {
+									"type": {
+										"kind": "boolean"
+									},
+									"optional": true
+								},
 								"rrule": {
 									"type": {
 										"kind": "string"
@@ -5477,6 +5483,12 @@
 									"optional": false,
 									"type": {
 										"kind": "string"
+									}
+								},
+								"reuseSession": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
 									}
 								},
 								"rrule": {
@@ -16709,6 +16721,12 @@
 														"kind": "string"
 													}
 												},
+												"reuseSession": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
 												"schedule": {
 													"optional": false,
 													"type": {
@@ -22675,6 +22693,12 @@
 									"optional": false,
 									"type": {
 										"kind": "string"
+									}
+								},
+								"reuseSession": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
 									}
 								},
 								"schedule": {

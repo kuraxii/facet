@@ -50,6 +50,8 @@ export interface AutomationDefinition {
 	cwd: string;
 	/** 运行前校验命令（shell）；退出码非 0 时跳过本次运行，不建会话 */
 	precheckCommand?: string;
+	/** 是否复用上一次运行的会话继续跑；第一次运行或上次会话不可用时新建会话 */
+	reuseSession?: boolean;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -80,6 +82,8 @@ export interface AutomationDraft {
 	cwd: string;
 	/** 运行前校验命令（shell）；缺省或空串表示不校验 */
 	precheckCommand?: string;
+	/** 是否复用上一次运行的会话继续跑；缺省为否 */
+	reuseSession?: boolean;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */

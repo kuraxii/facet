@@ -63,7 +63,15 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 		editingRef.current = undefined;
 	}
 
-	const activeCwd = selectedScope === GLOBAL_SCOPE_VALUE ? undefined : selectedScope;
+	const scopeOptions = [
+		{ value: GLOBAL_SCOPE_VALUE, label: t("settings.mcpPage.globalScope") },
+		...projects.map((proj) => ({ value: proj.path, label: proj.name })),
+	];
+	// 当前会话目录可能不在已登记项目清单里（scratch、worktree 或历史目录），此时回退到全局作用域
+	const activeScope = scopeOptions.some((option) => option.value === selectedScope)
+		? selectedScope
+		: GLOBAL_SCOPE_VALUE;
+	const activeCwd = activeScope === GLOBAL_SCOPE_VALUE ? undefined : activeScope;
 	const isProjectScope = activeCwd !== undefined;
 
 	const load = useCallback(async () => {
@@ -184,11 +192,6 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 		}
 	};
 
-	const scopeOptions = [
-		{ value: GLOBAL_SCOPE_VALUE, label: t("settings.mcpPage.globalScope") },
-		...projects.map((proj) => ({ value: proj.path, label: proj.name })),
-	];
-
 	const patchRecordConfig = (
 		record: McpServerRecord,
 		patch: Partial<Pick<McpServerConfig, "enabled" | "exposure" | "toolExposure">>,
@@ -229,7 +232,7 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 				<SettingsGroup>
 					<SettingsRow title={t("settings.mcpPage.scopeLabel")}>
 						<Select
-							value={selectedScope}
+							value={activeScope}
 							options={scopeOptions}
 							ariaLabel={t("settings.mcpPage.scopeLabel")}
 							onChange={(val) => {

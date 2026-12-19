@@ -1,8 +1,8 @@
 /**
  * Agent 与 ACP 账号认证设置页（极简风格）。
  *
- * 展示内置支持的 Agent（Pi 与 Antigravity 等），支持探测可用性与页面内发起 OAuth 登录，
- * 不提供自定义添加 ACP 的表单（ACP 均由代码内置维护）。
+ * 展示外部 ACP 后端（如 Antigravity），支持探测可用性与页面内发起 OAuth 登录，
+ * 不提供自定义添加 ACP 的表单（ACP 均由代码内置维护）；内置 Pi 后端不在此页列出。
  */
 import type { AgentAvailability } from "@facet/protocol";
 import { Copy } from "lucide-react";
@@ -14,6 +14,7 @@ import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { BackendIcon } from "./AgentsIcon.tsx";
+import { settingsAgents } from "./agents-model.ts";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
 
@@ -44,7 +45,7 @@ export function SettingsAgentsSection({ data }: SettingsAgentsSectionProps): Rea
 		setError(undefined);
 		try {
 			const res = await data.loadAgents();
-			setBackends(res.agents);
+			setBackends(settingsAgents(res.agents));
 		} catch (err) {
 			setError(err instanceof Error ? err.message : String(err));
 		}

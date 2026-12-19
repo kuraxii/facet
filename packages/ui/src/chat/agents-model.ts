@@ -36,6 +36,11 @@ export function resolveAgentSelection(
 	return PI_AGENT_ID;
 }
 
+/** 设置页的 Agent 清单只展示外部 ACP 后端，原生 Pi 作为内置后端不在此页列出。 */
+export function settingsAgents(agents: readonly AgentAvailability[]): AgentAvailability[] {
+	return agents.filter((agent) => agent.kind === "acp");
+}
+
 /** 补全会话能力标记，缺省按原生 Pi 完整能力处理。 */
 export function capabilitiesOf(capabilities: AgentCapabilities | undefined): AgentCapabilities {
 	return capabilities ?? PI_AGENT_CAPABILITIES;

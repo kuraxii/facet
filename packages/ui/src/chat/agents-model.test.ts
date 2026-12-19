@@ -7,6 +7,7 @@ import {
 	groupConfigChoices,
 	parseCommandArgs,
 	resolveAgentSelection,
+	settingsAgents,
 } from "./agents-model.ts";
 
 describe("多后端纯逻辑辅助函数", () => {
@@ -48,6 +49,14 @@ describe("多后端纯逻辑辅助函数", () => {
 		expect(resolveAgentSelection(agents, "removed")).toBe("pi");
 		expect(capabilitiesOf(undefined)).toEqual(PI_AGENT_CAPABILITIES);
 		expect(capabilitiesOf(DEFAULT_ACP_CAPABILITIES).configStyle).toBe("acp");
+	});
+
+	it("设置页 Agent 清单过滤掉内置 Pi，仅保留 ACP 后端", () => {
+		const agents = [
+			{ id: "pi", kind: "pi" as const, name: "Pi", available: true, enabled: true },
+			{ id: "antigravity", kind: "acp" as const, name: "Antigravity", available: true, enabled: true },
+		];
+		expect(settingsAgents(agents).map((agent) => agent.id)).toEqual(["antigravity"]);
 	});
 
 	it("参数拆分与配置候选项分组", () => {

@@ -172,7 +172,7 @@ describe("内置插件", () => {
 		}
 	});
 
-	it("保留 pi 默认提示词并追加 facet 段落，AGENTS.md 作为用户可编辑指令进入上下文", async () => {
+	it("保留 pi 默认提示词并按 APPEND_SYSTEM.md 追加 facet 段落，AGENTS.md 作为用户可编辑指令进入上下文", async () => {
 		const cwd = join(root, "system-prompt");
 		await mkdir(cwd);
 		await writeFile(join(cwd, "AGENTS.md"), "PROJECT_RULES_MARKER", "utf8");
@@ -186,6 +186,26 @@ describe("内置插件", () => {
 		} finally {
 			agent.dispose();
 		}
+	});
+
+	it("系统提示词存放在 APPEND_SYSTEM.md，可读写并在新会话加载", async () => {
+		const cwd = join(root, "append-prompt");
+		await mkdir(cwd);
+		expect(factory.appendPromptFile).toBe(join(root, "agent", "APPEND_SYSTEM.md"));
+		await expect(factory.readAppendPrompt()).resolves.toBe(
+			"You are running inside Facet, a desktop coding workspace with a graphical interface; the user is chatting with you there.",
+		);
+		await expect(factory.saveAppendPrompt("CUSTOM_APPEND_MARKER")).resolves.toBe("CUSTOM_APPEND_MARKER");
+		await expect(factory.readAppendPrompt()).resolves.toBe("CUSTOM_APPEND_MARKER");
+		const agent = await factory.create({ cwd });
+		try {
+			expect(agent.systemPrompt).toContain("CUSTOM_APPEND_MARKER");
+			expect(agent.systemPrompt).not.toContain("running inside Facet");
+		} finally {
+			agent.dispose();
+		}
+		await expect(factory.saveAppendPrompt("")).resolves.toBe("");
+		await expect(factory.readAppendPrompt()).resolves.toBe("");
 	});
 
 	it("读写用户级 AGENTS.md，新会话把它当作 context file 加载", async () => {

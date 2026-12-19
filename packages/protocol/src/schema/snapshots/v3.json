@@ -562,6 +562,13 @@
 				"properties": {}
 			}
 		},
+		"getAppendPrompt": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"getMcpConfig": {
 			"auth": "public",
 			"params": {
@@ -2179,6 +2186,20 @@
 				}
 			}
 		},
+		"setAppendPrompt": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			}
+		},
 		"setMcpProjectOverride": {
 			"auth": "admin",
 			"params": {
@@ -2351,6 +2372,20 @@
 							"kind": "number"
 						},
 						"optional": true
+					}
+				}
+			}
+		},
+		"syncAgentsPromptToPi": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
 					}
 				}
 			}
@@ -4111,6 +4146,13 @@
 					"kind": "never"
 				}
 			},
+			"getAppendPrompt": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"getMcpConfig": {
 				"kind": "object",
 				"properties": {
@@ -5622,6 +5664,17 @@
 					}
 				}
 			},
+			"setAppendPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"setMcpProjectOverride": {
 				"kind": "object",
 				"properties": {
@@ -5816,6 +5869,17 @@
 						"optional": true,
 						"type": {
 							"kind": "number"
+						}
+					}
+				}
+			},
+			"syncAgentsPromptToPi": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}
@@ -13772,6 +13836,29 @@
 						"type": {
 							"kind": "string"
 						}
+					},
+					"piInstalled": {
+						"optional": true,
+						"type": {
+							"kind": "boolean"
+						}
+					}
+				}
+			},
+			"getAppendPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"path": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
 					}
 				}
 			},
@@ -16037,6 +16124,12 @@
 										"optional": true,
 										"type": {
 											"kind": "string"
+										}
+									},
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"description": {
@@ -22398,6 +22491,23 @@
 					}
 				}
 			},
+			"setAppendPrompt": {
+				"kind": "object",
+				"properties": {
+					"content": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"path": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"setMcpProjectOverride": {
 				"kind": "object",
 				"properties": {
@@ -25719,6 +25829,17 @@
 									}
 								}
 							}
+						}
+					}
+				}
+			},
+			"syncAgentsPromptToPi": {
+				"kind": "object",
+				"properties": {
+					"path": {
+						"optional": false,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}

@@ -424,6 +424,10 @@
 	--set-select-max-width: 240px;
 	--set-select-menu-min-width: 168px;
 	--set-control-height: 36px;
+	/* 指令编辑框：最小高度取三行行高，最大高度取控件大档的 12 倍并受视口一半限制 */
+	--set-prompt-min-height: calc(var(--leading-ui) * 3);
+	--set-prompt-max-height: calc(var(--control-lg) * 12);
+	--set-prompt-padding-inline: 14px;
 	--set-input-width: 220px;
 	--set-font-menu-height: 256px;
 	--set-font-menu-max-width: 320px;

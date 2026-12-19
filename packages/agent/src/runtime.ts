@@ -75,12 +75,13 @@ import {
 } from "./model-config-store.ts";
 import { applyAgentDir } from "./paths.ts";
 import { PiAgent } from "./pi-agent.ts";
+import { hasPiConfig, writePiAgentsPrompt } from "./pi-sync.ts";
 import { createTurnContextObserver } from "./pi-turn-context.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login.ts";
 import { SessionCatalog } from "./session-catalog.ts";
 import { readSessionHeader } from "./session-scan.ts";
-import { FACET_APPEND_PROMPT } from "./system-prompt.ts";
+import { DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import { facetToolConfirm } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
@@ -328,6 +329,10 @@ export class PiAgentFactory {
 		// 那条路径指向不存在的文件。pi 为此留了静态注册入口，把九条流程一起打进来，登录时用它。
 		registerBunOAuthFlows();
 		const agentDir = applyAgentDir(options.agentDir);
+		const appendPromptFile = join(agentDir, "APPEND_SYSTEM.md");
+		if (!existsSync(appendPromptFile)) {
+			await writeFileAtomic(appendPromptFile, DEFAULT_APPEND_SYSTEM_PROMPT);
+		}
 		const credentials = new FileCredentialStore(join(agentDir, "auth.json"));
 		const modelConfig = new ModelConfigStore({ file: join(agentDir, "models.json") });
 		const modelRuntime = await ModelRuntime.create({
@@ -667,6 +672,29 @@ export class PiAgentFactory {
 		return join(this.agentDir, "AGENTS.md");
 	}
 
+	/** 用户级 APPEND_SYSTEM.md 的路径（facet 的 pi 数据目录下）。 */
+	get appendPromptFile(): string {
+		return join(this.agentDir, "APPEND_SYSTEM.md");
+	}
+
+	/** 读取用户级 APPEND_SYSTEM.md；文件不存在时返回空串。 */
+	async readAppendPrompt(): Promise<string> {
+		try {
+			return await readFile(this.appendPromptFile, "utf8");
+		} catch (error) {
+			if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+				return "";
+			}
+			throw error;
+		}
+	}
+
+	/** 写入用户级 APPEND_SYSTEM.md，返回实际写入的内容。 */
+	async saveAppendPrompt(content: string): Promise<string> {
+		await writeFileAtomic(this.appendPromptFile, content);
+		return content;
+	}
+
 	/** 读取用户级 AGENTS.md；文件不存在时返回空串。 */
 	async readAgentsPrompt(): Promise<string> {
 		try {
@@ -687,6 +715,16 @@ export class PiAgentFactory {
 		}
 		await writeFileAtomic(this.agentsPromptFile, content);
 		return content;
+	}
+
+	/** 本机是否安装了 pi：以 `~/.pi` 目录是否存在为准。 */
+	get piInstalled(): boolean {
+		return hasPiConfig();
+	}
+
+	/** 把全局指令同步到 pi 的用户级 AGENTS.md，返回目标路径。 */
+	async syncAgentsPromptToPi(content: string): Promise<string> {
+		return await writePiAgentsPrompt(content);
 	}
 
 	private piSettings(): SettingsManager {
@@ -1093,8 +1131,6 @@ export class PiAgentFactory {
 			// 随包分发的内置 skill：按会话注入，不写进 pi 的 agent 目录，用户同名 skill 优先
 			additionalSkillPaths: builtinSkillPaths(),
 			noExtensions: options.noExtensions,
-			// 追加 facet 的桌面端说明，同时保留 pi 默认的 tools/rules/docs 与 SDK 发现的 APPEND_SYSTEM.md
-			appendSystemPromptOverride: (base) => [FACET_APPEND_PROMPT, ...base],
 		});
 		// 项目级 `.pi/` 资源按 ProjectTrustStore 记录决定是否加载，不再盲信未确认目录
 		await resourceLoader.reload({

@@ -610,7 +610,25 @@ dialog.dialog.is-host-add[open] {
 .set-prompt-page {
 	display: flex;
 	flex-direction: column;
-	gap: var(--set-group-gap);
+	gap: 0;
+}
+
+.set-prompt-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+}
+
+.set-prompt-group + .set-prompt-group {
+	margin-top: var(--space-12);
+	padding-top: var(--space-12);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.set-prompt-head {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
 }
 
 .set-prompt-group-title {
@@ -624,11 +642,23 @@ dialog.dialog.is-host-add[open] {
 .set-prompt-card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-6);
-	padding: var(--space-10);
-	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-xl);
-	background: var(--bg-surface);
+	gap: var(--space-5);
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+}
+
+.set-prompt-editor {
+	box-sizing: border-box;
+	padding-block: var(--space-6);
+	padding-inline: 0;
+	border-radius: var(--radius-md);
+	background: var(--border-subtle);
+}
+
+.set-prompt-editor:focus-within {
+	background: var(--border-default);
 }
 
 .set-prompt-path {
@@ -644,30 +674,31 @@ dialog.dialog.is-host-add[open] {
 
 .set-prompt-textarea {
 	display: block;
+	field-sizing: content;
+	box-sizing: border-box;
 	width: 100%;
-	height: auto;
-	min-height: calc(var(--control-lg) * 8);
-	padding: var(--space-8);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg);
-	background: var(--seg-active-bg);
+	min-height: var(--set-prompt-min-height);
+	max-height: min(50vh, var(--set-prompt-max-height));
+	padding-block: 0;
+	padding-inline: var(--set-prompt-padding-inline);
+	border: none;
+	outline: none;
+	background: transparent;
 	color: var(--fg-default);
 	font-family: var(--font-mono);
 	font-size: var(--text-ui);
-	line-height: var(--leading-prose);
+	line-height: var(--leading-ui);
+	tab-size: 2;
+	overflow-y: auto;
+	scrollbar-gutter: stable;
 	resize: none;
-}
-
-.set-prompt-textarea:focus {
-	border-color: var(--fg-muted);
-	outline: none;
 }
 
 .set-prompt-footer {
 	display: flex;
 	align-items: center;
 	justify-content: flex-end;
-	gap: var(--space-6);
+	gap: var(--space-4);
 }
 
 .set-prompt-footer .ui-btn:where([data-size="sm"]) {

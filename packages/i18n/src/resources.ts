@@ -518,7 +518,7 @@ export const en = {
 		categories: "Settings categories",
 		general: "General",
 		models: "Models",
-		agents: "Agents",
+		agents: "ACP",
 		mcp: "MCP",
 		prompt: "Instructions",
 		appearance: "Appearance",
@@ -593,8 +593,11 @@ export const en = {
 			noModels: "No models available",
 		},
 		promptPage: {
+			appendTitle: "System prompt",
 			globalTitle: "Global instructions",
-			save: "Save instructions",
+			save: "Save",
+			syncPi: "Sync to pi",
+			syncFailed: "Could not sync to pi: {{error}}",
 		},
 		agentsPage: {
 			loading: "Checking agent agents…",
@@ -1296,7 +1299,7 @@ export const zhCN = {
 		categories: "设置分类",
 		general: "通用",
 		models: "模型",
-		agents: "Agents",
+		agents: "ACP",
 		mcp: "MCP",
 		prompt: "指令",
 		appearance: "外观",
@@ -1371,8 +1374,11 @@ export const zhCN = {
 			noModels: "还没有可用的模型",
 		},
 		promptPage: {
+			appendTitle: "系统提示词",
 			globalTitle: "全局指令",
-			save: "保存指令",
+			save: "保存",
+			syncPi: "同步到 pi",
+			syncFailed: "同步到 pi 失败：{{error}}",
 		},
 		agentsPage: {
 			loading: "正在探测 Agent…",

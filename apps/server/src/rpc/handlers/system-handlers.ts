@@ -39,6 +39,9 @@ type SystemMethod =
 	| "updateSettings"
 	| "getAgentsPrompt"
 	| "setAgentsPrompt"
+	| "syncAgentsPromptToPi"
+	| "getAppendPrompt"
+	| "setAppendPrompt"
 	| "getAgentDefaults"
 	| "setAgentDefaults"
 	| "saveCredential"
@@ -178,11 +181,26 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	getAgentsPrompt: async (_params, context): Promise<RequestResults["getAgentsPrompt"]> => ({
 		content: await context.factory.readAgentsPrompt(),
 		path: context.factory.agentsPromptFile,
+		piInstalled: context.factory.piInstalled,
 	}),
 
 	setAgentsPrompt: async (params, context): Promise<RequestResults["setAgentsPrompt"]> => ({
 		content: await context.factory.saveAgentsPrompt(params.content),
 		path: context.factory.agentsPromptFile,
+	}),
+
+	syncAgentsPromptToPi: async (params, context): Promise<RequestResults["syncAgentsPromptToPi"]> => ({
+		path: await context.factory.syncAgentsPromptToPi(params.content),
+	}),
+
+	getAppendPrompt: async (_params, context): Promise<RequestResults["getAppendPrompt"]> => ({
+		content: await context.factory.readAppendPrompt(),
+		path: context.factory.appendPromptFile,
+	}),
+
+	setAppendPrompt: async (params, context): Promise<RequestResults["setAppendPrompt"]> => ({
+		content: await context.factory.saveAppendPrompt(params.content),
+		path: context.factory.appendPromptFile,
 	}),
 
 	getAgentDefaults: (_params, context): RequestResults["getAgentDefaults"] => context.factory.agentDefaults(),

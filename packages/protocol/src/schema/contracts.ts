@@ -477,6 +477,15 @@ export const REQUEST_SCHEMAS = {
 		auth: "admin",
 		params: Type.Object({ content: Type.String() }),
 	},
+	syncAgentsPromptToPi: {
+		auth: "admin",
+		params: Type.Object({ content: Type.String() }),
+	},
+	getAppendPrompt: { auth: "public", params: NoParams },
+	setAppendPrompt: {
+		auth: "admin",
+		params: Type.Object({ content: Type.String() }),
+	},
 	getRemoteAccess: { auth: "admin", params: NoParams },
 	setRemoteAccess: {
 		auth: "admin",

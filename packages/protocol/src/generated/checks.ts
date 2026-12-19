@@ -906,6 +906,45 @@ function buildRequestSetAgentsPrompt(): (value: unknown) => boolean {
 const checkRequestSetAgentsPrompt = buildRequestSetAgentsPrompt();
 
 /**
+ * syncAgentsPromptToPi 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSyncAgentsPromptToPi(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("content" in value && typeof value.content === "string")));
+	return check_0;
+}
+
+const checkRequestSyncAgentsPromptToPi = buildRequestSyncAgentsPromptToPi();
+
+/**
+ * getAppendPrompt 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetAppendPrompt(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestGetAppendPrompt = buildRequestGetAppendPrompt();
+
+/**
+ * setAppendPrompt 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetAppendPrompt(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("content" in value && typeof value.content === "string")));
+	return check_0;
+}
+
+const checkRequestSetAppendPrompt = buildRequestSetAppendPrompt();
+
+/**
  * getRemoteAccess 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2004,6 +2043,9 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"updateSettings": { auth: "admin", check: checkRequestUpdateSettings },
 	"getAgentsPrompt": { auth: "public", check: checkRequestGetAgentsPrompt },
 	"setAgentsPrompt": { auth: "admin", check: checkRequestSetAgentsPrompt },
+	"syncAgentsPromptToPi": { auth: "admin", check: checkRequestSyncAgentsPromptToPi },
+	"getAppendPrompt": { auth: "public", check: checkRequestGetAppendPrompt },
+	"setAppendPrompt": { auth: "admin", check: checkRequestSetAppendPrompt },
 	"getRemoteAccess": { auth: "admin", check: checkRequestGetRemoteAccess },
 	"setRemoteAccess": { auth: "admin", check: checkRequestSetRemoteAccess },
 	"createPairingCode": { auth: "admin", check: checkRequestCreatePairingCode },

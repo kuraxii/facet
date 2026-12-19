@@ -149,6 +149,24 @@ describe("SettingsMcpSection MCP 管理", () => {
 		expect(container.textContent).toContain("docs://guide");
 	});
 
+	it("初始目录不在项目清单时作用域回退到全局，下拉标签仍显示当前选项", async () => {
+		const data = createData();
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsMcpSection
+						data={data}
+						projects={[{ path: "/work/app", name: "app" }]}
+						initialCwd="/scratch/session"
+					/>
+				</I18nProvider>,
+			);
+			await Promise.resolve();
+		});
+		expect(container.querySelector(".set-select-label")?.textContent).toBe("全局（主机）");
+		expect(data.loadMcpConfig).toHaveBeenCalledWith(undefined);
+	});
+
 	it("支持通过添加服务器弹窗提交 stdio 配置与项目作用域覆写", async () => {
 		const data = createData({
 			loadMcpConfig: vi.fn(async (cwd) => ({

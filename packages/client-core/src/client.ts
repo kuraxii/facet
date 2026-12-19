@@ -1019,13 +1019,28 @@ export class SessionClient {
 	}
 
 	/** 读用户级 AGENTS.md 的内容与路径；文件不存在时内容为空串。 */
-	async getAgentsPrompt(): Promise<{ content: string; path: string }> {
+	async getAgentsPrompt(): Promise<{ content: string; path: string; piInstalled?: boolean }> {
 		return await this.transport.request("getAgentsPrompt", {});
 	}
 
 	/** 写用户级 AGENTS.md，返回实际写入的内容与路径。 */
 	async setAgentsPrompt(content: string): Promise<{ content: string; path: string }> {
 		return await this.transport.request("setAgentsPrompt", { content });
+	}
+
+	/** 把全局指令同步到 pi 的用户级 AGENTS.md，返回目标路径。 */
+	async syncAgentsPromptToPi(content: string): Promise<{ path: string }> {
+		return await this.transport.request("syncAgentsPromptToPi", { content });
+	}
+
+	/** 读用户级 APPEND_SYSTEM.md 的内容与路径；文件不存在时内容为空串。 */
+	async getAppendPrompt(): Promise<{ content: string; path: string }> {
+		return await this.transport.request("getAppendPrompt", {});
+	}
+
+	/** 写用户级 APPEND_SYSTEM.md，返回实际写入的内容与路径。 */
+	async setAppendPrompt(content: string): Promise<{ content: string; path: string }> {
+		return await this.transport.request("setAppendPrompt", { content });
 	}
 
 	/** 读主机上可用的终端，顺序即「更可能是用户想要的」。 */

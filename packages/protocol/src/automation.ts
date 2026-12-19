@@ -19,6 +19,10 @@ export const AUTOMATION_OUTPUT_MAX_CHARS = 4000;
 export const AUTOMATION_MAX_CONCURRENT = 4;
 /** 每个任务保留的终态运行条数。 */
 export const AUTOMATION_RUN_RETENTION = 50;
+/** 运行前校验命令的超时（毫秒），超时视为校验未通过。 */
+export const AUTOMATION_PRECHECK_TIMEOUT_MS = 60_000;
+/** 运行前校验失败时保留的输出尾部字符数。 */
+export const AUTOMATION_PRECHECK_OUTPUT_MAX_CHARS = 1000;
 
 /** 自动化任务的日程：规范化后的 RRULE 表达式与起算时刻。 */
 export interface AutomationSchedule {
@@ -44,6 +48,8 @@ export interface AutomationDefinition {
 	nextRunAt: number;
 	/** 目标目录（主机上的绝对路径，已通过主机磁盘校验） */
 	cwd: string;
+	/** 运行前校验命令（shell）；退出码非 0 时跳过本次运行，不建会话 */
+	precheckCommand?: string;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -72,6 +78,8 @@ export interface AutomationDraft {
 	enabled: boolean;
 	/** 目标目录（主机上的绝对路径） */
 	cwd: string;
+	/** 运行前校验命令（shell）；缺省或空串表示不校验 */
+	precheckCommand?: string;
 	/** 模型；缺省走主机默认配置 */
 	model?: ModelRef;
 	/** 思考档位；缺省走主机默认配置 */
@@ -94,7 +102,9 @@ export type AutomationRunStatus =
 	/** 用户取消 */
 	| "cancelled"
 	/** 到点时 Facet 没开着，错过未跑 */
-	| "skipped_missed";
+	| "skipped_missed"
+	/** 运行前校验命令退出码非 0 或超时，未建会话 */
+	| "skipped_precheck";
 
 /** 一次运行的记录。 */
 export interface AutomationRun {

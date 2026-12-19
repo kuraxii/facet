@@ -119,6 +119,7 @@ const AutomationDraftSchema = Unsafe<AutomationDraft>(
 		dtstart: Type.Number(),
 		enabled: Type.Boolean(),
 		cwd: Id,
+		precheckCommand: Type.Optional(Type.String()),
 		model: Type.Optional(ModelRef),
 		thinkingLevel: Type.Optional(ThinkingLevel),
 	}),

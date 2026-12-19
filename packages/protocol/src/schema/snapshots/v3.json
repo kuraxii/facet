@@ -1889,6 +1889,12 @@
 									},
 									"optional": false
 								},
+								"precheckCommand": {
+									"type": {
+										"kind": "string"
+									},
+									"optional": true
+								},
 								"prompt": {
 									"type": {
 										"kind": "string"
@@ -5457,6 +5463,12 @@
 								},
 								"name": {
 									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"precheckCommand": {
+									"optional": true,
 									"type": {
 										"kind": "string"
 									}
@@ -16578,6 +16590,10 @@
 												{
 													"kind": "literal",
 													"value": "skipped_missed"
+												},
+												{
+													"kind": "literal",
+													"value": "skipped_precheck"
 												}
 											]
 										}
@@ -16679,6 +16695,12 @@
 													"optional": false,
 													"type": {
 														"kind": "number"
+													}
+												},
+												"precheckCommand": {
+													"optional": true,
+													"type": {
+														"kind": "string"
 													}
 												},
 												"prompt": {
@@ -16839,6 +16861,10 @@
 															{
 																"kind": "literal",
 																"value": "skipped_missed"
+															},
+															{
+																"kind": "literal",
+																"value": "skipped_precheck"
 															}
 														]
 													}
@@ -22540,6 +22566,10 @@
 											{
 												"kind": "literal",
 												"value": "skipped_missed"
+											},
+											{
+												"kind": "literal",
+												"value": "skipped_precheck"
 											}
 										]
 									}
@@ -22633,6 +22663,12 @@
 									"optional": false,
 									"type": {
 										"kind": "number"
+									}
+								},
+								"precheckCommand": {
+									"optional": true,
+									"type": {
+										"kind": "string"
 									}
 								},
 								"prompt": {

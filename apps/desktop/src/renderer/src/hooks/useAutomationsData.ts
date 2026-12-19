@@ -14,6 +14,8 @@ export function useAutomationsData(runtime: HostRuntime): AutomationsDataSource 
 	return useMemo<AutomationsDataSource>(() => {
 		return {
 			loadAutomations: () => client.listAutomations(),
+			loadSettings: () => client.getAutomationSettings(),
+			saveSettings: (settings) => client.saveAutomationSettings(settings),
 			loadRuns: (automationId, limit) => client.listAutomationRuns(automationId, limit),
 			saveAutomation: (draft) => client.saveAutomation(draft),
 			removeAutomation: (id) => client.removeAutomation(id),

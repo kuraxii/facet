@@ -21,7 +21,7 @@ import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { Modal } from "../modal.tsx";
+import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { AutomationDirectoryPicker } from "./automation-directory-picker.tsx";
 import {
@@ -121,6 +121,7 @@ export function AutomationEditor({
 	onSubmit,
 }: AutomationEditorProps): ReactNode {
 	const { t } = useI18n();
+	const modalMounted = useModalPresence(open);
 	const [name, setName] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [cwd, setCwd] = useState("");
@@ -324,6 +325,10 @@ export function AutomationEditor({
 			? t("settings.automationsPage.newAutomation")
 			: t("settings.automationsPage.editAutomation");
 	const showTime = schedule.mode !== "hourly" && schedule.mode !== "custom";
+
+	if (!modalMounted) {
+		return null;
+	}
 
 	return (
 		<Modal open={open} onClose={onClose} label={title} className="dialog is-provider is-automation">

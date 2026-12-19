@@ -347,6 +347,21 @@ describe("AutomationsSection", () => {
 		expect(draft).not.toHaveProperty("thinkingLevel");
 	});
 
+	it("进入页面时不挂出编辑弹窗，只有点新建或编辑才打开", async () => {
+		const { data } = createDataSource([], []);
+		act(() => {
+			root.render(<AutomationsSection data={data} canEdit />);
+		});
+		await flush();
+		expect(document.body.querySelector("dialog.is-automation")).toBeNull();
+		expect(document.body.querySelector(".modal-slot dialog")).toBeNull();
+		act(() => textButton("新建自动化")?.click());
+		await flush();
+		const dialog = document.body.querySelector("dialog.is-automation");
+		expect(dialog).not.toBeNull();
+		expect(dialog?.textContent).toContain("新建自动化");
+	});
+
 	it("只读连接下新建按钮置灰", async () => {
 		const { data } = createDataSource([{ automation: automation() }], []);
 		act(() => {

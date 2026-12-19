@@ -110,7 +110,8 @@ CREATE TABLE session (
   settled_at          INTEGER,
   archived_at         INTEGER,
   seen_at             INTEGER NOT NULL DEFAULT 0,
-  project_path        TEXT                      -- 所属主项目路径（新建会话或关联 worktree 时写入，永不被事件或迁移覆盖）
+  project_path        TEXT,                     -- 所属主项目路径（新建会话或关联 worktree 时写入，永不被事件或迁移覆盖）
+  automation_id       TEXT                      -- 拥有它的自动化任务标识；非空即不进侧栏清单与推送
 );
 CREATE INDEX session_activity ON session(last_activity_at DESC);
 CREATE INDEX session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
@@ -137,8 +138,10 @@ CREATE TABLE worktree (
 );
 CREATE UNIQUE INDEX worktree_active_path ON worktree(path) WHERE removed_at IS NULL;
 CREATE INDEX worktree_project ON worktree(project_path, last_used_at DESC);
-PRAGMA user_version = 3;
+PRAGMA user_version = 4;
 ```
+
+v3 升级到 v4 时在 `session` 表上新增 `automation_id` 列：自动化任务建出或复用的会话由 `session-hub` 在创建/打开时把归属写进会话行（尚无事件行的 ACP/新建会话先建行），`listSessions`、清单推送与状态推送都只读这一列；删除自动化任务时按 `automation_id` 清空归属（置 NULL）并把会话重新推回普通清单，旧库启动时按 `automation_runs.session_file` 回填缺失归属（只补无归属的行，已有归属不被覆盖，运行历史裁剪不影响归属）。
 
 `project` 表与 `session` 表并存、互相解耦：v1 升级到 v2 时从现有非归档、非 `scratch` 会话目录一次性回填；之后仅由显式添加、改名、移除与 `createSession` 维护，某项目下会话全部归档或删除不会移除该项目，显式移除的项目也不会被历史扫描复活。
 
@@ -155,6 +158,7 @@ v2 升级到 v3 时新增 `worktree` 表与 `session.project_path` 列，并支�
 | --- | --- | --- | --- |
 | `path` `cwd` `created` `name` `first_message` `last_activity_at` `parent_session_path` `size` `mtime_ms` | **事件**：新建、`session_info_changed`、首条 user 条目落盘、条目提交、每轮收尾、flush 前 `stat` | 事件发生即写 | 一次迁移扫可重建（§4.4） |
 | `pinned_at` `settled_override` `settled_at` `archived_at` `seen_at` `project_path` | **用户操作**：置顶、收起、展开、归档、解档、切换会话、建会话绑定主项目 | 命令完成即写（`EVENT_COLUMNS` 不覆盖） | 就是数据丢失 |
+| `automation_id` | **自动化任务归属**：任务创建/复用会话时登记，删除任务时置空 | 创建/打开会话即写，命令完成即写 | 可由 `automation_runs.session_file` 回填 |
 
 沿用几条不变的约定：`settled_override` 只有 `NULL` 与 `'settled'` 两种取值（没有「永不自动收起」
 的那种取值——既然没有自动收起，它就没有对手）；`seen_at` 必须落盘（只活在 `session-hub` 行内的话

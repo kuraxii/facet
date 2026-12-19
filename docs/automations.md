@@ -139,14 +139,14 @@ interface AutomationTransfer {
 0. **运行前校验**（可选）：配置了 `precheckCommand` 时，在 `cwd` 里用系统 shell 跑这条命令（唯一出口 `apps/server/src/shell-exec.ts`，超时 60s，只留输出尾部 1000 字）。退出码 0 才继续；非 0 记 `skipped_precheck`（`error` 写 `Precheck exited with code <N>: <输出尾部>`），超时同样记 `skipped_precheck`（`Precheck timed out`），进程起不来记 `failed`；校验期间可取消，落 `cancelled`。跳过不建会话、不发通知。
 1. **目标目录**（决策 6）：保存时用主机的 `resolveProjectDirectory` 校验（与 `createSession` 同一条路径）；运行前再校验一次，目录已不存在则 run 记 `failed`（原因写事实）。
 2. **建会话**：每次运行新建一个普通会话（`session-hub.createSession`），`cwd` 为任务目标目录；`agentId` 缺省为内置 Pi，也可选本机已配置的 ACP Agent（模型与思考档位只对 Pi 生效，ACP 不传）。`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
-   **复用上次会话**（`reuseSession = true`）：上一次运行留下过会话文件时，用 `session-hub.openSession(file, cwd, { automation: true })` 按同一套自动化规则打开旧会话并继续追加回合，沿用会话记录的模型、档位与会话名；旧会话已删除、已归档或正被交互方式打开时退回新建会话，本次运行不失败。
+   **复用上次会话**（`reuseSession = true`）：上一次运行留下过会话文件时，用 `session-hub.openSession(file, cwd, { automation: true, automationId })` 按同一套自动化规则打开旧会话并继续追加回合，沿用会话记录的模型、档位与会话名；旧会话已删除、已归档或正被交互方式打开时退回新建会话，本次运行不失败。
    **每 run 新建 worktree**（`worktree = true`）：新建会话前用 `git-worktree` 为主项目建一条游离 HEAD worktree（登记为 managed，会话项目归属挂到主项目并广播清单），会话 `cwd` 用它；建会话失败时丢弃刚建的 worktree。worktree 不自动清理，交给现有的 worktree 管理界面。只对新建会话生效：复用上次会话时沿用旧会话的工作目录；前置校验命令在任务配置的 `cwd`（主项目）里跑，不在 worktree 里跑。
 3. **破坏性工具移除**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
 4. **发提示词**：创建成功后发送任务提示词，状态转 `running` 并记 `sessionFile`。
 5. **完成判定**：跟会话的轮次终局（`chat/turnFinished`）——正常收尾记 `completed`，报错记 `failed`，被取消记 `cancelled`。会话运行期间由调度器持有租约，不被空闲回收。
 6. **结果快照**：结束时取末条助手文本，截断后写入 `output`（上限常量，例如 4000 字），供列表与通知摘要用；完整内容仍在会话里。
 7. **取消**：取消一条 run 会中止该会话当前回合并结束 run（`cancelled`）；会话本身保留。
-8. **归属**（决策 3）：run 只记 `sessionFile`，不改会话表结构。界面在自动化任务详情下按时间列多次运行与各次新建的会话，点击直接打开对应会话；这些会话**不进侧栏会话清单**（`listSessions` 过滤掉被任意 `automation_runs.session_file` 引用的文件，Pi 与 ACP 会话都一样），只从自动化运行历史打开；会话文件照常留盘，删除自动化任务后不再被引用、会回到普通会话清单。worktree 照常出现在项目的 worktree 管理里。
+8. **归属**（决策 3）：run 记 `sessionFile`，会话归属写成会话行的 `automation_id` 列（`session.db`，非空即归该自动化任务）。任务建出或复用的会话由 `session-hub` 在创建/打开时写入归属（Pi 与 ACP 都写；还没有事件行的会话先建行）；`listSessions`、清单推送与状态推送统一只读这一列，归属中的会话不进侧栏清单——打开它时清单推送按「已移除」把它从端上清掉，只从自动化运行历史打开；会话文件照常留盘，删除自动化任务时把该任务名下会话行的 `automation_id` 清空并把会话重新推回普通会话清单。旧库启动时按现有 `automation_runs.session_file` 回填缺失归属，之后运行历史裁剪不影响归属。worktree 照常出现在项目的 worktree 管理里。
 
 ## 5. 日程解析
 

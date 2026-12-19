@@ -18,6 +18,8 @@ export function useAutomationsData(runtime: HostRuntime): AutomationsDataSource 
 			exportJson: () => client.exportAutomations(),
 			importJson: (json) => client.importAutomations(json),
 			saveText: (suggestedName, text) => bridge.saveText(suggestedName, text),
+			loadAgents: async () => (await client.listAgents()).agents,
+			loadProviders: () => client.listProviders(),
 			loadProjects: () => client.listProjects(),
 			pickFolder: () => bridge.pickDirectory(),
 			addProject: async (path) => (await client.addProject(path)).path,

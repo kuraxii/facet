@@ -84,6 +84,8 @@ export interface FacetBridge extends HostChannelBridge {
 	openUrl?: (url: string) => Promise<void>;
 	/** 桌面端外部编辑器与文件管理器打开通道；Web 端没有 */
 	externalOpen?: {
+		/** 本机可用的外部打开方式（例如是否安装了 VS Code） */
+		capabilities: () => Promise<{ vscode: boolean }>;
 		vscode: (targetPath: string) => Promise<void>;
 		reveal: (targetPath: string) => Promise<void>;
 	};

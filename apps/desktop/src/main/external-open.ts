@@ -6,6 +6,7 @@ import { stat } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isAllowedBrowserUrl } from "@facet/ui/browser-url";
 import { ipcMain, shell } from "electron";
+import { detectVsCode } from "./vs-code.ts";
 
 /** 构造 `vscode://file/...` 协议地址（保留盘符冒号与正斜杠，转义空格与 `#`/`?`）。 */
 export function buildVsCodeFileUri(targetPath: string): string {
@@ -58,6 +59,7 @@ export async function revealInSystemFileManager(targetPath: string): Promise<voi
 
 /** 注册桌面端外部打开文件/目录的 IPC 处理器。 */
 export function registerExternalOpenIpc(): void {
+	ipcMain.handle("facet:external-open-capabilities", async () => ({ vscode: await detectVsCode() }));
 	ipcMain.handle("facet:external-open-vscode", async (_event, targetPath: unknown) => {
 		if (typeof targetPath !== "string" || targetPath.length === 0) {
 			return;

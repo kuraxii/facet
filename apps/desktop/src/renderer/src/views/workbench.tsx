@@ -90,6 +90,7 @@ import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import { pickDraftModel } from "../hooks/draft-model.ts";
 import { useAutomationsData } from "../hooks/useAutomationsData.ts";
 import type { Composer } from "../hooks/useComposer.ts";
+import { useExternalOpenCapabilities } from "../hooks/useExternalOpenCapabilities.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
@@ -1026,10 +1027,12 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const [externalOpenTarget, setExternalOpenTarget] = useState<ExternalOpenTarget>(() =>
 		readExternalOpenTarget(appStorage),
 	);
+	const externalOpenCapabilities = useExternalOpenCapabilities(bridge);
 	const externalOpenCwd = sessionCwd ?? draftCwd;
 	const canOpenVsCode =
 		runtime.isLocal &&
 		bridge.externalOpen !== undefined &&
+		externalOpenCapabilities.vscode &&
 		externalOpenCwd !== undefined &&
 		externalOpenCwd.length > 0;
 	const canRevealWorkspace = externalOpenCwd !== undefined && externalOpenCwd.length > 0;

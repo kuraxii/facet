@@ -1096,7 +1096,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			<AutomationsPage
 				data={automationsData}
 				canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
-				onClose={shell.closeAutomations}
 				onOpenSession={(file: string) => {
 					shell.closeAutomations();
 					session.selectSession(file);

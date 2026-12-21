@@ -324,7 +324,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 
 	return (
 		<section
-			className="settled-drawer"
+			className={isOpen ? "settled-drawer is-open" : "settled-drawer"}
 			aria-label={t("inbox.settled")}
 			style={
 				{
@@ -350,7 +350,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 				<span className="settled-count mono">{items.length}</span>
 				<ChevronIcon isOpen={isOpen} />
 			</button>
-			{isOpen ? (
+			<div className="settled-body">
 				<ul className="scroll-y settled-list">
 					{shown.map((item) => (
 						<SettledRow
@@ -381,7 +381,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 						</li>
 					) : null}
 				</ul>
-			) : null}
+			</div>
 		</section>
 	);
 });

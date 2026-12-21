@@ -13,6 +13,13 @@ import { clampSettledHeight } from "./settled-split.ts";
 /** 收起区上那个高度变量的名字，与 `sidebar.css` 里的 `.settled-drawer` 对齐。 */
 const HEIGHT_VAR = "--settled-height";
 
+/**
+ * 拖动期间挂在根节点上的属性：`motion.css` 据此把四档时长清零。
+ *
+ * 收起区的高度带展开收起的过渡，拖动时每帧都在改它，不冻结就会被过渡拖成追赶动画。
+ */
+const RESIZE_ATTR = "data-window-resizing";
+
 /** 一次拖动的现场。 */
 interface DragState {
 	/** 指针按下时的纵坐标 */
@@ -58,6 +65,7 @@ export function SettledSash({ height, onHeightChange, label }: SettledSashProps)
 				return;
 			}
 			dragging.current = undefined;
+			document.documentElement.removeAttribute(RESIZE_ATTR);
 			writeHeight(start.drawer, latest.current.height);
 		};
 	}, [writeHeight]);
@@ -79,6 +87,7 @@ export function SettledSash({ height, onHeightChange, label }: SettledSashProps)
 			drawer,
 		};
 		event.currentTarget.setPointerCapture(event.pointerId);
+		document.documentElement.setAttribute(RESIZE_ATTR, "");
 		setIsDragging(true);
 	}, []);
 
@@ -117,6 +126,7 @@ export function SettledSash({ height, onHeightChange, label }: SettledSashProps)
 			const start = dragging.current;
 			dragging.current = undefined;
 			setIsDragging(false);
+			document.documentElement.removeAttribute(RESIZE_ATTR);
 			if (event.currentTarget.hasPointerCapture?.(event.pointerId) === true) {
 				event.currentTarget.releasePointerCapture(event.pointerId);
 			}

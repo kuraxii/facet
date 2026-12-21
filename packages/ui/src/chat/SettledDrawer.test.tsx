@@ -70,7 +70,10 @@ describe("收起区", () => {
 		const html = renderDrawer();
 		expect(html).toContain("已收起");
 		expect(html).toContain("1");
-		expect(html).not.toContain("压测脚本");
+		// 列表留在 DOM 里等展开动画，收起态靠 CSS 裁剪与隐藏，不带展开态类名
+		expect(html).toContain('class="settled-drawer"');
+		expect(html).not.toContain("is-open");
+		expect(html).toContain("settled-body");
 	});
 
 	it("没有条目时整块不渲染", () => {
@@ -153,6 +156,7 @@ describe("收起区", () => {
 		expect(drawer?.style.getPropertyValue("--settled-height")).toBe(
 			`${LAYOUT_PX.sidebar.settledMinHeight}px`,
 		);
+		expect(drawer?.className).toBe("settled-drawer is-open");
 		expect(container.querySelector(".settled-sash")).not.toBeNull();
 	});
 

@@ -822,11 +822,34 @@
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	/* 展开后高度由 `SettledDrawer` 给（没拖过时是下限那档），这里只兜底；上限永远给队列留住 `--sb-queue-min` */
-	height: var(--settled-height, auto);
+	/* 折叠时只露标题行（上内边距 + 标题条 + 顶边线）；展开时用 `SettledDrawer` 写下的高度（没拖过是下限那档），
+	   上限永远给队列留住 `--sb-queue-min`。两端都是定长，展开收起的过渡才能按 height 缓动 */
+	height: var(--settled-height, calc(var(--space-2) + var(--control-xs) + 1px));
 	max-height: calc(100% - var(--sb-queue-min));
+	transition: height var(--dur-structural) var(--ease-panel);
 	border-top: 1px solid var(--border-subtle);
 	padding: var(--space-2) var(--sidebar-edge) 0;
+}
+
+/*
+ * 抽屉里的内容层：折叠时高度归零，内容靠这层裁剪。
+ *
+ * `visibility` 配 `allow-discrete`：收起动画播完才藏，展开首帧立即可见，焦点与命中一起断开；
+ * 列表本身因此在收起态仍留在 DOM 里，展开时行不会重建。
+ */
+.settled-body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+	visibility: hidden;
+	transition: visibility var(--dur-structural) allow-discrete;
+}
+
+.settled-drawer.is-open .settled-body {
+	visibility: visible;
+	transition: visibility var(--dur-structural) allow-discrete;
 }
 
 .settled-toggle {
@@ -835,7 +858,9 @@
 	align-items: center;
 	gap: var(--space-2);
 	width: 100%;
-	padding: var(--space-1) 0;
+	/* 固定标题条高度：折叠态的抽屉高度按它算，不再跟着行内文字的行高浮动 */
+	height: var(--control-xs);
+	padding: 0;
 	border: 0;
 	background: transparent;
 	color: var(--fg-subtle);
@@ -867,6 +892,11 @@
 	/* 滚动行为与细悬浮滚动条由 `.scroll-y` 统一给；条数少时不必预留沟槽，右缘与上方开关对齐 */
 	scrollbar-gutter: auto;
 	list-style: none;
+}
+
+/* 折叠与收起动画期间不给滚动容器：列表在缩，别让滚动条跟着闪 */
+.settled-drawer:not(.is-open) .settled-list {
+	overflow: hidden;
 }
 
 /*

@@ -67,7 +67,7 @@ export function normalizeSettledHeight(height: unknown): number | undefined {
 /**
  * 从本地存储读出收起区高度。
  *
- * 缺省返回 undefined，表示随内容长高；上限要看侧栏当时的实际高度，由样式与拖动各自钳制，
+ * 缺省返回 undefined，表示用缺省高度；上限要看侧栏当时的实际高度，由样式与拖动各自钳制，
  * 这里只守住与可用高度无关的那条下限。
  */
 export function readSettledHeight(storage: SidebarStorage): number | undefined {

@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pageLayerStack } from "../layer-stack.ts";
+import { LAYOUT_PX } from "../layout/layout-contract.ts";
 import type { SidebarSettledItem } from "./inbox-model.ts";
 import { SettledDrawer, SettledRow } from "./SettledDrawer.tsx";
 
@@ -98,7 +99,7 @@ describe("收起区", () => {
 		expect(renderRow()).not.toContain('data-active="true"');
 	});
 
-	it("展开后上沿才出现分隔条，双击它复位回随内容", async () => {
+	it("展开后上沿才出现分隔条，双击它复位回缺省高度", async () => {
 		const onHeightChange = vi.fn();
 		await act(async () => {
 			root.render(
@@ -129,6 +130,30 @@ describe("收起区", () => {
 			sash?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
 		});
 		expect(onHeightChange).toHaveBeenCalledWith(undefined);
+	});
+
+	it("没拖过时展开用下限那一档高度", async () => {
+		const onHeightChange = vi.fn();
+		await act(async () => {
+			root.render(
+				createElement(SettledDrawer, {
+					items: [ITEM],
+					activeKey: undefined,
+					onSelect: () => {},
+					onReopen: () => {},
+					onHeightChange,
+				}),
+			);
+		});
+		const toggle = container.querySelector<HTMLButtonElement>(".settled-toggle");
+		await act(async () => {
+			toggle?.click();
+		});
+		const drawer = container.querySelector<HTMLElement>(".settled-drawer");
+		expect(drawer?.style.getPropertyValue("--settled-height")).toBe(
+			`${LAYOUT_PX.sidebar.settledMinHeight}px`,
+		);
+		expect(container.querySelector(".settled-sash")).not.toBeNull();
 	});
 
 	it("没给高度回调时不出现分隔条", async () => {

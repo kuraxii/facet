@@ -59,7 +59,7 @@ export interface SessionSidebarProps {
 	onArchiveSession?: (endpoint: string, path: string) => Promise<void>;
 	/** 置顶或取消置顶某条会话 */
 	onPinSession?: (endpoint: string, path: string, pinned: boolean) => Promise<void>;
-	/** 收起区拖出来的高度；缺省表示随内容长高 */
+	/** 收起区拖出来的高度；缺省用下限那档 */
 	settledHeight: number | undefined;
 	/** 拖动收起区分隔条松手时提交新高度；双击复位传 undefined */
 	onSettledHeightChange: (height: number | undefined) => void;

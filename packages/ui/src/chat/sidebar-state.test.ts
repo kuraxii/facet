@@ -59,7 +59,7 @@ describe("侧栏宽度", () => {
 });
 
 describe("收起区高度", () => {
-	it("没存过、空串或读不懂时回到随内容", () => {
+	it("没存过、空串或读不懂时回到缺省高度", () => {
 		expect(readSettledHeight(memoryStorage())).toBeUndefined();
 		expect(readSettledHeight(memoryStorage({ "facet.sidebar.settledHeight": "" }))).toBeUndefined();
 		expect(readSettledHeight(memoryStorage({ "facet.sidebar.settledHeight": "很高" }))).toBeUndefined();
@@ -74,7 +74,7 @@ describe("收起区高度", () => {
 		expect(normalizeSettledHeight(10)).toBeGreaterThan(0);
 	});
 
-	it("复位成随内容时清掉偏好", () => {
+	it("复位成缺省高度时清掉偏好", () => {
 		const storage = memoryStorage();
 		writeSettledHeight(storage, 200);
 		writeSettledHeight(storage, undefined);

@@ -2,10 +2,10 @@
  * 侧栏底部的收起区。
  *
  * 默认折叠；展开后每条压为单行标题，点击查阅历史，悬停或聚焦时右侧浮出内嵌的展开（回到活跃
- * 区）按钮，右键打开归档与删除菜单。展开时上沿的分隔条可以上下拖出高度，缺省随内容长高、
- * 把上面的会话队列顶上去，拖过之后按记住的高度（双击分隔条回到随内容）。收起区会长期累积，
- * 所以分页：首屏 10 条，底部计数入口每次再露 25 条。已展开页数与拖出来的高度只存端本地——
- * 它们是视口偏好，不是会话事实。
+ * 区）按钮，右键打开归档与删除菜单。展开时高度固定（没拖过时用下限那档，不按内容撑开），
+ * 上沿的分隔条可以上下拖出高度，把上面的会话队列顶上去，拖过之后按记住的高度（双击分隔条回
+ * 到缺省高度）。收起区会长期累积，所以分页：首屏 10 条，底部计数入口每次再露 25 条。已展开
+ * 页数与拖出来的高度只存端本地——它们是视口偏好，不是会话事实。
  */
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import {
@@ -24,6 +24,7 @@ import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
+import { LAYOUT_PX } from "../layout/layout-contract.ts";
 import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -44,11 +45,14 @@ export interface SettledDrawerProps {
 	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
 	/** 点击删除：物理移除会话文件 */
 	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
-	/** 展开后的高度；缺省表示随内容长高 */
+	/** 展开后的高度；缺省用下限那档 */
 	height?: number | undefined;
-	/** 拖动上沿分隔条松手时提交高度；双击复位传 undefined；不给时不显示分隔条 */
+	/** 拖动上沿分隔条松手时提交高度；双击复位传 undefined（回到缺省高度）；不给时不显示分隔条 */
 	onHeightChange?: ((height: number | undefined) => void) | undefined;
 }
+
+/** 展开后没拖过时的高度，取拖动下限那一档。 */
+const SETTLED_DEFAULT_HEIGHT = LAYOUT_PX.sidebar.settledMinHeight;
 
 /** 首屏露多少条。 */
 const FIRST_PAGE = 10;
@@ -315,17 +319,25 @@ export const SettledDrawer = memo(function SettledDrawer({
 	}
 
 	const shown = items.slice(0, visible);
+	// 展开就有一个确定的高度：没拖过时用下限那档，不再按内容撑开，免得从自适应高度起拖时数值对不上
+	const effectiveHeight = isOpen ? (height ?? SETTLED_DEFAULT_HEIGHT) : undefined;
 
 	return (
 		<section
 			className="settled-drawer"
 			aria-label={t("inbox.settled")}
 			style={
-				{ "--settled-height": isOpen && height !== undefined ? `${height}px` : undefined } as CSSProperties
+				{
+					"--settled-height": effectiveHeight === undefined ? undefined : `${effectiveHeight}px`,
+				} as CSSProperties
 			}
 		>
-			{isOpen && onHeightChange !== undefined ? (
-				<SettledSash height={height} onHeightChange={onHeightChange} label={t("sidebar.resizeSettled")} />
+			{effectiveHeight !== undefined && onHeightChange !== undefined ? (
+				<SettledSash
+					height={effectiveHeight}
+					onHeightChange={onHeightChange}
+					label={t("sidebar.resizeSettled")}
+				/>
 			) : null}
 			<button
 				type="button"

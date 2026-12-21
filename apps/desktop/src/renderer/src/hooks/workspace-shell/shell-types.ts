@@ -63,13 +63,13 @@ export interface ShellLayout {
 	sidebarWidth: number;
 	/** 左栏实占宽：空间不足时按优先级/比例压缩后的值 */
 	sidebarEffectiveWidth: number;
-	/** 收起区拖出来的高度；undefined 表示随内容长高 */
+	/** 收起区拖出来的高度；undefined 表示用缺省高度 */
 	settledHeight: number | undefined;
 	/** 开关左栏：改意图位 */
 	toggleSidebar: () => void;
 	/** 改左栏宽度并写回本地 */
 	updateSidebarWidth: (next: number) => void;
-	/** 改收起区高度并写回本地；undefined 回到随内容 */
+	/** 改收起区高度并写回本地；undefined 回到缺省高度 */
 	updateSettledHeight: (height: number | undefined) => void;
 	/** 分隔条开始/结束拖动：拖动期间锁住折叠 */
 	setPaneResizing: (dragging: boolean) => void;
@@ -130,7 +130,7 @@ export interface WorkspaceShell {
 	setPaneResizing: (dragging: boolean) => void;
 	/** 侧栏宽度 */
 	sidebarWidth: number;
-	/** 收起区拖出来的高度；undefined 表示随内容长高 */
+	/** 收起区拖出来的高度；undefined 表示用缺省高度 */
 	settledHeight: number | undefined;
 	/** 会话搜索框是否展开 */
 	isSearchOpen: boolean;
@@ -150,7 +150,7 @@ export interface WorkspaceShell {
 	toggleSidebar: () => void;
 	/** 改侧栏宽度并写回本地 */
 	updateSidebarWidth: (next: number) => void;
-	/** 改收起区高度并写回本地；undefined 回到随内容 */
+	/** 改收起区高度并写回本地；undefined 回到缺省高度 */
 	updateSettledHeight: (height: number | undefined) => void;
 	/** 展开或收起会话搜索 */
 	setSearchOpen: (open: boolean) => void;

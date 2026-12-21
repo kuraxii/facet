@@ -40,7 +40,7 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 	/** 侧栏的收起意图（落盘到本机应用存储） */
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readSidebarCollapsed(appStorage));
 	const [sidebarWidth, setSidebarWidth] = useState(() => readSidebarWidth(appStorage));
-	/** 收起区拖出来的高度（落盘到本机应用存储）；undefined 表示随内容长高 */
+	/** 收起区拖出来的高度（落盘到本机应用存储）；undefined 表示用缺省高度 */
 	const [settledHeight, setSettledHeight] = useState(() => readSettledHeight(appStorage));
 	/** 分隔条是否正在拖：拖动期间锁住折叠结果 */
 	const [isResizing, setIsResizing] = useState(false);

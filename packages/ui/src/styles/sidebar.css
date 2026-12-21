@@ -822,7 +822,7 @@
 	display: flex;
 	flex: none;
 	flex-direction: column;
-	/* 缺省随内容长高，把上面的队列顶上去；拖过分隔条之后按记住的高度，上限永远给队列留住 `--sb-queue-min` */
+	/* 展开后高度由 `SettledDrawer` 给（没拖过时是下限那档），这里只兜底；上限永远给队列留住 `--sb-queue-min` */
 	height: var(--settled-height, auto);
 	max-height: calc(100% - var(--sb-queue-min));
 	border-top: 1px solid var(--border-subtle);
@@ -860,7 +860,7 @@
 	flex: 1 1 auto;
 	flex-direction: column;
 	gap: var(--space-1);
-	/* 高度交给抽屉：随内容长的时候它就是内容高，被记住的高度或上限压住时才由 `.scroll-y` 内滚 */
+	/* 高度交给抽屉：填满给定高度，内容放不下时由 `.scroll-y` 内滚 */
 	min-height: 0;
 	margin: var(--space-1) 0 0;
 	padding: 0;

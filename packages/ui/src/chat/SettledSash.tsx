@@ -2,18 +2,11 @@
  * 收起区上沿的分隔条。
  *
  * 上下拖动改侧栏两段的高度：拖动期间直接把 `--settled-height` 写在收起区上，不经过 React
- * 渲染，流式输出时不额外叠帧；松手才提交一次，由侧栏记住。双击复位回随内容长高，与
+ * 渲染，流式输出时不额外叠帧；松手才提交一次，由侧栏记住。双击复位回缺省高度，与
  * VS Code 分栏视图的分隔条同一套动作。命中区跨在边线上，拖动时铺一层全屏遮罩接住指针与
  * 光标，指针滑出分隔条也不会变回箭头。
  */
-import {
-	type MouseEvent as ReactMouseEvent,
-	type PointerEvent as ReactPointerEvent,
-	useCallback,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
+import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { clampSettledHeight } from "./settled-split.ts";
 
@@ -24,7 +17,7 @@ const HEIGHT_VAR = "--settled-height";
 interface DragState {
 	/** 指针按下时的纵坐标 */
 	startY: number;
-	/** 按下时收起区实际渲染出来的高度（自动高度时它随内容量出来） */
+	/** 按下时收起区实际渲染出来的高度（窗口太矮时可能被上限压低） */
 	startHeight: number;
 	/** 已钳制的高度，松手时提交它 */
 	current: number;
@@ -38,9 +31,9 @@ interface DragState {
 
 /** 分隔条参数。 */
 export interface SettledSashProps {
-	/** 已提交的收起区高度；缺省表示随内容长高 */
-	height: number | undefined;
-	/** 松手时提交新高度；双击复位传 undefined */
+	/** 收起区当前的高度（未拖过时是缺省那档） */
+	height: number;
+	/** 松手时提交新高度；双击复位传 undefined（回到缺省高度） */
 	onHeightChange: (height: number | undefined) => void;
 	/** 无障碍名称，读屏软件用它说明这条分隔条调的是什么 */
 	label: string;
@@ -53,11 +46,7 @@ export function SettledSash({ height, onHeightChange, label }: SettledSashProps)
 	const latest = useRef({ height, onHeightChange });
 	latest.current = { height, onHeightChange };
 
-	const writeHeight = useCallback((drawer: HTMLElement, value: number | undefined): void => {
-		if (value === undefined) {
-			drawer.style.removeProperty(HEIGHT_VAR);
-			return;
-		}
+	const writeHeight = useCallback((drawer: HTMLElement, value: number): void => {
 		drawer.style.setProperty(HEIGHT_VAR, `${value}px`);
 	}, []);
 
@@ -143,16 +132,9 @@ export function SettledSash({ height, onHeightChange, label }: SettledSashProps)
 		[writeHeight],
 	);
 
-	const handleDoubleClick = useCallback(
-		(event: ReactMouseEvent<HTMLHRElement>) => {
-			const drawer = event.currentTarget.closest(".settled-drawer");
-			if (drawer instanceof HTMLElement) {
-				writeHeight(drawer, undefined);
-			}
-			latest.current.onHeightChange(undefined);
-		},
-		[writeHeight],
-	);
+	const handleDoubleClick = useCallback(() => {
+		latest.current.onHeightChange(undefined);
+	}, []);
 
 	return (
 		<>

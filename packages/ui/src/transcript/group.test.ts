@@ -86,6 +86,28 @@ describe("分行", () => {
 		expect(rows.at(-1)?.durationMs).toBe(1_500);
 	});
 
+	it("还在跑的一轮收尾行标为未定稿,已结束的不标", () => {
+		const items = [
+			item({ id: "m1", role: "user", parts: [text("text:0", "问")], startedAt: 1_000, endedAt: 1_000 }),
+			item({ id: "m2", role: "assistant", parts: [text("text:0", "答")], startedAt: 1_000, endedAt: 1_800 }),
+			item({ id: "m3", role: "user", parts: [text("text:0", "再问")], startedAt: 9_000, endedAt: 9_000 }),
+			item({
+				id: "m4",
+				role: "assistant",
+				parts: [thinking("thinking:0", "想")],
+				startedAt: 9_000,
+				endedAt: 9_500,
+			}),
+		];
+		const finished = groupRows(items).at(-1);
+		expect(finished?.kind).toBe("fork");
+		expect(finished?.pending).toBe(false);
+		const rows = groupRows(items, { running: true });
+		expect(rows.at(-1)?.pending).toBe(true);
+		// 只有最后一轮未定稿，前面已经结束的轮次照旧出收尾动作
+		expect(rows.filter((row) => row.kind === "fork" && row.pending).length).toBe(1);
+	});
+
 	it("下一轮重新计时", () => {
 		const rows = groupRows([
 			item({ id: "m1", role: "user", parts: [text("text:0", "问")], startedAt: 1_000, endedAt: 1_000 }),

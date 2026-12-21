@@ -256,7 +256,7 @@ describe("复制原文", () => {
 		expect(lastCopyTag).toContain("disabled");
 	});
 
-	it("流式运行中分叉不可点，已写出的答复仍可复制", () => {
+	it("还在跑的一轮不出现复制与分叉，结束的轮次照旧", () => {
 		const running: TranscriptItem = {
 			kind: "message",
 			id: "m:running",
@@ -297,16 +297,18 @@ describe("复制原文", () => {
 			[],
 			{ withCopy: true, canFork: false, isRunning: true },
 		);
-		const forkTags = [...html.matchAll(/<button[^>]*data-action="fork"[^>]*>/g)].map((match) => match[0]);
+		// 运行中那一轮的收尾只有时长，不出动作区
+		const tail = html.slice(html.lastIndexOf("turn-foot"));
+		expect(tail).not.toContain('data-action="copy"');
+		expect(tail).not.toContain('data-action="fork"');
+		// 上一轮已经定下时长，动作区仍在，分叉只是能力不足被灰掉
+		const finished = html.slice(0, html.lastIndexOf("turn-foot"));
+		const forkTags = [...finished.matchAll(/<button[^>]*data-action="fork"[^>]*>/g)].map((match) => match[0]);
 		expect(forkTags.length).toBeGreaterThan(0);
 		for (const tag of forkTags) {
 			expect(tag).toContain("disabled");
 		}
-		const lastTurn = html.lastIndexOf("turn-actions");
-		const lastCopy = html.indexOf('data-action="copy"', lastTurn);
-		expect(lastCopy).toBeGreaterThan(-1);
-		const lastCopyTag = html.slice(html.lastIndexOf("<button", lastCopy), html.indexOf(">", lastCopy) + 1);
-		expect(lastCopyTag).not.toContain("disabled");
+		expect(finished).toContain('data-action="copy"');
 	});
 
 	it("没有复制回调时不出现复制按钮", () => {

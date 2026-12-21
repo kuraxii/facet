@@ -69,6 +69,8 @@ export interface DisplayRow {
 	durationMs: number | undefined;
 	/** 这一轮开始的时间，回合未结束时界面据此自己计时 */
 	startedAt: number | undefined;
+	/** 这一轮尚未定稿：收尾行不出复制与分叉，时长由界面自己计时 */
+	pending: boolean;
 	/** 这一行是否仍在增长 */
 	isStreaming: boolean;
 }
@@ -146,6 +148,7 @@ function metaRow(draft: GroupDraft): DisplayRow | undefined {
 		// 时长写在收尾行上,不用工具耗时之和
 		durationMs: undefined,
 		startedAt: undefined,
+		pending: false,
 		isStreaming: draft.isStreaming,
 	};
 }
@@ -154,7 +157,7 @@ function metaRow(draft: GroupDraft): DisplayRow | undefined {
 function forkRow(
 	id: string,
 	fork: ForkPoint,
-	timing: { durationMs: number | undefined; startedAt: number | undefined },
+	timing: { durationMs: number | undefined; startedAt: number | undefined; pending: boolean },
 ): DisplayRow {
 	return {
 		kind: "fork",
@@ -164,6 +167,7 @@ function forkRow(
 		counts: emptyCounts(),
 		durationMs: timing.durationMs,
 		startedAt: timing.startedAt,
+		pending: timing.pending,
 		isStreaming: false,
 	};
 }
@@ -180,6 +184,7 @@ function singleton(item: TranscriptItem, kind: RowKind): DisplayRow {
 		counts: draft.counts,
 		durationMs: undefined,
 		startedAt: undefined,
+		pending: false,
 		isStreaming: item.isStreaming,
 	};
 }
@@ -223,7 +228,11 @@ function sameRow(left: DisplayRow, right: DisplayRow): boolean {
 	if (left.kind !== right.kind || left.id !== right.id || left.isStreaming !== right.isStreaming) {
 		return false;
 	}
-	if (left.durationMs !== right.durationMs || left.startedAt !== right.startedAt) {
+	if (
+		left.durationMs !== right.durationMs ||
+		left.startedAt !== right.startedAt ||
+		left.pending !== right.pending
+	) {
 		return false;
 	}
 	if (!sameFork(left.fork, right.fork) || !sameCounts(left.counts, right.counts)) {
@@ -283,6 +292,8 @@ export function groupRows(
 	let turnDuration: number | undefined;
 	/** 还在跑的这一轮的开始时间,收尾行据此自己计时 */
 	let turnRunningFrom: number | undefined;
+	/** 这一轮是否尚未定稿,收尾行据此不出复制与分叉 */
+	let turnPending = false;
 	/** 这一轮最后是否仍在增长 */
 	let turnStreaming = false;
 	/** 本轮已经输出的行数,为 0 时不产生分叉行 */
@@ -308,11 +319,13 @@ export function groupRows(
 		if (turnStreaming) {
 			turnDuration = undefined;
 			turnRunningFrom = turnStart;
+			turnPending = true;
 			return;
 		}
 		turnDuration =
 			turnStart === undefined || turnEnd === undefined ? undefined : Math.max(0, turnEnd - turnStart);
 		turnRunningFrom = undefined;
+		turnPending = false;
 	};
 
 	/** 一轮结束:补时长并清空计时。 */
@@ -365,11 +378,14 @@ export function groupRows(
 						{
 							durationMs: turnDuration,
 							startedAt: turnRunningFrom,
+							pending: turnPending,
 						},
 					),
 				);
 			}
 			turnDuration = undefined;
+			turnRunningFrom = undefined;
+			turnPending = false;
 			turnRows = 0;
 			track(item);
 			rows.push(singleton(item, "user"));
@@ -415,6 +431,7 @@ export function groupRows(
 				{
 					durationMs: turnDuration,
 					startedAt: turnRunningFrom,
+					pending: turnPending,
 				},
 			),
 		);

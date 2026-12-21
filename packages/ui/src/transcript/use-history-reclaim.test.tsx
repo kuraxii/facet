@@ -59,6 +59,7 @@ function rowsOf(count: number): DisplayRow[] {
 		},
 		durationMs: undefined,
 		startedAt: undefined,
+		pending: false,
 		isStreaming: false,
 	}));
 }

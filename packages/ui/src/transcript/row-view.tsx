@@ -142,23 +142,26 @@ export const RowView = memo(function RowView({
 		if (fork === undefined) {
 			return null;
 		}
-		// 收在这一轮的末尾：复制、分叉，右边是这一轮工作了多久；悬停才显形
+		// 收在这一轮的末尾：复制、分叉，右边是这一轮工作了多久；悬停才显形。
+		// 这一轮还没定稿时不出这两枚动作，此时既没有可复制的答复，分叉点也还没落定
 		return (
 			<Shell className="is-fork">
 				<div className="turn-foot">
-					<div className="turn-actions">
-						{onCopyText === undefined ? null : (
-							<CopyButton text={forkText} onCopy={onCopyText} disabled={forkText.length === 0} />
-						)}
-						<MessageAction
-							action="fork"
-							label={t("transcript.fork")}
-							disabled={!canFork}
-							onClick={() => onFork(fork.beforeEntryId)}
-						>
-							<Split size={ICON_SIZE.md} />
-						</MessageAction>
-					</div>
+					{row.pending ? null : (
+						<div className="turn-actions">
+							{onCopyText === undefined ? null : (
+								<CopyButton text={forkText} onCopy={onCopyText} disabled={forkText.length === 0} />
+							)}
+							<MessageAction
+								action="fork"
+								label={t("transcript.fork")}
+								disabled={!canFork}
+								onClick={() => onFork(fork.beforeEntryId)}
+							>
+								<Split size={ICON_SIZE.md} />
+							</MessageAction>
+						</div>
+					)}
 					{turnDurationText(row, now, t).length === 0 ? null : (
 						<span className="turn-time">{turnDurationText(row, now, t)}</span>
 					)}

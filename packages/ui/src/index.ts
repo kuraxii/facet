@@ -181,6 +181,8 @@ export {
 } from "./chat/sidebar-model.ts";
 export {
 	clampSidebarWidth,
+	normalizeSettledHeight,
+	readSettledHeight,
 	readSidebarCollapsed,
 	readSidebarWidth,
 	SIDEBAR_DEFAULT_WIDTH,
@@ -188,6 +190,7 @@ export {
 	SIDEBAR_MIN_WIDTH,
 	SIDEBAR_WIDTH_BOUNDS,
 	type SidebarStorage,
+	writeSettledHeight,
 	writeSidebarCollapsed,
 	writeSidebarWidth,
 } from "./chat/sidebar-state.ts";

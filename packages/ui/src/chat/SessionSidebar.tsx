@@ -59,6 +59,10 @@ export interface SessionSidebarProps {
 	onArchiveSession?: (endpoint: string, path: string) => Promise<void>;
 	/** 置顶或取消置顶某条会话 */
 	onPinSession?: (endpoint: string, path: string, pinned: boolean) => Promise<void>;
+	/** 收起区拖出来的高度；缺省表示随内容长高 */
+	settledHeight: number | undefined;
+	/** 拖动收起区分隔条松手时提交新高度；双击复位传 undefined */
+	onSettledHeightChange: (height: number | undefined) => void;
 	/** 打开设置页面 */
 	onOpenSettings?: () => void;
 	isSettingsOpen?: boolean;
@@ -91,6 +95,8 @@ export const SessionSidebar = memo(function SessionSidebar({
 	isSettingsOpen = false,
 	onOpenAutomations,
 	isAutomationsOpen = false,
+	settledHeight,
+	onSettledHeightChange,
 }: SessionSidebarProps) {
 	const { t } = useI18n();
 	const [sessionMenu, setSessionMenu] = useState<
@@ -141,8 +147,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 		setSessionMenu({ card, position: menuPositionOf(event) });
 	}, []);
 	const closeSessionMenu = useCallback(() => setSessionMenu(undefined), []);
-	/** 收起区拖出来的高度（端本地偏好）；缺省表示随内容长高 */
-	const [settledHeight, setSettledHeight] = useState<number | undefined>(undefined);
 
 	const menuSession: SidebarSession | undefined =
 		sessionMenu === undefined
@@ -248,7 +252,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 					onSelect={openSettled}
 					onReopen={onReopen}
 					height={settledHeight}
-					onHeightChange={setSettledHeight}
+					onHeightChange={onSettledHeightChange}
 					onArchive={
 						onArchiveSession === undefined
 							? undefined

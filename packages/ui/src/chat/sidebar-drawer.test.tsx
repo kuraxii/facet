@@ -21,6 +21,8 @@ function render(isSettingsOpen = false): string {
 			onOpenSearch: () => {},
 			onOpenSettings: () => {},
 			isSettingsOpen,
+			settledHeight: undefined,
+			onSettledHeightChange: () => {},
 		}),
 	);
 }

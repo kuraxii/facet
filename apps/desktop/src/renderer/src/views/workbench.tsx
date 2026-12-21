@@ -1390,6 +1390,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onOpenSearch={() => shell.setSearchOpen(true)}
 						width={shell.sidebarEffectiveWidth}
 						onWidthChange={shell.updateSidebarWidth}
+						settledHeight={shell.settledHeight}
+						onSettledHeightChange={shell.updateSettledHeight}
 						maxWidth={shell.sidebarMaxWidth}
 						onDraggingChange={shell.setPaneResizing}
 						// 缩到最小宽一半以内松手就收起侧栏，与点收起按钮同一条路

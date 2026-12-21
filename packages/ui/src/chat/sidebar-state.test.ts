@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
 	clampSidebarWidth,
+	normalizeSettledHeight,
+	readSettledHeight,
 	readSidebarCollapsed,
 	readSidebarWidth,
 	SIDEBAR_DEFAULT_WIDTH,
 	SIDEBAR_MAX_WIDTH,
 	SIDEBAR_MIN_WIDTH,
 	type SidebarStorage,
+	writeSettledHeight,
 	writeSidebarCollapsed,
 	writeSidebarWidth,
 } from "./sidebar-state.ts";
@@ -52,5 +55,30 @@ describe("侧栏宽度", () => {
 		expect(readSidebarCollapsed(storage)).toBe(true);
 		writeSidebarCollapsed(storage, false);
 		expect(readSidebarCollapsed(storage)).toBe(false);
+	});
+});
+
+describe("收起区高度", () => {
+	it("没存过、空串或读不懂时回到随内容", () => {
+		expect(readSettledHeight(memoryStorage())).toBeUndefined();
+		expect(readSettledHeight(memoryStorage({ "facet.sidebar.settledHeight": "" }))).toBeUndefined();
+		expect(readSettledHeight(memoryStorage({ "facet.sidebar.settledHeight": "很高" }))).toBeUndefined();
+	});
+
+	it("写入后读得回来，低于下限按最小值收住", () => {
+		const storage = memoryStorage();
+		writeSettledHeight(storage, 240.4);
+		expect(storage.values.get("facet.sidebar.settledHeight")).toBe("240");
+		expect(readSettledHeight(storage)).toBe(240);
+		expect(normalizeSettledHeight(10)).toBe(normalizeSettledHeight(0));
+		expect(normalizeSettledHeight(10)).toBeGreaterThan(0);
+	});
+
+	it("复位成随内容时清掉偏好", () => {
+		const storage = memoryStorage();
+		writeSettledHeight(storage, 200);
+		writeSettledHeight(storage, undefined);
+		expect(storage.values.get("facet.sidebar.settledHeight")).toBe("");
+		expect(readSettledHeight(storage)).toBeUndefined();
 	});
 });

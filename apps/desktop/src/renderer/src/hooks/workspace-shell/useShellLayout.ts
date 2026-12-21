@@ -11,10 +11,12 @@ import {
 	clampSidebarWidth,
 	PANEL_MIN_WIDTH,
 	type RightPanelTab,
+	readSettledHeight,
 	readSidebarCollapsed,
 	readSidebarWidth,
 	SIDEBAR_MAX_WIDTH,
 	SIDEBAR_MIN_WIDTH,
+	writeSettledHeight,
 	writeSidebarCollapsed,
 	writeSidebarWidth,
 } from "@facet/ui";
@@ -38,6 +40,8 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 	/** 侧栏的收起意图（落盘到本机应用存储） */
 	const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readSidebarCollapsed(appStorage));
 	const [sidebarWidth, setSidebarWidth] = useState(() => readSidebarWidth(appStorage));
+	/** 收起区拖出来的高度（落盘到本机应用存储）；undefined 表示随内容长高 */
+	const [settledHeight, setSettledHeight] = useState(() => readSettledHeight(appStorage));
 	/** 分隔条是否正在拖：拖动期间锁住折叠结果 */
 	const [isResizing, setIsResizing] = useState(false);
 	const isNarrow = useSyncExternalStore(subscribeLayout, readLayoutIsNarrow);
@@ -97,6 +101,11 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 	const updateSidebarCollapsed = useCallback((collapsed: boolean) => {
 		setIsSidebarCollapsed(collapsed);
 		writeSidebarCollapsed(appStorage, collapsed);
+	}, []);
+
+	const updateSettledHeight = useCallback((height: number | undefined) => {
+		setSettledHeight(height);
+		writeSettledHeight(appStorage, height);
 	}, []);
 
 	const setPaneResizing = useCallback((dragging: boolean) => setIsResizing(dragging), []);
@@ -210,8 +219,10 @@ export function useShellLayout(options: ShellLayoutOptions): ShellLayout {
 		sidebarMaxWidth,
 		sidebarWidth,
 		sidebarEffectiveWidth,
+		settledHeight,
 		toggleSidebar,
 		updateSidebarWidth,
+		updateSettledHeight,
 		setPaneResizing,
 		updatePanel,
 		togglePanel,

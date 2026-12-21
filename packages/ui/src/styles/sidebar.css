@@ -327,10 +327,26 @@
 	color: var(--fg-default);
 }
 
-.sb-queue {
+/*
+ * 侧栏正文：会话队列在上、收起区在下，两段高度由收起区上沿的分隔条分配。
+ *
+ * 队列有下限 `--sb-queue-min`，收起区的上限因此在样式里也留出这份空间；分隔条拖动时
+ * 两段同进同出，不是两支各自滚的容器。
+ */
+.sb-body {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.sb-queue {
+	display: flex;
+	flex: 1 1 0;
+	flex-direction: column;
+	/* 给收起区留出余地：再往上压就压到会话卡片本身了 */
+	min-height: var(--sb-queue-min);
 	/* 行相对容器边缘的横向留白由 `ScrollArea` 的 inset 写入，这里只管列表自己的外观；
 	   列表滚到筛选栏下方时，顶部 6px 自然消隐，不让会话行硬切 */
 	mask-image: linear-gradient(to bottom, transparent 0, #000 6px, #000 100%);
@@ -802,13 +818,20 @@
 }
 
 .settled-drawer {
+	position: relative;
+	display: flex;
 	flex: none;
+	flex-direction: column;
+	/* 缺省随内容长高，把上面的队列顶上去；拖过分隔条之后按记住的高度，上限永远给队列留住 `--sb-queue-min` */
+	height: var(--settled-height, auto);
+	max-height: calc(100% - var(--sb-queue-min));
 	border-top: 1px solid var(--border-subtle);
 	padding: var(--space-2) var(--sidebar-edge) 0;
 }
 
 .settled-toggle {
 	display: flex;
+	flex: none;
 	align-items: center;
 	gap: var(--space-2);
 	width: 100%;
@@ -834,15 +857,53 @@
 
 .settled-list {
 	display: flex;
+	flex: 1 1 auto;
 	flex-direction: column;
 	gap: var(--space-1);
-	/* 恰好容纳 5 条 `xs` 行与 4 条行距；超过 5 条时再由 `.scroll-y` 出现滚动条 */
-	max-height: calc(var(--control-xs) * 5 + var(--space-1) * 4);
+	/* 高度交给抽屉：随内容长的时候它就是内容高，被记住的高度或上限压住时才由 `.scroll-y` 内滚 */
+	min-height: 0;
 	margin: var(--space-1) 0 0;
 	padding: 0;
 	/* 滚动行为与细悬浮滚动条由 `.scroll-y` 统一给；条数少时不必预留沟槽，右缘与上方开关对齐 */
 	scrollbar-gutter: auto;
 	list-style: none;
+}
+
+/*
+ * 收起区上沿的分隔条。
+ *
+ * 命中区跨在抽屉顶边上、取 `--divider-hit-width`，拖动改两段高度；悬停与拖动时把那条
+ * 1px 边线染成强调色，不另起一条线。
+ */
+.settled-sash {
+	position: absolute;
+	top: calc(-1 * var(--divider-hit-width) / 2);
+	right: 0;
+	left: 0;
+	z-index: var(--z-content-local);
+	height: var(--divider-hit-width);
+	margin: 0;
+	border: 0;
+	cursor: row-resize;
+	background: transparent;
+}
+
+.settled-sash::before {
+	position: absolute;
+	/* 命中区从抽屉内边距盒往上跨半个命中宽，边线本身在它上面第 1px 处，亮线就画在同一条上 */
+	top: calc(var(--divider-hit-width) / 2 - 1px);
+	right: 0;
+	left: 0;
+	height: 1px;
+	background: transparent;
+	content: "";
+	pointer-events: none;
+	transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.settled-sash:hover::before,
+.settled-sash[data-dragging="true"]::before {
+	background: var(--divider-highlight);
 }
 
 .settled-item {

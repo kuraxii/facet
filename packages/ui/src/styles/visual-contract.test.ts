@@ -314,6 +314,8 @@ const RUNTIME_SET_VARS: readonly string[] = [
 	// 工作区标签拖拽重排：跟手横向位移与邻项让位偏移（`workspace-tab-bar.tsx` 写入）
 	"--tab-drag-x",
 	"--tab-shift",
+	// 收起区高度：拖动上沿分隔条时由 `SettledSash.tsx` 直接写到收起区上，展开时由 `SettledDrawer` 按记住的高度写
+	"--settled-height",
 ];
 
 describe("变量都有定义", () => {

@@ -141,6 +141,8 @@ export const SessionSidebar = memo(function SessionSidebar({
 		setSessionMenu({ card, position: menuPositionOf(event) });
 	}, []);
 	const closeSessionMenu = useCallback(() => setSessionMenu(undefined), []);
+	/** 收起区拖出来的高度（端本地偏好）；缺省表示随内容长高 */
+	const [settledHeight, setSettledHeight] = useState<number | undefined>(undefined);
 
 	const menuSession: SidebarSession | undefined =
 		sessionMenu === undefined
@@ -204,57 +206,61 @@ export const SessionSidebar = memo(function SessionSidebar({
 				onProjectChange={filtered.setProject}
 			/>
 
-			<ScrollArea className="sb-queue" inset="var(--sidebar-edge)" ref={queueRef}>
-				{filtered.cards.length === 0 ? (
-					<p className="sb-empty">{isFiltered ? t("inbox.emptyFiltered") : t("inbox.empty")}</p>
-				) : null}
-				<div className="sb-canvas inbox-canvas" style={{ height: totalSize }}>
-					{virtualItems.map((item) => {
-						const card = filtered.cards[item.index];
-						if (card === undefined) {
-							return null;
-						}
-						return (
-							<div
-								key={card.key}
-								className={
-									item.index === filtered.cards.length - 1
-										? "sb-item is-inbox is-last scroll-row"
-										: "sb-item is-inbox scroll-row"
-								}
-								data-index={item.index}
-								ref={virtualizer.measureElement}
-								style={{ transform: `translateY(${item.start}px)` }}
-							>
-								<InboxCard
-									card={card}
-									isActive={card.key === activeKey}
-									onSelect={openCard}
-									onSettle={onSettle}
-									onContextMenu={openContextMenu}
-								/>
-							</div>
-						);
-					})}
-				</div>
-			</ScrollArea>
+			<div className="sb-body">
+				<ScrollArea className="sb-queue" inset="var(--sidebar-edge)" ref={queueRef}>
+					{filtered.cards.length === 0 ? (
+						<p className="sb-empty">{isFiltered ? t("inbox.emptyFiltered") : t("inbox.empty")}</p>
+					) : null}
+					<div className="sb-canvas inbox-canvas" style={{ height: totalSize }}>
+						{virtualItems.map((item) => {
+							const card = filtered.cards[item.index];
+							if (card === undefined) {
+								return null;
+							}
+							return (
+								<div
+									key={card.key}
+									className={
+										item.index === filtered.cards.length - 1
+											? "sb-item is-inbox is-last scroll-row"
+											: "sb-item is-inbox scroll-row"
+									}
+									data-index={item.index}
+									ref={virtualizer.measureElement}
+									style={{ transform: `translateY(${item.start}px)` }}
+								>
+									<InboxCard
+										card={card}
+										isActive={card.key === activeKey}
+										onSelect={openCard}
+										onSettle={onSettle}
+										onContextMenu={openContextMenu}
+									/>
+								</div>
+							);
+						})}
+					</div>
+				</ScrollArea>
 
-			<SettledDrawer
-				items={filtered.settled}
-				activeKey={activeKey}
-				onSelect={openSettled}
-				onReopen={onReopen}
-				onArchive={
-					onArchiveSession === undefined
-						? undefined
-						: async (item) => await onArchiveSession(item.endpoint, item.file)
-				}
-				onDelete={
-					onDeleteSession === undefined
-						? undefined
-						: async (item) => await onDeleteSession(item.endpoint, item.file)
-				}
-			/>
+				<SettledDrawer
+					items={filtered.settled}
+					activeKey={activeKey}
+					onSelect={openSettled}
+					onReopen={onReopen}
+					height={settledHeight}
+					onHeightChange={setSettledHeight}
+					onArchive={
+						onArchiveSession === undefined
+							? undefined
+							: async (item) => await onArchiveSession(item.endpoint, item.file)
+					}
+					onDelete={
+						onDeleteSession === undefined
+							? undefined
+							: async (item) => await onDeleteSession(item.endpoint, item.file)
+					}
+				/>
+			</div>
 
 			{menuSession === undefined || sessionMenu === undefined ? null : (
 				<SessionMenu

@@ -98,6 +98,57 @@ describe("收起区", () => {
 		expect(renderRow()).not.toContain('data-active="true"');
 	});
 
+	it("展开后上沿才出现分隔条，双击它复位回随内容", async () => {
+		const onHeightChange = vi.fn();
+		await act(async () => {
+			root.render(
+				createElement(SettledDrawer, {
+					items: [ITEM],
+					activeKey: undefined,
+					onSelect: () => {},
+					onReopen: () => {},
+					height: 200,
+					onHeightChange,
+				}),
+			);
+		});
+		// 折叠时既没有分隔条，也不把拖出来的高度挂在抽屉上
+		expect(container.querySelector(".settled-sash")).toBeNull();
+		const drawer = container.querySelector<HTMLElement>(".settled-drawer");
+		expect(drawer?.style.getPropertyValue("--settled-height")).toBe("");
+
+		const toggle = container.querySelector<HTMLButtonElement>(".settled-toggle");
+		await act(async () => {
+			toggle?.click();
+		});
+		expect(drawer?.style.getPropertyValue("--settled-height")).toBe("200px");
+		const sash = container.querySelector<HTMLElement>(".settled-sash");
+		expect(sash?.getAttribute("aria-orientation")).toBe("horizontal");
+
+		await act(async () => {
+			sash?.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+		});
+		expect(onHeightChange).toHaveBeenCalledWith(undefined);
+	});
+
+	it("没给高度回调时不出现分隔条", async () => {
+		await act(async () => {
+			root.render(
+				createElement(SettledDrawer, {
+					items: [ITEM],
+					activeKey: undefined,
+					onSelect: () => {},
+					onReopen: () => {},
+				}),
+			);
+		});
+		const toggle = container.querySelector<HTMLButtonElement>(".settled-toggle");
+		await act(async () => {
+			toggle?.click();
+		});
+		expect(container.querySelector(".settled-sash")).toBeNull();
+	});
+
 	it("右键打开菜单并提供归档与带二次确认的删除动作，失败时保留错误提示", async () => {
 		const onArchive = vi
 			.fn()

@@ -228,6 +228,8 @@
 	/* 环的半径：外缘落在环的尺寸上，描边以这条半径居中画 */
 	--status-ring-radius: calc(var(--status-ring-size) / 2 - var(--status-ring-stroke) / 2);
 	--sidebar-edge: 10px;
+	/* 侧栏两段（队列 / 收起区）的分配：队列最少留住的高度，分隔条不把它压得更矮 */
+	--sb-queue-min: 96px;
 	/* 侧栏主机 / 项目筛选菜单的最大高度，超出在菜单内部滚动 */
 	--sidebar-filter-menu-max-height: 320px;
 	/* 顶带左上角常驻品牌槽宽（Facet 字样）与左栏开关右侧让位宽 */
@@ -783,6 +785,11 @@ button {
 	z-index: var(--z-drag-overlay);
 	cursor: col-resize;
 	user-select: none;
+}
+
+/* 横向分隔条拖动时换成上下箭头，别让指针看起来还在调宽度 */
+.pane-resize-overlay.is-row {
+	cursor: row-resize;
 }
 
 /*

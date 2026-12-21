@@ -43,4 +43,11 @@ describe("侧栏页脚设置按钮", () => {
 		const activeHtml = render(true);
 		expect(activeHtml).toContain('data-active="true"');
 	});
+
+	it("队列与收起区同在一个可分配高度的正文列里", () => {
+		const html = render();
+		const body = html.indexOf('class="sb-body"');
+		expect(body).toBeGreaterThan(-1);
+		expect(html.indexOf("scroll-y sb-queue")).toBeGreaterThan(body);
+	});
 });

@@ -2,11 +2,22 @@
  * 侧栏底部的收起区。
  *
  * 默认折叠；展开后每条压为单行标题，点击查阅历史，悬停或聚焦时右侧浮出内嵌的展开（回到活跃
- * 区）按钮，右键打开归档与删除菜单。收起区会长期累积，所以分页：首屏 10 条，底部计数入口
- * 每次再露 25 条。已展开页数只存端本地——它是视口偏好，不是会话事实。
+ * 区）按钮，右键打开归档与删除菜单。展开时上沿的分隔条可以上下拖出高度，缺省随内容长高、
+ * 把上面的会话队列顶上去，拖过之后按记住的高度（双击分隔条回到随内容）。收起区会长期累积，
+ * 所以分页：首屏 10 条，底部计数入口每次再露 25 条。已展开页数与拖出来的高度只存端本地——
+ * 它们是视口偏好，不是会话事实。
  */
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
-import { memo, type ReactNode, useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+	type CSSProperties,
+	memo,
+	type ReactNode,
+	useCallback,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -17,6 +28,7 @@ import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import type { SidebarSettledItem } from "./inbox-model.ts";
+import { SettledSash } from "./SettledSash.tsx";
 import type { MenuPosition } from "./SidebarMenus.tsx";
 
 export interface SettledDrawerProps {
@@ -32,6 +44,10 @@ export interface SettledDrawerProps {
 	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
 	/** 点击删除：物理移除会话文件 */
 	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
+	/** 展开后的高度；缺省表示随内容长高 */
+	height?: number | undefined;
+	/** 拖动上沿分隔条松手时提交高度；双击复位传 undefined；不给时不显示分隔条 */
+	onHeightChange?: ((height: number | undefined) => void) | undefined;
 }
 
 /** 首屏露多少条。 */
@@ -287,6 +303,8 @@ export const SettledDrawer = memo(function SettledDrawer({
 	onReopen,
 	onArchive,
 	onDelete,
+	height,
+	onHeightChange,
 }: SettledDrawerProps): ReactNode {
 	const { t } = useI18n();
 	const [isOpen, setIsOpen] = useState(false);
@@ -299,7 +317,16 @@ export const SettledDrawer = memo(function SettledDrawer({
 	const shown = items.slice(0, visible);
 
 	return (
-		<section className="settled-drawer" aria-label={t("inbox.settled")}>
+		<section
+			className="settled-drawer"
+			aria-label={t("inbox.settled")}
+			style={
+				{ "--settled-height": isOpen && height !== undefined ? `${height}px` : undefined } as CSSProperties
+			}
+		>
+			{isOpen && onHeightChange !== undefined ? (
+				<SettledSash height={height} onHeightChange={onHeightChange} label={t("sidebar.resizeSettled")} />
+			) : null}
 			<button
 				type="button"
 				className="settled-toggle"

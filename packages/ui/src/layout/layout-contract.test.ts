@@ -81,6 +81,10 @@ describe("样式表与布局契约一致", () => {
 		expect(panel).toContain("var(--file-tree-min)");
 	});
 
+	it("侧栏两段的高度下限是同一个数", () => {
+		expect(rootPx(base, "--sb-queue-min")).toBe(LAYOUT_PX.sidebar.queueMinHeight);
+	});
+
 	it("外壳属性名在样式里只出现契约里的这几个", () => {
 		const declared = Object.values(SHELL_DATA_ATTRS);
 		for (const name of declared) {

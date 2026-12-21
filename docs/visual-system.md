@@ -130,7 +130,7 @@
 | 前景 | `--fg-default` `--fg-muted` `--fg-subtle` | 三档文字 |
 | 边框 | `--border-subtle` `--border-default` | 结构线与控件边框，没有状态色 |
 | 语义 | `--accent-*` `--status-*` `--diff-*` `--editor-*` `--code-*` | 强调、状态、差异、编辑器与代码区 |
-| 终端 | `--term-*` | 前景、光标、选区底色与 16 个 ANSI 槽位；明暗基底默认取 Orca 的 Ghostty Dark / Tango Light，Orca 主题带终端色板时按主题覆盖；终端画布底色跟随 `--bg-canvas` |
+| 终端 | `--term-*` | 前景、光标、选区底色与 16 个 ANSI 槽位；只有明暗基底一套（Orca 的 Ghostty Dark / Tango Light），主题不再带终端色板；终端画布底色跟随 `--bg-canvas` |
 | 阴影与遮罩 | `--shadow-control` `--shadow-popover` `--shadow-modal` `--scrim-bg` `--selection-bg` | 明暗分治，组件不写 alpha |
 
 几条硬规矩：

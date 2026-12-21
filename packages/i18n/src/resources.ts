@@ -181,7 +181,7 @@ export const en = {
 		filterProject: "Filter by project",
 		allHosts: "All hosts",
 		allProjects: "All projects",
-		recents: "Recents",
+		recents: "Activity",
 	},
 	composer: {
 		noModel: "No model",
@@ -1075,7 +1075,7 @@ export const zhCN = {
 		filterProject: "按项目筛选",
 		allHosts: "全部主机",
 		allProjects: "全部项目",
-		recents: "最近",
+		recents: "活动",
 	},
 	composer: {
 		noModel: "无模型",

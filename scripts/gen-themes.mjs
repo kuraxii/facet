@@ -172,48 +172,6 @@ function cssLuminance(value) {
 	return hex.length === 0 ? undefined : relativeLuminance(hex);
 }
 
-const TERMINAL_SURFACE_KEYS = {
-	foreground: "--term-fg",
-	cursor: "--term-cursor",
-	selectionBackground: "--term-selection",
-};
-
-const TERMINAL_ANSI_KEYS = {
-	black: "--term-ansi-black",
-	red: "--term-ansi-red",
-	green: "--term-ansi-green",
-	yellow: "--term-ansi-yellow",
-	blue: "--term-ansi-blue",
-	magenta: "--term-ansi-magenta",
-	cyan: "--term-ansi-cyan",
-	white: "--term-ansi-white",
-	brightBlack: "--term-ansi-bright-black",
-	brightRed: "--term-ansi-bright-red",
-	brightGreen: "--term-ansi-bright-green",
-	brightYellow: "--term-ansi-bright-yellow",
-	brightBlue: "--term-ansi-bright-blue",
-	brightMagenta: "--term-ansi-bright-magenta",
-	brightCyan: "--term-ansi-bright-cyan",
-	brightWhite: "--term-ansi-bright-white",
-};
-
-function terminalTokensFromFile(file) {
-	const data = JSON.parse(file);
-	const terminal = data.terminal ?? {};
-	const tokens = {};
-	for (const [key, name] of Object.entries(TERMINAL_SURFACE_KEYS)) {
-		if (typeof terminal[key] === "string") {
-			tokens[name] = terminal[key];
-		}
-	}
-	for (const [key, name] of Object.entries(TERMINAL_ANSI_KEYS)) {
-		if (typeof terminal[key] === "string") {
-			tokens[name] = terminal[key];
-		}
-	}
-	return tokens;
-}
-
 function resolveTheme(entry) {
 	const raw = entry.tokens ?? {};
 	const base = entry.base;
@@ -294,10 +252,6 @@ for (const entry of manifest.themes) {
 		throw new Error(`${resolvedEntry.id}: base 必须是 light 或 dark`);
 	}
 	const theme = resolveTheme(resolvedEntry);
-	if (entry.terminal !== undefined) {
-		const terminalFile = await readFile(join(themeDir, entry.terminal), "utf8");
-		theme.tokens = { ...theme.tokens, ...terminalTokensFromFile(terminalFile) };
-	}
 	themes.push(theme);
 }
 

@@ -292,24 +292,6 @@
 	--accent-on-fill: #ffffff;
 	--editor-surface: #ffffff;
 	--editor-fg: #1f2328;
-	--term-fg: #1f2328;
-	--term-cursor: #0969da;
-	--term-ansi-black: #24292f;
-	--term-ansi-red: #cf222e;
-	--term-ansi-green: #116329;
-	--term-ansi-yellow: #4d2d00;
-	--term-ansi-blue: #0969da;
-	--term-ansi-magenta: #8250df;
-	--term-ansi-cyan: #1b7c83;
-	--term-ansi-white: #6e7781;
-	--term-ansi-bright-black: #57606a;
-	--term-ansi-bright-red: #a40e26;
-	--term-ansi-bright-green: #1a7f37;
-	--term-ansi-bright-yellow: #633c01;
-	--term-ansi-bright-blue: #218bff;
-	--term-ansi-bright-magenta: #a475f9;
-	--term-ansi-bright-cyan: #3192aa;
-	--term-ansi-bright-white: #8c959f;
 }
 
 :root[data-theme="orca-github-dark-default"] {
@@ -327,24 +309,6 @@
 	--accent-on-fill: #ffffff;
 	--editor-surface: #0d1117;
 	--editor-fg: #e6edf3;
-	--term-fg: #e6edf3;
-	--term-cursor: #2f81f7;
-	--term-ansi-black: #484f58;
-	--term-ansi-red: #ff7b72;
-	--term-ansi-green: #3fb950;
-	--term-ansi-yellow: #d29922;
-	--term-ansi-blue: #58a6ff;
-	--term-ansi-magenta: #bc8cff;
-	--term-ansi-cyan: #39c5cf;
-	--term-ansi-white: #b1bac4;
-	--term-ansi-bright-black: #6e7681;
-	--term-ansi-bright-red: #ffa198;
-	--term-ansi-bright-green: #56d364;
-	--term-ansi-bright-yellow: #e3b341;
-	--term-ansi-bright-blue: #79c0ff;
-	--term-ansi-bright-magenta: #d2a8ff;
-	--term-ansi-bright-cyan: #56d4dd;
-	--term-ansi-bright-white: #ffffff;
 }
 
 :root[data-theme="orca-github-dark-dimmed"] {
@@ -362,24 +326,6 @@
 	--accent-on-fill: #ffffff;
 	--editor-surface: #22272e;
 	--editor-fg: #adbac7;
-	--term-fg: #adbac7;
-	--term-cursor: #539bf5;
-	--term-ansi-black: #545d68;
-	--term-ansi-red: #f47067;
-	--term-ansi-green: #57ab5a;
-	--term-ansi-yellow: #c69026;
-	--term-ansi-blue: #539bf5;
-	--term-ansi-magenta: #b083f0;
-	--term-ansi-cyan: #39c5cf;
-	--term-ansi-white: #909dab;
-	--term-ansi-bright-black: #636e7b;
-	--term-ansi-bright-red: #ff938a;
-	--term-ansi-bright-green: #6bc46d;
-	--term-ansi-bright-yellow: #daaa3f;
-	--term-ansi-bright-blue: #6cb6ff;
-	--term-ansi-bright-magenta: #dcbdfb;
-	--term-ansi-bright-cyan: #56d4dd;
-	--term-ansi-bright-white: #cdd9e5;
 }
 
 :root[data-theme="orca-vs-code-light"] {

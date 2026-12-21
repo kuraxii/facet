@@ -111,24 +111,21 @@
 			"base": "light",
 			"title": "GitHub Light Default",
 			"group": "github",
-			"source": "orca/github-light-default.json",
-			"terminal": "orca/terminal/github-light-default.json"
+			"source": "orca/github-light-default.json"
 		},
 		{
 			"id": "orca-github-dark-default",
 			"base": "dark",
 			"title": "GitHub Dark Default",
 			"group": "github",
-			"source": "orca/github-dark-default.json",
-			"terminal": "orca/terminal/github-dark-default.json"
+			"source": "orca/github-dark-default.json"
 		},
 		{
 			"id": "orca-github-dark-dimmed",
 			"base": "dark",
 			"title": "GitHub Dark Dimmed",
 			"group": "github",
-			"source": "orca/github-dark-dimmed.json",
-			"terminal": "orca/terminal/github-dark-dimmed.json"
+			"source": "orca/github-dark-dimmed.json"
 		},
 		{
 			"id": "orca-vs-code-light",

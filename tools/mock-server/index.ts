@@ -867,9 +867,6 @@ function createConnection(socket: Socket): void {
 			case "mcpOAuthLogout":
 				ok(id, {
 					globalPath: "/tmp/mock-pi/mcp.json",
-					projectTrusted: true,
-					trustDecision: "trusted",
-					requiresTrust: false,
 					hasProjectMcpFile: false,
 					autoEnableCodemode: true,
 					servers: [],
@@ -891,9 +888,6 @@ function createConnection(socket: Socket): void {
 				ok(id, {
 					state: {
 						globalPath: "/tmp/mock-pi/mcp.json",
-						projectTrusted: true,
-						trustDecision: "trusted",
-						requiresTrust: false,
 						hasProjectMcpFile: false,
 						autoEnableCodemode: true,
 						servers: [],
@@ -901,15 +895,6 @@ function createConnection(socket: Socket): void {
 					},
 					imported: [],
 					skipped: [],
-				});
-				return;
-			case "getProjectTrust":
-			case "setProjectTrust":
-				ok(id, {
-					cwd: asString(params.cwd) ?? "/tmp",
-					requiresTrust: false,
-					hasProjectMcp: false,
-					decision: true,
 				});
 				return;
 			case "mcpOAuthStart":

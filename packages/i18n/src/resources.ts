@@ -101,9 +101,6 @@ export const en = {
 		commitPlaceholder: "Describe your changes",
 		commitSubmit: "Commit",
 		directoryMissing: "Directory not found on disk: {{path}}",
-		projectTrustPending: "Project resources in {{path}}",
-		projectTrustAccept: "Trust",
-		projectTrustDecline: "Ignore",
 		mcpSettings: "MCP settings",
 		status: {
 			added: "Added",
@@ -781,9 +778,6 @@ export const en = {
 			readFailed: "Could not read MCP configuration: {{error}}",
 			scopeLabel: "Configuration scope",
 			globalScope: "Global (Host)",
-			projectTrustTitle: "Project configuration trust",
-			projectTrustButton: "Trust project",
-			projectUntrustButton: "Revoke trust",
 			serversTitle: "Servers",
 			addServer: "Add server",
 			editServer: "Edit server",
@@ -855,13 +849,6 @@ export const en = {
 		},
 		saveFile: {
 			title: "Save file",
-		},
-		projectTrust: {
-			title: "Trust project resources?",
-			detail:
-				"{{path}} contains .pi configuration (such as .pi/mcp.json or extensions) that runs commands on this host.",
-			trust: "Trust project",
-			reject: "Keep untrusted",
 		},
 	},
 	tray: {
@@ -995,9 +982,6 @@ export const zhCN = {
 		commitPlaceholder: "输入提交说明",
 		commitSubmit: "提交",
 		directoryMissing: "磁盘上找不到目录：{{path}}",
-		projectTrustPending: "{{path}} 中的项目资源",
-		projectTrustAccept: "信任",
-		projectTrustDecline: "忽略",
 		mcpSettings: "MCP 设置",
 		status: {
 			added: "新增",
@@ -1668,9 +1652,6 @@ export const zhCN = {
 			readFailed: "读取 MCP 配置失败：{{error}}",
 			scopeLabel: "配置作用域",
 			globalScope: "全局（主机）",
-			projectTrustTitle: "项目级配置信任",
-			projectTrustButton: "信任此项目",
-			projectUntrustButton: "取消信任",
 			serversTitle: "服务器清单",
 			addServer: "添加服务器",
 			editServer: "编辑服务器",
@@ -1739,12 +1720,6 @@ export const zhCN = {
 		},
 		saveFile: {
 			title: "保存文件",
-		},
-		projectTrust: {
-			title: "是否信任项目级配置？",
-			detail: "{{path}} 目录内包含 .pi 配置（如 .pi/mcp.json 或本地扩展），加载后会在主机执行对应命令。",
-			trust: "信任项目",
-			reject: "暂不信任",
 		},
 	},
 	tray: {

@@ -95,7 +95,6 @@ import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
-import { useProjectTrustPrompt } from "../hooks/useProjectTrustPrompt.ts";
 import { useRemoteAccess } from "../hooks/useRemoteAccess.ts";
 import { useRuntimeProjects } from "../hooks/useRuntimeProjects.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
@@ -118,7 +117,6 @@ import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { McpStatusBanner } from "./mcp-status-banner.tsx";
-import { ProjectTrustBanner } from "./project-trust-banner.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
@@ -551,12 +549,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	);
 
 	const capabilities = capabilitiesOf(sessionView?.state.capabilities);
-	const trustPrompt = useProjectTrustPrompt({
-		client,
-		cwd: sessionCwd,
-		enabled: host.isOnline && host.host?.role !== "viewer",
-		canReload: sessionView !== undefined && capabilities.hasToolsList,
-	});
 	const mcpAttention = mcpAttentionServers(sessionView?.state.mcpServers ?? []);
 	const mcpAttentionSummary = mcpAttentionKey(mcpAttention);
 	const [dismissedMcpKey, setDismissedMcpKey] = useState<string | undefined>(undefined);
@@ -570,15 +562,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					shell.setSettingsSection("mcp");
 					shell.openSettings();
 				}}
-			/>
-		);
-	const projectTrustBanner =
-		trustPrompt.cwd === undefined ? undefined : (
-			<ProjectTrustBanner
-				path={trustPrompt.cwd}
-				busy={trustPrompt.busy}
-				onTrust={() => void trustPrompt.accept()}
-				onDecline={() => void trustPrompt.decline()}
 			/>
 		);
 	const providerAuth = host.catalog.auth;
@@ -1233,7 +1216,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				isBlocked={isBlocked}
 				queued={queued}
 				errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
-				projectTrustBanner={projectTrustBanner}
 				mcpBanner={mcpBanner}
 				copyText={copyText}
 				composerInput={composerInput}

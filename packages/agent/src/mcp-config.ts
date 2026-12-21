@@ -19,7 +19,6 @@ import {
 	type McpExposure,
 	type McpOAuthConfig,
 	type McpOverridePatch,
-	type McpProjectTrustDecision,
 	type McpServerConfig,
 	type McpServerRecord,
 } from "@facet/protocol";
@@ -212,13 +211,10 @@ export function usesMcpOAuth(config: McpServerConfig): boolean {
 export interface LoadFacetMcpOptions {
 	agentDir: string;
 	cwd?: string;
-	projectTrusted: boolean;
-	trustDecision: McpProjectTrustDecision;
-	requiresTrust: boolean;
 	authStore?: McpAuthFileStore;
 }
 
-/** 读取全局与（已信任时）项目级 MCP 配置并合并成前端与运行态共用的结构化视图。 */
+/** 读取全局与项目级 MCP 配置并合并成前端与运行态共用的结构化视图。 */
 export function loadFacetMcpConfig(options: LoadFacetMcpOptions): McpConfigState {
 	const globalPath = join(options.agentDir, MCP_FILENAME);
 	const projectPath = options.cwd !== undefined ? join(options.cwd, PROJECT_PI_DIR, MCP_FILENAME) : undefined;
@@ -319,7 +315,7 @@ export function loadFacetMcpConfig(options: LoadFacetMcpOptions): McpConfigState
 	};
 
 	loadLayer(globalPath, "global");
-	if (projectPath !== undefined && options.projectTrusted) {
+	if (projectPath !== undefined) {
 		loadLayer(projectPath, "project");
 	}
 
@@ -327,9 +323,6 @@ export function loadFacetMcpConfig(options: LoadFacetMcpOptions): McpConfigState
 		globalPath,
 		...(options.cwd === undefined ? {} : { cwd: options.cwd }),
 		...(projectPath === undefined ? {} : { projectPath }),
-		projectTrusted: options.projectTrusted,
-		trustDecision: options.trustDecision,
-		requiresTrust: options.requiresTrust,
 		hasProjectMcpFile,
 		autoEnableCodemode,
 		servers: [...records.values()],
@@ -524,16 +517,12 @@ export async function importMcpServersFromJson(options: {
 export function resolveAcpMcpServers(options: {
 	agentDir: string;
 	cwd: string;
-	projectTrusted: boolean;
 	supportsHttp: boolean;
 	authStore?: McpAuthFileStore;
 }): AcpMcpServer[] {
 	const state = loadFacetMcpConfig({
 		agentDir: options.agentDir,
 		cwd: options.cwd,
-		projectTrusted: options.projectTrusted,
-		trustDecision: options.projectTrusted ? "trusted" : "unset",
-		requiresTrust: false,
 		authStore: options.authStore,
 	});
 	const result: AcpMcpServer[] = [];

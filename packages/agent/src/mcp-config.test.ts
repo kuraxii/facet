@@ -53,39 +53,23 @@ describe("MCP 配置与项目覆写", () => {
 			patch: { enabled: false, exposure: "direct" },
 		});
 
-		const untrusted = loadFacetMcpConfig({
+		const merged = loadFacetMcpConfig({
 			agentDir,
 			cwd: projectDir,
-			projectTrusted: false,
-			trustDecision: "unset",
-			requiresTrust: true,
 		});
-		expect(untrusted.hasProjectMcpFile).toBe(true);
-		expect(untrusted.servers[0]?.isOverride).toBe(false);
-		expect(untrusted.servers[0]?.config.enabled).toBeUndefined();
-
-		const trusted = loadFacetMcpConfig({
-			agentDir,
-			cwd: projectDir,
-			projectTrusted: true,
-			trustDecision: "trusted",
-			requiresTrust: true,
-		});
-		expect(trusted.autoEnableCodemode).toBe(false);
-		expect(trusted.servers).toHaveLength(1);
-		expect(trusted.servers[0]?.isOverride).toBe(true);
-		expect(trusted.servers[0]?.config.enabled).toBe(false);
-		expect(trusted.servers[0]?.config.exposure).toBe("direct");
-		expect(trusted.servers[0]?.config.url).toBe("https://docs.example.com/mcp");
+		expect(merged.hasProjectMcpFile).toBe(true);
+		expect(merged.autoEnableCodemode).toBe(false);
+		expect(merged.servers).toHaveLength(1);
+		expect(merged.servers[0]?.isOverride).toBe(true);
+		expect(merged.servers[0]?.config.enabled).toBe(false);
+		expect(merged.servers[0]?.config.exposure).toBe("direct");
+		expect(merged.servers[0]?.config.url).toBe("https://docs.example.com/mcp");
 
 		// 清除项目覆写后回到全局默认值
 		await setMcpProjectOverrideConfig({ agentDir, cwd: projectDir, name: "docs", patch: null });
 		const cleared = loadFacetMcpConfig({
 			agentDir,
 			cwd: projectDir,
-			projectTrusted: true,
-			trustDecision: "trusted",
-			requiresTrust: true,
 		});
 		expect(cleared.servers[0]?.isOverride).toBe(false);
 		expect(cleared.servers[0]?.config.exposure).toBe("deferred");
@@ -160,7 +144,6 @@ describe("MCP 配置与项目覆写", () => {
 		const withoutHttp = resolveAcpMcpServers({
 			agentDir,
 			cwd: projectDir,
-			projectTrusted: true,
 			supportsHttp: false,
 			authStore,
 		});
@@ -171,7 +154,6 @@ describe("MCP 配置与项目覆写", () => {
 		const withHttp = resolveAcpMcpServers({
 			agentDir,
 			cwd: projectDir,
-			projectTrusted: true,
 			supportsHttp: true,
 			authStore,
 		});

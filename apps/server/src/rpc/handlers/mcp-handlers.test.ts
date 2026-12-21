@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PiAgentFactory } from "@facet/agent";
-import type { McpConfigState, McpProjectTrustStatus } from "@facet/protocol";
+import type { McpConfigState } from "@facet/protocol";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Connection, RpcContext } from "../context.ts";
 import { handleRequest } from "../gateway.ts";
@@ -24,7 +24,7 @@ function makeConnection(
 	};
 }
 
-describe("MCP 管理与项目信任 RPC", () => {
+describe("MCP 管理与轻量化覆写 RPC", () => {
 	let root: string;
 	let agentDir: string;
 	let projectDir: string;
@@ -57,7 +57,7 @@ describe("MCP 管理与项目信任 RPC", () => {
 		await rm(root, { recursive: true, force: true });
 	});
 
-	it("按管理档鉴权，并支持全局 CRUD、项目信任与轻量化覆写", async () => {
+	it("按管理档鉴权，并支持全局 CRUD 与项目轻量化覆写", async () => {
 		const context = {
 			config: { hostName: "host", dataDir: root, host: "127.0.0.1", port: 0, remotePermission: "operate" },
 			factory,
@@ -76,30 +76,19 @@ describe("MCP 管理与项目信任 RPC", () => {
 			config: { url: "https://docs.example.com/mcp", exposure: "deferred" },
 		});
 
-		const trustBefore = (await handleRequest(context, makeConnection("operator"), "getProjectTrust", {
-			cwd: projectDir,
-		})) as McpProjectTrustStatus;
-		expect(trustBefore.requiresTrust).toBe(true);
-		expect(trustBefore.hasProjectMcp).toBe(true);
-		expect(trustBefore.decision).toBeNull();
-
-		const untrustedState = (await handleRequest(context, makeConnection("operator"), "getMcpConfig", {
+		const merged = (await handleRequest(context, makeConnection("operator"), "getMcpConfig", {
 			cwd: projectDir,
 		})) as McpConfigState;
-		expect(untrustedState.servers.map((s) => s.name)).toEqual(["docs"]);
+		expect(merged.servers.map((s) => s.name)).toEqual(["docs", "local_tool"]);
 
-		await handleRequest(context, makeConnection(), "setProjectTrust", {
-			cwd: projectDir,
-			trusted: true,
-		});
-		const trustedState = (await handleRequest(context, makeConnection(), "setMcpProjectOverride", {
+		const overridden = (await handleRequest(context, makeConnection(), "setMcpProjectOverride", {
 			cwd: projectDir,
 			name: "docs",
 			patch: { enabled: false, exposure: "direct" },
 		})) as McpConfigState;
 
-		expect(trustedState.servers.map((s) => s.name)).toEqual(["docs", "local_tool"]);
-		expect(trustedState.servers[0]?.config.enabled).toBe(false);
-		expect(trustedState.servers[0]?.config.exposure).toBe("direct");
+		expect(overridden.servers.map((s) => s.name)).toEqual(["docs", "local_tool"]);
+		expect(overridden.servers[0]?.config.enabled).toBe(false);
+		expect(overridden.servers[0]?.config.exposure).toBe("direct");
 	});
 });

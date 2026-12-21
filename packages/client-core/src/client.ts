@@ -44,7 +44,6 @@ import type {
 	McpOAuthStatus,
 	McpOverridePatch,
 	McpProbeResult,
-	McpProjectTrustStatus,
 	McpServerConfig,
 	ModelInfo,
 	ModelRef,
@@ -816,16 +815,6 @@ export class SessionClient {
 		overwrite?: boolean;
 	}): Promise<McpImportResult> {
 		return await this.transport.request("importMcpServers", input);
-	}
-
-	/** 查询项目目录是否需要信任确认及当前决定。 */
-	async getProjectTrust(cwd: string): Promise<McpProjectTrustStatus> {
-		return await this.transport.request("getProjectTrust", { cwd });
-	}
-
-	/** 设置或清除项目目录的资源信任状态。 */
-	async setProjectTrust(cwd: string, trusted: boolean | null): Promise<McpProjectTrustStatus> {
-		return await this.transport.request("setProjectTrust", { cwd, trusted });
 	}
 
 	/** 启动指定 HTTP MCP 服务器的 OAuth 授权流程。 */

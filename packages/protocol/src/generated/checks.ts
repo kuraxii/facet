@@ -1440,44 +1440,6 @@ function buildRequestImportMcpServers(): (value: unknown) => boolean {
 const checkRequestImportMcpServers = buildRequestImportMcpServers();
 
 /**
- * getProjectTrust 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestGetProjectTrust(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("cwd" in value && typeof value.cwd === "string")));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.cwd === "string" && source.cwd.length > 0
-		);
-	};
-}
-
-const checkRequestGetProjectTrust = buildRequestGetProjectTrust();
-
-/**
- * setProjectTrust 的参数判断。
- *
- * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
- */
-function buildRequestSetProjectTrust(): (value: unknown) => boolean {
-	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("cwd" in value && "trusted" in value) && (typeof value.cwd === "string" && (typeof value.trusted === "boolean" || value.trusted === null)))));
-	return (value: unknown): boolean => {
-		if (!check_0(value)) return false;
-		const source = value as Record<string, unknown>;
-		return (
-			typeof source.cwd === "string" && source.cwd.length > 0
-		);
-	};
-}
-
-const checkRequestSetProjectTrust = buildRequestSetProjectTrust();
-
-/**
  * mcpOAuthStart 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2229,8 +2191,6 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"removeMcpServer": { auth: "admin", check: checkRequestRemoveMcpServer },
 	"probeMcpServer": { auth: "admin", check: checkRequestProbeMcpServer },
 	"importMcpServers": { auth: "admin", check: checkRequestImportMcpServers },
-	"getProjectTrust": { auth: "public", check: checkRequestGetProjectTrust },
-	"setProjectTrust": { auth: "admin", check: checkRequestSetProjectTrust },
 	"mcpOAuthStart": { auth: "admin", check: checkRequestMcpOAuthStart },
 	"mcpOAuthStatus": { auth: "admin", check: checkRequestMcpOAuthStatus },
 	"mcpOAuthSubmitRedirect": { auth: "admin", check: checkRequestMcpOAuthSubmitRedirect },

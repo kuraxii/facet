@@ -1,7 +1,7 @@
 /**
  * 设置页「主机 → MCP」分节。
  *
- * 管理全局 `<agentDir>/mcp.json` 与项目级 `<cwd>/.pi/mcp.json`（含轻量化覆写与项目信任开关），
+ * 管理全局 `<agentDir>/mcp.json` 与项目级 `<cwd>/.pi/mcp.json`（含轻量化覆写），
  * 支持新增/编辑/删除、JSON 批量导入、实时连接探测与 OAuth 浏览器授权。
  */
 import type {
@@ -12,7 +12,7 @@ import type {
 	McpServerConfig,
 	McpServerRecord,
 } from "@facet/protocol";
-import { Plus, ShieldCheck, Upload } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Select } from "../common/select.tsx";
@@ -125,19 +125,6 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 		}
 	};
 
-	const handleToggleTrust = async (trusted: boolean): Promise<void> => {
-		if (activeCwd === undefined || data.setProjectTrust === undefined) {
-			return;
-		}
-		setError(undefined);
-		try {
-			await data.setProjectTrust(activeCwd, trusted);
-			await load();
-		} catch (failure) {
-			setError(failure instanceof Error ? failure.message : String(failure));
-		}
-	};
-
 	const handleSaveServer = async (input: {
 		name: string;
 		config: McpServerConfig;
@@ -241,24 +228,6 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 							}}
 						/>
 					</SettingsRow>
-					{isProjectScope && state !== undefined && (state.requiresTrust || state.hasProjectMcpFile) ? (
-						<SettingsRow
-							leading={<ShieldCheck size={ICON_SIZE.md} />}
-							title={t("settings.mcpPage.projectTrustTitle")}
-							isStacked
-						>
-							<span className="set-hint mono ell">{state.projectPath ?? activeCwd}</span>
-							<Button
-								size="sm"
-								variant={state.projectTrusted ? "secondary" : "primary"}
-								onClick={() => void handleToggleTrust(!state.projectTrusted)}
-							>
-								{state.projectTrusted
-									? t("settings.mcpPage.projectUntrustButton")
-									: t("settings.mcpPage.projectTrustButton")}
-							</Button>
-						</SettingsRow>
-					) : null}
 				</SettingsGroup>
 			) : null}
 

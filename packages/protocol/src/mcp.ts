@@ -1,5 +1,5 @@
 /**
- * MCP（Model Context Protocol）服务器配置、探测与项目信任的跨边界契约。
+ * MCP（Model Context Protocol）服务器配置与探测的跨边界契约。
  *
  * 与 pi SDK 的 `mcp.json`（`<agentDir>/mcp.json` 与 `<project>/.pi/mcp.json`）保持同一数据结构，
  * 同时为设置页、项目覆写、连接探测、OAuth 授权与 ACP 后端透传提供类型定义。
@@ -99,9 +99,6 @@ export interface McpServerRecord {
 	hasOAuthTokens: boolean;
 }
 
-/** 项目资源信任决策状态。 */
-export type McpProjectTrustDecision = "trusted" | "untrusted" | "unset";
-
 /** 主机（及可选项目目录）下的 MCP 配置全量快照。 */
 export interface McpConfigState {
 	/** 主机全局 `<agentDir>/mcp.json` 路径 */
@@ -110,12 +107,6 @@ export interface McpConfigState {
 	cwd?: string;
 	/** 项目级 `<cwd>/.pi/mcp.json` 路径（传 `cwd` 时返回） */
 	projectPath?: string;
-	/** 当前项目是否已授予信任 */
-	projectTrusted: boolean;
-	/** 信任决策的原始三态 */
-	trustDecision: McpProjectTrustDecision;
-	/** 当前工作区是否存在需要信任确认的项目级资源（`.pi/` / `.agents/skills` 等） */
-	requiresTrust: boolean;
 	/** 当前工作区磁盘上是否存在 `.pi/mcp.json` */
 	hasProjectMcpFile: boolean;
 	/** 是否允许由 `codemode` 曝光服务器自动激活 `codemode` 工具 */
@@ -185,18 +176,6 @@ export interface McpImportResult {
 	imported: string[];
 	/** 因同名已存在且未勾选覆盖而跳过的服务器名称 */
 	skipped: string[];
-}
-
-/** 查询与设置项目信任的返回状态。 */
-export interface McpProjectTrustStatus {
-	/** 规范化后的工作区路径 */
-	cwd: string;
-	/** 目录下是否存在需要信任确认的项目级资源 */
-	requiresTrust: boolean;
-	/** 目录下是否存在 `.pi/mcp.json` */
-	hasProjectMcp: boolean;
-	/** 已保存的决策：`true` 信任、`false` 拒绝、`null` 尚未询问 */
-	decision: boolean | null;
 }
 
 /** 会话内单个 MCP 服务器的连接状态。 */

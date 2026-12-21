@@ -612,21 +612,6 @@
 				}
 			}
 		},
-		"getProjectTrust": {
-			"auth": "public",
-			"params": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"type": {
-							"kind": "string"
-						},
-						"optional": false
-					}
-				}
-			},
-			"nonEmpty": ["cwd"]
-		},
 		"getRemoteAccess": {
 			"auth": "admin",
 			"params": {
@@ -2595,35 +2580,6 @@
 			},
 			"nonEmpty": ["cwd", "name"]
 		},
-		"setProjectTrust": {
-			"auth": "admin",
-			"params": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"type": {
-							"kind": "string"
-						},
-						"optional": false
-					},
-					"trusted": {
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "boolean"
-								},
-								{
-									"kind": "null"
-								}
-							]
-						},
-						"optional": false
-					}
-				}
-			},
-			"nonEmpty": ["cwd"]
-		},
 		"setRemoteAccess": {
 			"auth": "admin",
 			"params": {
@@ -4510,17 +4466,6 @@
 					}
 				}
 			},
-			"getProjectTrust": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"optional": false,
-						"type": {
-							"kind": "string"
-						}
-					}
-				}
-			},
 			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {},
@@ -6373,31 +6318,6 @@
 											}
 										}
 									}
-								}
-							]
-						}
-					}
-				}
-			},
-			"setProjectTrust": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"optional": false,
-						"type": {
-							"kind": "string"
-						}
-					},
-					"trusted": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "boolean"
-								},
-								{
-									"kind": "null"
 								}
 							]
 						}
@@ -14566,18 +14486,6 @@
 							"kind": "string"
 						}
 					},
-					"projectTrusted": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
 					"servers": {
 						"optional": false,
 						"type": {
@@ -14928,63 +14836,6 @@
 									}
 								}
 							}
-						}
-					},
-					"trustDecision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "literal",
-									"value": "trusted"
-								},
-								{
-									"kind": "literal",
-									"value": "unset"
-								},
-								{
-									"kind": "literal",
-									"value": "untrusted"
-								}
-							]
-						}
-					}
-				}
-			},
-			"getProjectTrust": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"optional": false,
-						"type": {
-							"kind": "string"
-						}
-					},
-					"decision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "boolean"
-								},
-								{
-									"kind": "null"
-								}
-							]
-						}
-					},
-					"hasProjectMcp": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
 						}
 					}
 				}
@@ -16456,18 +16307,6 @@
 										"kind": "string"
 									}
 								},
-								"projectTrusted": {
-									"optional": false,
-									"type": {
-										"kind": "boolean"
-									}
-								},
-								"requiresTrust": {
-									"optional": false,
-									"type": {
-										"kind": "boolean"
-									}
-								},
 								"servers": {
 									"optional": false,
 									"type": {
@@ -16818,26 +16657,6 @@
 												}
 											}
 										}
-									}
-								},
-								"trustDecision": {
-									"optional": false,
-									"type": {
-										"kind": "union",
-										"variants": [
-											{
-												"kind": "literal",
-												"value": "trusted"
-											},
-											{
-												"kind": "literal",
-												"value": "unset"
-											},
-											{
-												"kind": "literal",
-												"value": "untrusted"
-											}
-										]
 									}
 								}
 							}
@@ -18261,18 +18080,6 @@
 							"kind": "string"
 						}
 					},
-					"projectTrusted": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
 					"servers": {
 						"optional": false,
 						"type": {
@@ -18623,26 +18430,6 @@
 									}
 								}
 							}
-						}
-					},
-					"trustDecision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "literal",
-									"value": "trusted"
-								},
-								{
-									"kind": "literal",
-									"value": "unset"
-								},
-								{
-									"kind": "literal",
-									"value": "untrusted"
-								}
-							]
 						}
 					}
 				}
@@ -22353,18 +22140,6 @@
 							"kind": "string"
 						}
 					},
-					"projectTrusted": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
 					"servers": {
 						"optional": false,
 						"type": {
@@ -22715,26 +22490,6 @@
 									}
 								}
 							}
-						}
-					},
-					"trustDecision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "literal",
-									"value": "trusted"
-								},
-								{
-									"kind": "literal",
-									"value": "unset"
-								},
-								{
-									"kind": "literal",
-									"value": "untrusted"
-								}
-							]
 						}
 					}
 				}
@@ -23674,18 +23429,6 @@
 							"kind": "string"
 						}
 					},
-					"projectTrusted": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
 					"servers": {
 						"optional": false,
 						"type": {
@@ -24036,26 +23779,6 @@
 									}
 								}
 							}
-						}
-					},
-					"trustDecision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "literal",
-									"value": "trusted"
-								},
-								{
-									"kind": "literal",
-									"value": "unset"
-								},
-								{
-									"kind": "literal",
-									"value": "untrusted"
-								}
-							]
 						}
 					}
 				}
@@ -24288,18 +24011,6 @@
 							"kind": "string"
 						}
 					},
-					"projectTrusted": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
 					"servers": {
 						"optional": false,
 						"type": {
@@ -24650,63 +24361,6 @@
 									}
 								}
 							}
-						}
-					},
-					"trustDecision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "literal",
-									"value": "trusted"
-								},
-								{
-									"kind": "literal",
-									"value": "unset"
-								},
-								{
-									"kind": "literal",
-									"value": "untrusted"
-								}
-							]
-						}
-					}
-				}
-			},
-			"setProjectTrust": {
-				"kind": "object",
-				"properties": {
-					"cwd": {
-						"optional": false,
-						"type": {
-							"kind": "string"
-						}
-					},
-					"decision": {
-						"optional": false,
-						"type": {
-							"kind": "union",
-							"variants": [
-								{
-									"kind": "boolean"
-								},
-								{
-									"kind": "null"
-								}
-							]
-						}
-					},
-					"hasProjectMcp": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
-						}
-					},
-					"requiresTrust": {
-						"optional": false,
-						"type": {
-							"kind": "boolean"
 						}
 					}
 				}

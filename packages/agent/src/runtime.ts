@@ -19,11 +19,9 @@ import {
 	DefaultResourceLoader,
 	type ExtensionAPI,
 	type ExtensionUIContext,
-	hasTrustRequiringProjectResources,
 	type InlineExtension,
 	type LoadExtensionsResult,
 	ModelRuntime,
-	ProjectTrustStore,
 	type SessionEntry,
 	SessionManager,
 	SettingsManager,
@@ -37,8 +35,6 @@ import type {
 	McpOAuthStatus,
 	McpOverridePatch,
 	McpProbeResult,
-	McpProjectTrustDecision,
-	McpProjectTrustStatus,
 	McpServerConfig,
 	McpServerRecord,
 	ModelInfo,
@@ -209,7 +205,7 @@ export function thinkingLevelForModel(
  * 命令行入口会自动把它们塞进资源加载器，SDK 这条路要自己加：不加就一个都没有，比如
  * `codemode` 工具根本不会注册（更谈不上激活）。
  *
- * MCP 扩展也在里面，行为与命令行一致：`agentDir/mcp.json`（以及受信任项目里的 `.pi/mcp.json`）
+ * MCP 扩展也在里面，行为与命令行一致：`agentDir/mcp.json`（以及项目里的 `.pi/mcp.json`）
  * 里配了服务器时才会拉起进程。它还负责一件事——服务器的工具只暴露给脚本时（`exposure`
  * 缺省就是这个），自动激活 `codemode`，所以配了 MCP 的目录里 `codemode` 不写 `defaultTools`
  * 也能用。
@@ -311,8 +307,6 @@ export class PiAgentFactory {
 	private readonly mcpAuth: McpAuthFileStore;
 	/** MCP OAuth 浏览器授权流程编排 */
 	private readonly mcpOAuth: McpOAuthService;
-	/** 项目级 `.pi/` 资源的信任决策存储 */
-	private readonly projectTrust: ProjectTrustStore;
 	private disposed = false;
 
 	private constructor(
@@ -339,7 +333,6 @@ export class PiAgentFactory {
 		});
 		this.mcpAuth = new McpAuthFileStore(agentDir);
 		this.mcpOAuth = new McpOAuthService(this.mcpAuth);
-		this.projectTrust = new ProjectTrustStore(agentDir);
 	}
 
 	/** 建立共享资源。凭证与模型配置的路径由 agentDir 推出。 */
@@ -907,38 +900,12 @@ export class PiAgentFactory {
 		return await this.open({ ...options, sessionFile: forked });
 	}
 
-	/** 查询指定目录是否包含需要信任确认的 `.pi/` 资源及当前决策。 */
-	getProjectTrust(cwd: string): McpProjectTrustStatus {
-		const normalized = normalizeProjectPath(cwd);
-		const decision = this.projectTrust.get(normalized);
-		return {
-			cwd: normalized,
-			requiresTrust: hasTrustRequiringProjectResources(normalized),
-			hasProjectMcp: existsSync(join(normalized, ".pi", "mcp.json")),
-			decision,
-		};
-	}
-
-	/** 写入或重置指定目录的项目级资源信任决策。 */
-	setProjectTrust(cwd: string, trusted: boolean | null): McpProjectTrustStatus {
-		const normalized = normalizeProjectPath(cwd);
-		this.projectTrust.set(normalized, trusted);
-		return this.getProjectTrust(normalized);
-	}
-
-	/** 读取全局（及可选已信任项目的 `.pi/mcp.json`）MCP 服务器配置状态。 */
+	/** 读取全局与项目级（`<cwd>/.pi/mcp.json`）MCP 服务器配置状态。 */
 	getMcpConfig(cwd?: string): McpConfigState {
 		const normalizedCwd = cwd !== undefined && cwd.length > 0 ? normalizeProjectPath(cwd) : undefined;
-		const decisionRaw = normalizedCwd === undefined ? null : this.projectTrust.get(normalizedCwd);
-		const trustDecision: McpProjectTrustDecision =
-			decisionRaw === true ? "trusted" : decisionRaw === false ? "untrusted" : "unset";
-		const requiresTrust = normalizedCwd !== undefined && hasTrustRequiringProjectResources(normalizedCwd);
 		return loadFacetMcpConfig({
 			agentDir: this.agentDir,
 			cwd: normalizedCwd,
-			projectTrusted: decisionRaw === true,
-			trustDecision,
-			requiresTrust,
 			authStore: this.mcpAuth,
 		});
 	}
@@ -1075,7 +1042,6 @@ export class PiAgentFactory {
 		return resolveAcpMcpServers({
 			agentDir: this.agentDir,
 			cwd: normalizedCwd,
-			projectTrusted: this.projectTrust.get(normalizedCwd) === true,
 			supportsHttp: options.supportsHttp,
 			authStore: this.mcpAuth,
 		});
@@ -1172,10 +1138,7 @@ export class PiAgentFactory {
 			additionalSkillPaths: builtinSkillPaths(),
 			noExtensions: options.noExtensions,
 		});
-		// 项目级 `.pi/` 资源按 ProjectTrustStore 记录决定是否加载，不再盲信未确认目录
-		await resourceLoader.reload({
-			resolveProjectTrust: async () => this.projectTrust.get(normalizeProjectPath(cwd)) === true,
-		});
+		await resourceLoader.reload();
 
 		const { session, modelFallbackMessage } = await createAgentSession({
 			cwd,

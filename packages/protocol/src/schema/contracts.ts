@@ -703,19 +703,6 @@ export const REQUEST_SCHEMAS = {
 		}),
 		nonEmpty: ["jsonText"],
 	},
-	getProjectTrust: {
-		auth: "public",
-		params: Type.Object({ cwd: Cwd }),
-		nonEmpty: ["cwd"],
-	},
-	setProjectTrust: {
-		auth: "admin",
-		params: Type.Object({
-			cwd: Cwd,
-			trusted: Type.Union([Type.Boolean(), Type.Null()]),
-		}),
-		nonEmpty: ["cwd"],
-	},
 	mcpOAuthStart: {
 		auth: "admin",
 		params: Type.Object({ name: Id, cwd: Type.Optional(Cwd) }),

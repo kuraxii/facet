@@ -1,8 +1,8 @@
 /**
- * MCP 服务器管理、项目信任确认与 OAuth 授权请求处理器。
+ * MCP 服务器管理与 OAuth 授权请求处理器。
  *
- * 将跨边界 `mcp.*` 与 `getProjectTrust`/`setProjectTrust` 请求分发给 `PiAgentFactory`，
- * 对传入的项目目录统一经 `resolveProjectDirectory` 规范化与目录校验。
+ * 将跨边界 `mcp.*` 请求分发给 `PiAgentFactory`，对传入的项目目录统一经
+ * `resolveProjectDirectory` 规范化与目录校验。
  */
 import type { RequestResults } from "@facet/protocol";
 import { RequestError, type RpcContext } from "../context.ts";
@@ -17,8 +17,6 @@ type McpMethod =
 	| "removeMcpServer"
 	| "probeMcpServer"
 	| "importMcpServers"
-	| "getProjectTrust"
-	| "setProjectTrust"
 	| "mcpOAuthStart"
 	| "mcpOAuthStatus"
 	| "mcpOAuthSubmitRedirect"
@@ -107,16 +105,6 @@ export const mcpHandlers: Pick<RequestHandlerMap, McpMethod> = {
 				overwrite: params.overwrite,
 			}),
 		);
-	},
-
-	getProjectTrust: async (params, context: RpcContext): Promise<RequestResults["getProjectTrust"]> => {
-		const cwd = await resolveProjectDirectory(params.cwd);
-		return context.factory.getProjectTrust(cwd);
-	},
-
-	setProjectTrust: async (params, context: RpcContext): Promise<RequestResults["setProjectTrust"]> => {
-		const cwd = await resolveProjectDirectory(params.cwd);
-		return context.factory.setProjectTrust(cwd, params.trusted);
 	},
 
 	mcpOAuthStart: async (params, context: RpcContext): Promise<RequestResults["mcpOAuthStart"]> => {

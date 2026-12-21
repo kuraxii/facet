@@ -20,7 +20,6 @@ import type {
 	McpOAuthStatus,
 	McpOverridePatch,
 	McpProbeResult,
-	McpProjectTrustStatus,
 	McpServerConfig,
 	ModelInfo,
 	ModelRef,
@@ -135,10 +134,6 @@ export interface SettingsDataSource {
 		cwd?: string;
 		overwrite?: boolean;
 	}) => Promise<McpImportResult>;
-	/** 查询项目目录信任状态 */
-	getProjectTrust?: (cwd: string) => Promise<McpProjectTrustStatus>;
-	/** 设置或清除项目目录信任状态 */
-	setProjectTrust?: (cwd: string, trusted: boolean | null) => Promise<McpProjectTrustStatus>;
 	/** 启动 HTTP MCP 服务器的 OAuth 登录 */
 	mcpOAuthStart?: (name: string, cwd?: string) => Promise<McpOAuthStatus>;
 	/** 轮询查询 MCP OAuth 登录状态 */

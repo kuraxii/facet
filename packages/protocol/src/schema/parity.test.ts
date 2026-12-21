@@ -257,7 +257,7 @@ describe("参数类型与重构前一致", () => {
 		};
 		expect(Object.values(proofs).every((value) => value === true)).toBe(true);
 		// 51 减去已撤掉的 setProviderBaseUrl、listProjects、addProject、renameProject、removeProject、
-		// projectTrust、setProjectTrust、revealProject；新增的方法不进这份「重构前参数表」
+		// revealProject 与项目信任的两个方法；新增的方法不进这份「重构前参数表」
 		expect(Object.keys(proofs)).toHaveLength(43);
 	});
 

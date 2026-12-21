@@ -36,9 +36,6 @@ function setValue(el: HTMLInputElement | HTMLTextAreaElement, value: string): vo
 
 const SAMPLE_STATE: McpConfigState = {
 	globalPath: "/tmp/pi/mcp.json",
-	projectTrusted: true,
-	trustDecision: "trusted",
-	requiresTrust: false,
 	hasProjectMcpFile: false,
 	autoEnableCodemode: true,
 	errors: [],
@@ -100,12 +97,6 @@ function createData(overrides?: Partial<SettingsDataSource>): SettingsDataSource
 			}),
 		),
 		importMcpServers: vi.fn(async () => ({ state: SAMPLE_STATE, imported: ["fs"], skipped: [] })),
-		setProjectTrust: vi.fn(async (cwd, trusted) => ({
-			cwd,
-			requiresTrust: true,
-			hasProjectMcp: true,
-			decision: trusted,
-		})),
 		mcpOAuthStart: vi.fn(async () => ({
 			loginId: "oauth-1",
 			serverName: "docs",
@@ -171,7 +162,7 @@ describe("SettingsMcpSection MCP 管理", () => {
 		const data = createData({
 			loadMcpConfig: vi.fn(async (cwd) => ({
 				...SAMPLE_STATE,
-				...(cwd === undefined ? {} : { cwd, projectPath: `${cwd}/.pi/mcp.json`, requiresTrust: true }),
+				...(cwd === undefined ? {} : { cwd, projectPath: `${cwd}/.pi/mcp.json` }),
 			})),
 		});
 

@@ -2,7 +2,7 @@
 
 本文件是还没做完的能力与验证项的清单。已完成的能力见 `README.md`；**MCP 全链路闭环**与 **Workflow（特定场景工作流）** 的分阶段规划见 `docs/roadmap.md`。
 
-已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、提供方 API key 与 OAuth 登录、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext, commandContextActions })` 的选择与确认与输入与多行编辑、通知与输入框写入、`setStatus` / 文本型 `setWidget`、`waitForIdle` / `reload` / `navigateTree` 命令上下文动作、图片与引用附件恢复去重、主窗口外链拦截与分支切换前脏工作区确认、MCP 配置管理（全局与项目作用域、探测、JSON 导入、OAuth 授权）、项目资源信任门禁、ACP 后端 MCP 透传，以及独立 server 产物中外部扩展的 `pi` SDK 导入。
+已经接上的有:会话创建与分叉、`subscribe` 全量事件、`steer` / `followUp` 排队、`compact` 与按需压缩、模型与思考档位、提供方 API key 与 OAuth 登录、单会话工具开关与重载（`tools` / `reloadSession` / `extensionIssues`）、扩展命令与提示词模板与技能（`commands()`）、`navigateTree`（回退即挪分支指针）、`getContextUsage`、`setActiveToolsByName`、`bindExtensions({ uiContext, commandContextActions })` 的选择与确认与输入与多行编辑、通知与输入框写入、`setStatus` / 文本型 `setWidget`、`waitForIdle` / `reload` / `navigateTree` 命令上下文动作、图片与引用附件恢复去重、主窗口外链拦截与分支切换前脏工作区确认、MCP 配置管理（全局与项目作用域、探测、JSON 导入、OAuth 授权）、ACP 后端 MCP 透传，以及独立 server 产物中外部扩展的 `pi` SDK 导入。
 
 ## 一、与 pi SDK 的对接缺口
 
@@ -31,7 +31,7 @@ facet 通过 pi 的 `SettingsManager` 读写 `<agentDir>/settings.json` 里的�
 
 - `followUpMode` / `steeringMode`：`runtime.ts` 建会话时固定把两者设为 `all`，不读 pi 的设置值。
 - `terminal.*`：pi 终端界面的渲染参数，facet 的终端有独立界面与设置。
-- `defaultProjectTrust`：facet 用 `ProjectTrustStore` 的逐项目三态记录与会话信任横幅，不读 pi 的默认值。
+- 项目信任：facet 不设项目信任门禁，也不读 `defaultProjectTrust`，项目级资源直接加载。
 - `images.blockImages`：暂未映射；facet 已按模型的图片输入能力限制能否附图片。
 
 ## 二、界面与服务侧还没做的能力

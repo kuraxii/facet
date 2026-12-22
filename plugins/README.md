@@ -12,7 +12,7 @@ plugins/
 
 `plugins/extensions` 下登记过的扩展会随 server 一起打包，创建会话时作为内联扩展注入，不写入 pi 的 agent 目录，也不影响 pi CLI/TUI 自己安装的插件。新增扩展后需要把它加进 `packages/agent/src/runtime.ts` 的 `BUILTIN_EXTENSIONS`。
 
-`plugins/skills` 是一个子模块，指向独立仓库 [`kuraxii/facet-skill`](https://github.com/kuraxii/facet-skill)，里面是随包分发的内置 skill（目前是 `docx`、`pdf`、`pptx`、`xlsx`、`grilling`）。server 构建时整份拷进产物（跳过子模块自己的 `.git`），创建会话时经 `packages/agent/src/builtin-skills.ts` 按 `additionalSkillPaths` 注入，不写入 agent 目录；用户装的同名 skill 优先。克隆本仓库后先跑 `git submodule update --init --recursive`，缺子模块时构建脚本会直接报错。skill 的改动提交到那个仓库，在这里更新子模块指针；子模块里的 `AGENTS.md` 写了把 skill 与上游对齐的工作流，门禁会跑同一份检查。
+`plugins/skills` 是一个子模块，指向独立仓库 [`kuraxii/facet-skill`](https://github.com/kuraxii/facet-skill)，里面是随包分发的内置 skill（清单见子模块的 `README.md`）。server 构建时整份拷进产物（跳过子模块自己的 `.git`），创建会话时经 `packages/agent/src/builtin-skills.ts` 按 `additionalSkillPaths` 注入，不写入 agent 目录；用户装的同名 skill 优先。克隆本仓库后先跑 `git submodule update --init --recursive`，缺子模块时构建脚本会直接报错。skill 的改动提交到那个仓库，在这里更新子模块指针；子模块里的 `AGENTS.md` 写了把 skill 与上游对齐的工作流，门禁会跑同一份检查。
 
 其余 skill 走 pi 的常规发现路径，开发时把目标目录链接到 agent 目录：
 

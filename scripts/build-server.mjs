@@ -137,7 +137,25 @@ async function copyCodemodeRuntime(target) {
  */
 async function copyBuiltinSkills(target) {
 	const source = join(root, "plugins", "skills");
-	const expected = ["docx", "pdf", "pptx", "xlsx", "grilling"];
+	const expected = [
+		"code-review",
+		"codebase-design",
+		"docx",
+		"grilling",
+		"handoff",
+		"pdf",
+		"perfect-docs",
+		"pptx",
+		"prototype",
+		"research",
+		"retro",
+		"scaffold-exercises",
+		"software-factory",
+		"wait-what",
+		"wizard",
+		"writing-for-agents",
+		"xlsx",
+	];
 	for (const name of expected) {
 		if (!existsSync(join(source, name, "SKILL.md"))) {
 			throw new Error(`内置 skill 缺 ${name}：先跑 git submodule update --init --recursive`);

@@ -348,6 +348,7 @@ export const en = {
 	extension: {
 		questions: "Questions",
 		close: "Close",
+		next: "Next",
 		submit: "Submit",
 		note: "Note",
 		customAnswer: "{{title}} custom answer",
@@ -1240,6 +1241,7 @@ export const zhCN = {
 	extension: {
 		questions: "题目",
 		close: "关闭",
+		next: "下一题",
 		submit: "提交",
 		note: "备注",
 		customAnswer: "{{title}} 自定义答案",

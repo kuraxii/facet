@@ -11,8 +11,8 @@ import { createI18n, type Translate, translate } from "@facet/i18n";
 const fallbackI18n = createI18n("zh-CN");
 const fallbackT = translate(fallbackI18n);
 
-/** 摘要在头部可占的最大字符数。 */
-const MAX_TARGET = 48;
+/** 摘要在 JS 侧的安全字符上限；实际可见截断交由 CSS 省略号按行宽处理。 */
+const MAX_TARGET = 240;
 
 /** 依次尝试的参数字段,前面的更具体。 */
 const TARGET_KEYS = [
@@ -202,4 +202,123 @@ const KINDS: Readonly<Record<string, { label: string; category: ToolCategory }>>
 export function toolKind(name: string): ToolKind {
 	const known = KINDS[name.toLowerCase()];
 	return known === undefined ? { label: name, category: "other" } : known;
+}
+
+/**
+ * 过滤掉界面上无需重复展示的工具输出文本。
+ *
+ * `read` 读取图片时，底层会返回 `Read image file [image/png]` 这类占位说明；
+ * 图片本身已在 `.tr-images` 中直接展示，非失败态下再挂折叠文本属于冗余提示。
+ */
+export function visibleToolOutput(
+	name: string,
+	status: "running" | "done" | "failed" | "skipped",
+	output: string | undefined,
+	imageCount: number,
+): string {
+	if (output === undefined || output.length === 0) {
+		return "";
+	}
+	if (status !== "failed" && imageCount > 0 && name.toLowerCase() === "read") {
+		return "";
+	}
+	return output;
+}
+
+/**
+ * 提取 `write` 工具写入的文件正文。
+ *
+ * `write` 返回文本通常只是 `Successfully wrote to <path>`，展开时直接展示传入的
+ * `content`（兼容 `text`）更有信息量；保留原始缩进与换行，空串或缺失时返回 `undefined`。
+ */
+export function writeContent(input: unknown): string | undefined {
+	if (typeof input !== "object" || input === null) {
+		return undefined;
+	}
+	const record = input as Record<string, unknown>;
+	for (const key of ["content", "text"] as const) {
+		const value = record[key];
+		if (typeof value === "string" && value.length > 0) {
+			return value;
+		}
+	}
+	return undefined;
+}
+
+/** 从单条编辑项中按 `-` / `+` 前缀拼出简化补丁行。 */
+function formatEditBlock(item: unknown): string | undefined {
+	if (typeof item !== "object" || item === null) {
+		return undefined;
+	}
+	const record = item as Record<string, unknown>;
+	const oldText =
+		typeof record.oldText === "string"
+			? record.oldText
+			: typeof record.old_string === "string"
+				? record.old_string
+				: "";
+	const newText =
+		typeof record.newText === "string"
+			? record.newText
+			: typeof record.new_string === "string"
+				? record.new_string
+				: "";
+	if (oldText.length === 0 && newText.length === 0) {
+		return undefined;
+	}
+	const lines: string[] = [];
+	if (oldText.length > 0) {
+		for (const line of oldText.split("\n")) {
+			lines.push(`-${line}`);
+		}
+	}
+	if (newText.length > 0) {
+		for (const line of newText.split("\n")) {
+			lines.push(`+${line}`);
+		}
+	}
+	return lines.join("\n");
+}
+
+/**
+ * 提取 `edit` / `multiedit` 工具的可读补丁文本。
+ *
+ * 优先使用服务端返回的 `details.patch`（标准 unified patch）；缺失时退回由
+ * `input.edits` 或顶层 `oldText`/`newText`（兼容 `old_string`/`new_string`）拼出的
+ * 增删行，最后兜底 `details.diff`。
+ */
+export function editPatch(details: unknown, input: unknown): string | undefined {
+	if (typeof details === "object" && details !== null) {
+		const patch = (details as { patch?: unknown }).patch;
+		if (typeof patch === "string" && patch.trim().length > 0) {
+			return patch.trimEnd();
+		}
+	}
+	if (typeof input === "object" && input !== null) {
+		const record = input as Record<string, unknown>;
+		const blocks: string[] = [];
+		if (Array.isArray(record.edits)) {
+			for (const entry of record.edits) {
+				const formatted = formatEditBlock(entry);
+				if (formatted !== undefined) {
+					blocks.push(formatted);
+				}
+			}
+		} else {
+			const formatted = formatEditBlock(record);
+			if (formatted !== undefined) {
+				blocks.push(formatted);
+			}
+		}
+		if (blocks.length > 0) {
+			return blocks.join("\n@@\n");
+		}
+	}
+	if (typeof details === "object" && details !== null) {
+		const diff = (details as { diff?: unknown }).diff;
+		if (typeof diff === "string" && diff.trim().length > 0) {
+			return diff.trimEnd();
+		}
+	}
+	return undefined;
 }

@@ -945,6 +945,153 @@
 	padding: 0 0 4px var(--indent-rail-label);
 }
 
+/* 命令类工具卡片：外层对齐轨道标签列，内层按代码块风格轻量描边 */
+.tr-card-wrap {
+	padding: var(--space-2) 0 var(--space-3) var(--indent-rail-label);
+}
+
+.tr-card {
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+	overflow: hidden;
+}
+
+.tr-card-cmd {
+	position: relative;
+	padding: var(--space-4) 0;
+	background: var(--code-block-bg);
+}
+
+.tr-card-prompt {
+	flex: none;
+	color: var(--fg-subtle);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-code-block);
+	user-select: none;
+}
+
+.tr-card-cmd-scroll {
+	max-height: 160px;
+}
+
+.tr-card-cmd-scroll.is-tall {
+	max-height: 260px;
+}
+
+.tr-card-cmd-inner {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-3);
+	padding: 0 calc(var(--control-xs) + var(--space-6)) 0 var(--space-6);
+}
+
+.tr-card-cmd-text {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	color: var(--fg-default);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-code-block);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.tr-card-diff {
+	margin: 0;
+	color: var(--fg-default);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+	line-height: var(--leading-code-block);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	word-break: break-word;
+}
+
+.tr-card-diff-line {
+	display: block;
+	padding: 0 calc(var(--control-xs) + var(--space-6)) 0 var(--space-6);
+}
+
+.tr-card-diff-line.is-add {
+	background: var(--diff-add-bg);
+}
+
+.tr-card-diff-line.is-del {
+	background: var(--diff-del-bg);
+}
+
+.tr-card-diff-line.is-meta {
+	color: var(--fg-subtle);
+}
+
+.tr-card-diff-sign {
+	display: inline-block;
+	width: 1.5ch;
+	user-select: none;
+}
+
+.tr-card-diff-line.is-add .tr-card-diff-sign {
+	color: var(--diff-add-fg);
+}
+
+.tr-card-diff-line.is-del .tr-card-diff-sign {
+	color: var(--diff-del-fg);
+}
+
+.tr-card-copy {
+	position: absolute;
+	top: var(--space-3);
+	right: calc(var(--scrollbar-width) + var(--space-2));
+	z-index: var(--z-content-local);
+	display: grid;
+	place-items: center;
+	width: var(--control-xs);
+	height: var(--control-xs);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	background: transparent;
+	color: var(--fg-subtle);
+	opacity: 0;
+	transition:
+		opacity var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard),
+		background-color var(--dur-fast) var(--ease-standard);
+}
+
+.tr-card-cmd:hover .tr-card-copy,
+.tr-card-cmd:focus-within .tr-card-copy,
+.tr-card-copy.is-done {
+	opacity: 1;
+}
+
+.tr-card-copy:hover {
+	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.tr-card-cmd + .tr-card-out {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.tr-out.tr-card-out {
+	padding: var(--space-4) 0;
+}
+
+.tr-card-out-scroll {
+	max-height: 260px;
+}
+
+.tr-card-out pre {
+	max-height: none;
+	overflow: visible;
+	padding: 0 var(--space-6);
+}
+
 /* 工具结果里的图片：默认按行宽缩、限高，点一下回到原始尺寸，超出就在行内滚 */
 .tr-images {
 	display: grid;

@@ -430,6 +430,41 @@ describe("工具结果里的图片", () => {
 		expect(withoutImage).not.toContain("tr-images");
 	});
 
+	it("read 读取图片时只渲染图片，不渲染占位输出文本", () => {
+		const html = render(
+			[
+				{
+					kind: "message",
+					id: "e:a11",
+					entryId: "a11",
+					role: "assistant",
+					stopReason: "stop",
+					parts: [
+						{
+							kind: "toolCall",
+							partId: "tool:c11",
+							callId: "c11",
+							name: "read",
+							input: { path: "/tmp/s1.png" },
+							status: "done",
+							output: "Read image file [image/png]",
+							durationMs: 12,
+							details: undefined,
+							images: [{ data: "iVBORw0KGgo=", mimeType: "image/png" }],
+						},
+					],
+					isStreaming: false,
+					startedAt: 1,
+					endedAt: 2,
+				},
+			],
+			true,
+		);
+		expect(html).toContain("tr-images");
+		expect(html).not.toContain("Read image file [image/png]");
+		expect(html).not.toContain("tr-out");
+	});
+
 	it("用户消息气泡严格按 mentions 偏移将句中引用渲染为胶囊，且隐藏 inline 顶部芯片", () => {
 		const text = "看 src/app.ts 和 提交按钮 与 build error 对照一下";
 		const s1 = text.indexOf("src/app.ts");

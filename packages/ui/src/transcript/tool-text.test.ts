@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { foldOutput, scriptCode, toolDetail, toolKind, toolStatusText, toolTarget } from "./tool-text.ts";
+import {
+	editPatch,
+	foldOutput,
+	scriptCode,
+	toolDetail,
+	toolKind,
+	toolStatusText,
+	toolTarget,
+	visibleToolOutput,
+	writeContent,
+} from "./tool-text.ts";
 
 describe("工具状态文字", () => {
 	it("成功与失败不写字,只留耗时", () => {
@@ -36,8 +46,12 @@ describe("工具参数摘要", () => {
 		expect(toolTarget({ other: 1 })).toBe("");
 	});
 
-	it("过长的摘要截断", () => {
-		const long = "a".repeat(80);
+	it("普通长度命令保留全文，超长摘要才截断", () => {
+		const medium = `gh run view 50525379214 --log-failed ${"a".repeat(63)}`;
+		expect(medium.length).toBe(100);
+		expect(toolTarget({ command: medium })).toBe(medium);
+
+		const long = "a".repeat(300);
 		expect(toolTarget({ command: long }).endsWith("…")).toBe(true);
 	});
 });
@@ -96,7 +110,7 @@ describe("参数摘要对应的完整内容", () => {
 	});
 
 	it("普通工具给没截断的原值", () => {
-		const command = `ls ${"a/".repeat(80)}`;
+		const command = `ls ${"a/".repeat(150)}`;
 		expect(toolDetail({ command })).toBe(command);
 		expect(toolTarget({ command }).endsWith("…")).toBe(true);
 	});
@@ -104,5 +118,70 @@ describe("参数摘要对应的完整内容", () => {
 	it("没有可展示的参数时为空", () => {
 		expect(toolDetail({})).toBe("");
 		expect(toolDetail(undefined)).toBe("");
+	});
+});
+
+describe("可见工具输出", () => {
+	it("read 读取图片成功时隐藏占位说明", () => {
+		expect(visibleToolOutput("read", "done", "Read image file [image/png]", 1)).toBe("");
+		expect(visibleToolOutput("Read", "done", "Read image file [image/jpeg]", 2)).toBe("");
+	});
+
+	it("read 读取图片失败时保留错误文本", () => {
+		expect(visibleToolOutput("read", "failed", "decode failed", 1)).toBe("decode failed");
+	});
+
+	it("read 无图片或其他工具带图片时保留原输出", () => {
+		expect(visibleToolOutput("read", "done", "const x = 1;", 0)).toBe("const x = 1;");
+		expect(visibleToolOutput("codemode", "done", "Script completed", 1)).toBe("Script completed");
+	});
+});
+
+describe("write 写入正文提取", () => {
+	it("优先提取 content 并保留原始缩进与换行", () => {
+		const content = "  def f():\n    return 1\n";
+		expect(writeContent({ path: "/tmp/a.py", content })).toBe(content);
+	});
+
+	it("缺少 content 时兼容 text 字段", () => {
+		expect(writeContent({ path: "/tmp/a.txt", text: "hello" })).toBe("hello");
+	});
+
+	it("空串或无效参数返回 undefined", () => {
+		expect(writeContent({ path: "/tmp/empty", content: "" })).toBeUndefined();
+		expect(writeContent({ path: "/tmp/empty" })).toBeUndefined();
+		expect(writeContent(undefined)).toBeUndefined();
+	});
+});
+
+describe("edit 补丁提取", () => {
+	it("优先使用 details.patch", () => {
+		const patch = "--- a.py\n+++ a.py\n@@ -1,1 +1,1 @@\n-old\n+new\n";
+		expect(editPatch({ patch, diff: "fallback" }, { edits: [{ oldText: "x", newText: "y" }] })).toBe(
+			patch.trimEnd(),
+		);
+	});
+
+	it("缺少 patch 时从 input.edits 拼接多块增删行", () => {
+		const result = editPatch(undefined, {
+			edits: [
+				{ oldText: "a\nb", newText: "a\nc" },
+				{ oldText: "d", newText: "e" },
+			],
+		});
+		expect(result).toBe("-a\n-b\n+a\n+c\n@@\n-d\n+e");
+	});
+
+	it("兼容顶层 old_string / new_string 字段", () => {
+		expect(editPatch(undefined, { old_string: "foo", new_string: "bar" })).toBe("-foo\n+bar");
+	});
+
+	it("没有 patch 与编辑参数时兜底 details.diff", () => {
+		expect(editPatch({ diff: "-1\n+2\n" }, undefined)).toBe("-1\n+2");
+	});
+
+	it("全部缺失或为空时返回 undefined", () => {
+		expect(editPatch(undefined, undefined)).toBeUndefined();
+		expect(editPatch({}, { path: "/tmp/a.py" })).toBeUndefined();
 	});
 });

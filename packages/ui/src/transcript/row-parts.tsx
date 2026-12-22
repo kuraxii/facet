@@ -30,7 +30,17 @@ import {
 	type ThinkingScrollState,
 	thinkingBottomTop,
 } from "./thinking-scroll.ts";
-import { foldOutput, type ToolCategory, toolDetail, toolKind, toolTarget } from "./tool-text.ts";
+import { CommandToolCard, EditToolCard } from "./tool-card.tsx";
+import {
+	editPatch,
+	foldOutput,
+	type ToolCategory,
+	toolDetail,
+	toolKind,
+	toolTarget,
+	visibleToolOutput,
+	writeContent,
+} from "./tool-text.ts";
 
 /** 归类对应的行首图标。 */
 function categoryIcon(category: ToolCategory): ReactNode {
@@ -119,9 +129,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 	const openImagePreview = useImagePreview();
 	// 参数全文的悬停浮层：里面能滚动，指针离开后留一段宽限才收（见 `HoverTipOptions`）
 	const tip = useHoverTip({ holdOnLeave: true });
-	const output = part.output ?? "";
-	// 展开给的就是工具结果原文：模型看到的那份，界面上不再删改任何一行
-	const body = output;
+	const body = visibleToolOutput(part.name, part.status, part.output, part.images.length);
 	const folded = foldOutput(body);
 	const isLong = folded.hiddenLines > 0;
 	const shown = isLong && !isExpanded ? folded.preview : body;
@@ -130,7 +138,18 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 	const detail = toolDetail(part.input);
 	const hasDetail = detail.length > 0 && detail !== target;
 	const kind = toolKind(part.name);
+	const lowerName = part.name.toLowerCase();
+	const isCommand = kind.category === "command";
+	const isShell = kind.label === "Shell";
+	const isWrite = lowerName === "write";
+	const isEdit = lowerName === "edit" || lowerName === "multiedit";
+	const written = isWrite ? writeContent(part.input) : undefined;
+	const patch = isEdit ? editPatch(part.details, part.input) : undefined;
 	const isRunning = part.status === "running";
+	const hasCommandFold = isCommand && (detail.length > 0 || body.length > 0);
+	const hasWriteFold = written !== undefined;
+	const hasEditFold = patch !== undefined;
+	const hasOutputFold = !isCommand && !hasWriteFold && !hasEditFold && body.length > 0;
 	/** 这一行的图片既是缩略图的数据源，也是预览里那一组：点第几张就从第几张开始翻 */
 	const imageItems = useMemo<ImagePreviewItem[]>(
 		() =>
@@ -153,7 +172,10 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 				{/* 运行中由短名上的动效表示，参数保持静态，行尾不加状态标记 */}
 				<span className={`tr-name${isRunning ? " is-live" : ""}`}>{kind.label}</span>
 				{target.length === 0 ? null : (
-					<span className="tr-arg" {...tip.handlers(hasDetail ? <pre>{detail}</pre> : undefined)}>
+					<span
+						className="tr-arg"
+						{...tip.handlers(!isCommand && hasDetail ? <pre>{detail}</pre> : undefined)}
+					>
 						{target}
 					</span>
 				)}
@@ -171,19 +193,38 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 					))}
 				</div>
 			)}
-			{body.length === 0 ? null : (
+			{hasCommandFold ? (
+				<Fold isOpen={isOpen}>
+					<CommandToolCard command={detail} isShell={isShell} output={body} />
+				</Fold>
+			) : hasWriteFold ? (
+				<Fold isOpen={isOpen}>
+					<CommandToolCard
+						command={written}
+						isShell={false}
+						isTall
+						output={part.status === "failed" ? body : ""}
+					/>
+				</Fold>
+			) : hasEditFold ? (
+				<Fold isOpen={isOpen}>
+					<EditToolCard patch={patch} output={part.status === "failed" ? body : ""} />
+				</Fold>
+			) : hasOutputFold ? (
 				<Fold isOpen={isOpen}>
 					<div className="tr-out">
 						<pre>{shown}</pre>
-						{isLong && !isExpanded ? (
-							<button type="button" className="tr-more" onClick={() => setExpanded(true)}>
-								{t("transcript.folded", { count: folded.hiddenLines })}
+						{isLong ? (
+							<button type="button" className="tr-more" onClick={() => setExpanded((prev) => !prev)}>
+								{isExpanded
+									? t("transcript.collapseOutput")
+									: t("transcript.folded", { count: folded.hiddenLines })}
 							</button>
 						) : null}
 					</div>
 				</Fold>
-			)}
-			{tip.render()}
+			) : null}
+			{isCommand ? null : tip.render()}
 		</div>
 	);
 });

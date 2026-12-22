@@ -4,8 +4,7 @@
  * 默认折叠；展开后每条压为单行标题，点击查阅历史，悬停或聚焦时右侧浮出内嵌的展开（回到活跃
  * 区）按钮，右键打开归档与删除菜单。展开时高度固定（没拖过时用下限那档，不按内容撑开），
  * 上沿的分隔条可以上下拖出高度，把上面的会话队列顶上去，拖过之后按记住的高度（双击分隔条回
- * 到缺省高度）。收起区会长期累积，所以分页：首屏 10 条，底部计数入口每次再露 25 条。已展开
- * 页数与拖出来的高度只存端本地——它们是视口偏好，不是会话事实。
+ * 到缺省高度）。完整列表在抽屉内滚动；拖出来的高度只存端本地——它是视口偏好，不是会话事实。
  */
 import { Archive, RotateCcw, Trash2 } from "lucide-react";
 import {
@@ -53,12 +52,6 @@ export interface SettledDrawerProps {
 
 /** 展开后没拖过时的高度，取拖动下限那一档。 */
 const SETTLED_DEFAULT_HEIGHT = LAYOUT_PX.sidebar.settledMinHeight;
-
-/** 首屏露多少条。 */
-const FIRST_PAGE = 10;
-
-/** 底部入口每按一次多露多少条。 */
-const NEXT_PAGE = 25;
 
 /** 收起区的一行：标题可点，悬停或聚焦时右侧内嵌展开动作，右键打开操作菜单。 */
 export interface SettledRowProps {
@@ -312,13 +305,11 @@ export const SettledDrawer = memo(function SettledDrawer({
 }: SettledDrawerProps): ReactNode {
 	const { t } = useI18n();
 	const [isOpen, setIsOpen] = useState(false);
-	const [visible, setVisible] = useState(FIRST_PAGE);
 
 	if (items.length === 0) {
 		return null;
 	}
 
-	const shown = items.slice(0, visible);
 	// 展开就有一个确定的高度：没拖过时用下限那档，不再按内容撑开，免得从自适应高度起拖时数值对不上
 	const effectiveHeight = isOpen ? (height ?? SETTLED_DEFAULT_HEIGHT) : undefined;
 
@@ -352,7 +343,7 @@ export const SettledDrawer = memo(function SettledDrawer({
 			</button>
 			<div className="settled-body">
 				<ul className="scroll-y settled-list">
-					{shown.map((item) => (
+					{items.map((item) => (
 						<SettledRow
 							key={item.key}
 							item={item}
@@ -363,23 +354,6 @@ export const SettledDrawer = memo(function SettledDrawer({
 							onDelete={onDelete}
 						/>
 					))}
-					{items.length > visible ? (
-						<li className="settled-item">
-							<ListRow
-								as="button"
-								size="xs"
-								className="settled-main settled-more"
-								onClick={() => setVisible((current) => current + NEXT_PAGE)}
-							>
-								<span className="settled-title mono">
-									{t("inbox.showMore", { count: Math.min(NEXT_PAGE, items.length - visible) })}
-								</span>
-								<span className="settled-time mono">
-									{visible} / {items.length}
-								</span>
-							</ListRow>
-						</li>
-					) : null}
 				</ul>
 			</div>
 		</section>

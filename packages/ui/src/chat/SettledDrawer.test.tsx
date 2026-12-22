@@ -280,4 +280,25 @@ describe("收起区", () => {
 		});
 		expect(document.body.querySelector(".settled-menu")).toBeNull();
 	});
+
+	it("超过 10 条时直接渲染全部条目且不出现分页按钮", async () => {
+		const many: SidebarSettledItem[] = Array.from({ length: 30 }, (_, index) => ({
+			...ITEM,
+			key: `local::/work/a/s${index + 1}.jsonl`,
+			file: `/work/a/s${index + 1}.jsonl`,
+			title: `会话 ${index + 1}`,
+		}));
+		await act(async () => {
+			root.render(
+				createElement(SettledDrawer, {
+					items: many,
+					activeKey: undefined,
+					onSelect: () => {},
+					onReopen: () => {},
+				}),
+			);
+		});
+		expect(container.querySelectorAll("li.settled-item")).toHaveLength(30);
+		expect(container.querySelector(".settled-more")).toBeNull();
+	});
 });

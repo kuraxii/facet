@@ -49,13 +49,13 @@
 ### 2.1 当前基线
 
 - **已有基础积木**：`/` 菜单可触发本地命令（`/compact`）以及 `.pi/prompts` 模板和 `skills`（`skill:<name>`）；内置 `ask-user-question` 扩展支持结构化多题表单（`askForm`）；支持分支回退、会话分叉（`forkSession`）、Worktree 隔离、右栏 `side-question` 旁路问答，以及结构化 `ContextRef`（`file` / `file-comment` / `quote` / `note`）。
-- **核心短板**：目前仍以「单会话自由对话 + 提示词文本展开」为主，`plugins/skills/` 已内置 `docx`、`pdf`、`pptx`、`xlsx` 四个文档类 skill，缺少长任务状态承接、多步编排、子代理协同以及高频工程场景的端到端界面闭环。
+- **核心短板**：目前仍以「单会话自由对话 + 提示词文本展开」为主，`plugins/skills/` 已内置 `docx`、`pdf`、`pptx`、`xlsx` 四个文档类 skill 与 `grilling`，缺少长任务状态承接、多步编排、子代理协同以及高频工程场景的端到端界面闭环。
 
 ### 2.2 核心缺口
 
 | 维度 | 现状与目标 |
 | --- | --- |
-| **内置场景资产（Skills / Templates）** | 现状为四个文档类 skill（`docx`、`pdf`、`pptx`、`xlsx`）；需要沉淀高频研发场景的开箱即用工作流（需求澄清与方案规划、PR/Diff Code Review、Bug 根因定位、大仓库探索、重构迁移等） |
+| **内置场景资产（Skills / Templates）** | 现状为四个文档类 skill（`docx`、`pdf`、`pptx`、`xlsx`）与提问式需求澄清 `grilling`；需要沉淀高频研发场景的开箱即用工作流（PR/Diff Code Review、Bug 根因定位、大仓库探索、重构迁移等） |
 | **任务清单与阶段状态机（Plan / Task Runbook）** | 长任务目前无持久任务清单与阶段门禁（如确认方案前禁止写文件），压缩上下文后容易丢失进度；需要可随会话持久化、抗压缩的 Task/Plan 工具、实时进度面板与带确认门禁的多步 Runbook |
 | **单会话内 Subagent 编排** | 目前只能手动多开会话或 Worktree；缺少主会话派生只读调研、并发多文件审查或后台执行子代理的能力，以及对应的折叠进度/汇总卡片 |
 | **代码审查与批注闭环** | 右栏已有 `changes` 与 `git-graph`、输入区有 `FileCommentRef`，仍缺少逐文件 Review 标记与批量批注回流工作流（由于 Agent 常通过脚本直接改写文件，不按工具调用做轮次文件统计收尾行） |

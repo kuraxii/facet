@@ -11,10 +11,10 @@ describe("builtinSkillPaths", () => {
 		expect(paths[0]?.endsWith(`${join("plugins", "skills")}${sep}`)).toBe(true);
 	});
 
-	it("四个内置 skill 都在目录里且 frontmatter 带 name 与 description", async () => {
+	it("五个内置 skill 都在目录里且 frontmatter 带 name 与 description", async () => {
 		const dir = builtinSkillPaths()[0];
 		expect(dir).toBeDefined();
-		for (const name of ["docx", "pdf", "pptx", "xlsx"]) {
+		for (const name of ["docx", "pdf", "pptx", "xlsx", "grilling"]) {
 			const text = await readFile(join(dir ?? "", name, "SKILL.md"), "utf8");
 			const frontmatter = text.split("---")[1] ?? "";
 			expect(frontmatter).toContain(`name: ${name}`);
@@ -22,7 +22,7 @@ describe("builtinSkillPaths", () => {
 		}
 	});
 
-	it("pi 的技能加载器能无告警地读出这四个 skill", () => {
+	it("pi 的技能加载器能无告警地读出这五个 skill", () => {
 		const result = loadSkills({
 			cwd: builtinSkillPaths()[0] ?? "",
 			agentDir: builtinSkillPaths()[0] ?? "",
@@ -30,7 +30,13 @@ describe("builtinSkillPaths", () => {
 			includeDefaults: false,
 		});
 		expect(result.diagnostics).toEqual([]);
-		expect(result.skills.map((skill) => skill.name).sort()).toEqual(["docx", "pdf", "pptx", "xlsx"]);
+		expect(result.skills.map((skill) => skill.name).sort()).toEqual([
+			"docx",
+			"grilling",
+			"pdf",
+			"pptx",
+			"xlsx",
+		]);
 	});
 
 	it("认得出内置目录里的 skill 文件，用户目录里的不算", () => {

@@ -152,6 +152,8 @@ export class ActionProjector {
 				];
 			case "mcp":
 				return [session({ type: "session/mcpChanged", servers: event.servers })];
+			case "reloaded":
+				return [session({ type: "session/reloaded" })];
 			default:
 				return [];
 		}

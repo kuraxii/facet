@@ -21,6 +21,7 @@ import {
 	type ManagedAgent,
 	type PiAgentLaunchOptions,
 	renamePersistedSession,
+	type SystemContextScope,
 } from "@facet/agent";
 import type {
 	Action,
@@ -46,6 +47,7 @@ import {
 	subscribeChannel,
 	unsubscribeChannel,
 } from "./session-hub/channels.ts";
+import { SessionContextSync } from "./session-hub/context-sync.ts";
 import { SessionRecordBridge } from "./session-hub/record-bridge.ts";
 import { SessionStatusReporter } from "./session-hub/status-reporter.ts";
 import {
@@ -118,6 +120,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	private readonly recordBridge: SessionRecordBridge;
 	/** 活动状态推导与推送 */
 	private readonly status: SessionStatusReporter;
+	/** 系统上下文变更的单调代次与自动重载协调器 */
+	private readonly contextSync: SessionContextSync<A>;
 	private readonly table = new Map<string, SessionState<A>>();
 	/** 主会话 id -> 当前挂载的旁路内存会话 id */
 	private readonly sideByParent = new Map<string, string>();
@@ -142,6 +146,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			...(options.archivedOf === undefined ? {} : { archivedOf: options.archivedOf }),
 		});
 		this.status = new SessionStatusReporter(options.onStatusChanged);
+		this.contextSync = new SessionContextSync<A>({
+			getRow: (sessionId) => this.table.get(sessionId),
+			listRows: () => this.table.values(),
+			isArchived: (file) => this.recordBridge.isArchived(file),
+			reloadRow: async (sessionId) => await this.reloadRowForSync(sessionId),
+		});
 	}
 
 	/** 通知清单变化的回调，没有接的时候什么都不做。 */
@@ -209,8 +219,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			infoLog("sessions", "Created session", { sessionId: agent.id, agentId, cwd });
 			return this.snapshotRow(this.requireRow(agent.id));
 		}
+		const startEpoch = this.contextSync.currentEpoch();
 		const agent = await this.factory.create({ ...launchOptions, cwd, deferInitialization: true });
-		this.attach(agent);
+		this.attach(agent, startEpoch);
 		const created = this.table.get(agent.id);
 		if (created !== undefined && options.automation === true) {
 			created.automation = true;
@@ -293,6 +304,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			await row.opening;
 		} catch (error) {
 			errorLog("sessions", "Failed to open session", { sessionId, file: key, error });
+			this.contextSync.forget(sessionId);
 			this.table.delete(sessionId);
 			throw error;
 		} finally {
@@ -407,13 +419,14 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const lease = source === undefined ? undefined : this.holdRow(source);
 		try {
 			const entryId = this.forkPoint(source, options.beforeEntryId);
+			const startEpoch = this.contextSync.currentEpoch();
 			const agent = await this.factory.fork({
 				deferInitialization: true,
 				sessionFile: options.sessionFile,
 				...(entryId === undefined ? {} : { entryId }),
 				...(options.cwd === undefined ? {} : { cwd: options.cwd }),
 			});
-			this.attach(agent);
+			this.attach(agent, startEpoch);
 			this.noteSessions(agent.file === undefined ? undefined : normalizeFile(agent.file), "changed");
 			return this.snapshotRow(this.requireRow(agent.id));
 		} finally {
@@ -444,7 +457,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	}
 
 	/** 登记一个已建好的会话。同一会话已有另一份状态时保留先登记的,丢弃新的。 */
-	attach(agent: A): void {
+	attach(agent: A, startEpoch = this.contextSync.currentEpoch()): void {
 		const sessionId = agent.id;
 		const existing = this.table.get(sessionId);
 		if (existing) {
@@ -494,6 +507,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		});
 		this.startInitialization(row);
 		this.syncIdlePhase(row);
+		this.contextSync.track(row, startEpoch);
 	}
 
 	/**
@@ -763,10 +777,35 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		if (reload === undefined) {
 			throw new Error("Current session does not support reloading");
 		}
+		const targetEpoch = this.contextSync.targetEpochOf(sessionId);
 		await this.withSession(sessionId, async () => {
 			await reload();
 		});
+		this.contextSync.markSynced(sessionId, targetEpoch);
 		return this.snapshotRow(this.requireRow(sessionId));
+	}
+
+	/** 通知活跃会话系统上下文已变更；空闲会话立即调度重载，忙碌会话等回到空闲后补齐。 */
+	invalidateSystemContext(scope: SystemContextScope): void {
+		this.contextSync.invalidate(scope);
+	}
+
+	/** 等待所有在途的自动重载任务结束。 */
+	async waitForContextSync(): Promise<void> {
+		await this.contextSync.waitUntilSettled();
+	}
+
+	/** 在会话串行队列内执行自动重载；入队后若已忙碌或不支持重载则返回 false。 */
+	private async reloadRowForSync(sessionId: string): Promise<boolean> {
+		let reloaded = false;
+		await this.withSession(sessionId, async (agent) => {
+			if (agent.reload === undefined || agent.isBusy || agent.pendingPromptCount > 0) {
+				return;
+			}
+			await agent.reload();
+			reloaded = true;
+		});
+		return reloaded;
 	}
 
 	/** 中止时将未消费的排队消息广播给触发端，回填到输入框。 */
@@ -1058,6 +1097,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 
 	/** 释放全部会话,可重复调用。持有不阻止清空,进程退出时要能立刻走完。 */
 	dispose(): void {
+		this.contextSync.dispose();
 		for (const slot of this.openingSide.values()) {
 			slot.cancelled = true;
 		}
@@ -1075,6 +1115,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			row.lastStatus = IDLE_STATUS;
 			this.onStatusChanged?.(row.file, IDLE_STATUS);
 		}
+		this.contextSync.forget(row.sessionId);
 		this.table.delete(row.sessionId);
 		if (row.inheritFrom !== undefined) {
 			const parentId = row.inheritFrom.sessionId;
@@ -1203,6 +1244,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 
 	/** 建立会话并填进行里。字段先就位再让 promise 兑现,等待者醒来即可用。 */
 	private async buildOpen(row: SessionState<A>, cwd: string | undefined, automation: boolean): Promise<void> {
+		const startEpoch = this.contextSync.currentEpoch();
 		const agent = await this.factory.open({
 			deferInitialization: true,
 			sessionFile: row.file as string,
@@ -1221,6 +1263,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.startInitialization(row);
 		this.status.note(row);
 		this.syncIdlePhase(row);
+		this.contextSync.track(row, startEpoch);
 	}
 
 	/** 会话先登记再初始化，session_start 等待交互期间订阅与应答均可访问。 */
@@ -1285,8 +1328,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				this.publishUsage(row);
 			}
 		}
+		if (event.type === "reloaded") {
+			this.publishUsage(row);
+		}
 		this.status.note(row);
 		this.syncIdlePhase(row);
+		this.contextSync.maybeReload(row);
 	}
 
 	private publishUsage(row: SessionState<A>): void {

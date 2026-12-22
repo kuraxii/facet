@@ -1368,4 +1368,35 @@ describe("工具状态推送与会话重载", () => {
 		expect(reloads).toBe(1);
 		expect(after.id).toBe(snap.id);
 	});
+
+	it("invalidateSystemContext 对空闲会话立即重载并广播 session/reloaded，忙碌会话空闲后补齐", async () => {
+		let reloads = 0;
+		const snap = await hub.openSession(at("auto-reload.jsonl"));
+		const agent = hub.agent(snap.id) as unknown as FakeAgent & { reload?: () => Promise<void> };
+		agent.reload = async () => {
+			reloads += 1;
+			agent.emit({ type: "reloaded" });
+		};
+		const frames: ActionFrame[] = [];
+		await hub.subscribe(makeChannel("session", snap.id), undefined, {
+			id: "c1",
+			send: (frame: ActionFrame) => void frames.push(frame),
+		});
+
+		hub.invalidateSystemContext({ kind: "global" });
+		await hub.waitForContextSync();
+		expect(reloads).toBe(1);
+		expect(frames.some((frame) => frame.action.type === "session/reloaded")).toBe(true);
+		expect(frames.some((frame) => frame.action.type === "session/usageChanged")).toBe(true);
+
+		agent.busy = true;
+		hub.invalidateSystemContext({ kind: "global" });
+		await hub.waitForContextSync();
+		expect(reloads).toBe(1);
+
+		agent.busy = false;
+		agent.emit({ type: "phase", phase: "idle", maintenance: undefined });
+		await hub.waitForContextSync();
+		expect(reloads).toBe(2);
+	});
 });

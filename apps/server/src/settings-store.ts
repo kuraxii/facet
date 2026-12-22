@@ -10,6 +10,7 @@ import {
 	DEFAULT_SETTINGS,
 	type FacetSettings,
 	normalizeAppearanceSettings,
+	normalizeSkillsSettings,
 	SESSION_RETENTION_DAYS,
 	type SendKey,
 } from "@facet/protocol";
@@ -92,6 +93,7 @@ export function parseSettings(value: unknown): FacetSettings {
 				SESSION_RETENTION_DAYS.max,
 			),
 		},
+		skills: normalizeSkillsSettings(value.skills),
 	};
 }
 
@@ -101,6 +103,8 @@ export class SettingsStore {
 	private current: FacetSettings = structuredClone(DEFAULT_SETTINGS);
 	/** 串行化的操作队列 */
 	private tail: Promise<unknown> = Promise.resolve();
+	/** 设置落盘后的变更监听器，收到 `(next, previous)` 独立副本 */
+	private readonly listeners = new Set<(next: FacetSettings, previous: FacetSettings) => void>();
 
 	private constructor(file: string) {
 		this.file = file;
@@ -123,6 +127,14 @@ export class SettingsStore {
 		return structuredClone(this.current);
 	}
 
+	/** 订阅设置落盘变更，返回取消订阅函数。 */
+	onChange(listener: (next: FacetSettings, previous: FacetSettings) => void): () => void {
+		this.listeners.add(listener);
+		return () => {
+			this.listeners.delete(listener);
+		};
+	}
+
 	/**
 	 * 整份替换。
 	 *
@@ -131,8 +143,16 @@ export class SettingsStore {
 	async save(next: FacetSettings): Promise<FacetSettings> {
 		return await this.exclusive(async () => {
 			const parsed = parseSettings(next);
+			const previous = structuredClone(this.current);
 			await writeFileAtomic(this.file, `${JSON.stringify(parsed, null, 2)}\n`);
 			this.current = parsed;
+			for (const listener of [...this.listeners]) {
+				try {
+					listener(structuredClone(parsed), structuredClone(previous));
+				} catch {
+					// 单个监听器异常不应把已经落盘成功的设置保存变成失败
+				}
+			}
 			return structuredClone(parsed);
 		});
 	}

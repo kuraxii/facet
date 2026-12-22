@@ -6,7 +6,7 @@
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
-import { AcpAgentRuntime, listSessionFiles, PiAgentFactory } from "@facet/agent";
+import { AcpAgentRuntime, listSessionFiles, PiAgentFactory, sameStringSet } from "@facet/agent";
 import { automationsChannelFor, isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
 import { createAutomationLauncher } from "./automation-launch.ts";
 import { AutomationService } from "./automation-service.ts";
@@ -76,10 +76,12 @@ export interface ServerHandle extends EndpointHandle {
 export async function startServer(options: Partial<ServerConfig> = {}): Promise<ServerHandle> {
 	const config: ServerConfig = { ...loadServerConfig(), ...options };
 	setDebugLog(config.debug);
+	const settingsStore = await SettingsStore.open({ file: join(config.configDir, "settings.json") });
 	const factory = await PiAgentFactory.create({
 		agentDir: config.agentDir,
 		sessionDir: config.sessionDir,
 		onError: (error) => errorLog("pi-agent", "Pi agent runtime error", error),
+		disabledSkills: () => settingsStore.get().skills?.disabled ?? [],
 	});
 	const acpRuntime = new AcpAgentRuntime({
 		agentDir: factory.agentDir,
@@ -97,7 +99,6 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	const stopProviderLogin = factory.onProviderLogin((update) => {
 		modelLog.publishLogin(modelsChannelFor(hostId), update.loginId, update.providerId, update.event);
 	});
-	const settingsStore = await SettingsStore.open({ file: join(config.configDir, "settings.json") });
 	// 会话记录：一个会话一行，事件组与用户意图同表不同列。侧栏的常态 I/O 就是读这张表
 	const sessionStore = await SessionStore.open({
 		file: join(factory.agentDir, "session.db"),
@@ -133,6 +134,15 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	});
 	// 层级判定：清单读取与每次推送都走同一份实现，两边算出来的结果不会分叉
 	const tiers = new SessionTiers(sessionStore);
+	// 系统上下文（提示词、MCP 配置与 OAuth、禁用技能）落盘后统一驱动活跃会话自动重载
+	const stopContextReload = factory.onSystemContextChanged((scope) => {
+		hub.invalidateSystemContext(scope);
+	});
+	const stopSettingsContextReload = settingsStore.onChange((next, previous) => {
+		if (!sameStringSet(previous.skills?.disabled, next.skills?.disabled)) {
+			hub.invalidateSystemContext({ kind: "global" });
+		}
+	});
 	const sessionAutoNamer = new SessionAutoNamer({
 		agentDir: factory.agentDir,
 		generate: (input) => factory.completeSessionName(input),
@@ -371,6 +381,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			await sessionStore.close();
 			automationStore.close();
 			stopProviderLogin();
+			stopContextReload();
+			stopSettingsContextReload();
 			sweep.stop();
 			sessionIndex?.stop();
 			sessionWatch.stop();

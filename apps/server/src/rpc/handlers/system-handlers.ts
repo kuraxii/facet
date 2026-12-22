@@ -21,6 +21,7 @@ type SystemMethod =
 	| "models"
 	| "availableModels"
 	| "providers"
+	| "listSkills"
 	| "listDirectory"
 	| "readFile"
 	| "writeFile"
@@ -80,6 +81,10 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 
 	providers: (_params, context): RequestResults["providers"] => ({
 		providers: context.factory.providers(),
+	}),
+
+	listSkills: (_params, context): RequestResults["listSkills"] => ({
+		skills: context.factory.listSkills(),
 	}),
 
 	listDirectory: async (params): Promise<RequestResults["listDirectory"]> => {

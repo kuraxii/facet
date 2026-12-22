@@ -119,13 +119,20 @@ export class SessionRecordBridge {
 	 * 路径在这里归一化，而不是交给每个调用方：拦截一旦依赖调用方先归一化，漏一处就是一条
 	 * 绕过护栏的写入路径。
 	 */
+	/** 判断会话文件是否已归档（路径在内部统一归一化）。 */
+	isArchived(file: string | undefined): boolean {
+		if (file === undefined || file.length === 0) {
+			return false;
+		}
+		return this.archivedOf?.(normalizeFile(file)) === true;
+	}
+
 	assertWritable(file: string | undefined): void {
 		if (file === undefined || file.length === 0) {
 			return;
 		}
-		const key = normalizeFile(file);
-		if (this.archivedOf?.(key) === true) {
-			throw new SessionArchivedError(key);
+		if (this.isArchived(file)) {
+			throw new SessionArchivedError(normalizeFile(file));
 		}
 	}
 

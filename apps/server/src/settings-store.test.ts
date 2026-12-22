@@ -184,4 +184,49 @@ describe("设置读取", () => {
 			"defaultThinkingLevel",
 		);
 	});
+
+	it("技能禁用清单会去空白、去重并在缺失或非法时回落为空数组", async () => {
+		expect(parseSettings({ version: 1 }).skills).toEqual({ disabled: [] });
+		expect(parseSettings({ version: 1, skills: { disabled: "bad" } }).skills).toEqual({ disabled: [] });
+		const parsed = parseSettings({
+			version: 1,
+			skills: { disabled: [" alpha ", "", 42, "beta", "alpha", "  "] },
+		});
+		expect(parsed.skills).toEqual({ disabled: ["alpha", "beta"] });
+
+		const store = await SettingsStore.open({ file });
+		await store.save({ ...store.get(), skills: { disabled: ["alpha", "beta"] } });
+		const reopened = await SettingsStore.open({ file });
+		expect(reopened.get().skills).toEqual({ disabled: ["alpha", "beta"] });
+	});
+
+	it("onChange 只在写盘成功后触发并传入前后快照", async () => {
+		const store = await SettingsStore.open({ file });
+		const calls: Array<{ next: string[]; prev: string[] }> = [];
+		const off = store.onChange((next, prev) => {
+			calls.push({ next: next.skills?.disabled ?? [], prev: prev.skills?.disabled ?? [] });
+		});
+		try {
+			await store.save({ ...store.get(), skills: { disabled: ["a"] } });
+			await store.save({ ...store.get(), skills: { disabled: ["a", "b"] } });
+			expect(calls).toEqual([
+				{ prev: [], next: ["a"] },
+				{ prev: ["a"], next: ["a", "b"] },
+			]);
+
+			// 制造写盘失败，监听器不应被再次触发
+			await mkdir(join(root, "fail-target"), { recursive: true });
+			const failFile = join(root, "fail-target", "settings.json");
+			const failStore = await SettingsStore.open({ file: failFile });
+			let failNotified = 0;
+			failStore.onChange(() => {
+				failNotified += 1;
+			});
+			await mkdir(failFile, { recursive: true });
+			await expect(failStore.save(failStore.get())).rejects.toThrow();
+			expect(failNotified).toBe(0);
+		} finally {
+			off();
+		}
+	});
 });

@@ -7,7 +7,7 @@
  *     bin/node            官方 Node（当前 LTS，随发行包分发）；Windows 上是 bin/node.exe
  *     lib/server.mjs      server 入口，esbuild 打成单个 ES 模块（源码里有顶层 await）
  *     lib/pty-server.mjs  终端子进程入口
- *     lib/worker.js       codemode 脚本的沙箱 worker（pi 的沙箱在自己的线程里跑脚本）
+ *     lib/codemode-worker.js  codemode 脚本的沙箱 worker（由 server 读成 data URL 在独立线程里跑脚本）
  *     lib/node_modules/node-pty/   原生模块（终端）
  *     lib/node_modules/quickjs-wasi/quickjs.wasm   codemode 用的 wasm 虚拟机
  *     skills/             随包分发的内置 skill（plugins/skills 原样拷过来）
@@ -22,7 +22,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
@@ -114,18 +114,41 @@ async function bundle(entry, outfile) {
 	});
 }
 
+/** bundled-node 下 pi-coding-agent 约定的 codemode worker 文件名。 */
+export const CODEMODE_WORKER_FILENAME = "codemode-worker.js";
+
+/** codemode worker 独立打包入口。 */
+export const CODEMODE_WORKER_ENTRY = join(
+	root,
+	"node_modules",
+	"@earendil-works",
+	"pi-coding-agent",
+	"dist",
+	"extensions",
+	"codemode",
+	"worker.js",
+);
+
 /**
- * 拷 pi-codemode 的 QuickJS 沙箱 worker 到产物里。
+ * 单独打包 codemode 的 QuickJS 沙箱 worker。
  *
- * server.mjs 单文件打包时，pi-codemode 的 `runtime/host.js` 里 `new Worker("./worker.js")`
- * 是相对 `import.meta.url` 解析的，而 worker 本身是个独立线程入口，不会被 esbuild 内联，
- * 因此必须把这些文件原样放到 `lib/` 下，否则 codemode 工具会报「Cannot find module worker.js」。
+ * pi-coding-agent 的 `getCodemodeWorkerSpecifier()` 在 bundled-node 下会把
+ * `lib/codemode-worker.js` 读成 `data:` URL 启动 worker 线程；因此这里不得注入
+ * `createRequire(import.meta.url)` banner（Node 会拒绝给 data URL 创建 require），
+ * 也不留相对导入。
  */
-async function copyCodemodeRuntime(target) {
-	const source = join(root, "node_modules", "@earendil-works", "pi-codemode", "dist", "runtime");
-	for (const item of ["worker.js", "protocol.js", "vm.js", "prelude-source.js"]) {
-		await copyFile(join(source, item), join(target, item));
-	}
+export async function bundleCodemodeWorker(entry, outfile) {
+	await build({
+		entryPoints: [entry],
+		outfile,
+		bundle: true,
+		platform: "node",
+		format: "esm",
+		target: "node26",
+		resolveExtensions: [".ts", ".js", ".json"],
+		logLevel: "warning",
+		define: { "process.env.NODE_ENV": '"production"' },
+	});
 }
 
 /**
@@ -250,12 +273,10 @@ async function main() {
 	await copyBuiltinSkills(outDir);
 	await copyNodePty(join(outDir, "lib", "node_modules", "node-pty"));
 
-	// codemode 在自己的 worker 线程里跑脚本，worker 与 wasm 都要跟着产物走：
-	// 沙箱按 server.mjs 的位置找 `lib/worker.js`，再按包名解析 `quickjs-wasi/quickjs.wasm`
-	const piCodemode = join(root, "node_modules", "@earendil-works", "pi-codemode", "dist", "runtime");
-	await bundle(join(piCodemode, "worker.js"), join(outDir, "lib", "worker.js"));
+	// codemode 在自己的 worker 线程里跑脚本：pi-coding-agent 在 bundled-node 下按 server.mjs 旁边的
+	// `lib/codemode-worker.js` 读成 data URL 启动 worker，再按包名解析 `quickjs-wasi/quickjs.wasm`
+	await bundleCodemodeWorker(CODEMODE_WORKER_ENTRY, join(outDir, "lib", CODEMODE_WORKER_FILENAME));
 	await copyQuickJs(join(outDir, "lib", "node_modules", "quickjs-wasi"));
-	await copyCodemodeRuntime(join(outDir, "lib"));
 	await copyPhoton(join(outDir, "lib", "node_modules", "@silvia-odwyer", "photon-node"));
 
 	const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
@@ -316,4 +337,8 @@ function resolveBuildId(version) {
 	return version;
 }
 
-await main();
+const isDirectRun =
+	process.argv[1] !== undefined && fileURLToPath(import.meta.url) === resolve(process.argv[1]);
+if (isDirectRun) {
+	await main();
+}

@@ -10,6 +10,7 @@ import {
 	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
 	useEffect,
+	useLayoutEffect,
 	useMemo,
 	useRef,
 	useState,
@@ -22,6 +23,13 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
 import type { DisplayRow } from "./group.ts";
 import { Fold } from "./row-shell.tsx";
+import {
+	hasThinkingScrolledUp,
+	reduceThinkingScroll,
+	shouldUnpinThinkingOnWheel,
+	type ThinkingScrollState,
+	thinkingBottomTop,
+} from "./thinking-scroll.ts";
 import { foldOutput, type ToolCategory, toolDetail, toolKind, toolTarget } from "./tool-text.ts";
 
 /** 归类对应的行首图标。 */
@@ -180,9 +188,50 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 	);
 });
 
-/** 一段思考。收起时只有一行，点开是正文。 */
-function ThinkingRow({ text }: { text: string }) {
+/** 一段思考。收起时只有一行，点开是正文；流式输出期间自动触底，用户上滚即脱离跟随。 */
+function ThinkingRow({ text, isStreaming }: { text: string; isStreaming: boolean }) {
 	const [isOpen, setOpen] = useState(false);
+	const preRef = useRef<HTMLPreElement>(null);
+	const scrollStateRef = useRef<ThinkingScrollState>({ pinned: true, lastScrollTop: 0 });
+	const wasOpenRef = useRef(false);
+	const wasStreamingRef = useRef(false);
+	const lastTextRef = useRef(text);
+
+	// 文本提交后立即同步 scrollTop，避免绘制出停在旧位置的帧；同时覆盖流式收尾的最后一帧
+	useLayoutEffect(() => {
+		const element = preRef.current;
+		const justOpened = isOpen && !wasOpenRef.current;
+		const textChanged = text !== lastTextRef.current;
+		const shouldFollow = (isStreaming || wasStreamingRef.current) && (textChanged || justOpened);
+		wasOpenRef.current = isOpen;
+		wasStreamingRef.current = isStreaming;
+		lastTextRef.current = text;
+		if (!isOpen || element === null) {
+			return;
+		}
+		if (justOpened) {
+			if (isStreaming) {
+				const target = thinkingBottomTop(element);
+				element.scrollTop = target;
+				scrollStateRef.current = { pinned: true, lastScrollTop: element.scrollTop };
+			} else {
+				scrollStateRef.current = { pinned: false, lastScrollTop: element.scrollTop };
+			}
+			return;
+		}
+		if (!shouldFollow) {
+			return;
+		}
+		if (hasThinkingScrolledUp(scrollStateRef.current, element)) {
+			scrollStateRef.current = { pinned: false, lastScrollTop: element.scrollTop };
+			return;
+		}
+		if (scrollStateRef.current.pinned) {
+			element.scrollTop = thinkingBottomTop(element);
+			scrollStateRef.current = { pinned: true, lastScrollTop: element.scrollTop };
+		}
+	}, [text, isOpen, isStreaming]);
+
 	return (
 		<div className="tr is-think">
 			<button type="button" className="tr-head" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen}>
@@ -192,7 +241,21 @@ function ThinkingRow({ text }: { text: string }) {
 				<span className="tr-name">Thinking</span>
 			</button>
 			<Fold isOpen={isOpen}>
-				<pre className="tr-think">{text}</pre>
+				<pre
+					ref={preRef}
+					className="tr-think"
+					onWheel={(event) => {
+						const element = event.currentTarget;
+						if (shouldUnpinThinkingOnWheel(event.deltaY, element.scrollTop)) {
+							scrollStateRef.current = { pinned: false, lastScrollTop: element.scrollTop };
+						}
+					}}
+					onScroll={(event) => {
+						scrollStateRef.current = reduceThinkingScroll(scrollStateRef.current, event.currentTarget);
+					}}
+				>
+					{text}
+				</pre>
 			</Fold>
 		</div>
 	);
@@ -209,7 +272,7 @@ export const PartView = memo(function PartView({ part, isStreaming }: { part: Pa
 		return <Markdown text={part.text} isStreaming={isStreaming} />;
 	}
 	if (part.kind === "thinking") {
-		return <ThinkingRow text={part.text} />;
+		return <ThinkingRow text={part.text} isStreaming={isStreaming} />;
 	}
 	if (part.kind === "image") {
 		// 图片由行级别的缩略图条统一渲染（见 `message-images.tsx`），这里不再画一份

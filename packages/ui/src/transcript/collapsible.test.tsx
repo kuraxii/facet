@@ -23,18 +23,42 @@ afterEach(() => {
 });
 
 /** 一条只有思考内容的消息：思考体默认收起。 */
-function thinkingItem(): TranscriptItem {
+function thinkingItem(text = "先看一眼目录结构", isStreaming = false): TranscriptItem {
 	return {
 		kind: "message",
 		id: "e:think",
-		entryId: "e:think",
+		entryId: isStreaming ? undefined : "e:think",
 		role: "assistant",
-		stopReason: "stop",
-		parts: [{ kind: "thinking", partId: "think:0", text: "先看一眼目录结构" }],
-		isStreaming: false,
+		stopReason: isStreaming ? "pending" : "stop",
+		parts: [{ kind: "thinking", partId: "think:0", text }],
+		isStreaming,
 		startedAt: 1,
-		endedAt: 2,
+		endedAt: isStreaming ? undefined : 2,
 	};
+}
+
+/** 给 jsdom 里的思考框挂上可控的滚动几何。 */
+function attachScrollMetrics(element: HTMLElement, initialHeight: number, clientHeight = 320) {
+	const metrics = { scrollTop: 0, scrollHeight: initialHeight, clientHeight };
+	Object.defineProperties(element, {
+		scrollTop: {
+			configurable: true,
+			get: () => metrics.scrollTop,
+			set: (value: number) => {
+				const max = Math.max(0, metrics.scrollHeight - metrics.clientHeight);
+				metrics.scrollTop = Math.max(0, Math.min(value, max));
+			},
+		},
+		scrollHeight: {
+			configurable: true,
+			get: () => metrics.scrollHeight,
+		},
+		clientHeight: {
+			configurable: true,
+			get: () => metrics.clientHeight,
+		},
+	});
+	return metrics;
 }
 
 /** 一条带工具调用的消息：输出体默认收起。输出为空时这一行还没有输出体。 */
@@ -186,5 +210,61 @@ describe("收起体后挂上来", () => {
 		const fold = host.querySelector(".tr .fold");
 		expect(host.querySelector(".tr-out")).not.toBeNull();
 		expect(fold?.classList.contains("is-open")).toBe(false);
+	});
+});
+
+describe("流式思考块自动触底", () => {
+	it("流式思考展开后自动触底，追加内容与收尾尾帧持续跟随", () => {
+		const host = mount([thinkingItem("第一段", true)]);
+		const pre = host.querySelector<HTMLElement>("pre.tr-think");
+		expect(pre).not.toBeNull();
+		const metrics = attachScrollMetrics(pre as HTMLElement, 600);
+
+		click(host.querySelector(".tr.is-think .tr-head"));
+		expect(metrics.scrollTop).toBe(280);
+
+		metrics.scrollHeight = 820;
+		rerender([thinkingItem("第一段\n第二段", true)]);
+		expect(metrics.scrollTop).toBe(500);
+
+		// 收尾帧带最后一段思考并切为 isStreaming: false
+		metrics.scrollHeight = 960;
+		rerender([thinkingItem("第一段\n第二段\n收尾", false)]);
+		expect(metrics.scrollTop).toBe(640);
+	});
+
+	it("用户上滚脱离跟随，滚回底部附近后恢复自动触底", () => {
+		const host = mount([thinkingItem("第一段", true)]);
+		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
+		const metrics = attachScrollMetrics(pre, 600);
+
+		click(host.querySelector(".tr.is-think .tr-head"));
+		expect(metrics.scrollTop).toBe(280);
+
+		act(() => {
+			pre.dispatchEvent(new WheelEvent("wheel", { deltaY: -40, bubbles: true }));
+		});
+		metrics.scrollTop = 100;
+		metrics.scrollHeight = 900;
+		rerender([thinkingItem("第一段\n更多内容", true)]);
+		expect(metrics.scrollTop).toBe(100);
+
+		// 用户滚回底部附近后重新吸附
+		metrics.scrollTop = 570;
+		act(() => {
+			pre.dispatchEvent(new Event("scroll"));
+		});
+		metrics.scrollHeight = 1040;
+		rerender([thinkingItem("第一段\n更多内容\n最新", true)]);
+		expect(metrics.scrollTop).toBe(720);
+	});
+
+	it("历史已完成的思考块展开后停在顶部不强行跳底", () => {
+		const host = mount([thinkingItem("历史思考", false)]);
+		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
+		const metrics = attachScrollMetrics(pre, 900);
+
+		click(host.querySelector(".tr.is-think .tr-head"));
+		expect(metrics.scrollTop).toBe(0);
 	});
 });

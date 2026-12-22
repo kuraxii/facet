@@ -1015,6 +1015,7 @@
 .tr-think {
 	max-height: 320px;
 	overflow: auto;
+	overflow-anchor: none;
 	margin: 0;
 	padding: 2px 0 6px var(--indent-rail-label);
 	color: var(--fg-subtle);

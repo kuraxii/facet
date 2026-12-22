@@ -1,5 +1,5 @@
 /**
- * 工具调用的轻量展开卡片（命令类 `Shell` / `Codemode`、写入 `Write`、编辑 `Edit`）。
+ * 工具调用的轻量展开卡片（命令类 `Shell` / `Codemode`、写入 `Write`、编辑 `Edit`、提问 `Ask`）。
  *
  * 替代悬停浮窗与无信息量的成功回执，在贴右边缘的限高滚动区中直接展示完整内容或 diff，
  * 并附带右上角浮动复制按钮。
@@ -10,6 +10,7 @@ import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { lineClass, patchBodyLines } from "./diff-lines.ts";
+import type { AskCardData } from "./tool-text.ts";
 
 /** 复制成功后的图标高亮时长，毫秒。 */
 const COPY_RESET_MS = 1600;
@@ -126,6 +127,38 @@ export function EditToolCard({ patch, output }: EditToolCardProps) {
 						</ScrollArea>
 					</div>
 				)}
+			</div>
+		</div>
+	);
+}
+
+/** 提问类工具（`ask_user_question`）问答卡片的参数。 */
+export interface AskToolCardProps {
+	/** 从工具 `details` 与 `input` 提取的结构化问答数据 */
+	data: AskCardData;
+}
+
+/** 提问类工具的展开卡片：直接按问答结构展示题目与用户选择，去掉面向模型的英文信封。 */
+export function AskToolCard({ data }: AskToolCardProps) {
+	return (
+		<div className="tr-card-wrap">
+			<div className="tr-card">
+				<ScrollArea className="tr-card-cmd-scroll is-tall" gutter={false}>
+					<div className="tr-card-qa">
+						{data.items.map((item) => (
+							<div key={`${item.header ?? ""}:${item.question}`} className="tr-card-qa-item">
+								<div className="tr-card-qa-q">{item.question}</div>
+								<div className="tr-card-qa-a">{item.answer}</div>
+								{item.notes === undefined ? null : <div className="tr-card-qa-note">{item.notes}</div>}
+							</div>
+						))}
+						{data.globalNote === undefined ? null : (
+							<div className="tr-card-qa-item">
+								<div className="tr-card-qa-note">{data.globalNote}</div>
+							</div>
+						)}
+					</div>
+				</ScrollArea>
 			</div>
 		</div>
 	);

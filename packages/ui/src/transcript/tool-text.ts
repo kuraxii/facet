@@ -47,6 +47,25 @@ function codeSummary(code: string): string {
 	return "";
 }
 
+/** 提问工具的第一条问题文本，用于头部摘要。 */
+function firstQuestionText(questions: unknown): string {
+	if (!Array.isArray(questions) || questions.length === 0) {
+		return "";
+	}
+	const first = questions[0];
+	if (typeof first !== "object" || first === null) {
+		return "";
+	}
+	const record = first as Record<string, unknown>;
+	for (const key of ["question", "header"] as const) {
+		const value = record[key];
+		if (typeof value === "string" && value.trim().length > 0) {
+			return value.trim();
+		}
+	}
+	return "";
+}
+
 /** 取工具调用的参数摘要。 */
 export function toolTarget(input: unknown): string {
 	if (typeof input === "string") {
@@ -62,6 +81,10 @@ export function toolTarget(input: unknown): string {
 		if (summary.length > 0) {
 			return summary;
 		}
+	}
+	const question = firstQuestionText(record.questions);
+	if (question.length > 0) {
+		return shorten(question);
 	}
 	for (const key of TARGET_KEYS) {
 		const value = record[key];
@@ -91,6 +114,10 @@ export function toolDetail(input: unknown): string {
 		if (code !== undefined) {
 			return code;
 		}
+	}
+	const question = firstQuestionText(record.questions);
+	if (question.length > 0) {
+		return question;
 	}
 	for (const key of TARGET_KEYS) {
 		const value = record[key];
@@ -196,6 +223,7 @@ const KINDS: Readonly<Record<string, { label: string; category: ToolCategory }>>
 	get_search_content: { label: "Search", category: "search" },
 	// 脚本类工具：一行的参数就是整段代码，摘要取第一行有内容的
 	codemode: { label: "Codemode", category: "command" },
+	ask_user_question: { label: "Ask", category: "other" },
 };
 
 /** 取工具的短名与归类；认不出的工具原样显示名字。 */
@@ -321,4 +349,90 @@ export function editPatch(details: unknown, input: unknown): string | undefined 
 		}
 	}
 	return undefined;
+}
+
+/** `ask_user_question` 展开卡片中的单条问答记录。 */
+export interface AskAnswerItem {
+	/** 题目标签（来自调用参数的 `header`） */
+	header?: string;
+	/** 题目原文 */
+	question: string;
+	/** 格式化后的用户作答文本 */
+	answer: string;
+	/** 针对该题的补充备注 */
+	notes?: string;
+}
+
+/** `ask_user_question` 展开卡片的数据结构。 */
+export interface AskCardData {
+	/** 已作答的问答条目列表 */
+	items: readonly AskAnswerItem[];
+	/** 全局补充备注 */
+	globalNote?: string;
+}
+
+/** 从 `ask_user_question` 的 `details` 与 `input` 中提取可供用户直接阅读的问答数据。 */
+export function askQuestionCardData(details: unknown, input: unknown): AskCardData | undefined {
+	if (typeof details !== "object" || details === null) {
+		return undefined;
+	}
+	const record = details as Record<string, unknown>;
+	const rawQuestions =
+		typeof input === "object" && input !== null && Array.isArray((input as { questions?: unknown }).questions)
+			? ((input as { questions: unknown[] }).questions ?? [])
+			: [];
+	const items: AskAnswerItem[] = [];
+	if (Array.isArray(record.answers)) {
+		for (const entry of record.answers) {
+			if (typeof entry !== "object" || entry === null) {
+				continue;
+			}
+			const row = entry as Record<string, unknown>;
+			if (typeof row.question !== "string" || row.question.trim().length === 0) {
+				continue;
+			}
+			let answer = "";
+			if (row.kind === "multi") {
+				const selected = Array.isArray(row.selected)
+					? row.selected.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+					: [];
+				const extra =
+					typeof row.answer === "string" && row.answer.trim().length > 0 ? [row.answer.trim()] : [];
+				answer = [...selected, ...extra].join(", ");
+			} else if (typeof row.answer === "string") {
+				answer = row.answer.trim();
+			}
+			if (answer.length === 0) {
+				continue;
+			}
+			const index = typeof row.questionIndex === "number" ? row.questionIndex : -1;
+			const rawQuestion = index >= 0 ? rawQuestions[index] : undefined;
+			const header =
+				typeof rawQuestion === "object" &&
+				rawQuestion !== null &&
+				typeof (rawQuestion as { header?: unknown }).header === "string" &&
+				(rawQuestion as { header: string }).header.trim().length > 0
+					? (rawQuestion as { header: string }).header.trim()
+					: undefined;
+			const notes =
+				typeof row.notes === "string" && row.notes.trim().length > 0 ? row.notes.trim() : undefined;
+			items.push({
+				question: row.question.trim(),
+				answer,
+				...(header === undefined ? {} : { header }),
+				...(notes === undefined ? {} : { notes }),
+			});
+		}
+	}
+	const globalNote =
+		typeof record.globalNote === "string" && record.globalNote.trim().length > 0
+			? record.globalNote.trim()
+			: undefined;
+	if (items.length === 0 && globalNote === undefined) {
+		return undefined;
+	}
+	return {
+		items,
+		...(globalNote === undefined ? {} : { globalNote }),
+	};
 }

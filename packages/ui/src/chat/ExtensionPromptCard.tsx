@@ -1,6 +1,6 @@
 /** 扩展交互卡片；贴在输入区上方，选择为单选列表，结构化请求带题目标签页。 */
 import type { UiFormAnswer, UiFormQuestion, UiPrompt, UiResponse } from "@facet/protocol";
-import { Check, X } from "lucide-react";
+import { ArrowRight, Check, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -75,6 +75,17 @@ function splitTitle(title: string): { heading: string; body?: string } {
 
 function initialAnswers(questions: UiFormQuestion[]): FormAnswerState[] {
 	return questions.map(() => ({ selections: [], custom: "", comment: "" }));
+}
+
+/** 找到最后一道可作答题目（带选项或允许自定义输入）的下标，忽略尾部的纯备注标签。 */
+function lastInteractiveQuestionIndex(questions: readonly UiFormQuestion[]): number {
+	for (let index = questions.length - 1; index >= 0; index -= 1) {
+		const item = questions[index];
+		if (item !== undefined && (item.choices.length > 0 || item.allowCustom === true)) {
+			return index;
+		}
+	}
+	return Math.max(0, questions.length - 1);
 }
 
 function answersFor(questions: UiFormQuestion[], states: FormAnswerState[]): UiFormAnswer[] {
@@ -217,6 +228,15 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 
 	const canSubmit =
 		!busy && (prompt.kind !== "select" || (selected !== undefined && options[selected] !== undefined));
+	const hasNextQuestion = prompt.kind === "form" && tab < lastInteractiveQuestionIndex(questions);
+
+	function primaryAction(): void {
+		if (hasNextQuestion) {
+			moveTab(tab + 1);
+			return;
+		}
+		submit();
+	}
 
 	function moveTab(next: number): void {
 		const bounded = Math.max(0, Math.min(questions.length - 1, next));
@@ -367,7 +387,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 									onKeyDown={(event) => {
 										if (event.key === "Enter") {
 											event.preventDefault();
-											submit();
+											primaryAction();
 											return;
 										}
 										if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -439,7 +459,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 											}
 											if (event.key !== "Enter") return;
 											event.preventDefault();
-											submit();
+											primaryAction();
 										}}
 									/>
 								</div>
@@ -485,7 +505,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 						onKeyDown={(event) => {
 							if (event.key !== "Enter") return;
 							event.preventDefault();
-							submit();
+							primaryAction();
 						}}
 					/>
 				</>
@@ -535,10 +555,14 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 						className={`${s.action} ${s.actionPrimary}`}
 						data-extension-submit
 						disabled={!canSubmit}
-						onClick={submit}
+						onClick={primaryAction}
 					>
-						<Check size={ICON_SIZE.md} aria-hidden="true" />
-						<span>{t("extension.submit")}</span>
+						{hasNextQuestion ? (
+							<ArrowRight size={ICON_SIZE.md} aria-hidden="true" />
+						) : (
+							<Check size={ICON_SIZE.md} aria-hidden="true" />
+						)}
+						<span>{hasNextQuestion ? t("extension.next") : t("extension.submit")}</span>
 					</button>
 				</div>
 			</div>

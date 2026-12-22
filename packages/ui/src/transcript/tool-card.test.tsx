@@ -283,4 +283,43 @@ describe("CommandToolCard", () => {
 		expect(host.querySelector(".tr-card-cmd")).toBeNull();
 		expect(host.querySelector(".tr-card-out pre")?.textContent).toBe("ENOENT: no such file");
 	});
+
+	it("ask_user_question 展示 Ask 标题与结构化问答卡片，隐藏英文信封", () => {
+		const base = commandItem(
+			"ask_user_question",
+			{ questions: [{ header: "方向", question: "你想让我接下来做什么？" }] },
+			'User has answered your questions: "你想让我接下来做什么？"="到此结束". You can now continue with the user\'s answers in mind.',
+		);
+		const item: TranscriptItem =
+			base.kind === "message"
+				? {
+						...base,
+						parts: base.parts.map((part) =>
+							part.kind === "toolCall"
+								? {
+										...part,
+										details: {
+											answers: [
+												{
+													questionIndex: 0,
+													question: "你想让我接下来做什么？",
+													kind: "option",
+													answer: "到此结束",
+												},
+											],
+										},
+									}
+								: part,
+						),
+					}
+				: base;
+		const host = mount([item]);
+		expect(host.querySelector(".tr-name")?.textContent).toBe("Ask");
+		expect(host.querySelector(".tr-arg")?.textContent).toBe("你想让我接下来做什么？");
+
+		click(host.querySelector(".tr-head"));
+		expect(host.querySelector(".tr-card-qa-q")?.textContent).toBe("你想让我接下来做什么？");
+		expect(host.querySelector(".tr-card-qa-a")?.textContent).toBe("到此结束");
+		expect(host.textContent).not.toContain("User has answered your questions:");
+	});
 });

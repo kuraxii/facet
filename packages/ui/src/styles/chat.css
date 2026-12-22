@@ -1085,6 +1085,55 @@
 	max-height: 260px;
 }
 
+.tr-card-cmd:hover .tr-card-cmd-scroll,
+.tr-card-out:hover .tr-card-out-scroll {
+	--scrollbar-thumb-current: var(--scrollbar-thumb-color);
+}
+
+.tr-card-qa {
+	padding: var(--space-4) 0;
+}
+
+.tr-card-qa-item {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: 0 var(--space-6);
+}
+
+.tr-card-qa-item + .tr-card-qa-item {
+	margin-top: var(--space-4);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.tr-card-qa-q {
+	color: var(--fg-muted);
+	font-family: var(--font-sans);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.tr-card-qa-a {
+	color: var(--fg-default);
+	font-family: var(--font-sans);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
+.tr-card-qa-note {
+	color: var(--fg-subtle);
+	font-family: var(--font-sans);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	white-space: pre-wrap;
+	word-break: break-word;
+}
+
 .tr-card-out pre {
 	max-height: none;
 	overflow: visible;

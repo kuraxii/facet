@@ -30,8 +30,9 @@ import {
 	type ThinkingScrollState,
 	thinkingBottomTop,
 } from "./thinking-scroll.ts";
-import { CommandToolCard, EditToolCard } from "./tool-card.tsx";
+import { AskToolCard, CommandToolCard, EditToolCard } from "./tool-card.tsx";
 import {
+	askQuestionCardData,
 	editPatch,
 	foldOutput,
 	type ToolCategory,
@@ -144,14 +145,19 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 	const isWrite = lowerName === "write";
 	const isEdit = lowerName === "edit" || lowerName === "multiedit";
 	const isRead = lowerName === "read";
+	const isAsk = lowerName === "ask_user_question";
 	const written = isWrite ? writeContent(part.input) : undefined;
 	const patch = isEdit ? editPatch(part.details, part.input) : undefined;
+	const askData =
+		isAsk && part.status !== "failed" ? askQuestionCardData(part.details, part.input) : undefined;
 	const isRunning = part.status === "running";
 	const hasCommandFold = isCommand && (detail.length > 0 || body.length > 0);
 	const hasWriteFold = written !== undefined;
 	const hasEditFold = patch !== undefined;
 	const hasReadFold = isRead && body.length > 0;
-	const hasOutputFold = !isCommand && !hasWriteFold && !hasEditFold && !hasReadFold && body.length > 0;
+	const hasAskFold = askData !== undefined;
+	const hasOutputFold =
+		!isCommand && !hasWriteFold && !hasEditFold && !hasReadFold && !hasAskFold && body.length > 0;
 	/** 这一行的图片既是缩略图的数据源，也是预览里那一组：点第几张就从第几张开始翻 */
 	const imageItems = useMemo<ImagePreviewItem[]>(
 		() =>
@@ -220,6 +226,10 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 						isTall
 						output={part.status === "failed" ? body : ""}
 					/>
+				</Fold>
+			) : hasAskFold ? (
+				<Fold isOpen={isOpen}>
+					<AskToolCard data={askData} />
 				</Fold>
 			) : hasOutputFold ? (
 				<Fold isOpen={isOpen}>

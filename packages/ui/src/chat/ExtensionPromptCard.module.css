@@ -20,7 +20,7 @@
 	user-select: text;
 	cursor: text;
 	margin: 0;
-	font-size: var(--text-body);
+	font-size: var(--text-ui);
 	font-weight: 500;
 	line-height: var(--leading-ui);
 	overflow-wrap: anywhere;
@@ -92,6 +92,8 @@
 	background: transparent;
 	color: var(--fg-default);
 	font: inherit;
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	text-align: left;
 }
 
@@ -184,6 +186,7 @@
 	cursor: text;
 	color: var(--fg-muted);
 	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
 }
 
@@ -259,12 +262,14 @@
 .extension-input {
 	width: 100%;
 	min-width: 0;
-	padding: var(--extension-input-inset);
+	padding: var(--extension-input-inset) var(--space-5);
 	border: var(--extension-border-width) solid var(--border-default);
 	border-radius: var(--extension-input-radius);
 	background: var(--bg-elevated);
 	color: var(--fg-default);
 	font: inherit;
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 }
 
 .extension-editor {

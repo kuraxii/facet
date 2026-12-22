@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	askQuestionCardData,
 	editPatch,
 	foldOutput,
 	scriptCode,
@@ -183,5 +184,45 @@ describe("edit 补丁提取", () => {
 	it("全部缺失或为空时返回 undefined", () => {
 		expect(editPatch(undefined, undefined)).toBeUndefined();
 		expect(editPatch({}, { path: "/tmp/a.py" })).toBeUndefined();
+	});
+});
+
+describe("ask_user_question 问答提取", () => {
+	it("短名为 Ask 且头部摘要取第一道问题", () => {
+		expect(toolKind("ask_user_question")).toEqual({ label: "Ask", category: "other" });
+		expect(toolTarget({ questions: [{ question: "你想让我接下来做什么？" }] })).toBe(
+			"你想让我接下来做什么？",
+		);
+	});
+
+	it("提取单选、多选、备注与全局备注", () => {
+		const data = askQuestionCardData(
+			{
+				answers: [
+					{ questionIndex: 0, question: "下一步？", kind: "option", answer: "到此结束", notes: "无补充" },
+					{
+						questionIndex: 1,
+						question: "包含哪些项？",
+						kind: "multi",
+						selected: ["A", "B"],
+						answer: "自定义",
+					},
+				],
+				globalNote: "尽快完成",
+			},
+			{ questions: [{ header: "方向" }, { header: "范围" }] },
+		);
+		expect(data).toEqual({
+			items: [
+				{ header: "方向", question: "下一步？", answer: "到此结束", notes: "无补充" },
+				{ header: "范围", question: "包含哪些项？", answer: "A, B, 自定义" },
+			],
+			globalNote: "尽快完成",
+		});
+	});
+
+	it("取消或无作答时返回 undefined", () => {
+		expect(askQuestionCardData({ answers: [], cancelled: true }, undefined)).toBeUndefined();
+		expect(askQuestionCardData(undefined, undefined)).toBeUndefined();
 	});
 });

@@ -1,8 +1,11 @@
-import type { UiPrompt } from "@facet/protocol";
-import { createElement } from "react";
+import type { UiPrompt, UiResponse } from "@facet/protocol";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ExtensionPromptCard } from "./ExtensionPromptCard.tsx";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function render(prompt: UiPrompt, canRespond = true): string {
 	return renderToStaticMarkup(
@@ -111,5 +114,77 @@ describe("扩展交互卡片", () => {
 		expect(html).toContain("data-extension-preview-card");
 		expect(html).not.toContain("<button");
 		expect(html).toContain("A");
+	});
+
+	it("多题表单未到最后一题时显示下一题，到达最后一题后显示提交", () => {
+		const html = render({
+			kind: "form",
+			requestId: "u9",
+			title: "步骤",
+			questions: [
+				{ id: "q1", header: "第一题", title: "第一题", choices: [{ label: "A" }] },
+				{ id: "q2", header: "第二题", title: "第二题", choices: [{ label: "B" }] },
+			],
+		});
+		expect(html).toContain("下一题");
+		expect(html).not.toContain(">提交<");
+	});
+
+	it("尾部只有纯备注标签时，最后一道选择题直接显示提交", () => {
+		const html = render({
+			kind: "form",
+			requestId: "u10",
+			title: "单题加备注",
+			questions: [
+				{ id: "q1", header: "方向", title: "方向", choices: [{ label: "A" }] },
+				{ id: "note", header: "备注", title: "补充备注", choices: [] },
+			],
+		});
+		expect(html).toContain("提交");
+		expect(html).not.toContain("下一题");
+	});
+
+	it("点击下一题切换到最后一题并变为提交，再点击触发 form 提交", async () => {
+		const onRespond = vi.fn<(response: UiResponse) => Promise<void>>().mockResolvedValue(undefined);
+		const host = document.createElement("div");
+		document.body.append(host);
+		const root = createRoot(host);
+		try {
+			act(() => {
+				root.render(
+					createElement(ExtensionPromptCard, {
+						prompt: {
+							kind: "form",
+							requestId: "u11",
+							title: "两题",
+							questions: [
+								{ id: "q1", header: "第一题", title: "第一题", choices: [{ label: "A" }] },
+								{ id: "q2", header: "第二题", title: "第二题", choices: [{ label: "B" }] },
+							],
+						},
+						canRespond: true,
+						onRespond,
+					}),
+				);
+			});
+			const button = host.querySelector<HTMLButtonElement>("[data-extension-submit]");
+			expect(button?.textContent).toBe("下一题");
+
+			act(() => {
+				button?.click();
+			});
+			expect(onRespond).not.toHaveBeenCalled();
+			expect(button?.textContent).toBe("提交");
+
+			await act(async () => {
+				button?.click();
+				await Promise.resolve();
+			});
+			expect(onRespond).toHaveBeenCalledTimes(1);
+			expect(onRespond.mock.calls[0]?.[0].kind).toBe("form");
+		} finally {
+			act(() => root.unmount());
+			host.remove();
+		}
 	});
 });

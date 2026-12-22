@@ -178,31 +178,31 @@
 	--context-divider-line-height: 1px;
 	--context-summary-gap: 8px;
 	/* 扩展交互卡片：边框到内容的距离、圆角、段落之间与选项行之间的距离 */
-	--extension-card-padding: 16px;
+	--extension-card-padding: 12px;
 	--extension-card-radius: 12px;
-	--extension-card-gap: 12px;
-	--extension-card-text-gap: 8px;
+	--extension-card-gap: 8px;
+	--extension-card-text-gap: 4px;
 	/* 选项行：横纵内边距、圆角与相邻两行的距离 */
-	--extension-option-padding-x: 12px;
-	--extension-option-padding-y: 8px;
+	--extension-option-padding-x: 10px;
+	--extension-option-padding-y: 6px;
 	--extension-option-radius: 8px;
 	--extension-option-gap: 2px;
 	/* 单选圆圈：直径、边框宽度、选中点直径，以及到选项文字的距离 */
-	--extension-radio-size: 18px;
+	--extension-radio-size: 16px;
 	--extension-radio-border: 1px;
-	--extension-radio-dot: 8px;
-	--extension-radio-gap: 10px;
+	--extension-radio-dot: 6px;
+	--extension-radio-gap: 8px;
 	/* 动作按钮：高度、横向内边距、圆角与两个按钮之间的距离 */
-	--extension-action-height: 32px;
-	--extension-action-padding-x: 12px;
+	--extension-action-height: 28px;
+	--extension-action-padding-x: 10px;
 	--extension-action-radius: 8px;
 	--extension-action-gap: 8px;
 	/* 题目标签页：高度、横向内边距与圆角 */
-	--extension-tab-height: 28px;
-	--extension-tab-padding-x: 10px;
+	--extension-tab-height: 24px;
+	--extension-tab-padding-x: 8px;
 	--extension-tab-radius: 8px;
 	/* 输入框边缘到文本的距离、圆角，以及多行输入框的最小高度 */
-	--extension-input-inset: 10px;
+	--extension-input-inset: 6px;
 	--extension-input-radius: 10px;
 	--extension-editor-height: 160px;
 	/* 控件边框宽度 */
@@ -390,6 +390,7 @@
 	 * 非文本内容要求的 3:1，是这里刻意选淡的结果——指针落上去才提到 `--fg-muted`，靠悬停区分。
 	 * 更高对比度时由下方 `prefers-contrast: more` 那段补齐。
 	 */
+	--scrollbar-thumb-idle: transparent;
 	--scrollbar-thumb-color: color-mix(in srgb, var(--fg-subtle) 40%, transparent);
 	--scrollbar-thumb-color-hover: var(--fg-muted);
 	--scrollbar-track-color: transparent;
@@ -593,6 +594,13 @@
  * 这份清单只写一遍，六条滚动条伪元素靠嵌套挂在同一份 `:where()` 上：拆成六段重复的选择器
  * 链既难对齐，改一处漏五处也没有任何提示。
  */
+/* 注册为可插值的颜色属性以驱动滚动条渐显渐隐；inherits 须为 true，否则 ::-webkit-scrollbar-thumb 拿不到宿主值 */
+@property --scrollbar-thumb-current {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: transparent;
+}
+
 :where(
 	.scroll-y,
 	.scroll-x,
@@ -630,6 +638,14 @@
 	.markstream-react .overflow-x-auto,
 	.xterm-viewport
 ) {
+	--scrollbar-thumb-current: var(--scrollbar-thumb-idle);
+	transition: --scrollbar-thumb-current var(--dur-slow) var(--ease-standard);
+
+	&:hover,
+	&:focus-within {
+		--scrollbar-thumb-current: var(--scrollbar-thumb-color);
+	}
+
 	&::-webkit-scrollbar {
 		width: var(--scrollbar-width);
 		height: var(--scrollbar-width);
@@ -651,7 +667,7 @@
 	&::-webkit-scrollbar-thumb {
 		border: calc((var(--scrollbar-width) - var(--scrollbar-thumb)) / 2) solid transparent;
 		border-radius: var(--radius-pill);
-		background: var(--scrollbar-thumb-color);
+		background: var(--scrollbar-thumb-current);
 		background-clip: content-box;
 	}
 
@@ -689,6 +705,7 @@
 
 @media (prefers-contrast: more) {
 	:root {
+		--scrollbar-thumb-idle: var(--fg-default);
 		--scrollbar-thumb-color: var(--fg-default);
 		--scrollbar-thumb-color-hover: var(--fg-default);
 		--scrollbar-track-color: var(--bg-elevated);
@@ -857,6 +874,7 @@ svg.fl {
 .bub,
 .tr-card-cmd-text,
 .tr-card-diff,
+.tr-card-qa,
 .tr-out pre,
 .pop-tip pre,
 .tr-think,

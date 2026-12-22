@@ -1,16 +1,26 @@
 /**
  * 自动化日程里的时间输入框。
  *
- * 与 Orca 的 AutomationTimeField 同形：一个带边框的外壳里放时钟图标、12 小时制的时与分
- * 数字输入、以及可点的 AM/PM；`mode="minute"` 只显示冒号加分（每小时档位用）。
+ * 使用 24 小时制（HH:mm，两位补零）与 Facet 其它时间展示保持一致；`mode="minute"` 只显示
+ * 分钟（每小时档位用）。输入框旁配常用档位胶囊，一键填入时间或分钟。
  */
 import { Clock } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { clockPartsOf, hour24Of, pad2, resolveDigitCommit, resolveDigitStep } from "./automation-time.ts";
+import { clampInt, pad2, resolveDigitCommit, resolveDigitStep } from "./automation-time.ts";
+
+/** 时间预设胶囊。 */
+const TIME_PRESETS: readonly { hour: number; minute: number; label: string }[] = [
+	{ hour: 9, minute: 0, label: "09:00" },
+	{ hour: 12, minute: 0, label: "12:00" },
+	{ hour: 18, minute: 0, label: "18:00" },
+	{ hour: 21, minute: 0, label: "21:00" },
+];
+
+/** 分钟预设胶囊（每小时档位）。 */
+const MINUTE_PRESETS: readonly number[] = [0, 15, 30, 45];
 
 /** 时间输入框参数。 */
 export interface AutomationTimeFieldProps {
@@ -119,67 +129,84 @@ export function AutomationTimeField({
 	onChange,
 }: AutomationTimeFieldProps): ReactNode {
 	const { t } = useI18n();
-	const parts = clockPartsOf(hour, minute);
-
-	const patchTime = (patch: Partial<typeof parts>): void => {
-		const next = { ...parts, ...patch };
-		onChange(hour24Of(next), next.minute);
-	};
+	const safeHour = clampInt(hour, 0, 23);
+	const safeMinute = clampInt(minute, 0, 59);
 
 	return (
-		<div className="ui-input auto-time-shell" data-size="md">
-			<Clock size={ICON_SIZE.sm} aria-hidden="true" />
-			{mode === "time" ? (
-				<>
+		<div className="auto-time-row">
+			<div className="auto-time-shell">
+				<Clock size={ICON_SIZE.sm} aria-hidden="true" />
+				{mode === "time" ? (
+					<>
+						<TimeDigitInput
+							value={safeHour}
+							min={0}
+							max={23}
+							pad
+							disabled={disabled}
+							ariaLabel={t("settings.automationsPage.hour")}
+							onCommit={(nextHour) => onChange(nextHour, safeMinute)}
+						/>
+						<span className="auto-time-sep" aria-hidden="true">
+							:
+						</span>
+						<TimeDigitInput
+							value={safeMinute}
+							min={0}
+							max={59}
+							pad
+							disabled={disabled}
+							ariaLabel={t("settings.automationsPage.minute")}
+							onCommit={(nextMinute) => onChange(safeHour, nextMinute)}
+						/>
+					</>
+				) : (
 					<TimeDigitInput
-						value={parts.hour12}
-						min={1}
-						max={12}
-						pad={false}
-						disabled={disabled}
-						ariaLabel={t("settings.automationsPage.hour")}
-						onCommit={(hour12) => patchTime({ hour12 })}
-					/>
-					<span className="auto-time-sep" aria-hidden="true">
-						:
-					</span>
-					<TimeDigitInput
-						value={parts.minute}
+						value={safeMinute}
 						min={0}
 						max={59}
 						pad
 						disabled={disabled}
 						ariaLabel={t("settings.automationsPage.minute")}
-						onCommit={(next) => patchTime({ minute: next })}
+						onCommit={(nextMinute) => onChange(safeHour, nextMinute)}
 					/>
-					<Button
-						variant="ghost"
-						size="sm"
-						className="auto-time-period"
-						disabled={disabled}
-						aria-label={`${t("settings.automationsPage.amPm")}: ${parts.period}`}
-						aria-pressed={parts.period === "PM"}
-						onClick={() => patchTime({ period: parts.period === "AM" ? "PM" : "AM" })}
-					>
-						{parts.period}
-					</Button>
-				</>
-			) : (
-				<>
-					<span className="auto-time-sep" aria-hidden="true">
-						:
-					</span>
-					<TimeDigitInput
-						value={parts.minute}
-						min={0}
-						max={59}
-						pad
-						disabled={disabled}
-						ariaLabel={t("settings.automationsPage.minute")}
-						onCommit={(next) => patchTime({ minute: next })}
-					/>
-				</>
-			)}
+				)}
+			</div>
+
+			<div className="auto-time-presets">
+				{mode === "time"
+					? TIME_PRESETS.map((preset) => {
+							const active = safeHour === preset.hour && safeMinute === preset.minute;
+							return (
+								<button
+									key={preset.label}
+									type="button"
+									className={active ? "auto-time-preset is-active" : "auto-time-preset"}
+									aria-pressed={active}
+									disabled={disabled}
+									onClick={() => onChange(preset.hour, preset.minute)}
+								>
+									{preset.label}
+								</button>
+							);
+						})
+					: MINUTE_PRESETS.map((presetMinute) => {
+							const active = safeMinute === presetMinute;
+							const label = `:${pad2(presetMinute)}`;
+							return (
+								<button
+									key={label}
+									type="button"
+									className={active ? "auto-time-preset is-active" : "auto-time-preset"}
+									aria-pressed={active}
+									disabled={disabled}
+									onClick={() => onChange(safeHour, presetMinute)}
+								>
+									{label}
+								</button>
+							);
+						})}
+			</div>
 		</div>
 	);
 }

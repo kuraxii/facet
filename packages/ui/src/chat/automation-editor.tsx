@@ -14,7 +14,7 @@ import {
 	type ProjectRecord,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { X } from "lucide-react";
+import { FolderOpen, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
@@ -24,6 +24,7 @@ import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { ChevronIcon } from "../transcript/chevron.tsx";
 import { AutomationDirectoryPicker } from "./automation-directory-picker.tsx";
 import {
 	DEFAULT_SCHEDULE_DRAFT,
@@ -72,6 +73,19 @@ function modelKeyOf(initial: AutomationDefinition | undefined): string {
 	return `${initial.model.provider}/${initial.model.id}`;
 }
 
+function hasAdvancedConfig(initial: AutomationDefinition | undefined): boolean {
+	if (initial === undefined) {
+		return false;
+	}
+	return (
+		(initial.precheckCommand !== undefined && initial.precheckCommand.trim().length > 0) ||
+		initial.event !== undefined ||
+		initial.reuseSession === true ||
+		initial.worktree === true ||
+		initial.enabled === false
+	);
+}
+
 export function AutomationEditor({
 	open,
 	initial,
@@ -103,6 +117,7 @@ export function AutomationEditor({
 	const [eventKind, setEventKind] = useState<"none" | AutomationEventTrigger["kind"]>("none");
 	const [eventPath, setEventPath] = useState("");
 	const [eventCommand, setEventCommand] = useState("");
+	const [advancedOpen, setAdvancedOpen] = useState(false);
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 
@@ -162,6 +177,7 @@ export function AutomationEditor({
 		setEventKind(initial?.event?.kind ?? "none");
 		setEventPath(initial?.event?.kind === "file-change" ? (initial.event.path ?? "") : "");
 		setEventCommand(initial?.event?.kind === "command-failed" ? initial.event.command : "");
+		setAdvancedOpen(hasAdvancedConfig(initial));
 		setError(undefined);
 		setIsSubmitting(false);
 	}, [initial, open, loadAgents, loadProjects]);
@@ -298,132 +314,119 @@ export function AutomationEditor({
 			</div>
 
 			<form className="auto-form" onSubmit={(event) => void handleSubmit(event)}>
-				<div className="auto-form-body">
-					<div className="auto-form-left">
-						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.name")}</span>
-							<Input
-								size="md"
-								value={name}
-								disabled={isSubmitting}
-								placeholder={t("settings.automationsPage.namePlaceholder")}
-								onChange={(event) => {
-									setName(event.target.value);
-									setError(undefined);
-								}}
-							/>
-						</label>
-
-						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.prompt")}</span>
-							<textarea
-								className="ui-input automation-prompt"
-								value={prompt}
-								disabled={isSubmitting}
-								placeholder={t("settings.automationsPage.promptPlaceholder")}
-								onChange={(event) => {
-									setPrompt(event.target.value);
-									setError(undefined);
-								}}
-							/>
-						</label>
-					</div>
-
-					<ScrollArea className="auto-form-right">
-						<AutomationSchedulePicker
-							draft={schedule}
-							disabled={isSubmitting}
-							onChange={(next) => {
-								setSchedule(next);
-								setError(undefined);
-							}}
-						/>
-
-						<div className="set-field">
-							<span className="set-label">{t("settings.automationsPage.directory")}</span>
-							{usesDirectoryPicker ? (
-								<div className="automation-dir-row">
-									<AutomationDirectoryPicker
-										value={cwd}
-										projects={projects}
-										disabled={isSubmitting || isPicking}
-										onChange={(path) => {
-											setCwd(path);
-											setError(undefined);
-										}}
-										{...(pickFolder === undefined ? {} : { pickFolder })}
-										{...(addProject === undefined ? {} : { addProject })}
-										onProjectsChanged={refreshProjects}
-									/>
-									{pickFolder === undefined ? null : (
-										<Button
-											variant="secondary"
-											size="md"
-											type="button"
-											disabled={isSubmitting || isPicking}
-											onClick={() => void handlePickPath()}
-										>
-											{t("settings.automationsPage.pickPath")}
-										</Button>
-									)}
-								</div>
-							) : (
+				<ScrollArea className="auto-form-body">
+					<div className="auto-form-inner">
+						<div className="auto-form-section">
+							<label className="set-field">
+								<span className="set-label">{t("settings.automationsPage.name")}</span>
 								<Input
 									size="md"
-									className="mono"
-									value={cwd}
+									value={name}
 									disabled={isSubmitting}
-									placeholder={t("settings.automationsPage.directoryPlaceholder")}
+									placeholder={t("settings.automationsPage.namePlaceholder")}
 									onChange={(event) => {
-										setCwd(event.target.value);
+										setName(event.target.value);
 										setError(undefined);
 									}}
 								/>
-							)}
-						</div>
+							</label>
 
-						<label className="set-field">
-							<span className="set-label">{t("settings.automationsPage.precheck")}</span>
-							<Input
-								size="md"
-								className="mono"
-								value={precheckCommand}
+							<label className="set-field">
+								<span className="set-label">{t("settings.automationsPage.prompt")}</span>
+								<textarea
+									rows={4}
+									className="ui-input automation-prompt scroll-y"
+									value={prompt}
+									disabled={isSubmitting}
+									placeholder={t("settings.automationsPage.promptPlaceholder")}
+									onChange={(event) => {
+										setPrompt(event.target.value);
+										setError(undefined);
+									}}
+								/>
+							</label>
+
+							<AutomationSchedulePicker
+								draft={schedule}
 								disabled={isSubmitting}
-								placeholder={t("settings.automationsPage.precheckPlaceholder")}
-								onChange={(event) => {
-									setPrecheckCommand(event.target.value);
+								onChange={(next) => {
+									setSchedule(next);
 									setError(undefined);
 								}}
 							/>
-						</label>
 
-						<div className="set-field">
-							<span className="set-label">{t("settings.automationsPage.agent")}</span>
-							<Select
-								value={agentId}
-								options={agentOptions}
-								ariaLabel={t("settings.automationsPage.agent")}
-								disabled={isSubmitting}
-								onChange={(value) => {
-									setAgentId(value);
-									setError(undefined);
-								}}
-							/>
-						</div>
-
-						{agentId === PI_AGENT_ID ? (
-							<div className="prov-pair">
-								{models !== undefined ? (
-									<div className="set-field">
-										<span className="set-label">{t("settings.automationsPage.model")}</span>
-										<Select
-											value={modelKey}
-											options={modelOptions}
-											ariaLabel={t("settings.automationsPage.model")}
-											onChange={setModelKey}
+							<div className="set-field">
+								<span className="set-label">{t("settings.automationsPage.directory")}</span>
+								{usesDirectoryPicker ? (
+									<div className="auto-dir-bar">
+										<AutomationDirectoryPicker
+											value={cwd}
+											projects={projects}
+											disabled={isSubmitting || isPicking}
+											onChange={(path) => {
+												setCwd(path);
+												setError(undefined);
+											}}
+											{...(pickFolder === undefined ? {} : { pickFolder })}
+											{...(addProject === undefined ? {} : { addProject })}
+											onProjectsChanged={refreshProjects}
 										/>
+										{pickFolder === undefined ? null : (
+											<button
+												type="button"
+												className="auto-dir-browse"
+												disabled={isSubmitting || isPicking}
+												onClick={() => void handlePickPath()}
+											>
+												<FolderOpen size={ICON_SIZE.sm} aria-hidden="true" />
+												<span>{t("settings.automationsPage.pickPath")}</span>
+											</button>
+										)}
 									</div>
-								) : null}
+								) : (
+									<Input
+										size="md"
+										className="mono"
+										value={cwd}
+										disabled={isSubmitting}
+										placeholder={t("settings.automationsPage.directoryPlaceholder")}
+										onChange={(event) => {
+											setCwd(event.target.value);
+											setError(undefined);
+										}}
+									/>
+								)}
+							</div>
+						</div>
+
+						<div className="auto-exec-grid">
+							<div className="set-field">
+								<span className="set-label">{t("settings.automationsPage.agent")}</span>
+								<Select
+									value={agentId}
+									options={agentOptions}
+									ariaLabel={t("settings.automationsPage.agent")}
+									disabled={isSubmitting}
+									onChange={(value) => {
+										setAgentId(value);
+										setError(undefined);
+									}}
+								/>
+							</div>
+
+							{agentId === PI_AGENT_ID && models !== undefined ? (
+								<div className="set-field">
+									<span className="set-label">{t("settings.automationsPage.model")}</span>
+									<Select
+										value={modelKey}
+										options={modelOptions}
+										ariaLabel={t("settings.automationsPage.model")}
+										onChange={setModelKey}
+									/>
+								</div>
+							) : null}
+
+							{agentId === PI_AGENT_ID ? (
 								<div className="set-field">
 									<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
 									<Select
@@ -436,104 +439,140 @@ export function AutomationEditor({
 										onChange={setThinkingLevel}
 									/>
 								</div>
-							</div>
-						) : null}
-
-						<div className="prov-pair">
-							<div className="set-field">
-								<span className="set-label">{t("settings.automationsPage.eventTrigger")}</span>
-								<Select
-									value={eventKind}
-									options={[
-										{ value: "none", label: t("settings.automationsPage.eventNone") },
-										{ value: "git-commit", label: t("settings.automationsPage.eventGitCommit") },
-										{ value: "file-change", label: t("settings.automationsPage.eventFileChange") },
-										{ value: "command-failed", label: t("settings.automationsPage.eventCommandFailed") },
-									]}
-									ariaLabel={t("settings.automationsPage.eventTrigger")}
-									onChange={(value) => {
-										setEventKind(value as "none" | AutomationEventTrigger["kind"]);
-										setError(undefined);
-									}}
-								/>
-							</div>
-							{eventKind === "file-change" ? (
-								<label className="set-field">
-									<span className="set-label">{t("settings.automationsPage.eventPath")}</span>
-									<Input
-										size="md"
-										className="mono"
-										value={eventPath}
-										disabled={isSubmitting}
-										placeholder={t("settings.automationsPage.eventPathPlaceholder")}
-										onChange={(change) => setEventPath(change.target.value)}
-									/>
-								</label>
 							) : null}
 						</div>
 
-						{eventKind === "command-failed" ? (
-							<label className="set-field">
-								<span className="set-label">{t("settings.automationsPage.eventCommand")}</span>
-								<Input
-									size="md"
-									className="mono"
-									value={eventCommand}
-									disabled={isSubmitting}
-									onChange={(change) => {
-										setEventCommand(change.target.value);
-										setError(undefined);
-									}}
-								/>
-							</label>
-						) : null}
+						<div className="auto-advanced">
+							<button
+								type="button"
+								className="auto-advanced-toggle"
+								aria-expanded={advancedOpen}
+								onClick={() => setAdvancedOpen((open) => !open)}
+							>
+								<ChevronIcon isOpen={advancedOpen} />
+								<span>{t("settings.automationsPage.advanced")}</span>
+							</button>
 
-						<label className="set-item">
-							<span className="set-item-text">
-								<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
-							</span>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={enabled}
-								className="set-switch"
-								checked={enabled}
-								aria-label={t("settings.automationsPage.enabled")}
-								onChange={(event) => setEnabled(event.target.checked)}
-							/>
-						</label>
+							{advancedOpen ? (
+								<>
+									<label className="set-field">
+										<span className="set-label">{t("settings.automationsPage.precheck")}</span>
+										<Input
+											size="md"
+											className="mono"
+											value={precheckCommand}
+											disabled={isSubmitting}
+											placeholder={t("settings.automationsPage.precheckPlaceholder")}
+											onChange={(event) => {
+												setPrecheckCommand(event.target.value);
+												setError(undefined);
+											}}
+										/>
+									</label>
 
-						<label className="set-item">
-							<span className="set-item-text">
-								<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
-							</span>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={reuseSession}
-								className="set-switch"
-								checked={reuseSession}
-								aria-label={t("settings.automationsPage.reuseSession")}
-								onChange={(event) => setReuseSession(event.target.checked)}
-							/>
-						</label>
+									<div className="prov-pair">
+										<div className="set-field">
+											<span className="set-label">{t("settings.automationsPage.eventTrigger")}</span>
+											<Select
+												value={eventKind}
+												options={[
+													{ value: "none", label: t("settings.automationsPage.eventNone") },
+													{ value: "git-commit", label: t("settings.automationsPage.eventGitCommit") },
+													{ value: "file-change", label: t("settings.automationsPage.eventFileChange") },
+													{
+														value: "command-failed",
+														label: t("settings.automationsPage.eventCommandFailed"),
+													},
+												]}
+												ariaLabel={t("settings.automationsPage.eventTrigger")}
+												onChange={(value) => {
+													setEventKind(value as "none" | AutomationEventTrigger["kind"]);
+													setError(undefined);
+												}}
+											/>
+										</div>
+										{eventKind === "file-change" ? (
+											<label className="set-field">
+												<span className="set-label">{t("settings.automationsPage.eventPath")}</span>
+												<Input
+													size="md"
+													className="mono"
+													value={eventPath}
+													disabled={isSubmitting}
+													placeholder={t("settings.automationsPage.eventPathPlaceholder")}
+													onChange={(change) => setEventPath(change.target.value)}
+												/>
+											</label>
+										) : null}
+									</div>
 
-						<label className="set-item">
-							<span className="set-item-text">
-								<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
-							</span>
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={worktree}
-								className="set-switch"
-								checked={worktree}
-								aria-label={t("settings.automationsPage.worktree")}
-								onChange={(event) => setWorktree(event.target.checked)}
-							/>
-						</label>
-					</ScrollArea>
-				</div>
+									{eventKind === "command-failed" ? (
+										<label className="set-field">
+											<span className="set-label">{t("settings.automationsPage.eventCommand")}</span>
+											<Input
+												size="md"
+												className="mono"
+												value={eventCommand}
+												disabled={isSubmitting}
+												onChange={(change) => {
+													setEventCommand(change.target.value);
+													setError(undefined);
+												}}
+											/>
+										</label>
+									) : null}
+
+									<div className="auto-switches">
+										<label className="set-item">
+											<span className="set-item-text">
+												<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
+											</span>
+											<input
+												type="checkbox"
+												role="switch"
+												aria-checked={enabled}
+												className="set-switch"
+												checked={enabled}
+												aria-label={t("settings.automationsPage.enabled")}
+												onChange={(event) => setEnabled(event.target.checked)}
+											/>
+										</label>
+
+										<label className="set-item">
+											<span className="set-item-text">
+												<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
+											</span>
+											<input
+												type="checkbox"
+												role="switch"
+												aria-checked={reuseSession}
+												className="set-switch"
+												checked={reuseSession}
+												aria-label={t("settings.automationsPage.reuseSession")}
+												onChange={(event) => setReuseSession(event.target.checked)}
+											/>
+										</label>
+
+										<label className="set-item">
+											<span className="set-item-text">
+												<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
+											</span>
+											<input
+												type="checkbox"
+												role="switch"
+												aria-checked={worktree}
+												className="set-switch"
+												checked={worktree}
+												aria-label={t("settings.automationsPage.worktree")}
+												onChange={(event) => setWorktree(event.target.checked)}
+											/>
+										</label>
+									</div>
+								</>
+							) : null}
+						</div>
+					</div>
+				</ScrollArea>
 
 				<div className="auto-form-foot">
 					{error === undefined ? null : (

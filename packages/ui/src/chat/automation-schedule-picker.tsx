@@ -1,13 +1,12 @@
 /**
- * 自动化日程选择器：日程档位、每周的天、时间（或只有分钟）与自定义 cron，按 Orca 的
- * AutomationSchedulePicker 排成一列。
+ * 自动化日程选择器：顶部用五段切换条选频率（每小时 / 每天 / 工作日 / 每周 / 自定义 cron），
+ * 下方按当前模式展开星期胶囊、24 小时制时间与预设，或自定义 cron 拆解面板。
  */
 
 import { parseScheduleExpression } from "@facet/protocol";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { Input } from "../common/Input.tsx";
-import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import {
@@ -115,7 +114,7 @@ function CustomCronPanel({
 	];
 
 	return (
-		<div className="set-field">
+		<div className="auto-cron-panel">
 			<label className="auto-cron-field-wrap">
 				<span className="set-label">{t("settings.automationsPage.cronLabel")}</span>
 				<Input
@@ -174,46 +173,45 @@ export function AutomationSchedulePicker({
 		onChange({ ...draft, ...next });
 	};
 
+	const selectMode = (mode: ScheduleMode): void => {
+		if (mode === "custom") {
+			const custom = draft.custom.trim().length > 0 ? draft.custom : cronExpressionForDraft(draft);
+			patch({ mode, custom });
+			return;
+		}
+		patch({ mode });
+	};
+
 	return (
-		<>
+		<div className="auto-schedule-block">
 			<div className="set-field">
 				<span className="set-label">{t("settings.automationsPage.schedule")}</span>
-				<Select
-					value={draft.mode}
-					options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
-					ariaLabel={t("settings.automationsPage.schedule")}
-					disabled={disabled}
-					onChange={(value) => {
-						const mode = value as ScheduleMode;
-						if (mode === "custom") {
-							const custom = draft.custom.trim().length > 0 ? draft.custom : cronExpressionForDraft(draft);
-							patch({ mode, custom });
-							return;
-						}
-						patch({ mode });
-					}}
-				/>
-			</div>
-
-			{draft.mode === "weekly" ? (
-				<div className="set-field">
-					<span className="set-label">{t("settings.automationsPage.day")}</span>
-					<Select
-						value={String(draft.dayOfWeek)}
-						options={WEEKDAY_OPTIONS.map((item) => ({
-							value: String(item.value),
-							label: t(item.labelKey),
-						}))}
-						ariaLabel={t("settings.automationsPage.day")}
-						disabled={disabled}
-						onChange={(value) => patch({ dayOfWeek: Number(value) })}
-					/>
+				<div className="auto-seg" role="radiogroup" aria-label={t("settings.automationsPage.schedule")}>
+					{SCHEDULE_MODES.map((item) => {
+						const active = draft.mode === item.value;
+						return (
+							// biome-ignore lint/a11y/useSemanticElements: 分段控件用按钮实现单选切换
+							<button
+								key={item.value}
+								type="button"
+								role="radio"
+								aria-checked={active}
+								disabled={disabled}
+								className={active ? "auto-seg-btn is-active" : "auto-seg-btn"}
+								onClick={() => selectMode(item.value)}
+							>
+								{t(item.labelKey)}
+							</button>
+						);
+					})}
 				</div>
-			) : null}
+			</div>
 
 			{draft.mode === "custom" ? (
 				<CustomCronPanel draft={draft} disabled={disabled} onChange={onChange} />
-			) : draft.mode === "hourly" ? (
+			) : null}
+
+			{draft.mode === "hourly" ? (
 				<div className="set-field">
 					<span className="set-label">{t("settings.automationsPage.minute")}</span>
 					<AutomationTimeField
@@ -224,7 +222,34 @@ export function AutomationSchedulePicker({
 						onChange={(hour, minute) => patch({ hour, minute })}
 					/>
 				</div>
-			) : (
+			) : null}
+
+			{draft.mode === "weekly" ? (
+				<div className="set-field">
+					<span className="set-label">{t("settings.automationsPage.day")}</span>
+					<div className="auto-weekdays" role="radiogroup" aria-label={t("settings.automationsPage.day")}>
+						{WEEKDAY_OPTIONS.map((item) => {
+							const active = draft.dayOfWeek === item.value;
+							return (
+								// biome-ignore lint/a11y/useSemanticElements: 星期胶囊用按钮实现单选切换
+								<button
+									key={item.value}
+									type="button"
+									role="radio"
+									aria-checked={active}
+									disabled={disabled}
+									className={active ? "auto-weekday-btn is-active" : "auto-weekday-btn"}
+									onClick={() => patch({ dayOfWeek: item.value })}
+								>
+									{t(item.labelKey)}
+								</button>
+							);
+						})}
+					</div>
+				</div>
+			) : null}
+
+			{draft.mode === "daily" || draft.mode === "weekdays" || draft.mode === "weekly" ? (
 				<div className="set-field">
 					<span className="set-label">{t("settings.automationsPage.time")}</span>
 					<AutomationTimeField
@@ -235,7 +260,7 @@ export function AutomationSchedulePicker({
 						onChange={(hour, minute) => patch({ hour, minute })}
 					/>
 				</div>
-			)}
-		</>
+			) : null}
+		</div>
 	);
 }

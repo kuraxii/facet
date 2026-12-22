@@ -259,10 +259,21 @@
 .ui-input {
 	min-width: 0;
 	border: 1px solid var(--border-default);
+	border-radius: var(--radius-md);
 	background: var(--bg-elevated);
 	color: var(--fg-default);
 	font-family: var(--font-sans);
+	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
+	transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-input::placeholder {
+	color: var(--fg-subtle);
+}
+
+.ui-input:where(:not([data-variant="ghost"])):focus-visible {
+	border-color: var(--ring);
 }
 
 .ui-input:where([data-size="sm"]) {

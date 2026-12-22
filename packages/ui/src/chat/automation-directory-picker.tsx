@@ -166,7 +166,7 @@ export function AutomationDirectoryPicker({
 		<div className="auto-dir-field" ref={wrapRef}>
 			<button
 				type="button"
-				className="ui-input auto-dir-trigger"
+				className="auto-dir-trigger"
 				aria-label={t("settings.automationsPage.directory")}
 				aria-expanded={isOpen}
 				disabled={disabled}
@@ -192,6 +192,7 @@ export function AutomationDirectoryPicker({
 					<div className="auto-dir-search">
 						<Search size={ICON_SIZE.sm} aria-hidden="true" />
 						<Input
+							variant="ghost"
 							size="sm"
 							value={query}
 							autoFocus

@@ -8,6 +8,7 @@ import { builtinSkillPaths } from "./builtin-skills.ts";
 import { cloneContextEntries } from "./pi-agent.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { PiAgentFactory, thinkingLevelForModel } from "./runtime.ts";
+import { DEFAULT_AGENTS_PROMPT, DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 
 let root: string;
 let factory: PiAgentFactory;
@@ -202,10 +203,19 @@ describe("内置插件", () => {
 		await expect(factory.readAppendPrompt()).resolves.toBe("");
 	});
 
-	it("读写用户级 AGENTS.md，新会话把它当作 context file 加载", async () => {
+	it("读写用户级 AGENTS.md，默认写入内置指令，清空后不覆盖且不注入空指令块", async () => {
 		const cwd = join(root, "global-agents");
 		await mkdir(cwd);
-		await expect(factory.readAgentsPrompt()).resolves.toBe("");
+		expect(factory.agentsPromptFile).toBe(join(root, "agent", "AGENTS.md"));
+		expect(factory.defaultAgentsPrompt).toBe(DEFAULT_AGENTS_PROMPT);
+		expect(factory.defaultAppendPrompt).toBe(DEFAULT_APPEND_SYSTEM_PROMPT);
+		await expect(factory.readAgentsPrompt()).resolves.toBe(DEFAULT_AGENTS_PROMPT);
+		const defaultAgent = await factory.create({ cwd });
+		try {
+			expect(defaultAgent.systemPrompt).toContain("# Personal Instructions");
+		} finally {
+			defaultAgent.dispose();
+		}
 		await expect(factory.saveAgentsPrompt("GLOBAL_RULES_MARKER")).resolves.toBe("GLOBAL_RULES_MARKER");
 		await expect(factory.readAgentsPrompt()).resolves.toBe("GLOBAL_RULES_MARKER");
 		const agent = await factory.create({ cwd });
@@ -216,6 +226,36 @@ describe("内置插件", () => {
 		}
 		await expect(factory.saveAgentsPrompt("  ")).resolves.toBe("");
 		await expect(factory.readAgentsPrompt()).resolves.toBe("");
+		expect(existsSync(factory.agentsPromptFile)).toBe(true);
+		const emptyAgent = await factory.create({ cwd });
+		try {
+			expect(emptyAgent.systemPrompt).not.toContain(`path="${factory.agentsPromptFile}"`);
+		} finally {
+			emptyAgent.dispose();
+		}
+	});
+
+	it("已有 APPEND_SYSTEM.md 与 AGENTS.md（含用户修改或清空）时重启不覆盖", async () => {
+		const agentDir = join(root, "existing-agent");
+		await mkdir(agentDir);
+		await writeFile(join(agentDir, "APPEND_SYSTEM.md"), "USER_CUSTOM_APPEND", "utf8");
+		await writeFile(join(agentDir, "AGENTS.md"), "", "utf8");
+		// applyAgentDir 优先读 PI_CODING_AGENT_DIR，需切到目标目录以模拟重启加载
+		process.env.PI_CODING_AGENT_DIR = agentDir;
+		const second = await PiAgentFactory.create({ agentDir });
+		try {
+			await expect(second.readAppendPrompt()).resolves.toBe("USER_CUSTOM_APPEND");
+			await expect(second.readAgentsPrompt()).resolves.toBe("");
+		} finally {
+			second.dispose();
+		}
+		await writeFile(join(agentDir, "AGENTS.md"), "USER_CUSTOM_AGENTS", "utf8");
+		const third = await PiAgentFactory.create({ agentDir });
+		try {
+			await expect(third.readAgentsPrompt()).resolves.toBe("USER_CUSTOM_AGENTS");
+		} finally {
+			third.dispose();
+		}
 	});
 
 	it("新会话默认注册 facet 的 ask_user_question", async () => {

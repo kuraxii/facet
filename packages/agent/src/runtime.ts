@@ -6,7 +6,7 @@
  * 谁活着、何时回收由主机侧决定。
  */
 import { existsSync } from "node:fs";
-import { readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { McpServer as AcpMcpServer } from "@agentclientprotocol/sdk";
 import { clampThinkingLevel } from "@earendil-works/pi-ai";
@@ -77,7 +77,7 @@ import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login
 import { SessionCatalog } from "./session-catalog.ts";
 import { completeSessionName, type SessionNameCompletionInput } from "./session-name.ts";
 import { readSessionHeader } from "./session-scan.ts";
-import { DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
+import { DEFAULT_AGENTS_PROMPT, DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import { facetToolConfirm, needsDestructiveConfirmation } from "./tool-confirm.ts";
 import type { CatalogModel } from "./upstream-models.ts";
@@ -344,6 +344,10 @@ export class PiAgentFactory {
 		const appendPromptFile = join(agentDir, "APPEND_SYSTEM.md");
 		if (!existsSync(appendPromptFile)) {
 			await writeFileAtomic(appendPromptFile, DEFAULT_APPEND_SYSTEM_PROMPT);
+		}
+		const agentsPromptFile = join(agentDir, "AGENTS.md");
+		if (!existsSync(agentsPromptFile)) {
+			await writeFileAtomic(agentsPromptFile, DEFAULT_AGENTS_PROMPT);
 		}
 		const credentials = new FileCredentialStore(join(agentDir, "auth.json"));
 		const modelConfig = new ModelConfigStore({ file: join(agentDir, "models.json") });
@@ -699,6 +703,16 @@ export class PiAgentFactory {
 		return join(this.agentDir, "APPEND_SYSTEM.md");
 	}
 
+	/** 内置默认的系统提示词（APPEND_SYSTEM.md）内容。 */
+	get defaultAppendPrompt(): string {
+		return DEFAULT_APPEND_SYSTEM_PROMPT;
+	}
+
+	/** 内置默认的全局指令（AGENTS.md）内容。 */
+	get defaultAgentsPrompt(): string {
+		return DEFAULT_AGENTS_PROMPT;
+	}
+
 	/** 读取用户级 APPEND_SYSTEM.md；文件不存在时返回空串。 */
 	async readAppendPrompt(): Promise<string> {
 		try {
@@ -729,10 +743,10 @@ export class PiAgentFactory {
 		}
 	}
 
-	/** 写入用户级 AGENTS.md；内容为空时删除文件，避免留下空指令块。 */
+	/** 写入用户级 AGENTS.md；空白内容保留为空文件，避免下次启动被默认内容覆盖。 */
 	async saveAgentsPrompt(content: string): Promise<string> {
 		if (content.trim().length === 0) {
-			await rm(this.agentsPromptFile, { force: true });
+			await writeFileAtomic(this.agentsPromptFile, "");
 			return "";
 		}
 		await writeFileAtomic(this.agentsPromptFile, content);
@@ -1134,6 +1148,10 @@ export class PiAgentFactory {
 				...(options.extensionFactories ?? []),
 			],
 			extensionsOverride: prioritizeBuiltinExtensions,
+			// 过滤用户主动清空后保留的空 AGENTS.md，避免向系统提示词注入空的指令块
+			agentsFilesOverride: ({ agentsFiles }) => ({
+				agentsFiles: agentsFiles.filter((file) => file.content.trim().length > 0),
+			}),
 			// 随包分发的内置 skill：按会话注入，不写进 pi 的 agent 目录，用户同名 skill 优先
 			additionalSkillPaths: builtinSkillPaths(),
 			noExtensions: options.noExtensions,

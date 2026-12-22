@@ -24,6 +24,7 @@ const dummyData: SettingsDataSource = {
 	loadProviders: async () => [],
 	testModel: async () => ({ ok: true, latencyMs: 0 }),
 	loadTerminalProfiles: async () => [],
+	loadSkills: async () => [],
 	loadAgentDefaults: async () => ({}),
 	saveAgentDefaults: async () => ({}),
 	diagnostics: async () => "",

@@ -44,6 +44,7 @@ import {
 } from "./settings-nav.tsx";
 import { PromptSection } from "./settings-prompt-section.tsx";
 import { normalizeLoadedSettings, type SettingsHostOption, sectionScopeOf } from "./settings-scope.ts";
+import { SkillsSection } from "./settings-skills-section.tsx";
 import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
 /** 自动保存的延迟：改动停下后等这么久再提交，连续调整只保存最后一次。 */
@@ -543,6 +544,9 @@ export function SettingsPage({
 											) : null}
 											{section === "hostTerminal" ? (
 												<TerminalSection draft={draft} patch={patch} data={data} />
+											) : null}
+											{section === "skills" ? (
+												<SkillsSection draft={draft} patch={patch} data={data} />
 											) : null}
 											{saveError === undefined ? null : (
 												<StatusNote

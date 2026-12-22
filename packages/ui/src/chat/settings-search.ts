@@ -227,6 +227,13 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		keywords: ["mcp", "stdio", "http", "oauth", "codemode", "tool search", "服务器", "工具", "授权"],
 	},
 	{
+		id: "skills.list",
+		section: "skills",
+		sectionLabelKey: "settings.skills",
+		labelKey: "settings.skillsPage.builtin",
+		keywords: ["skill", "skills", "技能", "内置技能", "开关", "disable"],
+	},
+	{
 		id: "hostTerminal.shell",
 		section: "hostTerminal",
 		sectionLabelKey: "settings.terminal",

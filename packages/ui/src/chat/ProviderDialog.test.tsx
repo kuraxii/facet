@@ -82,6 +82,7 @@ function fakeData(overrides: Partial<SettingsDataSource> = {}): SettingsDataSour
 		removeCustomProvider: async () => [],
 		testModel: async () => ({ ok: true, latencyMs: 0 }),
 		loadTerminalProfiles: async () => [],
+		loadSkills: async () => [],
 		diagnostics: async () => "",
 		saveText: async () => false,
 		...overrides,

@@ -79,6 +79,7 @@ function createData(overrides?: Partial<SettingsDataSource>): SettingsDataSource
 		removeCustomProvider: async () => [],
 		testModel: async () => ({ ok: true, latencyMs: 0 }),
 		loadTerminalProfiles: async () => [],
+		loadSkills: async () => [],
 		diagnostics: async () => "",
 		saveText: async () => false,
 		loadMcpConfig: vi.fn(async () => SAMPLE_STATE),

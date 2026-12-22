@@ -19,6 +19,7 @@ import {
 	Search,
 	Server,
 	SlidersHorizontal,
+	Sparkles,
 	Terminal,
 	X,
 } from "lucide-react";
@@ -46,6 +47,7 @@ export type SettingsSection =
 	| "models"
 	| "agents"
 	| "mcp"
+	| "skills"
 	| "prompt"
 	| "hostTerminal"
 	| "archived";
@@ -64,6 +66,7 @@ interface SectionEntry {
 		| "settings.models"
 		| "settings.agents"
 		| "settings.mcp"
+		| "settings.skills"
 		| "settings.prompt"
 		| "settings.archived";
 	icon: LucideIcon;
@@ -86,6 +89,7 @@ const HOST_SECTIONS: readonly SectionEntry[] = [
 	{ key: "models", labelKey: "settings.models", icon: Cpu },
 	{ key: "agents", labelKey: "settings.agents", icon: Bot },
 	{ key: "mcp", labelKey: "settings.mcp", icon: Blocks },
+	{ key: "skills", labelKey: "settings.skills", icon: Sparkles },
 	{ key: "prompt", labelKey: "settings.prompt", icon: ScrollText },
 	{ key: "hostTerminal", labelKey: "settings.terminal", icon: Terminal },
 	{ key: "archived", labelKey: "settings.archived", icon: Archive },

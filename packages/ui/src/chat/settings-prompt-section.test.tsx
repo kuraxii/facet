@@ -61,6 +61,7 @@ function fakeData(
 		loadProviders: async () => [],
 		loadModels: async () => [],
 		loadTerminalProfiles: async () => [],
+		loadSkills: async () => [],
 		saveCredential: off,
 		deleteCredential: off,
 		providerLogin: () => undefined,

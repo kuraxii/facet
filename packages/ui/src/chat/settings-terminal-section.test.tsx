@@ -27,6 +27,7 @@ function fakeData(load = async (): Promise<TerminalProfileInfo[]> => PROFILES): 
 	};
 	return {
 		loadTerminalProfiles: load,
+		loadSkills: async () => [],
 		loadSettings: off,
 		saveSettings: off,
 		loadAgentDefaults: off,

@@ -4,7 +4,12 @@
  * 左侧分「应用 / 主机」两组，这里是单一真值表：按 `SettingsSection` 声明式记录每节属于
  * 哪一组、是否跟随侧栏选中的目标主机，以及哪些分节被客户端本地配置接管后不再请求主机。
  */
-import { DEFAULT_SETTINGS, type FacetSettings, normalizeAppearanceSettings } from "@facet/protocol";
+import {
+	DEFAULT_SETTINGS,
+	type FacetSettings,
+	normalizeAppearanceSettings,
+	normalizeSkillsSettings,
+} from "@facet/protocol";
 import type { HostNodeState } from "./host-node-dot.ts";
 import type { SettingsSection } from "./settings-nav.tsx";
 
@@ -57,6 +62,7 @@ const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	models: { hostScoped: true, needsHostSettings: true },
 	agents: { hostScoped: true, needsHostSettings: false },
 	mcp: { hostScoped: true, needsHostSettings: false },
+	skills: { hostScoped: true, needsHostSettings: true },
 	prompt: { hostScoped: true, needsHostSettings: false },
 	hostTerminal: { hostScoped: true, needsHostSettings: true },
 	archived: { hostScoped: true, needsHostSettings: true },
@@ -87,5 +93,6 @@ export function normalizeLoadedSettings(loaded: Partial<FacetSettings> | undefin
 		layout: { ...DEFAULT_SETTINGS.layout, ...loaded?.layout },
 		terminal: { ...DEFAULT_SETTINGS.terminal, ...loaded?.terminal },
 		session: { ...DEFAULT_SETTINGS.session, ...loaded?.session },
+		skills: normalizeSkillsSettings(loaded?.skills),
 	};
 }

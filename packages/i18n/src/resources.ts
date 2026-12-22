@@ -524,6 +524,7 @@ export const en = {
 		models: "Models",
 		agents: "ACP",
 		mcp: "MCP",
+		skills: "Skills",
 		prompt: "Instructions",
 		appearance: "Appearance",
 		input: "Input",
@@ -761,6 +762,13 @@ export const en = {
 			display: "Display",
 			cursorBlink: "Cursor blink",
 			scrollback: "Scrollback lines",
+		},
+		skillsPage: {
+			builtin: "Built-in skills",
+			user: "User skills",
+			loading: "Reading skills…",
+			empty: "No skills found",
+			readFailed: "Could not list skills: {{error}}",
 		},
 		archivedPage: {
 			empty: "No archived sessions",
@@ -1401,6 +1409,7 @@ export const zhCN = {
 		models: "模型",
 		agents: "ACP",
 		mcp: "MCP",
+		skills: "技能",
 		prompt: "指令",
 		appearance: "外观",
 		input: "输入",
@@ -1638,6 +1647,13 @@ export const zhCN = {
 			display: "显示",
 			cursorBlink: "光标闪烁",
 			scrollback: "回滚行数",
+		},
+		skillsPage: {
+			builtin: "内置技能",
+			user: "用户技能",
+			loading: "正在读取技能…",
+			empty: "没有可用的技能",
+			readFailed: "读取技能列表失败：{{error}}",
 		},
 		archivedPage: {
 			empty: "没有归档的会话",

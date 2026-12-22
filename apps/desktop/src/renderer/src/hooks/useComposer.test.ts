@@ -60,6 +60,7 @@ function sessionView(file: string, hasPendingSend: boolean): SessionView {
 			contextUsage: undefined,
 			stats: undefined,
 			queued: { steering: [], followUp: [] },
+			reloadEpoch: 0,
 			hasPendingSend,
 		},
 	};
@@ -745,5 +746,47 @@ describe("输入区的发送闸门", () => {
 		expect(h.sent).toEqual(["你好"]);
 
 		h.unmount();
+	});
+
+	it("reloadEpoch 递增时重新拉取命令清单", async () => {
+		const listCommands = vi.fn(async () => []);
+		const { client } = fakeClient();
+		(client as unknown as { listCommands: typeof listCommands }).listCommands = listCommands;
+		const container = document.createElement("div");
+		document.body.append(container);
+		const root = createRoot(container);
+		const viewFor = (reloadEpoch: number): SessionView => ({
+			...sessionView("/w/reload.jsonl", false),
+			state: { ...sessionView("/w/reload.jsonl", false).state, reloadEpoch },
+		});
+		const renderWith = async (reloadEpoch: number): Promise<void> => {
+			await act(async () => {
+				root.render(
+					createElement(() => {
+						useComposer({
+							client,
+							session: viewFor(reloadEpoch),
+							openedSessionId: "s-reload",
+							activeFile: "/w/reload.jsonl",
+							activity: "idle",
+							host: undefined,
+							runSessionAction: (action, onDone) => void action().then(onDone),
+						});
+						return null;
+					}),
+				);
+			});
+		};
+		try {
+			await renderWith(0);
+			expect(listCommands).toHaveBeenCalledTimes(1);
+			await renderWith(1);
+			expect(listCommands).toHaveBeenCalledTimes(2);
+		} finally {
+			await act(async () => {
+				root.unmount();
+			});
+			container.remove();
+		}
 	});
 });

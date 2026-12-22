@@ -39,6 +39,7 @@ function createSessionView(cwd: string, cwdExists: boolean): SessionView {
 			contextUsage: undefined,
 			stats: undefined,
 			queued: { steering: [], followUp: [] },
+			reloadEpoch: 0,
 			hasPendingSend: false,
 		},
 	};

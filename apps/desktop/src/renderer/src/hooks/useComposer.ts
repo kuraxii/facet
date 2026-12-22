@@ -110,11 +110,14 @@ export function useComposer(options: ComposerOptions): Composer {
 		[],
 	);
 
+	const reloadEpoch = session?.state.reloadEpoch ?? 0;
+	// 会话就绪或重载（reloadEpoch 递增）后重新拉取斜杠命令与技能清单
 	useEffect(() => {
 		if (openedSessionId === undefined || session?.state.initialization.kind !== "ready") {
 			setCommands([]);
 			return;
 		}
+		void reloadEpoch;
 		let cancelled = false;
 		void client.listCommands().then(
 			(list) => {
@@ -131,7 +134,7 @@ export function useComposer(options: ComposerOptions): Composer {
 		return () => {
 			cancelled = true;
 		};
-	}, [client, openedSessionId, session?.state.initialization.kind]);
+	}, [client, openedSessionId, session?.state.initialization.kind, reloadEpoch]);
 
 	const runFacetCommand = useCallback(
 		(name: string): boolean => executeFacetCommand({ name, client }),

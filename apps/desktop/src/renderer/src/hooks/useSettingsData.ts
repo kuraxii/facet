@@ -24,6 +24,7 @@ export function useSettingsData(
 			loadAppendPrompt: () => client.getAppendPrompt(),
 			saveAppendPrompt: (content) => client.setAppendPrompt(content),
 			loadTerminalProfiles: () => client.listTerminalProfiles(),
+			loadSkills: () => client.listSkills(),
 			loadProviders: () => client.listProviders(),
 			loadModels: () => client.listModels(),
 			saveCredential: (providerId, apiKey) =>

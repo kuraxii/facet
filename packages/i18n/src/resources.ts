@@ -143,7 +143,6 @@ export const en = {
 		settledToast: "Settled: {{title}}",
 		empty: "No active tasks",
 		emptyFiltered: "No matching sessions",
-		showMore: "+{{count}}",
 		noProject: "No project",
 	},
 	queue: {
@@ -1035,7 +1034,6 @@ export const zhCN = {
 		settledToast: "已收起：{{title}}",
 		empty: "暂无活跃任务",
 		emptyFiltered: "没有匹配的会话",
-		showMore: "+{{count}}",
 		noProject: "无项目",
 	},
 	queue: {

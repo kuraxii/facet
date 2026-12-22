@@ -21,6 +21,7 @@ import {
 import type { McpOAuthConfig, McpOAuthStatus, McpServerRecord } from "@facet/protocol";
 import type { McpAuthFileStore } from "./mcp-auth-store.ts";
 import { resolveMcpConfigValue, usesMcpOAuth } from "./mcp-config.ts";
+import type { SystemContextScope } from "./system-context.ts";
 
 function escapeHtml(text: string): string {
 	return text
@@ -77,19 +78,25 @@ interface ActiveMcpOAuth {
 	controller: AbortController;
 	status: McpOAuthStatus;
 	settled: boolean;
+	scope: SystemContextScope;
 }
 
 /** 主机级 MCP OAuth 会话管理器，同时支持回环自动回调与远程手动粘贴重定向 URL。 */
 export class McpOAuthService {
 	private readonly authStore: McpAuthFileStore;
+	private readonly onAuthorized: ((scope: SystemContextScope) => void) | undefined;
 	private readonly active = new Map<string, ActiveMcpOAuth>();
 
-	constructor(authStore: McpAuthFileStore) {
+	constructor(authStore: McpAuthFileStore, onAuthorized?: (scope: SystemContextScope) => void) {
 		this.authStore = authStore;
+		this.onAuthorized = onAuthorized;
 	}
 
 	/** 对指定 HTTP MCP 服务器启动一次 OAuth 授权。 */
-	async start(record: McpServerRecord): Promise<McpOAuthStatus> {
+	async start(
+		record: McpServerRecord,
+		scope: SystemContextScope = { kind: "global" },
+	): Promise<McpOAuthStatus> {
 		const { name, config } = record;
 		if (config.url === undefined || !usesMcpOAuth(config)) {
 			throw new Error(`MCP server "${name}" is not configured for OAuth`);
@@ -125,6 +132,7 @@ export class McpOAuthService {
 			});
 			if (signIn.kind === "authorized") {
 				await loopback.callback.close().catch(() => undefined);
+				this.onAuthorized?.(scope);
 				const done: McpOAuthStatus = { loginId, serverName: name, phase: "done" };
 				return done;
 			}
@@ -146,6 +154,7 @@ export class McpOAuthService {
 				controller,
 				status: initialStatus,
 				settled: false,
+				scope,
 			};
 			this.active.set(loginId, entry);
 			void this.awaitLoopback(entry);
@@ -272,5 +281,8 @@ export class McpOAuthService {
 		entry.status = next;
 		entry.controller.abort();
 		void entry.loopback.callback.close().catch(() => undefined);
+		if (next.phase === "done") {
+			this.onAuthorized?.(entry.scope);
+		}
 	}
 }

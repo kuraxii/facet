@@ -42,10 +42,11 @@ import type {
 	ProviderInfo,
 	ProviderLoginType,
 	SessionSummary,
+	SkillInfo,
 	ThinkingLevel,
 } from "@facet/protocol";
 import { writeFileAtomic } from "./atomic-write.ts";
-import { builtinSkillPaths } from "./builtin-skills.ts";
+import { builtinSkillPaths, filterDisabledSkills, listHostSkills } from "./builtin-skills.ts";
 import type { ContextObserverState } from "./context-breakdown/index.ts";
 import { toModelInfo } from "./convert.ts";
 import { FileCredentialStore } from "./credential-store.ts";
@@ -77,6 +78,7 @@ import { ProviderLoginService, type ProviderLoginUpdate } from "./provider-login
 import { SessionCatalog } from "./session-catalog.ts";
 import { completeSessionName, type SessionNameCompletionInput } from "./session-name.ts";
 import { readSessionHeader } from "./session-scan.ts";
+import type { SystemContextListener, SystemContextScope } from "./system-context.ts";
 import { DEFAULT_AGENTS_PROMPT, DEFAULT_APPEND_SYSTEM_PROMPT } from "./system-prompt.ts";
 import { DEFAULT_THINKING_LEVEL } from "./thinking-levels.ts";
 import { facetToolConfirm, needsDestructiveConfirmation } from "./tool-confirm.ts";
@@ -92,6 +94,8 @@ export interface PiAgentFactoryOptions {
 	allowModelNetwork?: boolean;
 	/** 全局错误上报，会话未单独指定时继承 */
 	onError?: (error: unknown) => void;
+	/** 读取当前禁用的技能名清单；省略或返回空数组时全部启用 */
+	disabledSkills?: () => readonly string[];
 }
 
 /** 新建会话的参数。 */
@@ -293,6 +297,8 @@ export class PiAgentFactory {
 	readonly sessionsDir: string;
 	private readonly modelRuntime: ModelRuntime;
 	private readonly onError: ((error: unknown) => void) | undefined;
+	/** 读取当前禁用的技能名清单；每次新建、打开或重载会话时动态求值 */
+	private readonly disabledSkills: () => readonly string[];
 	/** 凭证文件，写盘与运行态更新都经过它 */
 	private readonly credentials: FileCredentialStore;
 	/** 提供方配置：自定义提供方的名字、地址、协议与模型清单都写在这里 */
@@ -307,6 +313,8 @@ export class PiAgentFactory {
 	private readonly mcpAuth: McpAuthFileStore;
 	/** MCP OAuth 浏览器授权流程编排 */
 	private readonly mcpOAuth: McpOAuthService;
+	/** 系统上下文变更监听器（由宿主订阅以自动重载受影响的活跃会话） */
+	private readonly systemContextListeners = new Set<SystemContextListener>();
 	private disposed = false;
 
 	private constructor(
@@ -325,6 +333,7 @@ export class PiAgentFactory {
 		this.sessionDir = options.sessionDir;
 		this.sessionsDir = options.sessionDir ?? join(agentDir, "sessions");
 		this.onError = options.onError;
+		this.disabledSkills = options.disabledSkills ?? (() => []);
 		this.sessionCatalog = new SessionCatalog();
 		this.providerLogin = new ProviderLoginService({
 			runtime: modelRuntime,
@@ -332,7 +341,7 @@ export class PiAgentFactory {
 			getDeviceId: () => this.piSettings().getOrCreateDeviceId(),
 		});
 		this.mcpAuth = new McpAuthFileStore(agentDir);
-		this.mcpOAuth = new McpOAuthService(this.mcpAuth);
+		this.mcpOAuth = new McpOAuthService(this.mcpAuth, (scope) => this.emitSystemContextChanged(scope));
 	}
 
 	/** 建立共享资源。凭证与模型配置的路径由 agentDir 推出。 */
@@ -360,6 +369,30 @@ export class PiAgentFactory {
 			(await modelConfig.customProviders()).map((entry) => [entry.id, entry.baseUrl]),
 		);
 		return new PiAgentFactory(modelRuntime, credentials, modelConfig, customBaseUrls, options, agentDir);
+	}
+
+	/** 列出当前主机上可见的内置与用户技能。 */
+	listSkills(): SkillInfo[] {
+		return listHostSkills(this.agentDir);
+	}
+
+	/** 订阅影响系统上下文的配置变更事件（提示词、MCP 配置与 OAuth 凭据），返回取消订阅函数。 */
+	onSystemContextChanged(listener: SystemContextListener): () => void {
+		this.systemContextListeners.add(listener);
+		return () => {
+			this.systemContextListeners.delete(listener);
+		};
+	}
+
+	/** 通知监听器系统上下文已变更；单个监听器异常隔离，不影响其余监听器。 */
+	private emitSystemContextChanged(scope: SystemContextScope): void {
+		for (const listener of [...this.systemContextListeners]) {
+			try {
+				listener(scope);
+			} catch (error) {
+				this.onError?.(error);
+			}
+		}
 	}
 
 	/** 提供方清单，附带凭证来源，用于设置面板与模型选择器分组。 */
@@ -728,6 +761,7 @@ export class PiAgentFactory {
 	/** 写入用户级 APPEND_SYSTEM.md，返回实际写入的内容。 */
 	async saveAppendPrompt(content: string): Promise<string> {
 		await writeFileAtomic(this.appendPromptFile, content);
+		this.emitSystemContextChanged({ kind: "global" });
 		return content;
 	}
 
@@ -747,9 +781,11 @@ export class PiAgentFactory {
 	async saveAgentsPrompt(content: string): Promise<string> {
 		if (content.trim().length === 0) {
 			await writeFileAtomic(this.agentsPromptFile, "");
+			this.emitSystemContextChanged({ kind: "global" });
 			return "";
 		}
 		await writeFileAtomic(this.agentsPromptFile, content);
+		this.emitSystemContextChanged({ kind: "global" });
 		return content;
 	}
 
@@ -943,6 +979,11 @@ export class PiAgentFactory {
 			previousName: input.previousName,
 			config: input.config,
 		});
+		this.emitSystemContextChanged(
+			scope === "project" && normalizedCwd !== undefined
+				? { kind: "project", cwd: normalizedCwd }
+				: { kind: "global" },
+		);
 		return this.getMcpConfig(normalizedCwd);
 	}
 
@@ -959,6 +1000,7 @@ export class PiAgentFactory {
 			name: input.name,
 			patch: input.patch,
 		});
+		this.emitSystemContextChanged({ kind: "project", cwd: normalizedCwd });
 		return this.getMcpConfig(normalizedCwd);
 	}
 
@@ -971,12 +1013,19 @@ export class PiAgentFactory {
 		const scope = input.scope ?? "global";
 		const normalizedCwd =
 			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
-		await removeMcpServerConfig({
+		const removed = await removeMcpServerConfig({
 			agentDir: this.agentDir,
 			scope,
 			cwd: normalizedCwd,
 			name: input.name,
 		});
+		if (removed) {
+			this.emitSystemContextChanged(
+				scope === "project" && normalizedCwd !== undefined
+					? { kind: "project", cwd: normalizedCwd }
+					: { kind: "global" },
+			);
+		}
 		return this.getMcpConfig(normalizedCwd);
 	}
 
@@ -1013,6 +1062,13 @@ export class PiAgentFactory {
 			jsonText: input.jsonText,
 			overwrite: input.overwrite,
 		});
+		if (imported.length > 0) {
+			this.emitSystemContextChanged(
+				scope === "project" && normalizedCwd !== undefined
+					? { kind: "project", cwd: normalizedCwd }
+					: { kind: "global" },
+			);
+		}
 		return {
 			state: this.getMcpConfig(normalizedCwd),
 			imported,
@@ -1022,8 +1078,14 @@ export class PiAgentFactory {
 
 	/** 启动指定 HTTP MCP 服务器的 OAuth 授权流程。 */
 	async mcpOAuthStart(input: { name: string; cwd?: string }): Promise<McpOAuthStatus> {
-		const record = this.findMcpRecord(input.name, input.cwd);
-		return await this.mcpOAuth.start(record);
+		const normalizedCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		const record = this.findMcpRecord(input.name, normalizedCwd);
+		const scope: SystemContextScope =
+			record.scope === "project" && normalizedCwd !== undefined
+				? { kind: "project", cwd: normalizedCwd }
+				: { kind: "global" };
+		return await this.mcpOAuth.start(record, scope);
 	}
 
 	/** 查询一次 MCP OAuth 授权流程的状态。 */
@@ -1043,11 +1105,18 @@ export class PiAgentFactory {
 
 	/** 清除指定 MCP 服务器的 OAuth Token。 */
 	async mcpOAuthLogout(input: { name: string; cwd?: string }): Promise<McpConfigState> {
-		const record = this.findMcpRecord(input.name, input.cwd);
+		const normalizedCwd =
+			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		const record = this.findMcpRecord(input.name, normalizedCwd);
 		if (record.config.url !== undefined) {
 			await this.mcpAuth.remove(record.name, record.config.url);
+			this.emitSystemContextChanged(
+				record.scope === "project" && normalizedCwd !== undefined
+					? { kind: "project", cwd: normalizedCwd }
+					: { kind: "global" },
+			);
 		}
-		return this.getMcpConfig(input.cwd);
+		return this.getMcpConfig(normalizedCwd);
 	}
 
 	/** 解析传给外部 ACP Agent 的启用 MCP 服务器列表。 */
@@ -1085,6 +1154,7 @@ export class PiAgentFactory {
 		// 登录可能正卡在等浏览器回调上，没跑完的随工厂一起收掉
 		this.providerLogin.dispose();
 		this.mcpOAuth.dispose();
+		this.systemContextListeners.clear();
 	}
 
 	private assertAlive(): void {
@@ -1154,6 +1224,10 @@ export class PiAgentFactory {
 			}),
 			// 随包分发的内置 skill：按会话注入，不写进 pi 的 agent 目录，用户同名 skill 优先
 			additionalSkillPaths: builtinSkillPaths(),
+			skillsOverride: ({ skills, diagnostics }) => ({
+				skills: filterDisabledSkills(skills, this.disabledSkills()),
+				diagnostics,
+			}),
 			noExtensions: options.noExtensions,
 		});
 		await resourceLoader.reload();
@@ -1185,12 +1259,27 @@ export class PiAgentFactory {
 				...(loaded.warnings ?? []).map((issue) => `${issue.path}: ${issue.warning}`),
 			];
 		};
+		const stripAutomationDestructiveTools = (): void => {
+			if (tuning.automation !== true) {
+				return;
+			}
+			const destructive = new Set(
+				session
+					.getAllTools()
+					.filter((tool) => needsDestructiveConfirmation(tool.annotations))
+					.map((tool) => tool.name),
+			);
+			if (destructive.size > 0) {
+				session.setActiveToolsByName(session.getActiveToolNames().filter((name) => !destructive.has(name)));
+			}
+		};
 		const agent: PiAgent = new PiAgent({
 			session,
 			modelRuntime: this.modelRuntime,
 			modelFallbackMessage,
 			extensionIssues: readExtensionIssues(),
 			readExtensionIssues,
+			onAfterReload: stripAutomationDestructiveTools,
 			onError,
 			ui,
 			contextObserver: contextObserver.state,
@@ -1221,19 +1310,7 @@ export class PiAgentFactory {
 					onError: (error) => onError?.(error),
 				});
 				// 扩展注册完工具之后才拿得到注解：自动会话把注解为破坏性的工具从激活清单移除
-				if (tuning.automation === true) {
-					const destructive = new Set(
-						session
-							.getAllTools()
-							.filter((tool) => needsDestructiveConfirmation(tool.annotations))
-							.map((tool) => tool.name),
-					);
-					if (destructive.size > 0) {
-						session.setActiveToolsByName(
-							session.getActiveToolNames().filter((name) => !destructive.has(name)),
-						);
-					}
-				}
+				stripAutomationDestructiveTools();
 			},
 		});
 

@@ -898,11 +898,12 @@ describe("工具清单与重载诊断", () => {
 		await agent.reload();
 		expect(reloaded).toBe(1);
 		expect(agent.snapshot().extensionIssues).toBeUndefined();
-		expect(events.at(-1)).toMatchObject({
+		expect(events.at(-2)).toMatchObject({
 			type: "tools",
 			activeToolNames: ["read"],
 			extensionIssues: [],
 		});
+		expect(events.at(-1)).toEqual({ type: "reloaded" });
 		agent.dispose();
 	});
 });

@@ -88,6 +88,8 @@ export interface PiAgentContext {
 	extensionIssues?: string[];
 	/** 重载后读取最新扩展错误与警告 */
 	readExtensionIssues?: () => string[];
+	/** 重载完成、广播工具状态之前执行的收尾钩子（例如重新剔除自动化会话的破坏性工具） */
+	onAfterReload?: () => void;
 	/** 内部错误上报，主要是事件监听器抛出的错误 */
 	onError?: (error: unknown) => void;
 	/** 当前会话的交互请求所有者。 */
@@ -158,6 +160,7 @@ export class PiAgent {
 	private readonly modelFallbackMessage: string | undefined;
 	private extensionIssues: string[];
 	private readonly readExtensionIssues: (() => string[]) | undefined;
+	private readonly onAfterReload: (() => void) | undefined;
 	private readonly onError: ((error: unknown) => void) | undefined;
 	private readonly listeners = new Set<SessionEventListener>();
 	private readonly unsubscribeSession: () => void;
@@ -220,6 +223,7 @@ export class PiAgent {
 		this.modelFallbackMessage = context.modelFallbackMessage;
 		this.extensionIssues = context.extensionIssues ?? [];
 		this.readExtensionIssues = context.readExtensionIssues;
+		this.onAfterReload = context.onAfterReload;
 		this.onError = context.onError;
 		this.ui = context.ui;
 		this.contextObserver = context.contextObserver;
@@ -682,10 +686,12 @@ export class PiAgent {
 		this.assertAlive();
 		await this.session.reload();
 		this.assertAlive();
+		this.onAfterReload?.();
 		if (this.readExtensionIssues !== undefined) {
 			this.extensionIssues = this.readExtensionIssues();
 		}
 		this.emitToolsState();
+		this.emit({ type: "reloaded" });
 	}
 
 	/** 手动压缩上下文，可附带摘要指令。 */

@@ -62,6 +62,8 @@ export {
 	readSessionSummary,
 	statSessionFile,
 } from "./session-scan.ts";
+export type { SystemContextListener, SystemContextScope } from "./system-context.ts";
+export { matchesSystemContextScope, sameStringSet } from "./system-context.ts";
 export type { ThinkingLevelMap, ThinkingLevelMapValue } from "./thinking-levels.ts";
 export {
 	DEFAULT_THINKING_LEVEL,

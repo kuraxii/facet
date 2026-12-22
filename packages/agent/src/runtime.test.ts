@@ -617,4 +617,108 @@ describe("内存会话", () => {
 			agent.dispose();
 		}
 	});
+
+	it("disabledSkills 会从会话命令中过滤指定技能，清空后新建会话恢复可见", async () => {
+		const cwd = join(root, "skills-filter");
+		const skillDir = join(root, "agent", "skills", "toggle-probe");
+		await mkdir(cwd, { recursive: true });
+		await mkdir(skillDir, { recursive: true });
+		await writeFile(
+			join(skillDir, "SKILL.md"),
+			"---\nname: toggle-probe\ndescription: Probe skill\n---\n\nbody\n",
+			"utf8",
+		);
+		let disabled: string[] = ["toggle-probe"];
+		const customFactory = await PiAgentFactory.create({
+			agentDir: join(root, "agent"),
+			disabledSkills: () => disabled,
+		});
+		try {
+			const hiddenAgent = await customFactory.create({ cwd });
+			try {
+				expect(hiddenAgent.commands().some((command) => command.name === "skill:toggle-probe")).toBe(false);
+			} finally {
+				hiddenAgent.dispose();
+			}
+			disabled = [];
+			const visibleAgent = await customFactory.create({ cwd });
+			try {
+				expect(visibleAgent.commands().some((command) => command.name === "skill:toggle-probe")).toBe(true);
+			} finally {
+				visibleAgent.dispose();
+			}
+		} finally {
+			customFactory.dispose();
+		}
+	});
+
+	it("系统上下文配置写入按作用域发出变更事件，reload 发出 reloaded 并生效新提示词与技能", async () => {
+		const cwd = join(root, "ctx-reload-project");
+		const skillDir = join(root, "agent", "skills", "reload-probe");
+		await mkdir(cwd, { recursive: true });
+		await mkdir(skillDir, { recursive: true });
+		await writeFile(
+			join(skillDir, "SKILL.md"),
+			"---\nname: reload-probe\ndescription: Reload probe\n---\n\nbody\n",
+			"utf8",
+		);
+		let disabled: string[] = [];
+		const events: Array<{ kind: string; cwd?: string }> = [];
+		const customFactory = await PiAgentFactory.create({
+			agentDir: join(root, "agent"),
+			disabledSkills: () => disabled,
+		});
+		const unsubscribe = customFactory.onSystemContextChanged((scope) => {
+			events.push(scope);
+		});
+		try {
+			await customFactory.saveAppendPrompt("custom append rule");
+			await customFactory.saveAgentsPrompt("custom agents rule");
+			await customFactory.saveMcpServer({ name: "global_s", config: { command: "node" } });
+			await customFactory.saveMcpServer({
+				name: "proj_s",
+				config: { command: "node" },
+				scope: "project",
+				cwd,
+			});
+			await customFactory.setMcpProjectOverride({
+				cwd,
+				name: "global_s",
+				patch: { enabled: false },
+			});
+			await customFactory.importMcpServers({
+				jsonText: JSON.stringify({ mcpServers: { global_s: { command: "node" } } }),
+				overwrite: false,
+			});
+			await customFactory.removeMcpServer({ name: "proj_s", scope: "project", cwd });
+			expect(events).toEqual([
+				{ kind: "global" },
+				{ kind: "global" },
+				{ kind: "global" },
+				{ kind: "project", cwd: normalizeProjectPath(cwd) },
+				{ kind: "project", cwd: normalizeProjectPath(cwd) },
+				{ kind: "project", cwd: normalizeProjectPath(cwd) },
+			]);
+
+			const agent = await customFactory.create({ cwd });
+			const sessionEvents: string[] = [];
+			agent.subscribe((event) => {
+				sessionEvents.push(event.type);
+			});
+			try {
+				expect(agent.commands().some((command) => command.name === "skill:reload-probe")).toBe(true);
+				disabled = ["reload-probe"];
+				await customFactory.saveAppendPrompt("reloaded append marker");
+				await agent.reload();
+				expect(sessionEvents).toContain("reloaded");
+				expect(agent.commands().some((command) => command.name === "skill:reload-probe")).toBe(false);
+				expect(agent.systemPrompt).toContain("reloaded append marker");
+			} finally {
+				agent.dispose();
+			}
+		} finally {
+			unsubscribe();
+			customFactory.dispose();
+		}
+	});
 });

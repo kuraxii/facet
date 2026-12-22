@@ -1099,7 +1099,12 @@ export class SessionClient {
 	}
 
 	/** 读用户级 AGENTS.md 的内容与路径；文件不存在时内容为空串。 */
-	async getAgentsPrompt(): Promise<{ content: string; path: string; piInstalled?: boolean }> {
+	async getAgentsPrompt(): Promise<{
+		content: string;
+		path: string;
+		defaultContent?: string;
+		piInstalled?: boolean;
+	}> {
 		return await this.transport.request("getAgentsPrompt", {});
 	}
 
@@ -1114,7 +1119,7 @@ export class SessionClient {
 	}
 
 	/** 读用户级 APPEND_SYSTEM.md 的内容与路径；文件不存在时内容为空串。 */
-	async getAppendPrompt(): Promise<{ content: string; path: string }> {
+	async getAppendPrompt(): Promise<{ content: string; path: string; defaultContent?: string }> {
 		return await this.transport.request("getAppendPrompt", {});
 	}
 

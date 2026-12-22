@@ -14394,6 +14394,12 @@
 							"kind": "string"
 						}
 					},
+					"defaultContent": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					},
 					"path": {
 						"optional": false,
 						"type": {
@@ -14413,6 +14419,12 @@
 				"properties": {
 					"content": {
 						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"defaultContent": {
+						"optional": true,
 						"type": {
 							"kind": "string"
 						}

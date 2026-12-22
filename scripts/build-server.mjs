@@ -134,28 +134,20 @@ async function copyCodemodeRuntime(target) {
  * skill 是 markdown 加 python 脚本，esbuild 打不进单文件，只能原样放进产物根目录；
  * `packages/agent/src/builtin-skills.ts` 按 `../skills` 从 `lib/server.mjs` 找过来。
  * 源码里的 `plugins/skills` 是子模块，整体拷过去时跳过它自己的 `.git`。
+ * 要拷哪些 skill 由子模块的 `sources.json` 说了算，这里不另抄一份名单：清单里的每个
+ * skill 都得有 `SKILL.md`，缺了说明子模块没拉全或清单与目录对不上。
  */
 async function copyBuiltinSkills(target) {
 	const source = join(root, "plugins", "skills");
-	const expected = [
-		"code-review",
-		"codebase-design",
-		"docx",
-		"grilling",
-		"handoff",
-		"pdf",
-		"perfect-docs",
-		"pptx",
-		"prototype",
-		"research",
-		"retro",
-		"scaffold-exercises",
-		"software-factory",
-		"wait-what",
-		"wizard",
-		"writing-for-agents",
-		"xlsx",
-	];
+	const manifestPath = join(source, "sources.json");
+	if (!existsSync(manifestPath)) {
+		throw new Error("内置 skill 缺 sources.json：先跑 git submodule update --init --recursive");
+	}
+	const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+	const expected = Object.keys(manifest.skills ?? {});
+	if (expected.length === 0) {
+		throw new Error("内置 skill 清单 sources.json 里没有 skill");
+	}
 	for (const name of expected) {
 		if (!existsSync(join(source, name, "SKILL.md"))) {
 			throw new Error(`内置 skill 缺 ${name}：先跑 git submodule update --init --recursive`);

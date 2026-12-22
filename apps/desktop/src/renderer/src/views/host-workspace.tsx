@@ -39,7 +39,7 @@ import { useWorkspaceShell } from "../hooks/useWorkspaceShell.ts";
 import { useHostRegistry, useHostRuntime } from "../host-context.tsx";
 import { hasLocalAppearance, hasLocalInput, workspaceStorage } from "../local-storage.ts";
 import { appendQuoteToComposer, QUOTE_SOURCE_SELECTOR } from "../selection-quote.ts";
-import type { ActiveTarget } from "../session-target.ts";
+import type { ActiveTarget, DraftTarget } from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceShortcutOf } from "../workspace-shortcuts.ts";
 import { evictSessionWorkspaceState, workspaceSessionKey } from "../workspace-state.ts";
@@ -54,10 +54,10 @@ export interface HostWorkspaceProps {
 	activeTarget: ActiveTarget | undefined;
 	/** 切换当前主工作区的目标会话 */
 	onActiveTargetChange: (target: ActiveTarget | undefined) => void;
-	/** 新建会话引导页选定的目标主机端点 */
-	draftEndpoint: string;
-	/** 切换新建会话引导页的目标主机端点 */
-	onDraftEndpointChange: (endpoint: string) => void;
+	/** 新建会话引导页的目标主机与项目目录（成对存在） */
+	draftTarget: DraftTarget;
+	/** 更新新建会话引导页的目标主机与项目目录 */
+	onDraftTargetChange: (next: DraftTarget | ((current: DraftTarget) => DraftTarget)) => void;
 	/** 语言设置与切换 */
 	languageSetting: LanguageSetting;
 	onLanguageChange: (setting: LanguageSetting) => void;
@@ -80,8 +80,8 @@ export function HostWorkspace({
 	terminals,
 	activeTarget,
 	onActiveTargetChange,
-	draftEndpoint,
-	onDraftEndpointChange,
+	draftTarget,
+	onDraftTargetChange,
 	languageSetting,
 	onLanguageChange,
 	localAppearance,
@@ -173,8 +173,8 @@ export function HostWorkspace({
 	const activity = chatActivity(sessionView);
 	/** 会话所在的目录，git 命令都在它下面跑 */
 	const sessionCwd = sessionView?.state.cwd;
-	/** 新建会话引导页选中的目录（undefined 表示未关联目录） */
-	const [draftCwd, setDraftCwd] = useState<string | undefined>(undefined);
+	/** 新建会话引导页选中的目录：仅当当前主机就是引导页目标主机时才暴露 */
+	const draftCwd = host.endpoint === draftTarget.endpoint ? draftTarget.cwd : undefined;
 	const effectiveCwd = sessionCwd ?? draftCwd;
 	/** 终端能力：主机没装 pty 后端时不给入口 */
 	const canUseTerminal = host.host?.capabilities.includes("terminal") ?? false;
@@ -378,14 +378,12 @@ export function HostWorkspace({
 				mentionFiles={mentionFiles}
 				onRefreshMentionFiles={refreshMentionFiles}
 				onListMentionDirectory={listMentionDirectory}
-				draftCwd={draftCwd}
-				onDraftCwdChange={setDraftCwd}
 				hosts={hosts}
 				inbox={inbox}
 				activeTarget={activeTarget}
 				onActiveTargetChange={onActiveTargetChange}
-				draftEndpoint={draftEndpoint}
-				onDraftEndpointChange={onDraftEndpointChange}
+				draftTarget={draftTarget}
+				onDraftTargetChange={onDraftTargetChange}
 				onQuoteSelection={quoteSelectionIntoMain}
 				onQuoteFile={addRefIntoMain}
 				onAddFileComment={addRefIntoMain}

@@ -9,7 +9,7 @@
  * 头部（搜索、新建、收起），中格是会话标题与右栏入口，右格是右栏的标签、`+` 与两枚动作。
  */
 
-import type { ChatView, SessionClient } from "@facet/client-core";
+import type { ChatView } from "@facet/client-core";
 import { chatActivity } from "@facet/client-core";
 import type { LanguageSetting } from "@facet/i18n";
 import {
@@ -112,7 +112,13 @@ import { useHostRuntime } from "../host-context.tsx";
 import { loadInstalledSystemFonts } from "../local-fonts.ts";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
 import { mcpAttentionKey, mcpAttentionServers } from "../mcp-status.ts";
-import { type ActiveTarget, toSessionKey } from "../session-target.ts";
+import {
+	type ActiveTarget,
+	type DraftTarget,
+	setDraftProject,
+	switchDraftHost,
+	toSessionKey,
+} from "../session-target.ts";
 import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
@@ -182,10 +188,6 @@ export interface WorkbenchProps {
 	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 按相对目录前缀动态列举目录项（支持 `@../` 上级目录补全） */
 	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
-	/** 新建会话引导页选中的项目目录 */
-	draftCwd: string | undefined;
-	/** 更新引导页选中的项目目录 */
-	onDraftCwdChange: (cwd: string | undefined) => void;
 	/** 全局主机注册表与连接管理 */
 	hosts: Hosts;
 	/** 跨主机 Task Inbox 聚合模型 */
@@ -194,10 +196,10 @@ export interface WorkbenchProps {
 	activeTarget: ActiveTarget | undefined;
 	/** 切换当前主工作区目标 */
 	onActiveTargetChange: (target: ActiveTarget | undefined) => void;
-	/** 新建会话引导页目标主机端点 */
-	draftEndpoint: string;
-	/** 切换新建会话引导页目标主机端点 */
-	onDraftEndpointChange: (endpoint: string) => void;
+	/** 新建会话引导页的目标主机与项目目录（成对存在） */
+	draftTarget: DraftTarget;
+	/** 更新新建会话引导页的目标主机与项目目录 */
+	onDraftTargetChange: (next: DraftTarget | ((current: DraftTarget) => DraftTarget)) => void;
 	/** 从右侧终端选区生成结构化引文（投递到主输入区） */
 	onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
 	/** 从右侧代码或补丁引用选区为结构化文件引用（投递到主输入区） */
@@ -206,29 +208,6 @@ export interface WorkbenchProps {
 	onAddFileComment?: ((ref: FileCommentRef) => void) | undefined;
 	/** 注册旁路问答容器内文本引用的投递处理函数 */
 	onRegisterSideQuote?: ((handler: ((quote: QuoteSelectionInput) => void) | undefined) => void) | undefined;
-}
-
-/** 选中或切回某会话时，把 worktree 工作目录映射回所属主项目根目录，避免引导页项目选择器落成 worktree 分支名。 */
-function resolveProjectRootForTarget(
-	targetClient: SessionClient | undefined,
-	file: string | undefined,
-	cwd: string | undefined,
-): string | undefined {
-	if (cwd === undefined || cwd.length === 0 || targetClient === undefined) {
-		return cwd;
-	}
-	const bySession =
-		file === undefined
-			? undefined
-			: targetClient.store.sessionList().find((entry) => entry.summary.path === file)?.summary.projectPath;
-	if (bySession !== undefined && bySession.length > 0) {
-		return bySession;
-	}
-	const byWorktree = targetClient.store.worktreeList().find((wt) => samePath(wt.path, cwd))?.projectPath;
-	if (byWorktree !== undefined && byWorktree.length > 0) {
-		return byWorktree;
-	}
-	return cwd;
 }
 
 /** 三栏工作区。 */
@@ -259,19 +238,19 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		mentionFiles,
 		onRefreshMentionFiles,
 		onListMentionDirectory,
-		draftCwd,
-		onDraftCwdChange,
 		hosts,
 		inbox,
 		activeTarget,
 		onActiveTargetChange,
-		draftEndpoint,
-		onDraftEndpointChange,
+		draftTarget,
+		onDraftTargetChange,
 		onQuoteSelection,
 		onQuoteFile,
 		onAddFileComment,
 		onRegisterSideQuote,
 	} = props;
+	const draftEndpoint = draftTarget.endpoint;
+	const draftCwd = host.endpoint === draftTarget.endpoint ? draftTarget.cwd : undefined;
 	const { t } = useI18n();
 	const toast = useToast();
 	const runtime = useHostRuntime();
@@ -313,12 +292,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	} = actions;
 
 	const handleSelectTarget = useCallback(
-		(endpoint: string, file: string, knownCwd?: string) => {
-			const targetRuntime = endpoint === LOCAL_TARGET ? hosts.localRuntime : hosts.registry.get(endpoint);
-			const resolvedCwd = resolveProjectRootForTarget(targetRuntime?.client ?? client, file, knownCwd);
-			if (resolvedCwd !== undefined) {
-				onDraftCwdChange(resolvedCwd);
-			}
+		(endpoint: string, file: string) => {
 			if (endpoint !== LOCAL_TARGET && hosts.registry.get(endpoint) === undefined) {
 				hosts.connectHost(endpoint);
 			}
@@ -328,7 +302,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			}
 			onActiveTargetChange({ endpoint, file });
 		},
-		[client, host.endpoint, hosts, onActiveTargetChange, onDraftCwdChange, session],
+		[host.endpoint, hosts, onActiveTargetChange, session],
 	);
 
 	const targetSessionFile = activeTarget?.file ?? session.activeFile;
@@ -760,21 +734,19 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				return;
 			}
 			draftHostSwitched.current = true;
-			onDraftEndpointChange(endpoint);
-			// 项目清单按主机各存一份：切主机先清成「无项目」，不把上一台主机的目录带过去，
-			// 也不直接拿目标主机的记忆目录落值（它可能已不在该主机清单里）；Agent、模型与
-			// 思考档位跟着新主机回到内置 Pi 与该主机的默认配置，见 useSessionLifecycle 与回填逻辑
-			onDraftCwdChange(undefined);
+			// 主机与项目目录成对切换：切主机原子性清零目录，不把上一台主机的路径带过去
+			onDraftTargetChange((current) => switchDraftHost(current, endpoint));
 		},
-		[draftEndpoint, hosts, onDraftCwdChange, onDraftEndpointChange],
+		[draftEndpoint, hosts, onDraftTargetChange],
 	);
 
 	const handleSelectDraftCwd = useCallback(
 		(cwd: string | undefined) => {
-			onDraftCwdChange(cwd);
-			updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { cwd }));
+			const next = setDraftProject(draftTarget, cwd);
+			onDraftTargetChange(next);
+			updateDraftContexts(updateEndpointDraftMemory(draftContexts, draftEndpoint, { cwd: next.cwd }));
 		},
-		[draftContexts, draftEndpoint, onDraftCwdChange, updateDraftContexts],
+		[draftContexts, draftEndpoint, draftTarget, onDraftTargetChange, updateDraftContexts],
 	);
 
 	/** 现场选一个目录当落点：登记进主机项目表并选定为当前落点 */
@@ -829,14 +801,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 	const loadDraftBranches = session.gitBranches;
 	const knownWorktrees = session.worktrees;
-	// 若先前误把 worktree 路径记入 draftCwd，异步收到 worktree 映射后自动收敛回所属主项目目录
-	useEffect(() => {
-		void knownWorktrees;
-		const resolved = resolveProjectRootForTarget(client, undefined, draftCwd);
-		if (resolved !== draftCwd) {
-			onDraftCwdChange(resolved);
-		}
-	}, [client, draftCwd, knownWorktrees, onDraftCwdChange]);
 	// 停留在引导页时按当前项目拉取本地分支与工作区 dirty 状态
 	useEffect(() => {
 		if (
@@ -963,14 +927,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		});
 		// 项目只在没切过主机时按记忆回填；切过主机后停在「无项目」，等用户自己选
 		if (!draftHostSwitched.current && target.cwd !== undefined && target.cwd !== draftCwd) {
-			onDraftCwdChange(target.cwd);
+			onDraftTargetChange((current) => setDraftProject(current, target.cwd));
 		}
 	}, [
 		draftContexts.byEndpoint,
 		draftCwd,
 		draftEndpoint,
 		host.phase,
-		onDraftCwdChange,
+		onDraftTargetChange,
 		session.directories,
 		session.projectsLoaded,
 		sessionView,
@@ -1349,22 +1313,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						activeCards={inbox.activeCards}
 						settledItems={inbox.settledItems}
 						activeKey={chromeView.activeSessionKey}
-						onSelectTarget={(endpoint, file, knownCwd) => {
+						onSelectTarget={(endpoint, file) => {
 							shell.closeAutomations();
-							handleSelectTarget(endpoint, file, knownCwd);
+							handleSelectTarget(endpoint, file);
 						}}
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
 							shell.closeAutomations();
-							const normalized = resolveProjectRootForTarget(client, undefined, draftCwd);
-							const safeDraft =
-								normalized !== undefined &&
-								(!session.projectsLoaded ||
-									session.projects.some((project) => samePath(project.path, normalized)))
-									? normalized
-									: undefined;
-							onDraftCwdChange(safeDraft ?? activeSessionProjectCwd ?? session.directories[0]);
 							session.resetActive();
 							onActiveTargetChange(undefined);
 						}}

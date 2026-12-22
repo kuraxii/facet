@@ -31,7 +31,7 @@ import {
 	writeLocalNotifications,
 	writeLocalTerminal,
 } from "./local-storage.ts";
-import type { ActiveTarget } from "./session-target.ts";
+import type { ActiveTarget, DraftTarget } from "./session-target.ts";
 import { ToastProvider, useToast } from "./toast-provider.tsx";
 import { BootScreen } from "./views/boot-screen.tsx";
 import { HostWorkspace } from "./views/host-workspace.tsx";
@@ -144,8 +144,8 @@ function AppView({
 	const toast = useToast();
 	const hosts = useHosts();
 	const [activeTarget, setActiveTarget] = useState<ActiveTarget | undefined>(undefined);
-	const [draftEndpoint, setDraftEndpoint] = useState<string>(LOCAL_TARGET);
-	const targetEndpoint = activeTarget?.endpoint ?? draftEndpoint;
+	const [draftTarget, setDraftTarget] = useState<DraftTarget>({ endpoint: LOCAL_TARGET, cwd: undefined });
+	const targetEndpoint = activeTarget?.endpoint ?? draftTarget.endpoint;
 	const targetRuntime = hosts.getRuntime(targetEndpoint);
 
 	const localHost = useHostConnection({ runtime: hosts.localRuntime, hosts });
@@ -171,8 +171,8 @@ function AppView({
 					terminals={terminals}
 					activeTarget={activeTarget}
 					onActiveTargetChange={setActiveTarget}
-					draftEndpoint={draftEndpoint}
-					onDraftEndpointChange={setDraftEndpoint}
+					draftTarget={draftTarget}
+					onDraftTargetChange={setDraftTarget}
 					languageSetting={languageSetting}
 					onLanguageChange={onLanguageChange}
 					localAppearance={localAppearance}

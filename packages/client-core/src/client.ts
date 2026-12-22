@@ -56,6 +56,7 @@ import type {
 	SessionListItem,
 	SessionSnapshot,
 	SessionSummary,
+	SkillInfo,
 	SlashCommand,
 	TerminalProfileInfo,
 	TextMention,
@@ -1134,6 +1135,12 @@ export class SessionClient {
 		return result.profiles;
 	}
 
+	/** 列出当前主机上可用的技能清单。 */
+	async listSkills(): Promise<SkillInfo[]> {
+		const result = await this.transport.request("listSkills", {});
+		return result.skills;
+	}
+
 	/** 在主机侧文件管理器打开一个目录，会话菜单用它打开会话所在的工作目录。 */
 	async revealPath(path: string): Promise<void> {
 		await this.transport.request("revealPath", { path });
@@ -2037,8 +2044,11 @@ export class SessionClient {
 	 */
 	private observe(frame: ActionFrame, runtime: SessionRuntime): void {
 		const opened = runtime.opened;
-		// 扩展重新初始化会改变可用命令，下次取命令列表时重新请求
-		if (frame.channel === opened.sessionChannel && frame.action.type === "session/initialized") {
+		// 扩展重新初始化或会话重载都会改变可用命令，下次取命令列表时重新请求
+		if (
+			frame.channel === opened.sessionChannel &&
+			(frame.action.type === "session/initialized" || frame.action.type === "session/reloaded")
+		) {
 			runtime.commands = undefined;
 			return;
 		}

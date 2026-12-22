@@ -185,10 +185,13 @@ export class SessionStore {
 		}
 		if (snapshot !== undefined) {
 			const rebuilt = createSessionView(channel, snapshot);
-			// 快照不描述本端的在途发送：重取快照不能把它抹掉，否则界面会在等回执期间又解锁
+			// 快照不描述本端的在途发送与重载代次：重取快照不能抹掉它们
 			const pending = slot.view.state.hasPendingSend;
+			const reloadEpoch = slot.view.state.reloadEpoch;
 			const view: SessionView =
-				pending === false ? rebuilt : { ...rebuilt, state: { ...rebuilt.state, hasPendingSend: pending } };
+				pending === false && reloadEpoch === 0
+					? rebuilt
+					: { ...rebuilt, state: { ...rebuilt.state, hasPendingSend: pending, reloadEpoch } };
 			this.sessions.set(channel, { view, lastSeq: slot.lastSeq });
 			this.markChanged();
 			return view;

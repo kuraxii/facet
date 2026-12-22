@@ -140,6 +140,8 @@ export function reduceSession(view: SessionView, action: Action): SessionView {
 				return view;
 			}
 			return { ...view, state: { ...view.state, mcpServers: action.servers } };
+		case "session/reloaded":
+			return { ...view, state: { ...view.state, reloadEpoch: view.state.reloadEpoch + 1 } };
 		case "session/toolsChanged": {
 			const nextIssues = action.extensionIssues ?? view.state.extensionIssues;
 			if (
@@ -391,6 +393,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 		case "session/compact":
 		case "session/toolsChanged":
 		case "session/mcpChanged":
+		case "session/reloaded":
 		case "session/usageChanged":
 		case "models/loginEvent":
 		case "sessions/changed":

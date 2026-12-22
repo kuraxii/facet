@@ -1573,4 +1573,18 @@ describe("扩展交互状态", () => {
 		await client.listCommands();
 		expect(transport.calls.filter((call) => call.method === "listCommands")).toHaveLength(2);
 	});
+
+	it("收到 session/reloaded 推送后递增 reloadEpoch 并清空命令缓存", async () => {
+		const { client, transport } = createClient(0);
+		const opened = await client.openSession("/tmp/s1.jsonl");
+		await client.listCommands();
+		expect(transport.calls.filter((call) => call.method === "listCommands")).toHaveLength(1);
+		expect(client.sessionView()?.state.reloadEpoch).toBe(0);
+
+		transport.emit(opened.sessionChannel, { type: "session/reloaded" });
+		expect(client.sessionView()?.state.reloadEpoch).toBe(1);
+
+		await client.listCommands();
+		expect(transport.calls.filter((call) => call.method === "listCommands")).toHaveLength(2);
+	});
 });

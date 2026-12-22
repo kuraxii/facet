@@ -354,4 +354,13 @@ describe("工具清单与扩展诊断变化", () => {
 		expect(updated.state.mcpServers).toEqual(servers);
 		expect(reduceSession(updated, { type: "session/mcpChanged", servers })).toBe(updated);
 	});
+
+	it("收到 session/reloaded 时递增 reloadEpoch", () => {
+		const base = session();
+		expect(base.state.reloadEpoch).toBe(0);
+		const first = reduceSession(base, { type: "session/reloaded" });
+		expect(first.state.reloadEpoch).toBe(1);
+		const second = reduceSession(first, { type: "session/reloaded" });
+		expect(second.state.reloadEpoch).toBe(2);
+	});
 });

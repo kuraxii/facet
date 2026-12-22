@@ -136,6 +136,8 @@ export interface SessionState {
 	 * 不来自主机快照：《发送在途》是本端的事实，由 `SessionClient` 在派发与核销时写入。
 	 * 界面靠它把发送入口锁住，慢回执期间连点不会重复发；排队那条不计入（它只进队列）。
 	 */
+	/** 会话重载次数（系统上下文变更自动重载或手动重载）；界面据此刷新斜杠命令等派生列表 */
+	readonly reloadEpoch: number;
 	readonly hasPendingSend: boolean;
 }
 
@@ -219,7 +221,8 @@ export function createSessionView(channel: Channel, snapshot?: SessionSnapshot):
 			contextUsage: snapshot?.contextUsage,
 			stats: snapshot?.stats,
 			queued: snapshot?.queued ?? { steering: [], followUp: [] },
-			// 快照只描述主机那边的状态；在途发送是本端记账，建视图时一律从「没有」起
+			// 快照只描述主机那边的状态；在途发送与重载代次是本端记账，建视图时从零起
+			reloadEpoch: 0,
 			hasPendingSend: false,
 		},
 	};

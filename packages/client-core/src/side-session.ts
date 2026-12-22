@@ -517,7 +517,10 @@ export class SideSessionClient implements ChatSessionHandle {
 	}
 
 	private observe(frame: ActionFrame, opened: OpenedSession): void {
-		if (frame.channel === opened.sessionChannel && frame.action.type === "session/initialized") {
+		if (
+			frame.channel === opened.sessionChannel &&
+			(frame.action.type === "session/initialized" || frame.action.type === "session/reloaded")
+		) {
 			this.commandsCache = undefined;
 			return;
 		}

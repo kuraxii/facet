@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { builtinSkillPaths } from "./builtin-skills.ts";
 import { cloneContextEntries } from "./pi-agent.ts";
 import { normalizeProjectPath } from "./projects.ts";
 import { PiAgentFactory, thinkingLevelForModel } from "./runtime.ts";
@@ -146,11 +147,17 @@ describe("内置插件", () => {
 		const agent = await factory.create({ cwd });
 		try {
 			const skills = agent.commands().filter((command) => command.name.startsWith("skill:"));
-			expect(skills.filter((command) => command.builtin === true).map((command) => command.name)).toEqual([
-				"skill:pdf",
-				"skill:pptx",
-				"skill:xlsx",
-			]);
+			const manifest = JSON.parse(await readFile(join(builtinSkillPaths()[0] ?? "", "sources.json"), "utf8"));
+			const expected = Object.keys(manifest.skills)
+				.filter((name) => name !== "docx")
+				.map((name) => `skill:${name}`)
+				.sort();
+			expect(
+				skills
+					.filter((command) => command.builtin === true)
+					.map((command) => command.name)
+					.sort(),
+			).toEqual(expected);
 			const docx = skills.find((command) => command.name === "skill:docx");
 			expect(docx?.builtin).toBeUndefined();
 			expect(docx?.description).toBe("user copy");

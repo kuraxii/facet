@@ -3,14 +3,15 @@
 本文件说明仓库里有哪些检查、每条查什么、改到什么该跑哪几条，以及失败时从哪儿看。它只是
 操作说明：要不要跑、跑到什么程度由改动范围与当时的判断决定。
 
-## 五条命令
+## 命令
 
-都在仓库根目录跑，`npm run <名字>`：
+都在仓库根目录跑，npm 脚本走 `npm run <名字>`，内置 skill 检查直接跑脚本：
 
 | 命令 | 查什么 | 本机耗时 |
 | :--- | :--- | ---: |
 | `mock:check` | 协议一致性冒烟：起一个假主机，走握手、读取、订阅、发送与停止，确认帧与动作没有偏离契约 | ~30s |
 | `check:deps` | 依赖边界校验：核对工作区 `package.json` 依赖声明与生产源码的引入方向、禁用包边界 | ~1s |
+| `update-skills.mjs --check` | 内置 skill 与上游对齐：跑 `node plugins/skills/scripts/update-skills.mjs --check`，流程见 `plugins/skills/AGENTS.md` | ~5s |
 | `typecheck` | 全仓 workspace 与 `tools/mock-server` 的静态类型（含独立 TS 项目） | ~5s |
 | `lint` | `biome check`：格式、明显错误、React Hooks 依赖规则 | ~0.2s |
 | `test` | 各包单元测试：协议类型等价、纯函数归约、混沌集成（假主机上的迟到回执、重复投递、被拒发送） | ~15s |
@@ -36,6 +37,7 @@
   记录变——它变了就说明列表真在读表，而不是还在扫会话文件。
 - **改状态机或客户端核销**（`packages/agent`、`packages/client-core`、`apps/server`）：
   带上 `test`；改动涉及跨端异步确认时，先在 `tools/mock-server` 里补故障场景再写用例。
+- **改内置 skill**（`plugins/skills`）：先在子模块里按 `plugins/skills/AGENTS.md` 跑 `node scripts/update-skills.mjs --check`，合完并提交后在 facet 仓库更新子模块指针；门禁里的 `update-skills.mjs --check` 跑的是同一份脚本。
 - **改构建、打包或依赖**：`build` 必跑；动了原生模块或打包配置时实际出一个包看结果。
 - 拿不准就整套跑一遍，五分钟内能跑完。
 
@@ -47,7 +49,7 @@
 
 `.github/workflows/build.yml` 在推 `v*` 标签（或手动 dispatch）时触发：
 
-1. `gates`：在 `ubuntu-24.04` 上按顺序跑 `mock:check`、`check:deps`、`typecheck`、`lint`、`test`、`build`；
+1. `gates`：在 `ubuntu-24.04` 上按顺序跑 `mock:check`、`check:deps`、`update-skills.mjs --check`、`typecheck`、`lint`、`test`、`build`；
 2. `linux x64` / `linux arm64`：`npm ci` 放进 `rockylinux:8` 容器（原生模块按 glibc 2.28 编），
    其余在 runner 上，出 rpm / deb / tar.gz，并核对产物的 glibc 底线不超过 2.31；
 3. `windows x64`：核对自带 Node 运行时后出 NSIS 安装包。

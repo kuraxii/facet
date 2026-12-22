@@ -2,6 +2,7 @@
 # 免得两处各写一遍、慢慢长歪。
 #
 # 五条命令与 docs/testing.md 里的口径一致：mock:check、typecheck、lint、test、build。
+# 内置 skill 的对齐检查也在里面：上游 skill 有没同步的改动就掉在这里，不让旧件进产物。
 
 name: gates
 
@@ -28,6 +29,8 @@ jobs:
       - run: npm ci
       - run: npm run mock:check
       - run: npm run check:deps
+      # 内置 skill 与各自上游对齐：有可同步、待人工合并或拉取失败的 skill 时退出码非零
+      - run: node plugins/skills/scripts/update-skills.mjs --check
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test

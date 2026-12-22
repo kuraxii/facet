@@ -78,6 +78,7 @@ flowchart BT
 - **系统提示词来源**：保留 pi 默认的 preamble、tools、rules、docs 与 SDK 的 `SYSTEM.md` / `APPEND_SYSTEM.md` 发现；facet 自己的桌面端说明在首次启动时写入用户级 `<agentDir>/APPEND_SYSTEM.md`，之后由 pi 从 agent 目录发现并追加，已有文件保留用户内容。用户可编辑的长期指令放在 `AGENTS.md`（用户级 `<agentDir>/AGENTS.md` 或项目目录及其上级目录）。设置页「指令」直接读写用户级 `APPEND_SYSTEM.md` 与 `AGENTS.md`；本机存在 `~/.pi` 目录时，全局指令卡片提供同步按钮，把内容写到 pi 的用户级 `~/.pi/agent/AGENTS.md`。项目里的 `.pi/APPEND_SYSTEM.md` 按 pi 的规则优先于用户级文件。
 - **项目级资源直接加载**：不设项目信任门禁。`DefaultResourceLoader` 按默认的已信任状态加载项目 `.pi/mcp.json`、`.pi/extensions`、`.pi/skills`、`.pi/APPEND_SYSTEM.md` 与 `.agents/skills`，`mcp-config` 也始终合并项目层；协议不提供信任查询与设置请求。
 - **内置 skill 走注入**：`plugins/skills` 是独立仓库 `kuraxii/facet-skill` 的子模块，server 构建时整份拷进产物的 `skills/`（缺 skill 时构建直接报错），`packages/agent/src/builtin-skills.ts` 按源码与产物两种运行形态定位目录，交给 `additionalSkillPaths`；skill 文件不写进 pi 的 agent 目录，用户装的同名 skill 优先。
+- **系统上下文变更与会话自动重载**：凡是影响会话系统提示词、可用技能、扩展或 MCP 配置/OAuth 凭据的落盘写入，不散落在各 RPC 处理器里打补丁，而是由写入源统一发出 `SystemContextScope`（`global` / `project`）事件（`PiAgentFactory.onSystemContextChanged` 与 `SettingsStore.onChange` 中 `skills.disabled` 集合变化）。`apps/server/src/session-hub/context-sync.ts` 的 `SessionContextSync` 维护单调代次：匹配到的空闲会话经 `withSession` 串行队列自动重载；打开中、运行中或有排队的会话仅抬高 `targetEpoch`，回到空闲后自动补齐；连续变更自动合并；构造窗口期与归档/ACP 跳过都在该模块统一收敛。重载完成由 `PiAgent.reload()` 统一发出 `reloaded` → `session/reloaded`（并同步重跑自动化破坏性工具剔除与上下文用量推送），客户端据此递增 `SessionState.reloadEpoch`、失效命令缓存并由 `useComposer` 重拉斜杠命令列表。
 - **出队取消令牌**：`session-hub` 的会话串行队列（`withSession`）在任务出队、准备执行 `agent.prompt()` 之前，必须校验轮次取消令牌，避免「取消已经完成，排队任务随后拉起一次没人停的运行」。
 
 ### 4.3 通道定序与增量订阅（`apps/server`）

@@ -12,13 +12,20 @@ import { PromptSection } from "./settings-prompt-section.tsx";
 function fakeData(
 	options: {
 		appendContent?: string;
+		appendDefault?: string;
 		appendPath?: string;
 		agentsContent?: string;
+		agentsDefault?: string;
 		agentsPath?: string;
 		piInstalled?: boolean;
-		loadAppend?: () => Promise<{ content: string; path: string }>;
+		loadAppend?: () => Promise<{ content: string; path: string; defaultContent?: string }>;
 		saveAppend?: (content: string) => Promise<{ content: string; path: string }>;
-		loadAgents?: () => Promise<{ content: string; path: string; piInstalled?: boolean }>;
+		loadAgents?: () => Promise<{
+			content: string;
+			path: string;
+			defaultContent?: string;
+			piInstalled?: boolean;
+		}>;
 		saveAgents?: (content: string) => Promise<{ content: string; path: string }>;
 		syncAgents?: (content: string) => Promise<{ path: string }>;
 	} = {},
@@ -30,13 +37,19 @@ function fakeData(
 	};
 	return {
 		loadAppendPrompt:
-			options.loadAppend ?? (async () => ({ content: options.appendContent ?? "", path: appendPath })),
+			options.loadAppend ??
+			(async () => ({
+				content: options.appendContent ?? "",
+				path: appendPath,
+				...(options.appendDefault === undefined ? {} : { defaultContent: options.appendDefault }),
+			})),
 		saveAppendPrompt: options.saveAppend ?? (async (content) => ({ content, path: appendPath })),
 		loadAgentsPrompt:
 			options.loadAgents ??
 			(async () => ({
 				content: options.agentsContent ?? "",
 				path: agentsPath,
+				...(options.agentsDefault === undefined ? {} : { defaultContent: options.agentsDefault }),
 				piInstalled: options.piInstalled === true,
 			})),
 		saveAgentsPrompt: options.saveAgents ?? (async (content) => ({ content, path: agentsPath })),
@@ -212,5 +225,100 @@ describe("指令分节", () => {
 		await settle();
 		expect(savedAppend).toEqual(["新系统提示"]);
 		expect(savedAgents).toEqual(["新指令"]);
+	});
+
+	it("内容已等于默认值时恢复默认按钮置灰，编辑后可用", async () => {
+		const view = mount(
+			fakeData({
+				appendContent: "默认系统提示",
+				appendDefault: "默认系统提示",
+				agentsContent: "自定义指令",
+				agentsDefault: "默认指令",
+			}),
+		);
+		await settle();
+		const resetButtons = findButtons(view.container, "恢复默认");
+		expect(resetButtons).toHaveLength(2);
+		expect(resetButtons[0]?.disabled).toBe(true);
+		expect(resetButtons[1]?.disabled).toBe(false);
+		const appendBox = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="系统提示词"]');
+		if (appendBox !== null) {
+			setTextarea(appendBox, "改过的系统提示");
+		}
+		expect(resetButtons[0]?.disabled).toBe(false);
+	});
+
+	it("点击恢复默认弹出确认框，取消不写入，确认后覆盖为默认值", async () => {
+		const savedAppend: string[] = [];
+		const savedAgents: string[] = [];
+		const view = mount(
+			fakeData({
+				appendContent: "用户系统提示",
+				appendDefault: "默认系统提示",
+				agentsContent: "用户指令",
+				agentsDefault: "默认指令",
+				saveAppend: async (content) => {
+					savedAppend.push(content);
+					return { content, path: "/agent/APPEND_SYSTEM.md" };
+				},
+				saveAgents: async (content) => {
+					savedAgents.push(content);
+					return { content, path: "/agent/AGENTS.md" };
+				},
+			}),
+		);
+		await settle();
+		const resetButtons = findButtons(view.container, "恢复默认");
+		act(() => resetButtons[0]?.click());
+		await settle();
+		const dialog = document.body.querySelector<HTMLElement>(".is-confirm");
+		expect(dialog).not.toBeNull();
+		expect(dialog?.textContent).toContain("恢复默认系统提示词");
+		const cancelBtn = dialog ? findButton(dialog, "取消") : undefined;
+		act(() => cancelBtn?.click());
+		await settle();
+		expect(savedAppend).toEqual([]);
+
+		act(() => resetButtons[0]?.click());
+		await settle();
+		const confirmAppend = document.body.querySelector<HTMLElement>(".is-confirm");
+		act(() => (confirmAppend ? findButton(confirmAppend, "恢复默认") : undefined)?.click());
+		await settle();
+		expect(savedAppend).toEqual(["默认系统提示"]);
+		const appendBox = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="系统提示词"]');
+		expect(appendBox?.value).toBe("默认系统提示");
+		expect(resetButtons[0]?.disabled).toBe(true);
+
+		act(() => resetButtons[1]?.click());
+		await settle();
+		const confirmAgents = document.body.querySelector<HTMLElement>(".is-confirm");
+		act(() => (confirmAgents ? findButton(confirmAgents, "恢复默认") : undefined)?.click());
+		await settle();
+		expect(savedAgents).toEqual(["默认指令"]);
+		const agentsBox = view.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="全局指令"]');
+		expect(agentsBox?.value).toBe("默认指令");
+		expect(resetButtons[1]?.disabled).toBe(true);
+	});
+
+	it("恢复默认写入失败时弹窗保持打开并展示错误", async () => {
+		const view = mount(
+			fakeData({
+				appendContent: "用户系统提示",
+				appendDefault: "默认系统提示",
+				saveAppend: async () => {
+					throw new Error("disk full");
+				},
+			}),
+		);
+		await settle();
+		const resetButton = findButtons(view.container, "恢复默认")[0];
+		act(() => resetButton?.click());
+		await settle();
+		const dialog = document.body.querySelector<HTMLElement>(".is-confirm");
+		act(() => (dialog ? findButton(dialog, "恢复默认") : undefined)?.click());
+		await settle();
+		const openDialog = document.body.querySelector<HTMLElement>(".is-confirm");
+		expect(openDialog).not.toBeNull();
+		expect(openDialog?.textContent).toContain("disk full");
 	});
 });

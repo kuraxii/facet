@@ -38,13 +38,18 @@ export interface SettingsDataSource {
 	/** 保存设置，失败时抛错 */
 	saveSettings: (settings: FacetSettings) => Promise<FacetSettings>;
 	/** 读用户级 AGENTS.md；文件不存在时内容为空串。`piInstalled` 表示本机存在 ~/.pi */
-	loadAgentsPrompt?: () => Promise<{ content: string; path: string; piInstalled?: boolean }>;
+	loadAgentsPrompt?: () => Promise<{
+		content: string;
+		path: string;
+		defaultContent?: string;
+		piInstalled?: boolean;
+	}>;
 	/** 写用户级 AGENTS.md，返回实际写入的内容与路径 */
 	saveAgentsPrompt?: (content: string) => Promise<{ content: string; path: string }>;
 	/** 把全局指令同步到 pi 的用户级 AGENTS.md，返回目标路径 */
 	syncAgentsPromptToPi?: (content: string) => Promise<{ path: string }>;
 	/** 读用户级 APPEND_SYSTEM.md；文件不存在时内容为空串 */
-	loadAppendPrompt?: () => Promise<{ content: string; path: string }>;
+	loadAppendPrompt?: () => Promise<{ content: string; path: string; defaultContent?: string }>;
 	/** 写用户级 APPEND_SYSTEM.md，返回实际写入的内容与路径 */
 	saveAppendPrompt?: (content: string) => Promise<{ content: string; path: string }>;
 	/** 读 pi 的默认设置（默认模型、思考档位与自动压缩） */

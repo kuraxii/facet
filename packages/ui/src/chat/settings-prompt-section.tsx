@@ -7,13 +7,19 @@
  */
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
 
 interface PromptFileCardProps {
 	title: string;
-	loadPrompt?: () => Promise<{ content: string; path: string; piInstalled?: boolean }>;
+	loadPrompt?: () => Promise<{
+		content: string;
+		path: string;
+		defaultContent?: string;
+		piInstalled?: boolean;
+	}>;
 	savePrompt?: (content: string) => Promise<{ content: string; path: string }>;
 	syncPrompt?: (content: string) => Promise<{ path: string }>;
 }
@@ -28,18 +34,23 @@ function PromptFileCard({
 	const [saved, setSaved] = useState<string | undefined>(undefined);
 	const [value, setValue] = useState("");
 	const [path, setPath] = useState("");
+	const [defaultContent, setDefaultContent] = useState<string | undefined>(undefined);
 	const [isLoading, setIsLoading] = useState(true);
 	const [isSaving, setIsSaving] = useState(false);
 	const [isSyncing, setIsSyncing] = useState(false);
+	const [isResetting, setIsResetting] = useState(false);
+	const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 	const [syncAvailable, setSyncAvailable] = useState(false);
 	const [readError, setReadError] = useState<string | undefined>(undefined);
 	const [saveError, setSaveError] = useState<string | undefined>(undefined);
 	const [syncError, setSyncError] = useState<string | undefined>(undefined);
+	const [resetError, setResetError] = useState<string | undefined>(undefined);
 
 	const load = useCallback(async () => {
 		if (loadPrompt === undefined) {
 			setSaved("");
 			setValue("");
+			setDefaultContent(undefined);
 			setSyncAvailable(false);
 			setIsLoading(false);
 			return;
@@ -51,9 +62,11 @@ function PromptFileCard({
 			setSaved(result.content);
 			setValue(result.content);
 			setPath(result.path);
+			setDefaultContent(result.defaultContent);
 			setSyncAvailable(result.piInstalled === true);
 		} catch (error) {
 			setReadError(error instanceof Error ? error.message : String(error));
+			setDefaultContent(undefined);
 			setSyncAvailable(false);
 		} finally {
 			setIsLoading(false);
@@ -108,8 +121,33 @@ function PromptFileCard({
 		}
 	}, [savePrompt, syncPrompt, saved, value]);
 
+	const resetToDefault = useCallback(async (): Promise<void> => {
+		if (savePrompt === undefined || defaultContent === undefined) {
+			return;
+		}
+		setIsResetting(true);
+		setResetError(undefined);
+		try {
+			const result = await savePrompt(defaultContent);
+			setSaved(result.content);
+			setValue(result.content);
+			setPath(result.path);
+			setSaveError(undefined);
+			setSyncError(undefined);
+			setConfirmResetOpen(false);
+		} catch (error) {
+			setResetError(error instanceof Error ? error.message : String(error));
+		} finally {
+			setIsResetting(false);
+		}
+	}, [defaultContent, savePrompt]);
+
 	const isDirty = saved !== undefined && value !== saved;
-	const canSave = savePrompt !== undefined && isDirty && !isSaving && !isSyncing;
+	const isBusy = isSaving || isSyncing || isResetting;
+	const canSave = savePrompt !== undefined && isDirty && !isBusy;
+	const showReset = defaultContent !== undefined && savePrompt !== undefined;
+	const canReset =
+		showReset && saved !== undefined && (value !== defaultContent || saved !== defaultContent) && !isBusy;
 	const showSync = syncPrompt !== undefined && syncAvailable;
 
 	return (
@@ -155,13 +193,21 @@ function PromptFileCard({
 							/>
 						)}
 						<div className="set-prompt-footer">
-							{showSync ? (
+							{showReset ? (
 								<Button
 									variant="secondary"
 									size="sm"
-									disabled={isSaving || isSyncing}
-									onClick={() => void sync()}
+									disabled={!canReset}
+									onClick={() => {
+										setResetError(undefined);
+										setConfirmResetOpen(true);
+									}}
 								>
+									{t("settings.promptPage.resetDefault")}
+								</Button>
+							) : null}
+							{showSync ? (
+								<Button variant="secondary" size="sm" disabled={isBusy} onClick={() => void sync()}>
 									{t("settings.promptPage.syncPi")}
 								</Button>
 							) : null}
@@ -172,6 +218,20 @@ function PromptFileCard({
 					</>
 				) : null}
 			</div>
+			<ConfirmDialog
+				open={confirmResetOpen}
+				title={t("settings.promptPage.resetConfirmTitle", { title })}
+				description={t("settings.promptPage.resetConfirmBody")}
+				confirmLabel={t("settings.promptPage.resetDefault")}
+				tone="caution"
+				busy={isResetting}
+				error={resetError}
+				onCancel={() => {
+					setResetError(undefined);
+					setConfirmResetOpen(false);
+				}}
+				onConfirm={() => void resetToDefault()}
+			/>
 		</section>
 	);
 }

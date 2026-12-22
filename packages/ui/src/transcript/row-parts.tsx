@@ -143,13 +143,15 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 	const isShell = kind.label === "Shell";
 	const isWrite = lowerName === "write";
 	const isEdit = lowerName === "edit" || lowerName === "multiedit";
+	const isRead = lowerName === "read";
 	const written = isWrite ? writeContent(part.input) : undefined;
 	const patch = isEdit ? editPatch(part.details, part.input) : undefined;
 	const isRunning = part.status === "running";
 	const hasCommandFold = isCommand && (detail.length > 0 || body.length > 0);
 	const hasWriteFold = written !== undefined;
 	const hasEditFold = patch !== undefined;
-	const hasOutputFold = !isCommand && !hasWriteFold && !hasEditFold && body.length > 0;
+	const hasReadFold = isRead && body.length > 0;
+	const hasOutputFold = !isCommand && !hasWriteFold && !hasEditFold && !hasReadFold && body.length > 0;
 	/** 这一行的图片既是缩略图的数据源，也是预览里那一组：点第几张就从第几张开始翻 */
 	const imageItems = useMemo<ImagePreviewItem[]>(
 		() =>
@@ -209,6 +211,15 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 			) : hasEditFold ? (
 				<Fold isOpen={isOpen}>
 					<EditToolCard patch={patch} output={part.status === "failed" ? body : ""} />
+				</Fold>
+			) : hasReadFold ? (
+				<Fold isOpen={isOpen}>
+					<CommandToolCard
+						command={part.status === "failed" ? "" : body}
+						isShell={false}
+						isTall
+						output={part.status === "failed" ? body : ""}
+					/>
 				</Fold>
 			) : hasOutputFold ? (
 				<Fold isOpen={isOpen}>

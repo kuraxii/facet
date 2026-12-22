@@ -250,4 +250,37 @@ describe("CommandToolCard", () => {
 		expect(host.querySelector(".tr-card-diff-line.is-add")?.textContent).toContain("new");
 		expect(host.querySelector(".tr-card-out pre")?.textContent).toBe("Could not find exact match");
 	});
+
+	it("read 文本内容直接渲染在限高滚动卡片中，带复制按钮且无二次折叠", () => {
+		const output = Array.from({ length: 30 }, (_, index) => `line-${index + 1}`).join("\n");
+		const host = mount([commandItem("read", { path: "/tmp/big.txt" }, output)]);
+		click(host.querySelector(".tr-head"));
+
+		const scroll = host.querySelector(".tr-card-cmd-scroll");
+		expect(scroll?.classList.contains("scroll-y")).toBe(true);
+		expect(scroll?.classList.contains("is-tall")).toBe(true);
+		expect(host.querySelector(".tr-card-prompt")).toBeNull();
+		expect(host.querySelector(".tr-card-copy")).not.toBeNull();
+		expect(host.querySelector(".tr-more")).toBeNull();
+		expect(host.querySelector(".tr-card-cmd-text")?.textContent?.split("\n")).toHaveLength(30);
+		expect(host.querySelector(".tr-out")).toBeNull();
+	});
+
+	it("read 失败时在卡片输出区展示错误信息", () => {
+		const base = commandItem("read", { path: "/tmp/missing.txt" }, "ENOENT: no such file");
+		const item: TranscriptItem =
+			base.kind === "message"
+				? {
+						...base,
+						parts: base.parts.map((part) =>
+							part.kind === "toolCall" ? { ...part, status: "failed" } : part,
+						),
+					}
+				: base;
+		const host = mount([item]);
+		click(host.querySelector(".tr-head"));
+
+		expect(host.querySelector(".tr-card-cmd")).toBeNull();
+		expect(host.querySelector(".tr-card-out pre")?.textContent).toBe("ENOENT: no such file");
+	});
 });

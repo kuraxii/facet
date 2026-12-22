@@ -960,7 +960,6 @@
 .tr-card-cmd {
 	position: relative;
 	padding: var(--space-4) 0;
-	background: var(--code-block-bg);
 }
 
 .tr-card-prompt {

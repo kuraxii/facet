@@ -181,6 +181,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	getAgentsPrompt: async (_params, context): Promise<RequestResults["getAgentsPrompt"]> => ({
 		content: await context.factory.readAgentsPrompt(),
 		path: context.factory.agentsPromptFile,
+		defaultContent: context.factory.defaultAgentsPrompt,
 		piInstalled: context.factory.piInstalled,
 	}),
 
@@ -196,6 +197,7 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	getAppendPrompt: async (_params, context): Promise<RequestResults["getAppendPrompt"]> => ({
 		content: await context.factory.readAppendPrompt(),
 		path: context.factory.appendPromptFile,
+		defaultContent: context.factory.defaultAppendPrompt,
 	}),
 
 	setAppendPrompt: async (params, context): Promise<RequestResults["setAppendPrompt"]> => ({

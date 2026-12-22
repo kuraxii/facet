@@ -79,6 +79,8 @@ export type SessionEvent =
 	  }
 	/** 会话内 MCP 服务器连接状态发生变化 */
 	| { type: "mcp"; servers: McpSessionServerStatus[] }
+	/** 会话已完成重载（扩展、技能、系统提示词或 MCP 配置已重新加载） */
+	| { type: "reloaded" }
 	/** 扩展或主机侧发出的通知 */
 	| { type: "notice"; level: NoticeLevel; message: string };
 

@@ -114,6 +114,12 @@ export interface SessionSettings {
 /** 保留天数的取值范围，主机与端读设置时都按它夹紧。 */
 export const SESSION_RETENTION_DAYS = { min: 1, max: 90 } as const;
 
+/** 主机侧技能启停设置。 */
+export interface SkillsSettings {
+	/** 禁用的技能名清单；未列出的技能默认全部启用 */
+	disabled: string[];
+}
+
 /** 一整份设置。 */
 export interface FacetSettings {
 	/** 文件格式版本 */
@@ -128,6 +134,8 @@ export interface FacetSettings {
 	terminal: TerminalSettings;
 	/** 会话 */
 	session: SessionSettings;
+	/** 技能启停；缺省时全部启用，保持 v3 出站兼容 */
+	skills?: SkillsSettings;
 }
 
 /** 缺省设置。 */
@@ -150,6 +158,7 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	layout: { sidebarWidth: 272 },
 	terminal: { profile: "" },
 	session: { retentionDays: 7 },
+	skills: { disabled: [] },
 };
 
 /** 外观字段的取值范围。 */
@@ -232,6 +241,31 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
 		),
 		reduceMotion: typeof record.reduceMotion === "boolean" ? record.reduceMotion : def.reduceMotion,
 	};
+}
+
+/**
+ * 把读入的技能启停设置收成完整结构。
+ *
+ * 过滤非字符串与空白条目、去除首尾空格并按原顺序去重；缺省或非法时回落为空禁用清单。
+ */
+export function normalizeSkillsSettings(value: unknown): SkillsSettings {
+	if (!isRecord(value) || !Array.isArray(value.disabled)) {
+		return { disabled: [] };
+	}
+	const seen = new Set<string>();
+	const disabled: string[] = [];
+	for (const item of value.disabled) {
+		if (typeof item !== "string") {
+			continue;
+		}
+		const name = item.trim();
+		if (name.length === 0 || seen.has(name)) {
+			continue;
+		}
+		seen.add(name);
+		disabled.push(name);
+	}
+	return { disabled };
 }
 
 /** 解析后的外观结果。 */

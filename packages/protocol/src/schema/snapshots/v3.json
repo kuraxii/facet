@@ -1086,6 +1086,13 @@
 				}
 			}
 		},
+		"listSkills": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
 		"listTerminalProfiles": {
 			"auth": "public",
 			"params": {
@@ -4867,6 +4874,13 @@
 					}
 				}
 			},
+			"listSkills": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
 			"listTerminalProfiles": {
 				"kind": "object",
 				"properties": {},
@@ -6788,6 +6802,23 @@
 												"optional": false,
 												"type": {
 													"kind": "number"
+												}
+											}
+										}
+									}
+								},
+								"skills": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"disabled": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "string"
+													}
 												}
 											}
 										}
@@ -15237,6 +15268,23 @@
 										}
 									}
 								},
+								"skills": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"disabled": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
 								"terminal": {
 									"optional": false,
 									"type": {
@@ -17810,6 +17858,46 @@
 													}
 												}
 											}
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"listSkills": {
+				"kind": "object",
+				"properties": {
+					"skills": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"builtin": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"disableModelInvocation": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
 										}
 									}
 								}
@@ -27584,6 +27672,23 @@
 										}
 									}
 								},
+								"skills": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"disabled": {
+												"optional": false,
+												"type": {
+													"kind": "array",
+													"element": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
 								"terminal": {
 									"optional": false,
 									"type": {
@@ -34838,6 +34943,18 @@
 												"type": {
 													"kind": "literal",
 													"value": "session/queueCleared"
+												}
+											}
+										}
+									},
+									{
+										"kind": "object",
+										"properties": {
+											"type": {
+												"optional": false,
+												"type": {
+													"kind": "literal",
+													"value": "session/reloaded"
 												}
 											}
 										}
@@ -42252,6 +42369,18 @@
 							"type": {
 								"kind": "literal",
 								"value": "session/queueCleared"
+							}
+						}
+					}
+				},
+				{
+					"kind": "object",
+					"properties": {
+						"type": {
+							"optional": false,
+							"type": {
+								"kind": "literal",
+								"value": "session/reloaded"
 							}
 						}
 					}

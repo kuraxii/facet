@@ -116,6 +116,8 @@ export type SessionAction =
 	  }
 	/** 主机侧:会话内 MCP 服务器连接状态变化 */
 	| { type: "session/mcpChanged"; servers: McpSessionServerStatus[] }
+	/** 主机侧:会话重载完成（扩展、技能、系统提示词或 MCP 配置已重新加载），客户端据此失效命令缓存并刷新派生视图 */
+	| { type: "session/reloaded" }
 	/** 主机侧:上下文用量变化，一轮结束或压缩之后重新估算，同时可附带全会话累计统计 */
 	| { type: "session/usageChanged"; usage: ContextUsage | undefined; stats?: SessionStats }
 	/** 客户端可派发:变更模型、思考档位或激活的工具 */

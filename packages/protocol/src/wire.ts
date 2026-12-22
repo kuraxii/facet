@@ -28,6 +28,18 @@ import type { ContextBreakdown, Entry, SessionListItem, SessionSnapshot } from "
 import type { FacetSettings } from "./settings.ts";
 import type { TerminalInfo, TerminalProfileInfo } from "./terminal.ts";
 
+/** 主机上已发现的单个技能摘要。 */
+export interface SkillInfo {
+	/** 技能唯一名称 */
+	name: string;
+	/** 技能简介 */
+	description: string;
+	/** 是否来自 Facet 内置技能目录；被用户同名技能覆盖时为 false */
+	builtin: boolean;
+	/** 是否禁止模型自动触发（仅支持手动调用） */
+	disableModelInvocation: boolean;
+}
+
 /** 线格式版本。不兼容的改动递增此值，端点据此协商或拒绝握手。 */
 export const PROTOCOL_VERSION = 3;
 
@@ -482,6 +494,8 @@ export interface RequestResults {
 	listTerminals: { terminals: TerminalInfo[] };
 	/** 主机上可用的终端，顺序即「更可能是用户想要的」顺序 */
 	listTerminalProfiles: { profiles: TerminalProfileInfo[] };
+	/** 主机上可见的内置与用户技能摘要 */
+	listSkills: { skills: SkillInfo[] };
 	createTerminal: { terminal: TerminalInfo };
 	writeTerminal: Record<string, never>;
 	resizeTerminal: Record<string, never>;

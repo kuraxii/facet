@@ -763,6 +763,7 @@ export const REQUEST_SCHEMAS = {
 	cancelAutomationRun: { auth: "write", params: Type.Object({ runId: Id }), nonEmpty: ["runId"] },
 	listTerminals: { auth: "public", params: NoParams },
 	listTerminalProfiles: { auth: "public", params: NoParams },
+	listSkills: { auth: "public", params: NoParams },
 	createTerminal: {
 		auth: "write",
 		params: Type.Object({

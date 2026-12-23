@@ -21,6 +21,7 @@ import type { FileContent, FileEntry, FileWriteResult } from "./file.ts";
 import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus } from "./git.ts";
 import type { McpConfigState, McpImportResult, McpOAuthStatus, McpProbeResult } from "./mcp.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
+import type { PackageListResult } from "./package.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
 import type { PairingCodeResult, RemoteAccessStatus } from "./remote-access.ts";
 import type { DISPATCH_SCHEMAS, REQUEST_SCHEMAS } from "./schema/contracts.ts";
@@ -496,6 +497,14 @@ export interface RequestResults {
 	listTerminalProfiles: { profiles: TerminalProfileInfo[] };
 	/** 主机上可见的内置与用户技能摘要 */
 	listSkills: { skills: SkillInfo[] };
+	/** 主机上已配置的扩展与技能包及诊断 */
+	listPackages: PackageListResult;
+	/** 安装扩展/技能包并返回最新包列表 */
+	installPackage: PackageListResult;
+	/** 卸载扩展/技能包并返回最新包列表 */
+	removePackage: PackageListResult;
+	/** 更新指定或全部扩展/技能包并返回最新包列表 */
+	updatePackages: PackageListResult;
 	createTerminal: { terminal: TerminalInfo };
 	writeTerminal: Record<string, never>;
 	resizeTerminal: Record<string, never>;

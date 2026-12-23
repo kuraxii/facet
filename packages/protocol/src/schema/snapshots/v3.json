@@ -948,6 +948,21 @@
 			},
 			"nonEmpty": ["jsonText"]
 		},
+		"installPackage": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["source"]
+		},
 		"killTerminal": {
 			"auth": "write",
 			"params": {
@@ -1042,6 +1057,13 @@
 				}
 			},
 			"nonEmpty": ["cwd"]
+		},
+		"listPackages": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
 		},
 		"listProjects": {
 			"auth": "public",
@@ -1528,6 +1550,21 @@
 				}
 			},
 			"nonEmpty": ["name"]
+		},
+		"removePackage": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["source"]
 		},
 		"removeProject": {
 			"auth": "write",
@@ -2735,6 +2772,20 @@
 							"kind": "string"
 						},
 						"optional": false
+					}
+				}
+			}
+		},
+		"updatePackages": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
 					}
 				}
 			}
@@ -4757,6 +4808,17 @@
 					}
 				}
 			},
+			"installPackage": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {
@@ -4832,6 +4894,13 @@
 							"kind": "string"
 						}
 					}
+				}
+			},
+			"listPackages": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
 				}
 			},
 			"listProjects": {
@@ -5232,6 +5301,17 @@
 									"value": "project"
 								}
 							]
+						}
+					}
+				}
+			},
+			"removePackage": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"optional": false,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}
@@ -6511,6 +6591,17 @@
 									"pattern": "workspace:/${string}"
 								}
 							]
+						}
+					}
+				}
+			},
+			"updatePackages": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"optional": true,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}
@@ -16736,6 +16827,101 @@
 					}
 				}
 			},
+			"installPackage": {
+				"kind": "object",
+				"properties": {
+					"issues": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"packages": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"extensionCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"filtered": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installed": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installedPath": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"issue": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"promptCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "project"
+												},
+												{
+													"kind": "literal",
+													"value": "user"
+												}
+											]
+										}
+									},
+									"skillCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"themeCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {},
@@ -17622,6 +17808,101 @@
 										"optional": false,
 										"type": {
 											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"listPackages": {
+				"kind": "object",
+				"properties": {
+					"issues": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"packages": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"extensionCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"filtered": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installed": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installedPath": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"issue": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"promptCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "project"
+												},
+												{
+													"kind": "literal",
+													"value": "user"
+												}
+											]
+										}
+									},
+									"skillCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"themeCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
 										}
 									}
 								}
@@ -22618,6 +22899,101 @@
 					}
 				}
 			},
+			"removePackage": {
+				"kind": "object",
+				"properties": {
+					"issues": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"packages": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"extensionCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"filtered": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installed": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installedPath": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"issue": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"promptCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "project"
+												},
+												{
+													"kind": "literal",
+													"value": "user"
+												}
+											]
+										}
+									},
+									"skillCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"themeCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"removeProject": {
 				"kind": "object",
 				"properties": {
@@ -27414,6 +27790,101 @@
 				"properties": {},
 				"stringIndex": {
 					"kind": "never"
+				}
+			},
+			"updatePackages": {
+				"kind": "object",
+				"properties": {
+					"issues": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"packages": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"extensionCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"filtered": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installed": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"installedPath": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"issue": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"promptCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"scope": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "project"
+												},
+												{
+													"kind": "literal",
+													"value": "user"
+												}
+											]
+										}
+									},
+									"skillCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"themeCount": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					}
 				}
 			},
 			"updateSettings": {

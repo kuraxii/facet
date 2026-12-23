@@ -764,6 +764,10 @@ export const REQUEST_SCHEMAS = {
 	listTerminals: { auth: "public", params: NoParams },
 	listTerminalProfiles: { auth: "public", params: NoParams },
 	listSkills: { auth: "public", params: NoParams },
+	listPackages: { auth: "public", params: NoParams },
+	installPackage: { auth: "admin", params: Type.Object({ source: Id }), nonEmpty: ["source"] },
+	removePackage: { auth: "admin", params: Type.Object({ source: Id }), nonEmpty: ["source"] },
+	updatePackages: { auth: "admin", params: Type.Object({ source: Type.Optional(Id) }) },
 	createTerminal: {
 		auth: "write",
 		params: Type.Object({

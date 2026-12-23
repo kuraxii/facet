@@ -1729,6 +1729,70 @@ function buildRequestListSkills(): (value: unknown) => boolean {
 const checkRequestListSkills = buildRequestListSkills();
 
 /**
+ * listPackages 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListPackages(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestListPackages = buildRequestListPackages();
+
+/**
+ * installPackage 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestInstallPackage(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("source" in value && typeof value.source === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.source === "string" && source.source.length > 0
+		);
+	};
+}
+
+const checkRequestInstallPackage = buildRequestInstallPackage();
+
+/**
+ * removePackage 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemovePackage(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("source" in value && typeof value.source === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.source === "string" && source.source.length > 0
+		);
+	};
+}
+
+const checkRequestRemovePackage = buildRequestRemovePackage();
+
+/**
+ * updatePackages 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestUpdatePackages(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (value.source === undefined || (!("source" in value) || typeof value.source === "string"))));
+	return check_0;
+}
+
+const checkRequestUpdatePackages = buildRequestUpdatePackages();
+
+/**
  * createTerminal 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2222,6 +2286,10 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"listTerminals": { auth: "public", check: checkRequestListTerminals },
 	"listTerminalProfiles": { auth: "public", check: checkRequestListTerminalProfiles },
 	"listSkills": { auth: "public", check: checkRequestListSkills },
+	"listPackages": { auth: "public", check: checkRequestListPackages },
+	"installPackage": { auth: "admin", check: checkRequestInstallPackage },
+	"removePackage": { auth: "admin", check: checkRequestRemovePackage },
+	"updatePackages": { auth: "admin", check: checkRequestUpdatePackages },
 	"createTerminal": { auth: "write", check: checkRequestCreateTerminal },
 	"writeTerminal": { auth: "write", check: checkRequestWriteTerminal },
 	"resizeTerminal": { auth: "write", check: checkRequestResizeTerminal },

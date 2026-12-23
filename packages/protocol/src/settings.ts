@@ -69,8 +69,16 @@ export interface TerminalSettings {
 	profile: string;
 }
 
+/** 终端光标样式。 */
+export const TERMINAL_CURSOR_STYLES = ["block", "underline", "bar"] as const;
+
+/** 终端光标形状。 */
+export type TerminalCursorStyle = (typeof TERMINAL_CURSOR_STYLES)[number];
+
 /** 本机终端交互偏好，不随主机切换而改变。 */
 export interface TerminalLocalSettings {
+	/** 光标形状：方块、下划线或竖线 */
+	cursorStyle: TerminalCursorStyle;
 	/** 光标是否闪烁 */
 	cursorBlink: boolean;
 	/** 终端回滚缓冲行数，取值 500 到 50000 */
@@ -79,6 +87,7 @@ export interface TerminalLocalSettings {
 
 /** 缺省的本机终端交互偏好。 */
 export const DEFAULT_TERMINAL_LOCAL_SETTINGS: TerminalLocalSettings = {
+	cursorStyle: "block",
 	cursorBlink: true,
 	scrollback: 5000,
 };

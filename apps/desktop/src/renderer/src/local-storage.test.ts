@@ -126,8 +126,8 @@ describe("local-storage 分作用域适配", () => {
 		expect(readLocalNotifications()).toEqual({ enabled: false, onSettled: true, onNeedsInput: false });
 
 		expect(readLocalTerminal()).toEqual(DEFAULT_TERMINAL_LOCAL_SETTINGS);
-		writeLocalTerminal({ cursorBlink: false, scrollback: 999999 });
-		expect(readLocalTerminal()).toEqual({ cursorBlink: false, scrollback: 50000 });
+		writeLocalTerminal({ cursorStyle: "bar", cursorBlink: false, scrollback: 999999 });
+		expect(readLocalTerminal()).toEqual({ cursorStyle: "bar", cursorBlink: false, scrollback: 50000 });
 	});
 
 	it("bridge.localState 被 contextBridge 深冻结时仍可正常读写而不抛错", () => {

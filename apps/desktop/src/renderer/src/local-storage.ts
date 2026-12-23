@@ -13,6 +13,8 @@ import {
 	type InputSettings,
 	type NotificationSettings,
 	normalizeAppearanceSettings,
+	TERMINAL_CURSOR_STYLES,
+	type TerminalCursorStyle,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
 import type { BridgeLocalState, FacetBridge } from "./bridge.ts";
@@ -264,7 +266,14 @@ export function readLocalTerminal(): TerminalLocalSettings {
 						),
 					)
 				: DEFAULT_TERMINAL_LOCAL_SETTINGS.scrollback;
+		const rawCursorStyle = parsed.cursorStyle;
+		const cursorStyle: TerminalCursorStyle =
+			typeof rawCursorStyle === "string" &&
+			(TERMINAL_CURSOR_STYLES as readonly string[]).includes(rawCursorStyle)
+				? (rawCursorStyle as TerminalCursorStyle)
+				: DEFAULT_TERMINAL_LOCAL_SETTINGS.cursorStyle;
 		return {
+			cursorStyle,
 			cursorBlink:
 				typeof parsed.cursorBlink === "boolean"
 					? parsed.cursorBlink

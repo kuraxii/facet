@@ -68,6 +68,7 @@ function readTerminalAppearance(local: TerminalLocalSettings): TerminalAppearanc
 		fontFamily: read("--font-terminal", "ui-monospace, monospace"),
 		fontSize: Number.parseFloat(read("--terminal-size", "12px")),
 		lineHeight: 1.35,
+		cursorStyle: local.cursorStyle,
 		cursorBlink: local.cursorBlink,
 		scrollback: local.scrollback,
 		background,

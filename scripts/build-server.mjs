@@ -15,79 +15,29 @@
  * 桌面打包后把整个目录放进 `resources/server`；server 用 `bin/node lib/server.mjs` 启动，
  * 与桌面那份 Electron 运行时互不相干。
  *
- * 用法：node scripts/build-server.mjs [--node 26.13.1]
+ * 用法：node scripts/build-server.mjs [--node 26.13.1] [--extra-targets <dir>] [--pack <dir>]
  */
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { chmod, copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import {
+	copyNodePty,
+	DEFAULT_NODE_VERSION,
+	ensureNodeBinary,
+	nodeExecutableName,
+	readNodeVersion,
+} from "./build-server-runtime.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const outDir = join(root, "apps/desktop/dist-server");
-const cacheDir = join(homedir(), ".cache", "facet-node");
 
-/**
- * 自带的 Node 版本。
- *
- * 以仓库根的 `.node-version` 为准，开发机与发行包因此用同一个版本；命令行参数优先生效。
- */
-const DEFAULT_NODE_VERSION = "26.13.1";
-
-const nodeVersion = readNodeVersion() ?? DEFAULT_NODE_VERSION;
-
-/**
- * 目标平台。
- *
- * 按宿主平台打一份：自带的 Node 运行时与 node-pty 的原生产物都按平台取，交叉打包要另一套
- * 工具链，这里不猜也不声明。官方 Node 的发行包命名把 `win32` 写作 `win`，其余与
- * `process.platform` 一致。
- */
+const nodeVersion = readNodeVersion(root) ?? DEFAULT_NODE_VERSION;
 const isWindows = process.platform === "win32";
-const nodePlatform = isWindows ? "win" : process.platform;
-
-/** 运行时目录里可执行文件的名字，Windows 带 `.exe`。 */
-const NODE_EXECUTABLE = isWindows ? "node.exe" : "node";
-
-/**
- * 取官方 Node 运行时。
- *
- * 只在缓存目录里下载与解包：缓存随时可以删，删了下次打包会重新下。Linux 与 macOS 的发行包
- * 是 tar.xz，Windows 是 zip，两种都用 bsdtar 解；`bin/node` 与 `node.exe` 的位置也不同。
- */
-async function ensureNodeBinary() {
-	const tag = `node-v${nodeVersion}-${nodePlatform}-${process.arch}`;
-	const extension = isWindows ? ".zip" : ".tar.xz";
-	const archive = join(cacheDir, `${tag}${extension}`);
-	const extracted = join(cacheDir, tag);
-	const binary = isWindows ? join(extracted, NODE_EXECUTABLE) : join(extracted, "bin", NODE_EXECUTABLE);
-	if (existsSync(binary)) {
-		return binary;
-	}
-	await mkdir(cacheDir, { recursive: true });
-	if (!existsSync(archive)) {
-		const url = `https://nodejs.org/dist/v${nodeVersion}/${tag}${extension}`;
-		console.log(`[server] 下载 ${url}`);
-		await download(url, archive);
-	}
-	execFileSync("tar", ["-xf", archive, "-C", cacheDir], { stdio: "inherit" });
-	if (!existsSync(binary)) {
-		throw new Error(`解包后没有找到 ${binary}`);
-	}
-	return binary;
-}
-
-/** 用 fetch 写文件，避免额外依赖。 */
-async function download(url, file) {
-	const response = await fetch(url);
-	if (!response.ok) {
-		throw new Error(`下载失败 ${response.status} ${url}`);
-	}
-	await writeFile(file, Buffer.from(await response.arrayBuffer()));
-}
+const NODE_EXECUTABLE = nodeExecutableName(process.platform);
 
 /** 打一个 ES 模块单文件。 */
 async function bundle(entry, outfile) {
@@ -196,27 +146,90 @@ async function copyExtensionTransform(target) {
 }
 
 /**
- * 只拷 node-pty 跑起来需要的那部分。
+ * 拷入额外平台/架构的 server 运行时（`bin/node` 与 `node-pty/`），供桌面端离线跨架构 SSH 自动安装。
  *
- * 编译产物与预编译产物按平台取：Windows 安装脚本在没有编译工具链时不会生成
- * `build/Release/*.node`，运行时走 `prebuilds/win32-<arch>`；Linux 与 macOS 由 `npm ci`
- * 就地编译，别的平台的目录带过去也用不上。
+ * 目录结构：`<extraDir>/<platform>-<arch>/{bin/node, node-pty/}`。与本机同平台架构的条目自动跳过
+ * （本机已在产物根目录）；返回所有已合入的 `<platform>-<arch>` 键列表。
  */
-async function copyNodePty(target) {
-	const source = join(root, "node_modules", "node-pty");
-	await mkdir(target, { recursive: true });
-	for (const item of ["lib", "package.json", "LICENSE"]) {
-		await cp(join(source, item), join(target, item), { recursive: true });
+async function copyExtraTargets(extraDir, targetRoot) {
+	if (extraDir === undefined || !existsSync(extraDir)) {
+		return [];
 	}
-	// build 目录不一定有：没有编译过的机器上只有 postinstall 拷过来的 conpty 运行时
-	if (existsSync(join(source, "build"))) {
-		await cp(join(source, "build"), join(target, "build"), { recursive: true });
+	const hostKey = `${process.platform}-${process.arch}`;
+	const installed = [];
+	const entries = await readdir(extraDir, { withFileTypes: true });
+	for (const entry of entries) {
+		if (!entry.isDirectory()) {
+			continue;
+		}
+		const key = entry.name;
+		if (!/^[a-z0-9]+-[a-z0-9]+$/.test(key) || key === hostKey) {
+			continue;
+		}
+		const srcDir = join(extraDir, key);
+		const [targetPlatform] = key.split("-");
+		const nodeBin = join(srcDir, "bin", nodeExecutableName(targetPlatform));
+		const ptyPkg = join(srcDir, "node-pty", "package.json");
+		if (!existsSync(nodeBin) || !existsSync(ptyPkg)) {
+			throw new Error(
+				`额外目标 ${key} 不完整：需要 bin/${nodeExecutableName(targetPlatform)} 与 node-pty/package.json`,
+			);
+		}
+		const destDir = join(targetRoot, "targets", key);
+		await mkdir(join(destDir, "bin"), { recursive: true });
+		await copyFile(nodeBin, join(destDir, "bin", nodeExecutableName(targetPlatform)));
+		if (targetPlatform !== "win32" && !isWindows) {
+			await chmod(join(destDir, "bin", nodeExecutableName(targetPlatform)), 0o755);
+		}
+		await cp(join(srcDir, "node-pty"), join(destDir, "node-pty"), { recursive: true });
+		installed.push(key);
+		console.log(`[server] 已嵌入远端运行时：${key}`);
 	}
-	const prebuild = join(source, "prebuilds", `${process.platform}-${process.arch}`);
-	if (existsSync(prebuild)) {
-		await cp(prebuild, join(target, "prebuilds", `${process.platform}-${process.arch}`), { recursive: true });
+	return installed;
+}
+
+function readExtraTargetsDir() {
+	const index = process.argv.indexOf("--extra-targets");
+	if (index >= 0) {
+		const value = process.argv[index + 1]?.trim();
+		if (value !== undefined && value.length > 0) {
+			return resolve(value);
+		}
 	}
-	await rm(join(target, "build", "Release", "obj.target"), { recursive: true, force: true });
+	const envDir = process.env.FACET_SERVER_EXTRA_TARGETS?.trim();
+	return envDir !== undefined && envDir.length > 0 ? resolve(envDir) : undefined;
+}
+
+function readPackDir() {
+	const index = process.argv.indexOf("--pack");
+	if (index >= 0) {
+		const value = process.argv[index + 1]?.trim();
+		if (value !== undefined && value.length > 0) {
+			return resolve(value);
+		}
+	}
+	return undefined;
+}
+
+/**
+ * 将当前单架构的 `dist-server` 打包为独立可发布的归档文件（不含 `targets/` 目录）。
+ *
+ * Linux / macOS 产出 `facet-server-<version>-<platform>-<arch>.tar.gz`；
+ * Windows 产出 `facet-server-<version>-win32-<arch>.zip`。
+ */
+async function packStandaloneServer(packDir, version) {
+	await mkdir(packDir, { recursive: true });
+	const ext = isWindows ? "zip" : "tar.gz";
+	const archiveName = `facet-server-${version}-${process.platform}-${process.arch}.${ext}`;
+	const archivePath = join(packDir, archiveName);
+	await rm(archivePath, { force: true });
+	if (isWindows) {
+		execFileSync("tar", ["-a", "-cf", archivePath, "-C", outDir, "."], { stdio: "inherit" });
+	} else {
+		execFileSync("tar", ["-czf", archivePath, "-C", outDir, "."], { stdio: "inherit" });
+	}
+	const sizeMb = ((await stat(archivePath)).size / (1024 * 1024)).toFixed(1);
+	console.log(`[server] 独立发布包：${archivePath} (${sizeMb} MB)`);
 }
 
 /** 递归统计产物体积，`du` 只有 unix 有。 */
@@ -259,7 +272,7 @@ async function main() {
 	await mkdir(join(outDir, "bin"), { recursive: true });
 	await mkdir(join(outDir, "lib"), { recursive: true });
 
-	const node = await ensureNodeBinary();
+	const node = await ensureNodeBinary({ nodeVersion });
 	await copyFile(node, join(outDir, "bin", NODE_EXECUTABLE));
 	// Windows 的可执行位由扩展名决定，没有权限位要设
 	if (!isWindows) {
@@ -271,7 +284,7 @@ async function main() {
 	await bundle(join(root, "apps/server/src/pty-server-child.ts"), join(outDir, "lib/pty-server.mjs"));
 	await copyExtensionTransform(join(outDir, "dist"));
 	await copyBuiltinSkills(outDir);
-	await copyNodePty(join(outDir, "lib", "node_modules", "node-pty"));
+	await copyNodePty(join(outDir, "lib", "node_modules", "node-pty"), { root });
 
 	// codemode 在自己的 worker 线程里跑脚本：pi-coding-agent 在 bundled-node 下按 server.mjs 旁边的
 	// `lib/codemode-worker.js` 读成 data URL 启动 worker，再按包名解析 `quickjs-wasi/quickjs.wasm`
@@ -281,35 +294,33 @@ async function main() {
 
 	const version = JSON.parse(await readFile(join(root, "package.json"), "utf8")).version;
 	const buildId = resolveBuildId(version);
+	const hostTarget = `${process.platform}-${process.arch}`;
 	await writeFile(
 		join(outDir, "package.json"),
 		`${JSON.stringify({ name: "facet-server", version, private: true, main: "lib/server.mjs" }, null, 2)}\n`,
 	);
-	// 远端 SSH 安装按 manifest 里的 buildId 建版本目录，并核对平台与架构是否匹配
+	// 先写入单架构清单并按需打出独立 server 发布包（不带 targets/，避免多架构冗余体积）
 	await writeFile(
 		join(outDir, "manifest.json"),
-		`${JSON.stringify({ version, buildId, platform: process.platform, arch: process.arch }, null, 2)}\n`,
+		`${JSON.stringify({ version, buildId, platform: process.platform, arch: process.arch, targets: [hostTarget] }, null, 2)}\n`,
 	);
+	const packDir = readPackDir();
+	if (packDir !== undefined) {
+		await packStandaloneServer(packDir, version);
+	}
+
+	// 再拷入额外远端架构运行时并更新 manifest.json，供桌面包离线跨架构 SSH 自动安装
+	const extraTargets = await copyExtraTargets(readExtraTargetsDir(), outDir);
+	const targets = [...new Set([hostTarget, ...extraTargets])].sort();
+	if (extraTargets.length > 0) {
+		await writeFile(
+			join(outDir, "manifest.json"),
+			`${JSON.stringify({ version, buildId, platform: process.platform, arch: process.arch, targets }, null, 2)}\n`,
+		);
+	}
 
 	const megabytes = Math.round((await directorySize(outDir)) / (1024 * 1024));
-	console.log(`[server] 完成：${megabytes}M (${buildId})`);
-}
-
-function readNodeVersion() {
-	const index = process.argv.indexOf("--node");
-	if (index >= 0) {
-		const value = process.argv[index + 1]?.trim();
-		if (value !== undefined && value.length > 0) {
-			return value;
-		}
-	}
-	// .node-version 是开发机与发行包的共同版本号，读不到时用内置的缺省值
-	try {
-		const value = readFileSync(join(root, ".node-version"), "utf8").trim();
-		return value.length > 0 ? value : undefined;
-	} catch {
-		return undefined;
-	}
+	console.log(`[server] 完成：${megabytes}M (${buildId}, targets: ${targets.join(", ")})`);
 }
 
 /**

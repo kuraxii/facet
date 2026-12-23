@@ -104,13 +104,15 @@ for (let index = 0; index < args.length; index += 1) {
 }
 
 // 顶层给的产物目录：里面可能有 rpm/deb/tar.gz 与一到多个 `*-unpacked` 解包目录，
-// 只扫后者；直接指到解包目录时原样扫
+// 只扫后者；直接指到解包目录或显式传入独立运行时目录（如 `server-runtime`）时原样扫
 const isUnpackedRoot = /unpacked/.test(dir);
-const roots = isUnpackedRoot
-	? [dir]
+const unpackedChildren = isUnpackedRoot
+	? []
 	: readdirSync(dir, { withFileTypes: true })
 			.filter((entry) => entry.isDirectory() && entry.name.includes("unpacked"))
 			.map((entry) => join(dir, entry.name));
+const roots =
+	isUnpackedRoot || (dir !== DEFAULT_DIR && unpackedChildren.length === 0) ? [dir] : unpackedChildren;
 if (roots.length === 0) {
 	console.log(`${dir} 下没有找到 *-unpacked 目录`);
 	process.exit(1);

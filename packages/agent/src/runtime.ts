@@ -39,6 +39,7 @@ import type {
 	McpServerRecord,
 	ModelInfo,
 	ModelRef,
+	PackageListResult,
 	ProviderInfo,
 	ProviderLoginType,
 	SessionSummary,
@@ -77,6 +78,7 @@ import {
 	ModelConfigStore,
 	normalizeBaseUrl,
 } from "./model-config-store.ts";
+import { installHostPackage, listHostPackages, removeHostPackage, updateHostPackages } from "./packages.ts";
 import { applyAgentDir } from "./paths.ts";
 import { PiAgent } from "./pi-agent.ts";
 import { hasPiConfig, writePiAgentsPrompt } from "./pi-sync.ts";
@@ -384,6 +386,32 @@ export class PiAgentFactory {
 	/** 列出当前主机上可见的内置与用户技能。 */
 	listSkills(): SkillInfo[] {
 		return listHostSkills(this.agentDir);
+	}
+
+	/** 列出当前主机配置的扩展与技能包及解析诊断。 */
+	async listPackages(): Promise<PackageListResult> {
+		return await listHostPackages(this.agentDir, this.piSettings());
+	}
+
+	/** 安装扩展/技能包并通知活跃会话重载上下文。 */
+	async installPackage(source: string): Promise<PackageListResult> {
+		const result = await installHostPackage(this.agentDir, this.piSettings(), source);
+		this.emitSystemContextChanged({ kind: "global" });
+		return result;
+	}
+
+	/** 卸载扩展/技能包并通知活跃会话重载上下文。 */
+	async removePackage(source: string): Promise<PackageListResult> {
+		const result = await removeHostPackage(this.agentDir, this.piSettings(), source);
+		this.emitSystemContextChanged({ kind: "global" });
+		return result;
+	}
+
+	/** 更新指定或全部已安装的扩展/技能包，并通知活跃会话重载上下文。 */
+	async updatePackages(source?: string): Promise<PackageListResult> {
+		const result = await updateHostPackages(this.agentDir, this.piSettings(), source);
+		this.emitSystemContextChanged({ kind: "global" });
+		return result;
 	}
 
 	/** 订阅影响系统上下文的配置变更事件（提示词、MCP 配置与 OAuth 凭据），返回取消订阅函数。 */

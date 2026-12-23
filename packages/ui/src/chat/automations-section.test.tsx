@@ -542,6 +542,6 @@ describe("AutomationsSection", () => {
 		expect(toggle?.getAttribute("aria-expanded")).toBe("true");
 		expect(document.body.querySelector('input[placeholder="可选 shell 命令"]')).not.toBeNull();
 		expect(document.body.querySelector('select[aria-label="事件触发"]')).not.toBeNull();
-		expect(document.body.querySelectorAll(".auto-switches .set-switch")).toHaveLength(3);
+		expect(document.body.querySelectorAll(".auto-switches .ui-switch")).toHaveLength(3);
 	});
 });

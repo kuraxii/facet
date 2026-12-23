@@ -728,7 +728,7 @@ describe("滚动容器必须接入统一细滚动条", () => {
 	/** 从 `base.css` 提取统一细滚动条 `:where(...)` 里的全部选择器。 */
 	function registeredScrollbarSelectors(): Set<string> {
 		const cleaned = stripComments(base);
-		const match = /:where\(\s*([\s\S]*?)\)\s*\{\s*&::-webkit-scrollbar\b/.exec(cleaned);
+		const match = /:where\(\s*([\s\S]*?)\)\s*\{[\s\S]*?&::-webkit-scrollbar\b/.exec(cleaned);
 		expect(match).not.toBeNull();
 		const items = (match?.[1] ?? "")
 			.split(",")

@@ -22,6 +22,7 @@ const LOCAL_MANIFEST: RemoteServerManifest = {
 	buildId: "0.4.0-802b1ef",
 	platform: "linux",
 	arch: "x64",
+	targets: ["linux-x64"],
 };
 
 function probeText(overrides: Partial<Record<string, string>> = {}): string {
@@ -317,6 +318,45 @@ describe("SshHosts", () => {
 		});
 		expect(record.uploads).toEqual([]);
 		expect(record.closed).toBe(true);
+	});
+
+	it("内嵌多架构 targets 时允许跨平台/跨架构自动安装并传入目标平台", async () => {
+		const record: FakeRecord = {};
+		const sock = "/run/user/1000/facet-server/facet-server.sock";
+		let requestedTarget: { platform: string; arch: string } | undefined;
+		const hosts = createHosts(
+			{
+				outputs: [
+					probeText({
+						OS: "Linux",
+						ARCH: "aarch64",
+						RUNNING_PID_ALIVE: "0",
+						SERVER_SOCKET_EXISTS: "0",
+						VERSION_INSTALLED: "0",
+					}),
+					`SERVER_SOCKET=${sock}\n`,
+				],
+				openable: [sock],
+			},
+			record,
+			{
+				readServerManifest: async () => ({
+					buildId: "0.4.0-802b1ef",
+					platform: "win32",
+					arch: "x64",
+					targets: ["linux-arm64", "linux-x64", "win32-x64"],
+				}),
+				createServerArchive: (_dir, target) => {
+					requestedTarget = target;
+					return fakeArchive();
+				},
+			},
+		);
+
+		const result = await hosts.open("ssh://dev@armbox");
+		expect(result.address).toBe(sock);
+		expect(requestedTarget).toEqual({ platform: "linux", arch: "arm64" });
+		expect(record.uploads).toHaveLength(1);
 	});
 
 	it("开发版桌面端使用独立的 .facet-server-dev 与 .facet-dev 契约", async () => {

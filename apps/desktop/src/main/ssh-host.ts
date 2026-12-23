@@ -25,7 +25,9 @@ import {
 	type RemoteServerManifest,
 	readLocalServerManifest,
 	resolveRemoteLayout,
+	supportsRemoteTarget,
 } from "./remote-install.ts";
+import type { ServerArchiveTarget } from "./server-archive.ts";
 
 /** SSH 目标：用户名、主机与端口。 */
 export interface SshTarget {
@@ -209,8 +211,12 @@ export interface SshHostOptions {
 	localServerDir?: string;
 	/** 读取本机 server 清单，测试可注入 */
 	readServerManifest?: (dir: string) => Promise<RemoteServerManifest | undefined>;
-	/** 打包本机 server 目录为 tar.gz 流，测试可注入 */
-	createServerArchive?: (dir: string) => {
+	/** 打包本机 server 目录为指定目标平台的 tar.gz 流，测试可注入 */
+	createServerArchive?: (
+		dir: string,
+		target: ServerArchiveTarget,
+		manifest: RemoteServerManifest,
+	) => {
 		stream: Readable;
 		done: Promise<void>;
 		abort: () => void;
@@ -434,16 +440,16 @@ export class SshHosts {
 		}
 
 		if (!probe.versionInstalled) {
-			if (probe.platform !== manifest.platform || probe.arch !== manifest.arch) {
-				warnLog("ssh", "Remote platform does not match local server bundle", {
+			if (!supportsRemoteTarget(manifest, probe.platform, probe.arch)) {
+				warnLog("ssh", "Remote platform is not bundled in local server targets", {
 					target: label,
 					remote: `${probe.platform}/${probe.arch}`,
-					local: `${manifest.platform}/${manifest.arch}`,
+					bundled: manifest.targets,
 				});
 				client.close();
 				throw new SshHostError(
 					"unsupported_platform",
-					`Remote host ${label} is ${probe.platform}/${probe.arch}, but this build only bundles ${manifest.platform}/${manifest.arch} server`,
+					`Remote host ${label} is ${probe.platform}/${probe.arch}, but this build only bundles ${manifest.targets.join(", ")}`,
 				);
 			}
 			onProgress?.("installing");
@@ -453,7 +459,7 @@ export class SshHosts {
 				platform: `${probe.platform}/${probe.arch}`,
 			});
 			const createArchive = this.options.createServerArchive ?? createServerArchiveStream;
-			const archive = createArchive(serverDir);
+			const archive = createArchive(serverDir, { platform: probe.platform, arch: probe.arch }, manifest);
 			try {
 				await Promise.all([
 					client.upload(buildRemoteInstallCommand(layout, manifest.buildId), archive.stream).catch((err) => {

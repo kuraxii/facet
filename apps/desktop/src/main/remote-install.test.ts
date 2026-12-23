@@ -116,17 +116,27 @@ describe("remote-install", () => {
 			buildId: "0.4.0",
 			platform: process.platform,
 			arch: process.arch,
+			targets: [`${process.platform}-${process.arch}`],
 		});
 
-		// 有 manifest.json 时优先取清单
+		// 有 manifest.json 与 targets/ 目录时合并返回全部可用目标
+		await mkdir(join(dir, "targets", "linux-arm64", "bin"), { recursive: true });
+		await writeFile(join(dir, "targets", "linux-arm64", "bin", "node"), "#!/bin/sh\n");
 		await writeFile(
 			join(dir, "manifest.json"),
-			JSON.stringify({ version: "0.4.0", buildId: "0.4.0-802b1ef", platform: "linux", arch: "x64" }),
+			JSON.stringify({
+				version: "0.4.0",
+				buildId: "0.4.0-802b1ef",
+				platform: "linux",
+				arch: "x64",
+				targets: ["linux-x64", "linux-arm64"],
+			}),
 		);
 		expect(await readLocalServerManifest(dir)).toEqual({
 			buildId: "0.4.0-802b1ef",
 			platform: "linux",
 			arch: "x64",
+			targets: ["linux-arm64", "linux-x64"],
 		});
 	});
 });

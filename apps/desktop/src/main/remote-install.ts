@@ -8,11 +8,11 @@
  *
  * 所有远端脚本均只用 POSIX `/bin/sh` 语法，版本标识在拼入脚本前做严格字符集校验，防止命令注入。
  */
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
+import { createTargetServerArchiveStream, type ServerArchiveTarget } from "./server-archive.ts";
 
 /** 远端安装与连接的阶段进度，供界面反馈。 */
 export type RemoteInstallStage = "probing" | "installing" | "starting";
@@ -21,10 +21,30 @@ export type RemoteInstallStage = "probing" | "installing" | "starting";
 export interface RemoteServerManifest {
 	/** 版本目录标识（如 `0.4.0-802b1ef` 或 `0.4.0-802b1ef-nightly`） */
 	readonly buildId: string;
-	/** 构建平台（Node `process.platform`，如 `linux`） */
+	/** 构建平台（Node `process.platform`，如 `linux` / `win32`） */
 	readonly platform: string;
 	/** 构建架构（Node `process.arch`，如 `x64` / `arm64`） */
 	readonly arch: string;
+	/** 本产物内嵌支持的全部目标键（如 `["linux-arm64", "linux-x64", "win32-x64"]`） */
+	readonly targets: readonly string[];
+}
+
+/** 构造标准目标键（`<platform>-<arch>`）。 */
+export function formatTargetKey(platform: string, arch: string): string {
+	return `${platform}-${arch}`;
+}
+
+/** 判断本机随包 server 产物是否内嵌支持指定的远端平台与架构。 */
+export function supportsRemoteTarget(
+	manifest: RemoteServerManifest,
+	platform: string,
+	arch: string,
+): boolean {
+	const key = formatTargetKey(platform, arch);
+	if (manifest.targets.includes(key)) {
+		return true;
+	}
+	return manifest.platform === platform && manifest.arch === arch;
 }
 
 /** 远端路径契约：正式版与开发版各自一套，互不干扰。 */
@@ -118,6 +138,27 @@ export function normalizeRemotePlatform(unameS: string, unameM: string): { platf
 	return { platform, arch };
 }
 
+/** 扫描 `targets/` 子目录里存在的有效额外目标键。 */
+async function scanBundledTargets(serverDir: string): Promise<string[]> {
+	const targetsRoot = join(serverDir, "targets");
+	if (!existsSync(targetsRoot)) {
+		return [];
+	}
+	const out: string[] = [];
+	const entries = await readdir(targetsRoot, { withFileTypes: true }).catch(() => []);
+	for (const entry of entries) {
+		if (!entry.isDirectory() || !/^[a-z0-9]+-[a-z0-9]+$/.test(entry.name)) {
+			continue;
+		}
+		const [targetPlatform] = entry.name.split("-");
+		const nodeBin = join(targetsRoot, entry.name, "bin", targetPlatform === "win32" ? "node.exe" : "node");
+		if (existsSync(nodeBin)) {
+			out.push(entry.name);
+		}
+	}
+	return out;
+}
+
 /**
  * 读取本机随包 server 目录的清单，并核验运行时入口存在。
  *
@@ -130,17 +171,26 @@ export async function readLocalServerManifest(serverDir: string): Promise<Remote
 	if (!existsSync(nodeBin) || !existsSync(entry)) {
 		return undefined;
 	}
+	const scannedTargets = await scanBundledTargets(serverDir);
 	try {
 		const raw = JSON.parse(await readFile(join(serverDir, "manifest.json"), "utf8")) as {
 			buildId?: unknown;
 			platform?: unknown;
 			arch?: unknown;
+			targets?: unknown;
 		};
 		if (typeof raw.buildId === "string" && typeof raw.platform === "string" && typeof raw.arch === "string") {
+			const declaredTargets = Array.isArray(raw.targets)
+				? raw.targets.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+				: [];
+			const targets = [
+				...new Set([formatTargetKey(raw.platform, raw.arch), ...declaredTargets, ...scannedTargets]),
+			].sort();
 			return {
 				buildId: assertSafeBuildId(raw.buildId),
 				platform: raw.platform,
 				arch: raw.arch,
+				targets,
 			};
 		}
 	} catch {
@@ -149,10 +199,14 @@ export async function readLocalServerManifest(serverDir: string): Promise<Remote
 	try {
 		const pkg = JSON.parse(await readFile(join(serverDir, "package.json"), "utf8")) as { version?: unknown };
 		if (typeof pkg.version === "string" && pkg.version.trim().length > 0) {
+			const targets = [
+				...new Set([formatTargetKey(process.platform, process.arch), ...scannedTargets]),
+			].sort();
 			return {
 				buildId: assertSafeBuildId(pkg.version),
 				platform: process.platform,
 				arch: process.arch,
+				targets,
 			};
 		}
 	} catch {
@@ -375,39 +429,18 @@ printf 'SERVER_SOCKET=%s\\n' "$server_sock"
 }
 
 /**
- * 把本机 server 产物目录打包为 gzip tar 字节流，供直接通过 SSH 标准输入上传。
+ * 按目标平台/架构把本机 server 产物打包为 gzip tar 字节流，供直接通过 SSH 标准输入上传。
  *
- * 返回流与一个在本地 `tar` 进程退出时兑现的 Promise，调用方必须两者都等待以捕获打包失败。
+ * 纯 Node 流式拼装（公共代码 + 目标平台运行时），不依赖外部 `tar` 命令，并显式写入 POSIX 可执行位。
  */
-export function createServerArchiveStream(serverDir: string): {
+export function createServerArchiveStream(
+	serverDir: string,
+	target: ServerArchiveTarget,
+	manifest: RemoteServerManifest,
+): {
 	stream: Readable;
 	done: Promise<void>;
 	abort: () => void;
 } {
-	const child = spawn("tar", ["-czf", "-", "-C", serverDir, "."], {
-		stdio: ["ignore", "pipe", "pipe"],
-	});
-	let stderr = "";
-	child.stderr.on("data", (chunk: Buffer) => {
-		stderr += chunk.toString("utf8");
-	});
-	const done = new Promise<void>((resolve, reject) => {
-		child.once("error", (error) => reject(error));
-		child.once("close", (code) => {
-			if (code === 0) {
-				resolve();
-				return;
-			}
-			reject(new Error(stderr.trim() || `Local tar exited with code ${String(code)}`));
-		});
-	});
-	return {
-		stream: child.stdout,
-		done,
-		abort: () => {
-			if (!child.killed) {
-				child.kill("SIGKILL");
-			}
-		},
-	};
+	return createTargetServerArchiveStream(serverDir, target, manifest);
 }

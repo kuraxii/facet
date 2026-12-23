@@ -458,17 +458,17 @@ describe("AutomationsSection", () => {
 		const cadence = document.body.querySelector<HTMLElement>('[role="radiogroup"][aria-label="日程"]');
 		act(() => textButton("自定义 cron", cadence ?? document.body)?.click());
 		await flush();
-		const cronInput = document.body.querySelector<HTMLInputElement>('input[aria-label="cron"]');
+		const cronInput = document.body.querySelector<HTMLTextAreaElement>('textarea[aria-label="cron"]');
 		expect(cronInput).not.toBeNull();
 		expect(cronInput?.value).toBe("0 9 * * *");
 		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("每天 9:00");
 		act(() => {
-			if (cronInput !== null) setInputValue(cronInput, "");
+			if (cronInput !== null) setTextareaValue(cronInput, "");
 		});
 		await flush();
 		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("输入一个五字段 cron");
 		act(() => {
-			if (cronInput !== null) setInputValue(cronInput, "0 9 * * 1-5");
+			if (cronInput !== null) setTextareaValue(cronInput, "0 9 * * 1-5");
 		});
 		await flush();
 		const chips = [...document.body.querySelectorAll(".auto-cron-field")].map(
@@ -479,7 +479,7 @@ describe("AutomationsSection", () => {
 		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
 
 		act(() => {
-			if (cronInput !== null) setInputValue(cronInput, "0 9 * *");
+			if (cronInput !== null) setTextareaValue(cronInput, "0 9 * *");
 		});
 		await flush();
 		const status = document.body.querySelector(".auto-cron-status.is-error");
@@ -487,11 +487,19 @@ describe("AutomationsSection", () => {
 
 		// 完整 cron（按月）合法但归入自定义日程
 		act(() => {
-			if (cronInput !== null) setInputValue(cronInput, "0 9 1 * *");
+			if (cronInput !== null) setTextareaValue(cronInput, "0 9 1 * *");
 		});
 		await flush();
 		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
 		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("有效的自定义 cron");
+
+		// 多行复合 cron：精确表达分钟与小时都不同的多个时间点
+		act(() => {
+			if (cronInput !== null) setTextareaValue(cronInput, "10 9 * * 1-5\n30 13 * * 1-5");
+		});
+		await flush();
+		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
+		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("09:10, 13:30");
 	});
 
 	it("只读连接下新建按钮置灰", async () => {

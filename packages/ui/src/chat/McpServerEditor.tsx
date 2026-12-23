@@ -56,6 +56,7 @@ export function McpServerEditor({
 }: McpServerEditorProps): ReactNode {
 	const { t } = useI18n();
 	const isEditing = initialRecord !== undefined;
+	const isBuiltin = initialRecord?.builtin === true;
 	const [draft, setDraft] = useState<McpServerDraft>(() => draftFromMcpRecord(initialRecord));
 	const [targetScope, setTargetScope] = useState<McpConfigScope>(
 		initialRecord?.scope ?? (activeCwd !== undefined ? "project" : "global"),
@@ -85,6 +86,26 @@ export function McpServerEditor({
 	const handleSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
 		event.preventDefault();
 		if (isSubmitting) {
+			return;
+		}
+		if (isBuiltin && initialRecord !== undefined) {
+			setIsSubmitting(true);
+			setError(undefined);
+			try {
+				await onSubmit({
+					name: initialRecord.name,
+					config: {
+						...(initialRecord.config.enabled === undefined ? {} : { enabled: initialRecord.config.enabled }),
+						exposure: draft.exposure,
+					},
+					scope: "global",
+				});
+				onCancel();
+			} catch (failure) {
+				setError(failure instanceof Error ? failure.message : String(failure));
+			} finally {
+				setIsSubmitting(false);
+			}
 			return;
 		}
 		const built = buildMcpConfigFromDraft(draft, initialRecord);
@@ -139,95 +160,111 @@ export function McpServerEditor({
 			</div>
 
 			<form className="mcp-editor-form" onSubmit={(event) => void handleSubmit(event)}>
-				<label className="set-field">
-					<span className="set-label">{t("settings.mcpPage.fieldName")}</span>
-					<Input
-						ref={nameInputRef}
-						size="md"
-						value={draft.name}
-						disabled={isSubmitting}
-						onChange={(e) => patch({ name: e.target.value })}
-						placeholder={t("settings.mcpPage.fieldNamePlaceholder")}
-					/>
-					<span className="set-hint mono">{t("settings.mcpPage.namePrefixHint", { name: prefixName })}</span>
-				</label>
-
-				<div className={activeCwd !== undefined ? "mcp-editor-row" : "mcp-editor-row is-single"}>
-					{activeCwd !== undefined ? (
-						<div className="set-field">
-							<span className="set-label">{t("settings.mcpPage.writeScope")}</span>
-							<SettingsSegmentedControl<McpConfigScope>
-								value={targetScope}
-								options={[
-									{ value: "global", label: t("settings.mcpPage.writeScopeGlobal") },
-									{ value: "project", label: t("settings.mcpPage.writeScopeProject") },
-								]}
-								ariaLabel={t("settings.mcpPage.writeScope")}
-								disabled={isSubmitting || isEditing}
-								onChange={setTargetScope}
-							/>
-						</div>
-					) : null}
+				{isBuiltin ? (
 					<div className="set-field">
-						<span className="set-label">{t("settings.mcpPage.fieldTransport")}</span>
-						<SettingsSegmentedControl<McpTransportDraft>
-							value={draft.transport}
-							options={[
-								{ value: "stdio", label: t("settings.mcpPage.transportStdio") },
-								{ value: "http", label: t("settings.mcpPage.transportHttp") },
-							]}
-							ariaLabel={t("settings.mcpPage.fieldTransport")}
-							disabled={isSubmitting}
-							onChange={(transport) => patch({ transport })}
-						/>
+						<span className="set-label">{initialRecord?.name}</span>
+						<span className="set-hint mono">
+							{t("settings.mcpPage.namePrefixHint", { name: prefixName })}
+						</span>
+						{initialRecord?.config.description ? (
+							<span className="set-hint">{initialRecord.config.description}</span>
+						) : null}
 					</div>
-				</div>
-
-				{draft.transport === "stdio" ? (
+				) : (
 					<>
 						<label className="set-field">
-							<span className="set-label">{t("settings.mcpPage.fieldCommand")}</span>
+							<span className="set-label">{t("settings.mcpPage.fieldName")}</span>
 							<Input
+								ref={nameInputRef}
 								size="md"
-								value={draft.command}
+								value={draft.name}
 								disabled={isSubmitting}
-								onChange={(e) => patch({ command: e.target.value })}
-								placeholder={t("settings.mcpPage.fieldCommandPlaceholder")}
+								onChange={(e) => patch({ name: e.target.value })}
+								placeholder={t("settings.mcpPage.fieldNamePlaceholder")}
 							/>
+							<span className="set-hint mono">
+								{t("settings.mcpPage.namePrefixHint", { name: prefixName })}
+							</span>
 						</label>
+
+						<div className={activeCwd !== undefined ? "mcp-editor-row" : "mcp-editor-row is-single"}>
+							{activeCwd !== undefined ? (
+								<div className="set-field">
+									<span className="set-label">{t("settings.mcpPage.writeScope")}</span>
+									<SettingsSegmentedControl<McpConfigScope>
+										value={targetScope}
+										options={[
+											{ value: "global", label: t("settings.mcpPage.writeScopeGlobal") },
+											{ value: "project", label: t("settings.mcpPage.writeScopeProject") },
+										]}
+										ariaLabel={t("settings.mcpPage.writeScope")}
+										disabled={isSubmitting || isEditing}
+										onChange={setTargetScope}
+									/>
+								</div>
+							) : null}
+							<div className="set-field">
+								<span className="set-label">{t("settings.mcpPage.fieldTransport")}</span>
+								<SettingsSegmentedControl<McpTransportDraft>
+									value={draft.transport}
+									options={[
+										{ value: "stdio", label: t("settings.mcpPage.transportStdio") },
+										{ value: "http", label: t("settings.mcpPage.transportHttp") },
+									]}
+									ariaLabel={t("settings.mcpPage.fieldTransport")}
+									disabled={isSubmitting}
+									onChange={(transport) => patch({ transport })}
+								/>
+							</div>
+						</div>
+
+						{draft.transport === "stdio" ? (
+							<>
+								<label className="set-field">
+									<span className="set-label">{t("settings.mcpPage.fieldCommand")}</span>
+									<Input
+										size="md"
+										value={draft.command}
+										disabled={isSubmitting}
+										onChange={(e) => patch({ command: e.target.value })}
+										placeholder={t("settings.mcpPage.fieldCommandPlaceholder")}
+									/>
+								</label>
+								<label className="set-field">
+									<span className="set-label">{t("settings.mcpPage.fieldArgs")}</span>
+									<Input
+										size="md"
+										value={draft.argsText}
+										disabled={isSubmitting}
+										onChange={(e) => patch({ argsText: e.target.value })}
+										placeholder={t("settings.mcpPage.fieldArgsPlaceholder")}
+									/>
+								</label>
+							</>
+						) : (
+							<label className="set-field">
+								<span className="set-label">{t("settings.mcpPage.fieldUrl")}</span>
+								<Input
+									size="md"
+									value={draft.url}
+									disabled={isSubmitting}
+									onChange={(e) => patch({ url: e.target.value })}
+									placeholder={t("settings.mcpPage.fieldUrlPlaceholder")}
+								/>
+							</label>
+						)}
+
 						<label className="set-field">
-							<span className="set-label">{t("settings.mcpPage.fieldArgs")}</span>
-							<Input
-								size="md"
-								value={draft.argsText}
+							<span className="set-label">{t("settings.mcpPage.fieldDescription")}</span>
+							<Textarea
+								rows={3}
+								value={draft.description}
 								disabled={isSubmitting}
-								onChange={(e) => patch({ argsText: e.target.value })}
-								placeholder={t("settings.mcpPage.fieldArgsPlaceholder")}
+								onChange={(e) => patch({ description: e.target.value })}
 							/>
 						</label>
 					</>
-				) : (
-					<label className="set-field">
-						<span className="set-label">{t("settings.mcpPage.fieldUrl")}</span>
-						<Input
-							size="md"
-							value={draft.url}
-							disabled={isSubmitting}
-							onChange={(e) => patch({ url: e.target.value })}
-							placeholder={t("settings.mcpPage.fieldUrlPlaceholder")}
-						/>
-					</label>
 				)}
-
-				<label className="set-field">
-					<span className="set-label">{t("settings.mcpPage.fieldDescription")}</span>
-					<Textarea
-						rows={3}
-						value={draft.description}
-						disabled={isSubmitting}
-						onChange={(e) => patch({ description: e.target.value })}
-					/>
-				</label>
 
 				<div className="set-field">
 					<span className="set-label">{t("settings.mcpPage.fieldExposure")}</span>
@@ -243,89 +280,91 @@ export function McpServerEditor({
 					<span className="set-hint">{exposureDescription}</span>
 				</div>
 
-				<div className="mcp-editor-advanced">
-					<button
-						type="button"
-						className="mcp-editor-advanced-toggle"
-						aria-expanded={showAdvanced}
-						onClick={() => setShowAdvanced((open) => !open)}
-					>
-						{showAdvanced ? <ChevronDown size={ICON_SIZE.sm} /> : <ChevronRight size={ICON_SIZE.sm} />}
-						<span>{t("settings.mcpPage.advancedSettings")}</span>
-					</button>
+				{isBuiltin ? null : (
+					<div className="mcp-editor-advanced">
+						<button
+							type="button"
+							className="mcp-editor-advanced-toggle"
+							aria-expanded={showAdvanced}
+							onClick={() => setShowAdvanced((open) => !open)}
+						>
+							{showAdvanced ? <ChevronDown size={ICON_SIZE.sm} /> : <ChevronRight size={ICON_SIZE.sm} />}
+							<span>{t("settings.mcpPage.advancedSettings")}</span>
+						</button>
 
-					{showAdvanced ? (
-						<div className="mcp-editor-advanced-body">
-							{draft.transport === "stdio" ? (
-								<>
-									<label className="set-field">
-										<span className="set-label">{t("settings.mcpPage.fieldCwd")}</span>
-										<Input
-											size="md"
-											value={draft.cwd}
-											disabled={isSubmitting}
-											onChange={(e) => patch({ cwd: e.target.value })}
-										/>
-									</label>
-									<label className="set-field">
-										<span className="set-label">{t("settings.mcpPage.fieldEnv")}</span>
-										<Textarea
-											rows={3}
-											value={draft.envText}
-											disabled={isSubmitting}
-											onChange={(e) => patch({ envText: e.target.value })}
-										/>
-									</label>
-								</>
-							) : (
-								<>
-									<label className="set-field">
-										<span className="set-label">{t("settings.mcpPage.fieldHeaders")}</span>
-										<Textarea
-											rows={3}
-											value={draft.headersText}
-											disabled={isSubmitting}
-											onChange={(e) => patch({ headersText: e.target.value })}
-										/>
-									</label>
-									<div className="prov-pair">
+						{showAdvanced ? (
+							<div className="mcp-editor-advanced-body">
+								{draft.transport === "stdio" ? (
+									<>
 										<label className="set-field">
-											<span className="set-label">{t("settings.mcpPage.fieldOAuthClientId")}</span>
+											<span className="set-label">{t("settings.mcpPage.fieldCwd")}</span>
 											<Input
 												size="md"
-												value={draft.oauthClientId}
+												value={draft.cwd}
 												disabled={isSubmitting}
-												onChange={(e) => patch({ oauthClientId: e.target.value })}
+												onChange={(e) => patch({ cwd: e.target.value })}
 											/>
 										</label>
 										<label className="set-field">
-											<span className="set-label">{t("settings.mcpPage.fieldOAuthScope")}</span>
-											<Input
-												size="md"
-												value={draft.oauthScope}
+											<span className="set-label">{t("settings.mcpPage.fieldEnv")}</span>
+											<Textarea
+												rows={3}
+												value={draft.envText}
 												disabled={isSubmitting}
-												onChange={(e) => patch({ oauthScope: e.target.value })}
+												onChange={(e) => patch({ envText: e.target.value })}
 											/>
 										</label>
-									</div>
-								</>
-							)}
+									</>
+								) : (
+									<>
+										<label className="set-field">
+											<span className="set-label">{t("settings.mcpPage.fieldHeaders")}</span>
+											<Textarea
+												rows={3}
+												value={draft.headersText}
+												disabled={isSubmitting}
+												onChange={(e) => patch({ headersText: e.target.value })}
+											/>
+										</label>
+										<div className="prov-pair">
+											<label className="set-field">
+												<span className="set-label">{t("settings.mcpPage.fieldOAuthClientId")}</span>
+												<Input
+													size="md"
+													value={draft.oauthClientId}
+													disabled={isSubmitting}
+													onChange={(e) => patch({ oauthClientId: e.target.value })}
+												/>
+											</label>
+											<label className="set-field">
+												<span className="set-label">{t("settings.mcpPage.fieldOAuthScope")}</span>
+												<Input
+													size="md"
+													value={draft.oauthScope}
+													disabled={isSubmitting}
+													onChange={(e) => patch({ oauthScope: e.target.value })}
+												/>
+											</label>
+										</div>
+									</>
+								)}
 
-							<label className="set-field">
-								<span className="set-label">{t("settings.mcpPage.fieldTimeout")}</span>
-								<Input
-									size="md"
-									value={draft.timeoutText}
-									disabled={isSubmitting}
-									onChange={(e) => patch({ timeoutText: e.target.value })}
-									placeholder="60"
-								/>
-							</label>
-						</div>
-					) : null}
-				</div>
+								<label className="set-field">
+									<span className="set-label">{t("settings.mcpPage.fieldTimeout")}</span>
+									<Input
+										size="md"
+										value={draft.timeoutText}
+										disabled={isSubmitting}
+										onChange={(e) => patch({ timeoutText: e.target.value })}
+										placeholder="60"
+									/>
+								</label>
+							</div>
+						) : null}
+					</div>
+				)}
 
-				{initialRecord !== undefined ? (
+				{initialRecord !== undefined && !isBuiltin ? (
 					<span className="set-hint mono ell">
 						{t("settings.mcpPage.configSourcePath", { path: initialRecord.source })}
 					</span>

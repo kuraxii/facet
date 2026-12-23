@@ -9,6 +9,7 @@ import {
 	type AutomationScheduleShape,
 	buildRrule,
 	parseScheduleExpression,
+	type ScheduleTime,
 	scheduleShape,
 } from "@facet/protocol";
 
@@ -22,14 +23,24 @@ export type ScheduleMode = "hourly" | "daily" | "weekdays" | "weekly" | "custom"
 export interface ScheduleDraft {
 	/** 预设档位或自定义表达式 */
 	readonly mode: ScheduleMode;
-	/** 分钟（0-59） */
+	/** 分钟（0-59）；预设多时间点时同步为首项分钟 */
 	readonly minute: number;
-	/** 小时（0-23） */
+	/** 小时（0-23）；预设多时间点时同步为首项小时 */
 	readonly hour: number;
+	/** 每日 / 工作日 / 每周模式下的多个时间点；缺省时退回单点 `{ hour, minute }` */
+	readonly times?: readonly ScheduleTime[];
 	/** 星期几（0 为周日，1 为周一） */
 	readonly dayOfWeek: number;
-	/** 自定义 cron / RRULE 文本 */
+	/** 自定义 cron / RRULE 文本（支持多行复合日程） */
 	readonly custom: string;
+}
+
+/** 取出草稿中的有效时间点列表，至少保留一项。 */
+export function draftTimesOf(draft: ScheduleDraft): readonly ScheduleTime[] {
+	if (draft.times !== undefined && draft.times.length > 0) {
+		return draft.times;
+	}
+	return [{ hour: draft.hour, minute: draft.minute }];
 }
 
 /** 新建自动化时的默认日程：每天 09:00。 */
@@ -108,71 +119,95 @@ export function scheduleDraftFrom(rrule: string): ScheduleDraft {
 	if (shape.kind === "hourly") {
 		return { ...DEFAULT_SCHEDULE_DRAFT, mode: "hourly", minute: shape.minute };
 	}
-	if (shape.kind === "daily" && shape.hours.length === 1) {
+	if (shape.kind === "daily" && shape.times.length > 0) {
+		const first = shape.times[0] ?? { hour: 9, minute: 0 };
 		return {
 			...DEFAULT_SCHEDULE_DRAFT,
 			mode: "daily",
-			hour: shape.hours[0] ?? 9,
-			minute: shape.minute,
+			hour: first.hour,
+			minute: first.minute,
+			times: shape.times,
 		};
 	}
-	if (shape.kind === "weekly" && shape.hours.length === 1) {
-		const hour = shape.hours[0] ?? 9;
+	if (shape.kind === "weekly" && shape.times.length > 0) {
+		const first = shape.times[0] ?? { hour: 9, minute: 0 };
 		if (isWeekdaySet(shape.days)) {
 			return {
 				...DEFAULT_SCHEDULE_DRAFT,
 				mode: "weekdays",
-				hour,
-				minute: shape.minute,
+				hour: first.hour,
+				minute: first.minute,
+				times: shape.times,
 			};
 		}
 		if (shape.days.length === 1) {
 			return {
 				...DEFAULT_SCHEDULE_DRAFT,
 				mode: "weekly",
-				hour,
+				hour: first.hour,
+				minute: first.minute,
+				times: shape.times,
 				dayOfWeek: shape.days[0] ?? 1,
-				minute: shape.minute,
 			};
 		}
 	}
 	return { ...DEFAULT_SCHEDULE_DRAFT, mode: "custom", custom: rrule };
 }
 
-/** 从当前预设档位推一条五字段 cron，切到「自定义 cron」时作初值，与 Orca 一致。 */
+/** 从当前预设档位推一条或多条五字段 cron，切到「自定义 cron」时作初值。 */
 export function cronExpressionForDraft(draft: ScheduleDraft): string {
-	const minute = draft.minute;
-	const hour = draft.hour;
+	const times = draftTimesOf(draft);
 	switch (draft.mode) {
 		case "hourly":
-			return `${minute} * * * *`;
+			return `${draft.minute} * * * *`;
 		case "daily":
-			return `${minute} ${hour} * * *`;
+			return times.map((item) => `${item.minute} ${item.hour} * * *`).join("\n");
 		case "weekdays":
-			return `${minute} ${hour} * * 1-5`;
+			return times.map((item) => `${item.minute} ${item.hour} * * 1-5`).join("\n");
 		case "weekly":
-			return `${minute} ${hour} * * ${draft.dayOfWeek}`;
+			return times.map((item) => `${item.minute} ${item.hour} * * ${draft.dayOfWeek}`).join("\n");
 		case "custom":
 			return draft.custom;
 	}
 }
 
-/** 把编辑器草稿写成表达式；预设档位由 `buildRrule` 生成规范化 RRULE。 */
+/** 按分钟分组生成规范化 RRULE 行（同分钟多小时合并，不同分钟独立成行，避免笛卡尔积）。 */
+function buildGroupedRrules(
+	kind: "daily" | "weekly",
+	times: readonly ScheduleTime[],
+	days?: readonly number[],
+): string {
+	const byMinute = new Map<number, number[]>();
+	for (const item of times) {
+		const bucket = byMinute.get(item.minute) ?? [];
+		bucket.push(item.hour);
+		byMinute.set(item.minute, bucket);
+	}
+	const lines: string[] = [];
+	for (const [minute, hours] of byMinute.entries()) {
+		const expr =
+			kind === "daily"
+				? buildRrule({ kind: "daily", hours, minute })
+				: buildRrule({ kind: "weekly", days: days ?? [], hours, minute });
+		if (expr !== undefined) {
+			lines.push(expr);
+		}
+	}
+	return lines.join("\n");
+}
+
+/** 把编辑器草稿写成表达式；预设档位由 `buildRrule` 生成规范化 RRULE（多分钟时输出多行复合日程）。 */
 export function scheduleDraftExpression(draft: ScheduleDraft): string {
+	const times = draftTimesOf(draft);
 	switch (draft.mode) {
 		case "hourly":
 			return buildRrule({ kind: "hourly", minute: draft.minute }) ?? "";
 		case "daily":
-			return buildRrule({ kind: "daily", hours: [draft.hour], minute: draft.minute }) ?? "";
+			return buildGroupedRrules("daily", times);
 		case "weekdays":
-			return (
-				buildRrule({ kind: "weekly", days: [1, 2, 3, 4, 5], hours: [draft.hour], minute: draft.minute }) ?? ""
-			);
+			return buildGroupedRrules("weekly", times, [1, 2, 3, 4, 5]);
 		case "weekly":
-			return (
-				buildRrule({ kind: "weekly", days: [draft.dayOfWeek], hours: [draft.hour], minute: draft.minute }) ??
-				""
-			);
+			return buildGroupedRrules("weekly", times, [draft.dayOfWeek]);
 		case "custom":
 			return draft.custom.trim();
 	}
@@ -206,11 +241,11 @@ function describeShape(shape: AutomationScheduleShape, rrule: string, t: Automat
 		return t("settings.automationsPage.scheduleHourly", { minute: pad2(shape.minute) });
 	}
 	if (shape.kind === "daily") {
-		const times = shape.hours.map((hour) => formatTimeOfDay(hour, shape.minute)).join(", ");
+		const times = shape.times.map((item) => formatTimeOfDay(item.hour, item.minute)).join(", ");
 		return t("settings.automationsPage.scheduleDaily", { times });
 	}
 	if (shape.kind === "weekly") {
-		const times = shape.hours.map((hour) => formatTimeOfDay(hour, shape.minute)).join(", ");
+		const times = shape.times.map((item) => formatTimeOfDay(item.hour, item.minute)).join(", ");
 		if (isWeekdaySet(shape.days)) {
 			return t("settings.automationsPage.scheduleWeekdays", { times });
 		}

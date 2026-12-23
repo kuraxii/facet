@@ -338,4 +338,79 @@ describe("SettingsMcpSection MCP 管理", () => {
 		// 保存成功后自动返回列表
 		expect(container.querySelector(".mcp-editor")).toBeNull();
 	});
+
+	it("内置 MCP 服务器显示内置徽标、不可删除，编辑时仅修改工具加载方式", async () => {
+		const builtinState: McpConfigState = {
+			...SAMPLE_STATE,
+			servers: [
+				{
+					name: "facet",
+					scope: "global",
+					isOverride: false,
+					config: {
+						type: "http",
+						url: "http://127.0.0.1:43210/mcp",
+						enabled: true,
+						exposure: "direct",
+						description: "Manage Facet automations and MCP servers.",
+					},
+					source: "builtin",
+					hasOAuthTokens: false,
+					builtin: true,
+				},
+			],
+		};
+		const data = createData({
+			loadMcpConfig: vi.fn(async () => builtinState),
+			saveMcpServer: vi.fn(async () => builtinState),
+		});
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsMcpSection data={data} />
+				</I18nProvider>,
+			);
+			await Promise.resolve();
+		});
+
+		expect(container.textContent).toContain("facet");
+		expect(container.textContent).toContain("内置");
+		// 不应出现 OAuth 登录按钮
+		expect([...container.querySelectorAll("button")].some((b) => b.textContent?.trim() === "登录")).toBe(
+			false,
+		);
+
+		const moreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="facet 的更多操作"]');
+		act(() => moreBtn?.click());
+		const menuItems = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].map((el) =>
+			el.textContent?.trim(),
+		);
+		expect(menuItems).toContain("编辑服务器");
+		expect(menuItems).not.toContain("删除");
+
+		const editItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+			(item) => item.textContent?.trim() === "编辑服务器",
+		);
+		act(() => editItem?.click());
+		const editor = container.querySelector<HTMLElement>(".mcp-editor");
+		expect(editor).not.toBeNull();
+		// 内置服务器编辑器不包含输入框与高级设置
+		expect(editor?.querySelector("input")).toBeNull();
+		expect(editor?.querySelector(".mcp-editor-advanced")).toBeNull();
+
+		const deferredBtn = [...(editor?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])].find(
+			(btn) => btn.textContent?.trim() === "按需激活",
+		);
+		act(() => deferredBtn?.click());
+		await act(async () => {
+			editor?.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+			await Promise.resolve();
+		});
+		expect(data.saveMcpServer).toHaveBeenCalledWith({
+			name: "facet",
+			scope: "global",
+			config: { enabled: true, exposure: "deferred" },
+		});
+	});
 });

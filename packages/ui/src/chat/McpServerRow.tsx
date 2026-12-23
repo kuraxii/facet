@@ -36,6 +36,9 @@ export interface McpServerRowProps {
 }
 
 function usesOAuthUi(record: McpServerRecord): boolean {
+	if (record.builtin === true) {
+		return false;
+	}
 	const { config } = record;
 	if (config.url === undefined || config.url.length === 0 || config.auth !== undefined) {
 		return false;
@@ -115,9 +118,10 @@ export function McpServerRow({
 }: McpServerRowProps): ReactNode {
 	const { t } = useI18n();
 	const [redirectDraft, setRedirectDraft] = useState("");
+	const isBuiltin = record.builtin === true;
 	const isHttp = record.config.url !== undefined && record.config.url.length > 0;
 	const isEnabled = record.config.enabled !== false;
-	const canEditDirect = !isProjectScope || record.scope === "project";
+	const canEditDirect = isBuiltin || !isProjectScope || record.scope === "project";
 	const supportsOAuth = usesOAuthUi(record);
 	const isWaitingOAuth = oauthState?.phase === "waiting_browser";
 	const needsSignInButton =
@@ -126,13 +130,15 @@ export function McpServerRow({
 		onStartOAuth !== undefined &&
 		(!record.hasOAuthTokens || probeResult?.status === "needs_auth");
 
-	const scopeBadge = record.isOverride
-		? t("settings.mcpPage.scopeOverride")
-		: isProjectScope
-			? record.scope === "project"
-				? t("settings.mcpPage.scopeProject")
-				: t("settings.mcpPage.scopeGlobal")
-			: undefined;
+	const scopeBadge = isBuiltin
+		? t("settings.mcpPage.scopeBuiltin")
+		: record.isOverride
+			? t("settings.mcpPage.scopeOverride")
+			: isProjectScope
+				? record.scope === "project"
+					? t("settings.mcpPage.scopeProject")
+					: t("settings.mcpPage.scopeGlobal")
+				: undefined;
 
 	const handleRedirectSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
@@ -181,10 +187,10 @@ export function McpServerRow({
 						anchorKey={`${record.scope}-${record.name}`}
 						serverName={record.name}
 						onEdit={canEditDirect ? onEdit : undefined}
-						onResetOverride={isProjectScope && record.isOverride ? onResetOverride : undefined}
+						onResetOverride={!isBuiltin && isProjectScope && record.isOverride ? onResetOverride : undefined}
 						onSignIn={supportsOAuth && record.hasOAuthTokens && !isWaitingOAuth ? onStartOAuth : undefined}
 						onSignOut={supportsOAuth && record.hasOAuthTokens && !isWaitingOAuth ? onLogoutOAuth : undefined}
-						onRemove={canEditDirect ? onRemove : undefined}
+						onRemove={!isBuiltin && canEditDirect ? onRemove : undefined}
 					/>
 				</div>
 			</div>

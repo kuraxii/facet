@@ -88,9 +88,39 @@ describe("自动化日程草稿", () => {
 		);
 	});
 
-	it("认不出的形态落到自定义并保留原表达式；多天多小时的周程也用自定义", () => {
-		expect(scheduleDraftFrom("0 9,18 * * 1-5")).toMatchObject({ mode: "custom" });
-		expect(scheduleDraftFrom("FREQ=DAILY;BYHOUR=9,18;BYMINUTE=0")).toMatchObject({ mode: "custom" });
+	it("多时间点直接回到预设模式并支持不同分钟的精确组合；多天非工作日仍落到自定义", () => {
+		expect(scheduleDraftFrom("0 9,18 * * 1-5")).toMatchObject({
+			mode: "weekdays",
+			times: [
+				{ hour: 9, minute: 0 },
+				{ hour: 18, minute: 0 },
+			],
+		});
+		expect(scheduleDraftFrom("10 9 * * 1-5\n30 13 * * 1-5")).toMatchObject({
+			mode: "weekdays",
+			times: [
+				{ hour: 9, minute: 10 },
+				{ hour: 13, minute: 30 },
+			],
+		});
+		expect(
+			scheduleDraftExpression({
+				...DEFAULT_SCHEDULE_DRAFT,
+				mode: "weekdays",
+				times: [
+					{ hour: 9, minute: 10 },
+					{ hour: 13, minute: 30 },
+				],
+			}),
+		).toBe(
+			"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=10\nFREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=13;BYMINUTE=30",
+		);
+		expect(scheduleLabel("10 9 * * 1-5\n30 13 * * 1-5", t)).toBe(
+			"settings.automationsPage.scheduleWeekdays(times=09:10, 13:30)",
+		);
+		expect(scheduleDraftFrom("FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=9;BYMINUTE=0")).toMatchObject({
+			mode: "custom",
+		});
 		expect(
 			scheduleDraftExpression({ ...DEFAULT_SCHEDULE_DRAFT, mode: "custom", custom: " 0 9 * * * " }),
 		).toBe("0 9 * * *");

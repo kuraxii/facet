@@ -3,19 +3,23 @@
  * 下方按当前模式展开星期胶囊、24 小时制时间与预设，或自定义 cron 拆解面板。
  */
 
-import { parseScheduleExpression } from "@facet/protocol";
-import { CircleAlert, CircleCheck } from "lucide-react";
+import { parseScheduleExpression, type ScheduleTime } from "@facet/protocol";
+import { CircleAlert, CircleCheck, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { Input } from "../common/Input.tsx";
+import { Button } from "../common/Button.tsx";
+import { IconButton } from "../common/IconButton.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import {
 	cronExpressionForDraft,
 	cronFieldValues,
 	describeCronStatus,
+	draftTimesOf,
 	formatLooseTime,
 	type ScheduleDraft,
 	type ScheduleMode,
+	scheduleLabel,
 } from "./automation-schedule.ts";
 import { pad2 } from "./automation-time.ts";
 import { AutomationTimeField } from "./automation-time-field.tsx";
@@ -69,8 +73,9 @@ function CustomCronPanel({
 	onChange: (next: ScheduleDraft) => void;
 }): ReactNode {
 	const { t } = useI18n();
-	const values = cronFieldValues(draft.custom);
 	const trimmed = draft.custom.trim();
+	const isMultiLine = trimmed.includes("\n");
+	const values = cronFieldValues(draft.custom);
 	const status = ((): { kind: "empty" | "invalid" | "valid"; label: string } => {
 		if (trimmed.length === 0) {
 			return { kind: "empty", label: t("settings.automationsPage.cronEmpty") };
@@ -78,6 +83,13 @@ function CustomCronPanel({
 		const parsed = parseScheduleExpression(trimmed);
 		if (!parsed.ok) {
 			return { kind: "invalid", label: t("settings.automationsPage.cronInvalid") };
+		}
+		if (parsed.rrule.includes("\n")) {
+			const label = scheduleLabel(parsed.rrule, t);
+			return {
+				kind: "valid",
+				label: label === parsed.rrule ? t("settings.automationsPage.cronValidCustom") : label,
+			};
 		}
 		const descriptor = describeCronStatus(parsed.rrule);
 		if (descriptor.kind === "hourly") {
@@ -117,8 +129,8 @@ function CustomCronPanel({
 		<div className="auto-cron-panel">
 			<label className="auto-cron-field-wrap">
 				<span className="set-label">{t("settings.automationsPage.cronLabel")}</span>
-				<Input
-					size="md"
+				<Textarea
+					rows={isMultiLine ? Math.min(4, trimmed.split("\n").length + 1) : 2}
 					className="mono"
 					value={draft.custom}
 					disabled={disabled}
@@ -129,14 +141,16 @@ function CustomCronPanel({
 					onChange={(event) => onChange({ ...draft, custom: event.target.value })}
 				/>
 			</label>
-			<div className="auto-cron-fields">
-				{fieldLabels.map((label, index) => (
-					<div key={label} className="auto-cron-field">
-						<span className="auto-cron-field-label">{label}</span>
-						<span className="auto-cron-field-value">{values[index] ?? "..."}</span>
-					</div>
-				))}
-			</div>
+			{isMultiLine ? null : (
+				<div className="auto-cron-fields">
+					{fieldLabels.map((label, index) => (
+						<div key={label} className="auto-cron-field">
+							<span className="auto-cron-field-label">{label}</span>
+							<span className="auto-cron-field-value">{values[index] ?? "..."}</span>
+						</div>
+					))}
+				</div>
+			)}
 			<div
 				id="automation-cron-status"
 				role={status.kind === "invalid" ? "alert" : undefined}
@@ -251,14 +265,59 @@ export function AutomationSchedulePicker({
 
 			{draft.mode === "daily" || draft.mode === "weekdays" || draft.mode === "weekly" ? (
 				<div className="set-field">
-					<span className="set-label">{t("settings.automationsPage.time")}</span>
-					<AutomationTimeField
-						hour={draft.hour}
-						minute={draft.minute}
-						mode="time"
-						disabled={disabled}
-						onChange={(hour, minute) => patch({ hour, minute })}
-					/>
+					<div className="auto-time-head">
+						<span className="set-label">{t("settings.automationsPage.time")}</span>
+						<Button
+							size="sm"
+							variant="ghost"
+							disabled={disabled}
+							onClick={() => {
+								const list = draftTimesOf(draft);
+								const last = list[list.length - 1] ?? { hour: 9, minute: 0 };
+								const nextTime: ScheduleTime = { hour: (last.hour + 1) % 24, minute: last.minute };
+								const nextTimes = [...list, nextTime];
+								const first = nextTimes[0] ?? nextTime;
+								patch({ hour: first.hour, minute: first.minute, times: nextTimes });
+							}}
+						>
+							<Plus size={ICON_SIZE.sm} aria-hidden="true" />
+							{t("settings.automationsPage.addTime")}
+						</Button>
+					</div>
+					<div className="auto-time-list">
+						{draftTimesOf(draft).map((item, index, list) => (
+							<div
+								key={`${String(index)}-${String(item.hour)}-${String(item.minute)}`}
+								className="auto-time-item"
+							>
+								<AutomationTimeField
+									hour={item.hour}
+									minute={item.minute}
+									mode="time"
+									disabled={disabled}
+									onChange={(hour, minute) => {
+										const nextTimes = list.map((cur, idx) => (idx === index ? { hour, minute } : cur));
+										const first = nextTimes[0] ?? { hour, minute };
+										patch({ hour: first.hour, minute: first.minute, times: nextTimes });
+									}}
+								/>
+								{list.length > 1 ? (
+									<IconButton
+										size="sm"
+										disabled={disabled}
+										aria-label={t("settings.automationsPage.removeTime")}
+										onClick={() => {
+											const nextTimes = list.filter((_, idx) => idx !== index);
+											const first = nextTimes[0] ?? { hour: 9, minute: 0 };
+											patch({ hour: first.hour, minute: first.minute, times: nextTimes });
+										}}
+									>
+										<X size={ICON_SIZE.sm} aria-hidden="true" />
+									</IconButton>
+								) : null}
+							</div>
+						))}
+					</div>
 				</div>
 			) : null}
 		</div>

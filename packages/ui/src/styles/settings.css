@@ -2221,6 +2221,25 @@ dialog.dialog.is-automation[open] {
 	gap: var(--space-4);
 }
 
+.auto-time-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.auto-time-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.auto-time-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
 .auto-seg {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));

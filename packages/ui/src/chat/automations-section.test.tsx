@@ -191,8 +191,9 @@ describe("AutomationsSection", () => {
 		act(() => {
 			fileInput?.dispatchEvent(new Event("change", { bubbles: true }));
 		});
-		await flush();
-		expect(importJson).toHaveBeenCalledWith('{"version":1,"automations":[]}');
+		await vi.waitFor(() => {
+			expect(importJson).toHaveBeenCalledWith('{"version":1,"automations":[]}');
+		});
 	});
 
 	it("新建弹窗提交日程与目标目录；只读连接下不能新建", async () => {

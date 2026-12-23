@@ -47,6 +47,7 @@ import type {
 	McpServerConfig,
 	ModelInfo,
 	ModelRef,
+	PackageListResult,
 	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginType,
@@ -1139,6 +1140,26 @@ export class SessionClient {
 	async listSkills(): Promise<SkillInfo[]> {
 		const result = await this.transport.request("listSkills", {});
 		return result.skills;
+	}
+
+	/** 列出当前主机已配置的扩展与技能包及解析诊断。 */
+	async listPackages(): Promise<PackageListResult> {
+		return await this.transport.request("listPackages", {});
+	}
+
+	/** 安装扩展/技能包并返回最新包列表。 */
+	async installPackage(source: string): Promise<PackageListResult> {
+		return await this.transport.request("installPackage", { source });
+	}
+
+	/** 卸载扩展/技能包并返回最新包列表。 */
+	async removePackage(source: string): Promise<PackageListResult> {
+		return await this.transport.request("removePackage", { source });
+	}
+
+	/** 更新指定或全部已安装的扩展/技能包并返回最新包列表。 */
+	async updatePackages(source?: string): Promise<PackageListResult> {
+		return await this.transport.request("updatePackages", source === undefined ? {} : { source });
 	}
 
 	/** 在主机侧文件管理器打开一个目录，会话菜单用它打开会话所在的工作目录。 */

@@ -31,7 +31,7 @@ interface AutomationDefinition {
   name: string;
   /** 每次运行发给会话的提示词 */
   prompt: string;
-  /** 日程：规范化表达式（RRULE 或完整 5 段 cron）与起算时刻 */
+  /** 日程：规范化表达式（RRULE、完整 5 段 cron，或 `\n` 分隔的多行复合表达式）与起算时刻 */
   schedule: { rrule: string; dtstart: number };
   /** 是否启用；停用的任务不触发定时运行，仍可手动 Run now */
   enabled: boolean;
@@ -141,7 +141,7 @@ interface AutomationTransfer {
 2. **建会话**：每次运行新建一个普通会话（`session-hub.createSession`），`cwd` 为任务目标目录；`agentId` 缺省为内置 Pi，也可选本机已配置的 ACP Agent（模型与思考档位只对 Pi 生效，ACP 不传）。`model` / `thinkingLevel` 仅在任务里显式配置时传入（否则主机默认）。会话名由任务名与触发时刻生成，方便在侧栏与任务详情里辨认。
    **复用上次会话**（`reuseSession = true`）：上一次运行留下过会话文件时，用 `session-hub.openSession(file, cwd, { automation: true, automationId })` 按同一套自动化规则打开旧会话并继续追加回合，沿用会话记录的模型、档位与会话名；旧会话已删除、已归档或正被交互方式打开时退回新建会话，本次运行不失败。
    **每 run 新建 worktree**（`worktree = true`）：新建会话前用 `git-worktree` 为主项目建一条游离 HEAD worktree（登记为 managed，会话项目归属挂到主项目并广播清单），会话 `cwd` 用它；建会话失败时丢弃刚建的 worktree。worktree 不自动清理，交给现有的 worktree 管理界面。只对新建会话生效：复用上次会话时沿用旧会话的工作目录；前置校验命令在任务配置的 `cwd`（主项目）里跑，不在 worktree 里跑。
-3. **破坏性工具移除**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
+3. **破坏性工具移除与内置 MCP 只读隔离**（决策 1）：自动化会话不注入 `tool-confirm` 内置扩展；内置 `facet` MCP 自动切换至只读端点 `/mcp/readonly`（仅暴露 `readOnlyHint: true` 的查询工具，拒绝所有写工具）；会话初始化后按 `pi.getAllTools()` 的注解把 `destructiveHint === true && readOnlyHint !== true` 的工具从激活清单中剔除（`setActiveTools`）。模型因此看不到也调不到这些工具；不需要确认流程，也不会挂起等应答。
 4. **发提示词**：创建成功后发送任务提示词，状态转 `running` 并记 `sessionFile`。
 5. **完成判定**：跟会话的轮次终局（`chat/turnFinished`）——正常收尾记 `completed`，报错记 `failed`，被取消记 `cancelled`。会话运行期间由调度器持有租约，不被空闲回收。
 6. **结果快照**：结束时取末条助手文本，截断后写入 `output`（上限常量，例如 4000 字），供列表与通知摘要用；完整内容仍在会话里。
@@ -157,6 +157,7 @@ interface AutomationTransfer {
 - 完整 5 段 cron（vixie 方言）：`分钟 小时 日 月 星期`，每段支持 `*`、单值、列表、`a-b` 范围与 `/step` 步长（`N/step` 视作 `N-max/step`，步长不超过域的独立取值个数）；月支持 `JAN`–`DEC`，星期支持 `SU`/`SUN` 等名称，`0` 与 `7` 都归到周日；
 - **日与星期同时受限时按 Orca 的 OR 语义**：月份必须命中；日与星期都按词法受限（没有任何以 `*` 起头的项，`*/2` 算不受限）时取「日命中 **或** 星期命中」，否则取「日命中 **且** 星期命中」；例如 `0 9 1 * 1` 在每月 1 号或每个周一都触发；
 - **规范化**：能等价映射到 RRULE 子集的 cron（月不受限、分钟单值、日条件等价于每天或每周若干天）存成规范 RRULE（`0 9 * * 1-5`、`0 9 * * 1-7` 都映射成对应 RRULE）；表达不了的（按月限制、日与星期同时收窄、多分钟/步长等）原样存规范化的 cron 文本（字段大写、空白归一）；
+- **多行复合日程**：支持用 `\n` 分隔多条子日程（每行为 RRULE 子集或完整 5 段 cron），取各子日程的触发并集，用于精确表达小时与分钟均不同的多个时间点（例如 `10 9 * * 1-5` 与 `30 13 * * 1-5`）。解析时逐行规范化、去重并用 `\n` 连接；`nextOccurrenceAfter` 对各子日程分别求值并取最早的下一次触发时刻；当全部子日程均为同频 `DAILY` 或同星期集合 `WEEKLY` 时，日程形状（`AutomationScheduleShape`）归并为带 `times: ScheduleTime[]` 的多时间点结构供界面直接编辑与展示，其余组合归入 `custom`；
 - 解析结果必须能求出一份**将来一定会出现**的时刻，否则视为非法日程（保存时拒绝；搜索窗口覆盖 8 年以容纳 2 月 29 日）；
 - 夏令时按本地日历求下一次（跳到不存在的本地时刻时取之后最近的有效时刻）。
 
@@ -217,7 +218,7 @@ pending ──► running ──► completed
 - 位置：侧栏「新建会话」下方的「自动化」按钮，点开占据整个主栏的整页视图（`AutomationsPage`，与对话并列切换，不在设置页里也不做弹窗覆盖）；点会话卡或新建会话回到对话（页头不再放关闭按钮，它和侧栏导航一样只是主栏视图）；主栏视图（对话 / 自动化）与设置弹窗是两条独立的轴，打开设置不卸载自动化页、关掉仍在原主栏，侧栏入口是幂等的打开命令；数据仍走本机 host daemon 的 `automations` 通道与请求（决策 5：只管理本机）。
 - 列表：名称、日程、下次运行、启用开关、上次运行结果；空态给新建入口。
 - 任务详情：提示词、目标目录、模型/档位、运行历史；每次运行显示状态、时刻、错误/输出摘要与「打开会话」入口（决策 3）。
-- 编辑器：左右两栏，左栏放名称与提示词，右栏放设置；右栏含日程（按 Orca 的排布：日程档位下拉；每周时选「天」；时间框为 12 小时制的时:分与可点的 AM/PM，每小时档位只填分钟；自定义 cron 面板带五段拆解与状态行，切入时按当前档位生成 `0 9 * * *` 这类初值）、目标目录（项目/路径选择器：触发器显示当前项目名或路径，弹出菜单可搜索本机已登记项目并在底部「添加项目」弹原生目录选择并登记；菜单旁「选择路径」按钮只挑目录不改项目清单；无选择器数据源时退化为手填绝对路径）、代理后端（内置 Pi 与本机可用 ACP Agent，不可用的禁选）、模型与思考档位（仅 Pi 显示；模型只列已配置凭证的提供方，未配置的过滤掉；默认项写「默认模型」/「默认」）、前置命令、复用上次会话 / 每 run 新建 worktree 开关、事件触发（不启用 / 新提交 / 文件变更 + 可选路径 / 命令失败 + 命令）、启用开关；保存失败就地给事实与重试。
+- 编辑器：左右两栏，左栏放名称与提示词，右栏放设置；右栏含日程（按 Orca 的排布：日程档位下拉；每周时选「天」；时间框为 12 小时制的时:分与可点的 AM/PM，每天/工作日/每周支持增删多个时间点并合成为多行复合日程，每小时档位只填分钟；自定义 cron 面板带五段拆解与状态行，切入时按当前档位生成 `0 9 * * *` 这类初值）、目标目录（项目/路径选择器：触发器显示当前项目名或路径，弹出菜单可搜索本机已登记项目并在底部「添加项目」弹原生目录选择并登记；菜单旁「选择路径」按钮只挑目录不改项目清单；无选择器数据源时退化为手填绝对路径）、代理后端（内置 Pi 与本机可用 ACP Agent，不可用的禁选）、模型与思考档位（仅 Pi 显示；模型只列已配置凭证的提供方，未配置的过滤掉；默认项写「默认模型」/「默认」）、前置命令、复用上次会话 / 每 run 新建 worktree 开关、事件触发（不启用 / 新提交 / 文件变更 + 可选路径 / 命令失败 + 命令）、启用开关；保存失败就地给事实与重试。
 - 操作：Run now、取消在跑的运行、删除任务（二次确认走 `ConfirmDialog`）；组标题旁有「导入 / 导出」按钮（导入选 `.json` 文件，整份校验；导出走主进程保存文本，导出文件可当模板）。
 - 通知：运行新建的会话照常进入会话清单，轮次收尾沿用既有系统通知（完成 / 失败，走 `main/notify.ts` 与 `localNotifications` 过滤），点击通知打开该会话；没有会话的运行（启动前失败、`skipped_missed`）只记在运行历史里，不发通知。
 
@@ -234,4 +235,4 @@ pending ──► running ──► completed
 ## 10. 分期
 
 - **A1**：协议（类型 + 日程纯函数 + 通道/动作/请求）、服务端存储与服务、破坏性工具剔除、Run now 与取消、运行历史与快照、设置页分节界面、通知、i18n、文档与测试。
-- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）、并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）、导入导出（`automation-transfer.ts`、`exportAutomations` / `importAutomations`，导出文件即模板）与本地事件触发（`automation-events.ts` 轮询、`git-commit` / `file-change` / `command-failed`、`trigger: "event"`、存储 v6 迁移）。
+- **A2**：已完成 precheck 命令（`shell-exec.ts` 单出口、`skipped_precheck`、存储 v2 迁移、编辑器字段）、同一任务复用上次会话（`reuseSession`、`openSession(..., { automation: true })`、存储 v3 迁移）、每 run 新建 worktree（`worktree`、`automation-worktree.ts`、存储 v4 迁移）、并发上限配置化（`getAutomationSettings` / `saveAutomationSettings`、`automation_meta`、存储 v5 迁移）、导入导出（`automation-transfer.ts`、`exportAutomations` / `importAutomations`，导出文件即模板）、本地事件触发（`automation-events.ts` 轮询、`git-commit` / `file-change` / `command-failed`、`trigger: "event"`、存储 v6 迁移）、多行复合日程（`\n` 并集求值与多时间点编辑）以及内置 `facet` MCP 自动化管理工具（交互会话完整读写、自动化会话自动接 `/mcp/readonly` 只读端点）。

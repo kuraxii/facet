@@ -27,6 +27,10 @@
   - `probeMcpServer` 返回 resources 与 resource templates 摘要（各最多 100 条）；设置页探测结果展示资源数量与清单；
   - 带 `destructiveHint` 且非只读的工具在调用前经界面确认，无可用界面时直接拦截。
 - **ACP 后端 MCP 透传（M3）**：`AcpAgent` 的 `session/new` 与 `session/load` 按后端 `mcpCapabilities.http` 透传启用的 stdio / Streamable HTTP 服务器，跳过 `hidden` 与禁用条目，已授权的 HTTP 服务器附带存储的 Bearer Token。
+- **内置 `facet` MCP 服务端**：
+  - 主机进程启动进程内回环 Streamable HTTP MCP 服务端（固定名 `facet`，监听 `127.0.0.1` 临时端口并校验每次启动生成的随机 Bearer Token），分流完整端点 `/mcp`（交互会话）与只读端点 `/mcp/readonly`（自动化无人值守会话）；
+  - 工具覆盖自动化管理（`list_automations` / `get_automation_runs` / `save_automation` / `delete_automation` / `run_automation_now` / `cancel_automation_run`）、MCP 配置管理（`list_mcp_servers` / `probe_mcp_server` / `save_mcp_http_server` / `save_mcp_stdio_server` / `remove_mcp_server`）与主机只读查询（`list_projects` / `list_models` / `list_agents` / `list_skills`）；高风险写工具标记 `destructiveHint: true`，交互会话自动确认、自动化会话直接隔离；
+  - 用户偏好（`enabled` 与 `exposure`）独立保存在 `<agentDir>/builtin-mcp.json`，通过内联扩展注入 Pi 会话并随 ACP HTTP 能力透传；设置页以内置条目（`builtin: true`）展示，只允许开关、探测与调整暴露策略，禁止覆盖或删除。
 
 ### 1.2 分阶段路线
 
@@ -59,7 +63,7 @@
 | **任务清单与阶段状态机（Plan / Task Runbook）** | 长任务目前无持久任务清单与阶段门禁（如确认方案前禁止写文件），压缩上下文后容易丢失进度；需要可随会话持久化、抗压缩的 Task/Plan 工具、实时进度面板与带确认门禁的多步 Runbook |
 | **单会话内 Subagent 编排** | 目前只能手动多开会话或 Worktree；缺少主会话派生只读调研、并发多文件审查或后台执行子代理的能力，以及对应的折叠进度/汇总卡片 |
 | **代码审查与批注闭环** | 右栏已有 `changes` 与 `git-graph`、输入区有 `FileCommentRef`，仍缺少逐文件 Review 标记与批量批注回流工作流（由于 Agent 常通过脚本直接改写文件，不按工具调用做轮次文件统计收尾行） |
-| **自动化与事件触发** | 缺少定时巡检（Cron）或本地事件触发（如 Git Hook、命令失败）自动唤醒后台会话并汇总结果的机制；已定的定时自动化设计与分期见 `docs/automations.md` |
+| **自动化与事件触发** | 本机定时自动化（含多行复合多时间点日程、precheck、会话复用、每 run worktree、本地事件触发 `git-commit` / `file-change` / `command-failed` 与内置 `facet` MCP 管理）已落地（详见 `docs/automations.md`）；后续按需再评估外部事件源与跨主机调度 |
 
 ### 2.3 分阶段路线
 

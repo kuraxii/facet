@@ -13,6 +13,7 @@ import { AutomationService } from "./automation-service.ts";
 import { AutomationStore } from "./automation-store.ts";
 import { createAutomationWorktreeManager } from "./automation-worktree.ts";
 import { AutomationsChannel } from "./automations-channel.ts";
+import { startBuiltinMcpServer } from "./builtin-mcp/index.ts";
 import { loadServerConfig, type ServerConfig } from "./config.ts";
 import { type EndpointHandle, startEndpoint } from "./endpoint.ts";
 import { IGNORED_DIRECTORIES } from "./files.ts";
@@ -329,6 +330,19 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 	});
 
+	const builtinMcp = await startBuiltinMcpServer({
+		automations: automationService,
+		factory,
+	});
+	factory.setBuiltinMcp({
+		name: builtinMcp.name,
+		description: builtinMcp.description,
+		url: builtinMcp.url,
+		readonlyUrl: builtinMcp.readonlyUrl,
+		headers: builtinMcp.headers,
+		defaultExposure: "direct",
+	});
+
 	const endpoint = await startEndpoint({
 		config,
 		factory,
@@ -387,6 +401,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			sessionIndex?.stop();
 			sessionWatch.stop();
 			await endpoint.close();
+			await builtinMcp.close();
 			workspaces.stopAll();
 			terminals.dispose();
 			hub.dispose();

@@ -198,6 +198,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 				agentId,
 				cwd,
 				name: options.name,
+				...(options.automation === true ? { automation: true } : {}),
 			});
 			try {
 				await agent.initialize();
@@ -370,7 +371,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			inheritFrom: undefined,
 		};
 		row.opening = (async () => {
-			const agent = acpRuntime.open(locator, cwd) as unknown as A;
+			const agent = acpRuntime.open(locator, cwd, { automation }) as unknown as A;
 			row.agent = agent;
 			row.phase = "open";
 			row.unsubscribe = agent.subscribe((event) => this.onAgentEvent(row, event));

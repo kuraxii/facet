@@ -113,6 +113,50 @@ function withoutThinking(item: TranscriptItem): TranscriptItem {
 	return { ...item, parts: item.parts.filter((part) => part.kind !== "thinking") };
 }
 
+/** 拆出位于最后一段非空正文之后的尾随工具调用；没有时返回 undefined。 */
+function splitTrailingTools(
+	item: TranscriptItem,
+): { body: TranscriptItem; trailing: TranscriptItem } | undefined {
+	let lastTextIndex = -1;
+	for (let index = 0; index < item.parts.length; index += 1) {
+		const part = item.parts[index];
+		if (part?.kind === "text" && part.text.trim().length > 0) {
+			lastTextIndex = index;
+		}
+	}
+	if (lastTextIndex < 0) {
+		return undefined;
+	}
+	const tail = item.parts.slice(lastTextIndex + 1);
+	if (tail.length === 0 || !tail.every((part) => part.kind === "toolCall")) {
+		return undefined;
+	}
+	return {
+		body: { ...item, parts: item.parts.slice(0, lastTextIndex + 1) },
+		trailing: { ...item, id: `${item.id}:tools`, parts: tail },
+	};
+}
+
+/** 判断某一项是否会落入过程行（非用户/系统/错误/分界，且不含正文但含思考或工具调用）。 */
+function isProcessItem(item: TranscriptItem | undefined): boolean {
+	if (item === undefined) {
+		return false;
+	}
+	if (
+		item.kind === "compaction" ||
+		item.kind === "branch" ||
+		item.kind === "error" ||
+		item.role === "system" ||
+		item.role === "user"
+	) {
+		return false;
+	}
+	if (item.role === "assistant" && hasText(item.parts)) {
+		return false;
+	}
+	return thinkCount(item.parts) > 0 || toolParts(item.parts).length > 0;
+}
+
 /** 把一项的内容累计进过程行。 */
 function absorb(draft: GroupDraft, item: TranscriptItem): void {
 	draft.items.push(item);
@@ -349,7 +393,8 @@ export function groupRows(
 		group = undefined;
 	};
 
-	for (const item of items) {
+	for (let index = 0; index < items.length; index += 1) {
+		const item = items[index] as TranscriptItem;
 		if (item.kind === "compaction" || item.kind === "branch" || item.role === "system") {
 			flush();
 			endTurn();
@@ -403,8 +448,16 @@ export function groupRows(
 			track(item);
 			// 答复行到了,这一轮的时间可以定稿
 			endTurn();
-			rows.push(singleton(moved ? withoutThinking(item) : item, "assistant"));
+			const baseItem = moved ? withoutThinking(item) : item;
+			// 正文后带工具调用且紧接着仍是过程项时，把尾随工具调用并入下一段过程组，避免同一批调用被拆成两截
+			const split = isProcessItem(items[index + 1]) ? splitTrailingTools(baseItem) : undefined;
+			rows.push(singleton(split ? split.body : baseItem, "assistant"));
 			turnRows += 1;
+			if (split !== undefined) {
+				track(split.trailing);
+				group = createGroup();
+				absorb(group, split.trailing);
+			}
 			continue;
 		}
 		track(item);

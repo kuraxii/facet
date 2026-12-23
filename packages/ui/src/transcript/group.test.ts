@@ -252,6 +252,28 @@ describe("思考段的归属", () => {
 		expect(rows[1]?.items[0]?.parts.map((part) => part.kind)).toEqual(["text", "toolCall"]);
 	});
 
+	it("答复行尾部工具调用后紧跟过程项时，并入下一段过程组不拆成两截", () => {
+		const rows = groupRows([
+			item({ id: "m1", role: "user", parts: [text("text:0", "安装")] }),
+			item({
+				id: "m2",
+				role: "assistant",
+				parts: [thinking("thinking:0", "先准备"), text("text:1", "我先下载"), tool("tool:c1", "c1", 10)],
+			}),
+			item({
+				id: "m3",
+				role: "assistant",
+				parts: [tool("tool:c2", "c2", 20)],
+			}),
+		]);
+		expect(rows.map((row) => row.kind)).toEqual(["user", "assistant", "meta", "fork"]);
+		expect(rows[1]?.id).toBe("m2");
+		expect(rows[1]?.items[0]?.parts.map((part) => part.kind)).toEqual(["thinking", "text"]);
+		expect(rows[2]?.id).toBe("m2:tools");
+		expect(rows[2]?.counts.reads).toBe(2);
+		expect(rows[2]?.items.map((entry) => entry.id)).toEqual(["m2:tools", "m3"]);
+	});
+
 	it("下一轮重新判断,不受上一轮影响", () => {
 		const rows = groupRows([
 			item({ id: "m1", role: "assistant", parts: [tool("tool:c1", "c1", 5)] }),

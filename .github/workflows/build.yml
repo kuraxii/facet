@@ -102,11 +102,69 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
+  # 阶段 1：为每个远端 Linux 目标架构产出轻量 server 运行时（仅 bin/node + glibc<=2.31 的 node-pty），
+  # 供阶段 2 的 Linux / Windows 桌面包按 `--extra-targets` 嵌入，实现无网环境下的离线跨架构自动安装。
+  server-runtime:
+    name: server-runtime linux-${{ matrix.arch }}
+    needs:
+      - gates
+      - preflight
+    if: needs.preflight.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: 在 glibc 2.28 环境编译 node-pty
+        run: |
+          NODE_ROOT="$(dirname "$(dirname "$(command -v node)")")"
+          docker run --rm \
+            -v "$PWD:/work" \
+            -v "$NODE_ROOT:/opt/hostnode:ro" \
+            -v "$HOME/.npm:/root/.npm" \
+            -w /work \
+            rockylinux/rockylinux:8 bash -euc '
+              dnf install -y --setopt=install_weak_deps=False \
+                gcc-toolset-11-gcc gcc-toolset-11-gcc-c++ make python3.11 openssl-devel libatomic git findutils xz tar
+              source /opt/rh/gcc-toolset-11/enable
+              export PATH=/opt/hostnode/bin:$PATH PYTHON=/usr/bin/python3.11
+              node -v
+              npm ci
+            '
+          sudo chown -R "$(id -u):$(id -g)" node_modules
+
+      - name: 打包当前架构的 server 运行时子集
+        run: node scripts/build-server-runtime.mjs --out "server-runtime/linux-${{ matrix.arch }}"
+
+      - name: 核对 server 运行时 glibc 底线
+        run: node scripts/check-glibc.mjs "server-runtime/linux-${{ matrix.arch }}" --max 2.31
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-runtime-linux-${{ matrix.arch }}
+          path: server-runtime
+          if-no-files-found: error
+          # 中间制品只供本轮阶段 2 桌面构建消费，留 1 天即可
+          retention-days: 1
+
   linux:
     name: linux ${{ matrix.arch }}
     needs:
       - gates
       - preflight
+      - server-runtime
     # 夜间构建碰上「没有新提交」时整套跳过（标签与手动构建的 skip 恒为 false）
     if: needs.preflight.outputs.skip != 'true'
     strategy:
@@ -163,11 +221,18 @@ jobs:
         shell: bash
         run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
 
+      - name: 下载其他架构的远端 server 运行时
+        uses: actions/download-artifact@v4
+        with:
+          pattern: server-runtime-*
+          merge-multiple: true
+          path: .server-targets
+
       # 先打 server 再让 electron-builder 动 node_modules：node-pty 是 N-API 模块，同一份
       # .node 在 Node 与 Electron 下都能加载，但顺序固定下来，将来换成 ABI 相关的原生模块
       # 时不会拷错那一份
-      - name: 打独立的 server 产物
-        run: npm run build:server
+      - name: 打独立的 server 产物（含独立发布包与多架构远端运行时）
+        run: npm run build:server -- --extra-targets .server-targets --pack apps/desktop/dist-server-release
       - name: 构建桌面
         run: npm run build -w @facet/desktop
 
@@ -190,6 +255,7 @@ jobs:
             fi
           done
           echo "三个格式各出一份"
+          ls -lh dist-server-release/facet-server-*-linux-${{ matrix.arch }}.tar.gz
 
       # 上一步只证明包出得来了；这一步证明它能在目标机上跑：所有 ELF 的符号版本都不超过
       # Ubuntu 20.04 的 2.31
@@ -208,6 +274,13 @@ jobs:
           # 夜间构建每天都传一次，只留一周；标签构建留 90 天
           retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: facet-server-linux-${{ matrix.arch }}
+          path: apps/desktop/dist-server-release/facet-server-*.tar.gz
+          if-no-files-found: error
+          retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
+
   # Windows 只出 x64 的 NSIS 安装包：arm64 要另一套 Electron 二进制与 win32-arm64 的 Node
   # 运行时，等有需求再补一台 arm64 runner
   windows:
@@ -215,6 +288,7 @@ jobs:
     needs:
       - gates
       - preflight
+      - server-runtime
     if: needs.preflight.outputs.skip != 'true'
     runs-on: windows-latest
     # 自带 Node 运行时、Electron 与 NSIS 工具链都要下，压缩安装包本身也要几分钟
@@ -252,13 +326,20 @@ jobs:
         shell: bash
         run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
 
-      # 顺序与 linux job 一致：先打 server 产物
-      - name: 打独立的 server 产物
-        run: npm run build:server
+      - name: 下载 Linux 多架构远端 server 运行时
+        uses: actions/download-artifact@v4
+        with:
+          pattern: server-runtime-*
+          merge-multiple: true
+          path: .server-targets
+
+      # 顺序与 linux job 一致：先打 server 产物（产出独立发布包，并嵌入 linux-x64 与 linux-arm64 远端运行时）
+      - name: 打独立的 server 产物（含独立发布包与多架构远端运行时）
+        run: npm run build:server -- --extra-targets .server-targets --pack apps/desktop/dist-server-release
       - name: 构建桌面
         run: npm run build -w @facet/desktop
 
-      - name: 核对 server 自带的 Node 运行时
+      - name: 核对 server 自带的 Node 运行时与多架构远端运行时
         shell: pwsh
         # Windows 的运行时是 node.exe：产物按别的平台打出来时这里先失败，不必等安装包
         run: |
@@ -267,6 +348,13 @@ jobs:
             throw "缺少 $node：server 产物不是按 Windows 打的"
           }
           & $node --version
+          foreach ($target in @("linux-x64", "linux-arm64")) {
+            $remoteNode = "apps/desktop/dist-server/targets/$target/bin/node"
+            $remotePty = "apps/desktop/dist-server/targets/$target/node-pty/package.json"
+            if (-not (Test-Path $remoteNode) -or -not (Test-Path $remotePty)) {
+              throw "缺少嵌入的远端运行时 $target"
+            }
+          }
 
       - name: 出 NSIS 安装包
         working-directory: apps/desktop
@@ -282,7 +370,11 @@ jobs:
           if ($setups.Count -ne 1) {
             throw "dist 下应只有一个 *-setup.exe，实际 $($setups.Count) 个"
           }
-          Get-ChildItem dist/* | ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB, 1)) MB" }
+          $serverZips = @(Get-ChildItem dist-server-release/facet-server-*-win32-x64.zip)
+          if ($serverZips.Count -ne 1) {
+            throw "dist-server-release 下应只有一个 facet-server-*-win32-x64.zip，实际 $($serverZips.Count) 个"
+          }
+          Get-ChildItem dist/*, dist-server-release/* | ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB, 1)) MB" }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -290,6 +382,13 @@ jobs:
           path: apps/desktop/dist/*-setup.exe
           if-no-files-found: error
           # 夜间构建每天都传一次，只留一周；标签构建留 90 天
+          retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: facet-server-windows-x64
+          path: apps/desktop/dist-server-release/facet-server-*.zip
+          if-no-files-found: error
           retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
 
   # 推标签时建同名正式发布；夜间构建改建（覆盖）那份 `nightly` 预发布。
@@ -322,16 +421,23 @@ jobs:
           merge-multiple: true
           path: dist
 
-      - name: 核对要发布的文件
+      - name: 核对要发布的文件并生成 server 校验和
         run: |
           ls -lh dist
-          for ext in rpm deb tar.gz exe; do
+          for ext in rpm deb tar.gz exe zip; do
             count=$(ls -1 dist/*."$ext" 2>/dev/null | wc -l)
             if [ "$count" -lt 1 ]; then
               echo "dist 下没有 .$ext"
               exit 1
             fi
           done
+          server_linux_count=$(ls -1 dist/facet-server-*-linux-*.tar.gz 2>/dev/null | wc -l)
+          if [ "$server_linux_count" -ne 2 ]; then
+            echo "dist 下应有 2 个 Linux server 独立包，实际 $server_linux_count 个"
+            exit 1
+          fi
+          (cd dist && sha256sum facet-server-*.tar.gz facet-server-*.zip > facet-server-SHA256SUMS.txt)
+          cat dist/facet-server-SHA256SUMS.txt
 
       - name: 建发布并上传产物
         env:
@@ -339,8 +445,8 @@ jobs:
           NIGHTLY: ${{ needs.preflight.outputs.nightly }}
           VERSION: ${{ needs.preflight.outputs.version }}
           PREV_SHA: ${{ needs.preflight.outputs.previous_sha }}
-        # 只挂六个 Linux 包与 Windows 安装包；blockmap 与 latest.yml 是自动更新用的，
-        # 应用里没有更新功能，不往 Release 上放。
+        # 挂桌面安装包（六个 Linux 包 + Windows 安装包）以及各平台独立 server 发布包与 SHA-256 校验和；
+        # blockmap 与 latest.yml 是自动更新用的，应用里没有更新功能，不往 Release 上放。
         #
         # 两个分支：
         # - 标签构建：同名正式发布，`--generate-notes` 自动写变更；
@@ -348,7 +454,14 @@ jobs:
         #   所以不会越攒越多；`--prerelease --latest=false` 保证它永远不抢 Latest，
         #   `--target $GITHUB_SHA` 让「上一份指在哪个提交」可直接查。
         run: |
-          files=(dist/*.rpm dist/*.deb dist/*.tar.gz dist/*-setup.exe)
+          files=(
+            dist/*.rpm
+            dist/*.deb
+            dist/*.tar.gz
+            dist/*-setup.exe
+            dist/facet-server-*.zip
+            dist/facet-server-SHA256SUMS.txt
+          )
           if [ "$NIGHTLY" != "true" ]; then
             gh release create "$GITHUB_REF_NAME" "${files[@]}" \
               --repo "$GITHUB_REPOSITORY" \

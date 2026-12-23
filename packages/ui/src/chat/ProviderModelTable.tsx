@@ -8,6 +8,7 @@ import type { CustomModelInfo } from "@facet/protocol";
 import { Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../common/Button.tsx";
+import { Checkbox } from "../common/Checkbox.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -118,12 +119,11 @@ export function ProviderModelTable({
 							/>
 							{/* 收不收图片：pi 对自定义模型缺省只收文字，勾上才写 `input` */}
 							<label className="prov-flag">
-								<input
-									type="checkbox"
+								<Checkbox
 									checked={model.input?.includes("image") === true}
-									onChange={(event) =>
+									onCheckedChange={(checked) =>
 										onPatch(row.key, {
-											input: event.target.checked ? ["text", "image"] : ["text"],
+											input: checked ? ["text", "image"] : ["text"],
 										})
 									}
 									aria-label={t("providerForm.supportsImageLabel", { index: index + 1 })}

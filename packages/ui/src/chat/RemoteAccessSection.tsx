@@ -10,11 +10,13 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
 import { formatPairingLink, parseRemotePort } from "./pairing-link.ts";
+import { StatusNote } from "./settings-layout.tsx";
 import { shortTime } from "./sidebar-model.ts";
 
 /** 传给远程接入区块的状态与操作回调。 */
@@ -206,15 +208,11 @@ export function RemoteAccessSection({
 						<span className="set-item-title">{t("settings.hostsPage.remoteAccessEnable")}</span>
 					</div>
 					<div className="set-item-control">
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={enabled}
+						<Switch
 							aria-label={t("settings.hostsPage.remoteAccessEnable")}
-							className="set-switch"
 							checked={enabled}
 							disabled={!canInteract}
-							onChange={(event) => void handleToggle(event.target.checked)}
+							onCheckedChange={(next) => void handleToggle(next)}
 						/>
 					</div>
 				</div>
@@ -339,11 +337,7 @@ export function RemoteAccessSection({
 					</>
 				) : null}
 
-				{displayedError === undefined ? null : (
-					<div className="set-note is-error">
-						<span>{displayedError}</span>
-					</div>
-				)}
+				{displayedError === undefined ? null : <StatusNote message={displayedError} />}
 			</div>
 			{tip.render()}
 		</div>

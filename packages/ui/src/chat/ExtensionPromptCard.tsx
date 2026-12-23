@@ -2,6 +2,8 @@
 import type { UiFormAnswer, UiFormQuestion, UiPrompt, UiResponse } from "@facet/protocol";
 import { ArrowRight, Check, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Input } from "../common/Input.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import styles from "./ExtensionPromptCard.module.css";
@@ -433,8 +435,9 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 											)
 										) : null}
 									</span>
-									<input
+									<Input
 										ref={customRef}
+										variant="ghost"
 										className={s.customInput}
 										data-extension-custom-input
 										aria-label={t("extension.customAnswer", { title: question.title })}
@@ -495,7 +498,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 							{preview}
 						</pre>
 					)}
-					<input
+					<Input
 						className={s.input}
 						aria-label={`${question.title} ${t("extension.note")}`}
 						placeholder={t("extension.note")}
@@ -511,7 +514,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 				</>
 			) : null}
 			{prompt.kind === "input" ? (
-				<input
+				<Input
 					ref={inputRef}
 					className={s.input}
 					aria-label={prompt.title}
@@ -522,8 +525,9 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 				/>
 			) : null}
 			{prompt.kind === "editor" ? (
-				<textarea
+				<Textarea
 					ref={editorRef}
+					autoSize={false}
 					className={`${s.input} ${s.editor} mono`}
 					aria-label={prompt.title}
 					value={value}

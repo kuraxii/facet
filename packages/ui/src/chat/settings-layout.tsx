@@ -155,22 +155,26 @@ export function SettingsSegmentedControl<T extends string>({
 	);
 }
 
-/** 一段读取或保存失败的信息，带重试。 */
+/** 一段读取、保存或连接的状态提示，可选带重试按钮。 */
 export interface StatusNoteProps {
 	/** 要显示的那句话，只写事实内容 */
 	message: string;
-	/** 重试 */
-	onRetry: () => void;
+	/** 语义档位，缺省 `error` */
+	tone?: "error" | "info";
+	/** 重试；省略时不显示按钮 */
+	onRetry?: () => void;
 }
 
-export function StatusNote({ message, onRetry }: StatusNoteProps): React.JSX.Element {
+export function StatusNote({ message, tone = "error", onRetry }: StatusNoteProps): React.JSX.Element {
 	const { t } = useI18n();
 	return (
-		<div className="set-note is-error">
+		<div className={tone === "error" ? "set-note is-error" : "set-note"}>
 			<span>{message}</span>
-			<button type="button" className="set-note-action" onClick={onRetry}>
-				{t("common.retry")}
-			</button>
+			{onRetry === undefined ? null : (
+				<button type="button" className="set-note-action" onClick={onRetry}>
+					{t("common.retry")}
+				</button>
+			)}
 		</div>
 	);
 }

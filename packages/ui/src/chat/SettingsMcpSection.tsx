@@ -5,22 +5,22 @@
  * 支持新增/编辑/删除、JSON 批量导入、实时连接探测与 OAuth 浏览器授权。
  */
 import type {
+	McpConfigScope,
 	McpConfigState,
-	McpExposure,
 	McpOAuthStatus,
 	McpProbeResult,
 	McpServerConfig,
 	McpServerRecord,
 } from "@facet/protocol";
 import { Plus, Upload } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { McpImportDialog } from "./McpImportDialog.tsx";
-import { McpServerDialog } from "./McpServerDialog.tsx";
+import { McpServerEditor } from "./McpServerEditor.tsx";
 import { McpServerRow } from "./McpServerRow.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
@@ -49,19 +49,12 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 	const [probes, setProbes] = useState<Readonly<Record<string, McpProbeResult>>>({});
 	const [probingNames, setProbingNames] = useState<ReadonlySet<string>>(() => new Set());
 	const [oauthByServer, setOAuthByServer] = useState<Readonly<Record<string, McpOAuthStatus>>>({});
-	const [dialogMode, setDialogMode] = useState<
+	const [editorMode, setEditorMode] = useState<
 		{ kind: "add" } | { kind: "edit"; record: McpServerRecord } | undefined
 	>(undefined);
 	const [importOpen, setImportOpen] = useState(false);
 
-	const isServerDialogMounted = useModalPresence(dialogMode !== undefined);
 	const isImportMounted = useModalPresence(importOpen);
-	const editingRef = useRef<McpServerRecord | undefined>(undefined);
-	if (dialogMode?.kind === "edit") {
-		editingRef.current = dialogMode.record;
-	} else if (dialogMode?.kind === "add") {
-		editingRef.current = undefined;
-	}
 
 	const scopeOptions = [
 		{ value: GLOBAL_SCOPE_VALUE, label: t("settings.mcpPage.globalScope") },
@@ -128,15 +121,17 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 	const handleSaveServer = async (input: {
 		name: string;
 		config: McpServerConfig;
+		scope: McpConfigScope;
 		previousName?: string;
 	}): Promise<void> => {
 		if (data.saveMcpServer === undefined) {
 			return;
 		}
-		const targetScope = editingRef.current?.scope ?? (isProjectScope ? "project" : "global");
 		const next = await data.saveMcpServer({
-			...input,
-			scope: targetScope,
+			name: input.name,
+			config: input.config,
+			scope: input.scope,
+			...(input.previousName === undefined ? {} : { previousName: input.previousName }),
 			...(activeCwd === undefined ? {} : { cwd: activeCwd }),
 		});
 		setState(next);
@@ -181,7 +176,7 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 
 	const patchRecordConfig = (
 		record: McpServerRecord,
-		patch: Partial<Pick<McpServerConfig, "enabled" | "exposure" | "toolExposure">>,
+		patch: Partial<Pick<McpServerConfig, "enabled">>,
 	): void => {
 		const setOverride = data.setMcpProjectOverride;
 		const saveServer = data.saveMcpServer;
@@ -205,6 +200,34 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 	const cancelOAuth = data.mcpOAuthCancel;
 	const logoutOAuth = data.mcpOAuthLogout;
 	const importServers = data.importMcpServers;
+
+	if (editorMode !== undefined) {
+		return (
+			<McpServerEditor
+				initialRecord={editorMode.kind === "edit" ? editorMode.record : undefined}
+				activeCwd={activeCwd}
+				onCancel={() => setEditorMode(undefined)}
+				onSubmit={handleSaveServer}
+			/>
+		);
+	}
+
+	const headerActions = (
+		<div className="set-item-control">
+			{importServers === undefined ? null : (
+				<Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}>
+					<Upload size={ICON_SIZE.sm} />
+					{t("settings.mcpPage.importJson")}
+				</Button>
+			)}
+			{data.saveMcpServer === undefined ? null : (
+				<Button size="sm" variant="secondary" onClick={() => setEditorMode({ kind: "add" })}>
+					<Plus size={ICON_SIZE.sm} />
+					{t("settings.mcpPage.addServer")}
+				</Button>
+			)}
+		</div>
+	);
 
 	return (
 		<>
@@ -231,32 +254,23 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 				</SettingsGroup>
 			) : null}
 
-			<SettingsGroup
-				label={t("settings.mcpPage.serversTitle")}
-				action={
-					<div className="set-item-control">
-						{importServers === undefined ? null : (
-							<Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}>
-								<Upload size={ICON_SIZE.sm} />
-								{t("settings.mcpPage.importJson")}
-							</Button>
-						)}
-						{data.saveMcpServer === undefined ? null : (
-							<Button size="sm" variant="secondary" onClick={() => setDialogMode({ kind: "add" })}>
-								<Plus size={ICON_SIZE.sm} />
-								{t("settings.mcpPage.addServer")}
-							</Button>
-						)}
+			{(isLoading && state === undefined) || state === undefined || state.servers.length === 0 ? (
+				<SettingsGroup label={t("settings.mcpPage.serversTitle")} action={headerActions}>
+					{notice !== undefined ? <p className="set-hint">{notice}</p> : null}
+					{isLoading && state === undefined ? (
+						<p className="set-hint">{t("settings.mcpPage.loading")}</p>
+					) : (
+						<p className="archived-empty">{t("settings.mcpPage.empty")}</p>
+					)}
+				</SettingsGroup>
+			) : (
+				<section className="set-group">
+					<div className="set-group-head">
+						<h3 className="set-group-title">{t("settings.mcpPage.serversTitle")}</h3>
+						<div className="set-group-action">{headerActions}</div>
 					</div>
-				}
-			>
-				{notice !== undefined ? <p className="set-hint">{notice}</p> : null}
-				{isLoading && state === undefined ? (
-					<p className="set-hint">{t("settings.mcpPage.loading")}</p>
-				) : state === undefined || state.servers.length === 0 ? (
-					<p className="archived-empty">{t("settings.mcpPage.empty")}</p>
-				) : (
-					<div className="mcp-server-list">
+					{notice !== undefined ? <p className="set-hint">{notice}</p> : null}
+					<div className="set-hosts-cards">
 						{state.servers.map((record) => (
 							<McpServerRow
 								key={`${record.scope}:${record.name}`}
@@ -266,12 +280,6 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 								probeResult={probes[record.name]}
 								oauthState={oauthByServer[record.name]}
 								onToggleEnabled={(enabled) => patchRecordConfig(record, { enabled })}
-								onChangeExposure={(exposure: McpExposure) => patchRecordConfig(record, { exposure })}
-								onChangeToolExposure={(toolName, exposure) =>
-									patchRecordConfig(record, {
-										toolExposure: { ...record.config.toolExposure, [toolName]: exposure },
-									})
-								}
 								onResetOverride={() => {
 									const setOverride = data.setMcpProjectOverride;
 									if (activeCwd !== undefined && setOverride !== undefined) {
@@ -279,7 +287,7 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 									}
 								}}
 								onProbe={() => void handleProbe(record.name)}
-								onEdit={() => setDialogMode({ kind: "edit", record })}
+								onEdit={() => setEditorMode({ kind: "edit", record })}
 								onRemove={() => {
 									const removeServer = data.removeMcpServer;
 									if (removeServer !== undefined) {
@@ -330,17 +338,8 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 							/>
 						))}
 					</div>
-				)}
-			</SettingsGroup>
-
-			{isServerDialogMounted ? (
-				<McpServerDialog
-					open={dialogMode !== undefined}
-					initialRecord={editingRef.current}
-					onClose={() => setDialogMode(undefined)}
-					onSubmit={handleSaveServer}
-				/>
-			) : null}
+				</section>
+			)}
 
 			{isImportMounted && importServers !== undefined ? (
 				<McpImportDialog

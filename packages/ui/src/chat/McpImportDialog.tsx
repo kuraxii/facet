@@ -7,6 +7,8 @@ import { X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { Switch } from "../common/Switch.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -69,9 +71,9 @@ export function McpImportDialog({ open, onClose, onSubmit }: McpImportDialogProp
 			<form className="prov-body" onSubmit={(event) => void handleSubmit(event)}>
 				<label className="set-field">
 					<span className="set-label">JSON</span>
-					<textarea
+					<Textarea
 						rows={8}
-						className="ui-input mcp-textarea mono"
+						className="mono"
 						value={jsonText}
 						disabled={isSubmitting}
 						onChange={(e) => {
@@ -87,15 +89,11 @@ export function McpImportDialog({ open, onClose, onSubmit }: McpImportDialogProp
 						<span className="set-item-title">{t("settings.mcpPage.importOverwrite")}</span>
 					</div>
 					<div className="set-item-control">
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={overwrite}
+						<Switch
 							aria-label={t("settings.mcpPage.importOverwrite")}
-							className="set-switch"
 							checked={overwrite}
 							disabled={isSubmitting}
-							onChange={(e) => setOverwrite(e.target.checked)}
+							onCheckedChange={setOverwrite}
 						/>
 					</div>
 				</div>

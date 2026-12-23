@@ -386,64 +386,6 @@ dialog.set-page[open] {
 	padding-left: calc(var(--set-models-mark-size) + var(--space-5));
 }
 
-/* 主机卡片右侧 `...` 溢出菜单：右缘对齐触发器，下方不足自动上翻 */
-.set-host-more-menu {
-	--menu-pop-origin: top right;
-	position: fixed;
-	inset: auto;
-	top: anchor(bottom);
-	right: anchor(right);
-	z-index: var(--z-modal-popup);
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-1);
-	margin: 0;
-	margin-block-start: var(--space-2);
-	min-width: var(--prov-levels-menu-width);
-	padding: var(--space-2);
-	border-radius: var(--radius-lg);
-	background: var(--bg-elevated);
-	box-shadow: var(--shadow-popover);
-	position-try-fallbacks: flip-block;
-}
-
-.set-host-more-item {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-	width: 100%;
-	height: var(--control-sm);
-	padding: 0 var(--space-4);
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-default);
-	font-size: var(--text-ui);
-	text-align: left;
-	cursor: pointer;
-	transition:
-		background-color var(--dur-fast) var(--ease-standard),
-		color var(--dur-fast) var(--ease-standard);
-}
-
-.set-host-more-item:hover {
-	background: var(--bg-hover);
-}
-
-.set-host-more-label {
-	flex: 1;
-	min-width: 0;
-}
-
-.set-host-more-divider {
-	flex: none;
-	width: 100%;
-	height: 1px;
-	margin: var(--space-1) 0;
-	border: 0;
-	background: var(--border-subtle);
-}
-
 /* 添加主机弹窗：对齐 Provider 弹窗视觉框架 */
 dialog.dialog.is-host-add[open] {
 	display: flex;
@@ -726,9 +668,15 @@ dialog.dialog.is-host-add[open] {
 	outline: var(--focus-ring);
 }
 
-.set-page .ui-input:not(.set-prompt-textarea):not(.set-search-input):focus-visible {
+.set-page .ui-input:not(.set-prompt-textarea):not(.set-search-input):focus-visible,
+.ui-textarea:not([data-variant="ghost"]):focus-visible {
 	border-color: var(--ring);
 	outline: var(--focus-ring);
+}
+
+.set-page .ui-textarea:not([data-variant="ghost"]) {
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
 }
 
 .set-font-trigger:focus-visible,
@@ -738,7 +686,6 @@ dialog.dialog.is-host-add[open] {
 	outline: var(--focus-ring);
 }
 
-.set-switch:focus-visible,
 .set-seg-btn:focus-visible {
 	outline: var(--focus-ring);
 }
@@ -945,48 +892,6 @@ dialog.dialog.is-host-add[open] {
 }
 
 /* 开关：对齐 Orca 尺寸与无描边轨道 + 白滑块结构，开启态保留强调蓝 */
-.set-switch {
-	appearance: none;
-	position: relative;
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	width: var(--set-switch-width);
-	height: var(--set-switch-height);
-	margin: 0;
-	padding: 0 var(--set-switch-inset);
-	border: 1px solid transparent;
-	border-radius: var(--radius-pill);
-	background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
-	cursor: pointer;
-	transition:
-		background-color var(--dur-fast) var(--ease-standard),
-		border-color var(--dur-fast) var(--ease-standard);
-}
-
-.set-switch::before {
-	content: "";
-	width: var(--set-switch-thumb);
-	height: var(--set-switch-thumb);
-	border-radius: var(--radius-pill);
-	background: var(--accent-on-fill);
-	box-shadow: var(--shadow-settings-thumb);
-	translate: 0;
-	transition:
-		translate var(--dur-fast) var(--ease-enter),
-		background-color var(--dur-fast) var(--ease-standard);
-}
-
-.set-switch:checked {
-	border-color: transparent;
-	background: var(--accent-fill);
-}
-
-.set-switch:checked::before {
-	translate: calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px);
-	background: var(--accent-on-fill);
-}
-
 .set-hint {
 	margin: 0;
 	color: var(--fg-subtle);
@@ -1655,20 +1560,8 @@ select.ui-input option::checkmark {
 }
 
 /* 凭证状态：已配置用成功色，缺凭证用告警色，行里只出现这个点 */
-.set-models-dot {
-	flex: none;
-	width: var(--set-models-dot);
-	height: var(--set-models-dot);
+.set-models-dot-offset {
 	margin-left: calc(var(--set-models-dot-gap) - var(--set-models-mark-gap));
-	border-radius: var(--radius-pill);
-}
-
-.set-models-dot.is-on {
-	background: var(--status-ok-fg);
-}
-
-.set-models-dot.is-off {
-	background: var(--status-warn-fg);
 }
 
 .set-models-latency {
@@ -2091,7 +1984,7 @@ dialog.dialog.is-provider[open] {
 	margin-bottom: 0;
 }
 
-/* 设置页 MCP 服务器编辑与列表排版 */
+/* 设置页 MCP 导入弹窗与列表排版 */
 dialog.dialog.is-mcp-edit[open] {
 	display: flex;
 	flex-direction: column;
@@ -2101,26 +1994,23 @@ dialog.dialog.is-mcp-edit[open] {
 	overflow: hidden;
 }
 
-.mcp-textarea {
-	height: auto;
-	min-height: calc(var(--control-lg) * 2);
-	padding: var(--space-3) var(--space-4);
-	resize: vertical;
-	line-height: var(--leading-ui);
-}
-
-.mcp-server-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-4);
-	padding: var(--space-4) 0;
-}
-
-.mcp-row-controls {
+.mcp-card-title-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-2) var(--space-3);
+	min-width: 0;
+}
+
+.mcp-card-title-row > .set-host-card-title {
+	max-width: 100%;
+}
+
+.mcp-probe-status {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-3);
 }
 
 .mcp-oauth-box {
@@ -2163,37 +2053,117 @@ dialog.dialog.is-mcp-edit[open] {
 	font-size: var(--text-xs);
 }
 
-/* 自动化分节：运行状态点、输出摘要与编辑器里的多行提示词框 */
-.automation-run-dot {
-	flex: none;
-	width: var(--status-dot);
-	height: var(--status-dot);
-	border-radius: var(--radius-pill);
-	background: var(--fg-subtle);
+/* 设置页 MCP 内联新增 / 编辑服务器视图 */
+.mcp-editor {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-8);
 }
 
-.automation-run-dot.is-done {
-	background: var(--status-ok-fg);
+.mcp-editor-head {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--space-3);
 }
 
-.automation-run-dot.is-failed {
-	background: var(--status-err-fg);
+.mcp-editor-back {
+	margin-inline-start: calc(var(--space-3) * -1);
+	padding-inline: var(--space-3);
 }
 
-.automation-run-dot.is-running {
-	background: var(--accent-fill);
+.mcp-editor-title {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-title-sm);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.mcp-editor-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-8);
+}
+
+.mcp-editor input.ui-input {
+	box-sizing: border-box;
+	width: 100%;
+	height: var(--set-control-height);
+	border-color: var(--border-default);
+	border-radius: var(--radius-lg);
+	background: var(--set-input-bg);
+	box-shadow: var(--shadow-settings);
+	transition:
+		border-color var(--dur-fast) var(--ease-standard),
+		background-color var(--dur-fast) var(--ease-standard);
+}
+
+.mcp-editor .mcp-editor-footer .ui-btn {
+	border-radius: var(--radius-lg);
+}
+
+.mcp-editor-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: var(--space-6) var(--space-12);
+}
+
+.mcp-editor-row.is-single {
+	flex-direction: column;
+}
+
+.mcp-editor-advanced {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	padding-top: var(--space-4);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.mcp-editor-advanced-toggle {
+	display: inline-flex;
+	align-self: flex-start;
+	align-items: center;
+	gap: var(--space-2);
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	font-weight: 500;
+	cursor: pointer;
+	transition: color var(--dur-fast) var(--ease-standard);
+}
+
+.mcp-editor-advanced-toggle:hover {
+	color: var(--fg-default);
+}
+
+.mcp-editor-advanced-body {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+}
+
+.mcp-editor-footer {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-4);
+	padding-top: var(--space-4);
+}
+
+/* 自动化分节：输出摘要与编辑器里的多行提示词框 */
+.automation-run-output {
+	white-space: pre-wrap;
+	word-break: break-word;
 }
 
 .automation-prompt {
-	display: block;
-	width: 100%;
-	field-sizing: content;
 	min-height: calc(var(--control-lg) * 2.5);
 	max-height: calc(var(--control-lg) * 6);
-	padding: var(--space-4) var(--space-5);
-	line-height: var(--leading-ui);
-	overflow-y: auto;
-	resize: none;
 }
 
 dialog.dialog.is-automation[open] {

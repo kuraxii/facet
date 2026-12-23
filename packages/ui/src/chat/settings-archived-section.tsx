@@ -16,7 +16,7 @@ import { Input } from "../common/Input.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { SettingsGroup, SettingsRow } from "./settings-layout.tsx";
+import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
 import { baseName } from "./sidebar-model.ts";
 
 /** 一行归档会话。 */
@@ -117,12 +117,7 @@ export function ArchivedSection({
 		return (
 			<>
 				{retentionRow}
-				<div className="set-note is-error">
-					<span>{error}</span>
-					<button type="button" className="set-note-action" onClick={onRefresh}>
-						{t("common.retry")}
-					</button>
-				</div>
+				<StatusNote message={error} onRetry={onRefresh} />
 			</>
 		);
 	}
@@ -199,11 +194,7 @@ export function ArchivedSection({
 					})}
 				</ul>
 			</SettingsGroup>
-			{actionError === undefined ? null : (
-				<div className="set-note is-error">
-					<span>{actionError}</span>
-				</div>
-			)}
+			{actionError === undefined ? null : <StatusNote message={actionError} />}
 		</>
 	);
 }

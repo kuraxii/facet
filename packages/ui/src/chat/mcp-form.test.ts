@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-	buildMcpConfigFromDraft,
-	draftFromMcpRecord,
-	formatArgsText,
-	parseArgsText,
-	parseToolExposureLines,
-} from "./mcp-form.ts";
+import { buildMcpConfigFromDraft, draftFromMcpRecord, formatArgsText, parseArgsText } from "./mcp-form.ts";
 
 describe("mcp-form 纯逻辑转换", () => {
 	it("支持命令行参数与单引号/双引号往返解析", () => {
@@ -25,7 +19,6 @@ describe("mcp-form 纯逻辑转换", () => {
 			argsText: "-y fs-mcp .",
 			envText: "FOO=bar\nTOKEN=abc=123",
 			exposure: "direct",
-			toolExposureText: "write_file=hidden",
 		});
 		expect(stdio).toEqual({
 			ok: true,
@@ -37,7 +30,6 @@ describe("mcp-form 纯逻辑转换", () => {
 				command: "npx",
 				args: ["-y", "fs-mcp", "."],
 				env: { FOO: "bar", TOKEN: "abc=123" },
-				toolExposure: { write_file: "hidden" },
 			},
 		});
 
@@ -65,13 +57,5 @@ describe("mcp-form 纯逻辑转换", () => {
 		if (http.ok) {
 			expect(http.config.oauth).toEqual({ callbackPort: 8765, clientRegistration: "dcr", clientId: "cid-1" });
 		}
-	});
-
-	it("拒绝非法的单工具 exposure 语法", () => {
-		expect(parseToolExposureLines("foo=invalid")).toEqual({ ok: false });
-		expect(parseToolExposureLines("foo=direct\nbar_*=hidden")).toEqual({
-			ok: true,
-			value: { foo: "direct", "bar_*": "hidden" },
-		});
 	});
 });

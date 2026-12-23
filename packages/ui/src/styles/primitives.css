@@ -311,6 +311,32 @@
 	background: transparent;
 }
 
+.ui-input::placeholder {
+	color: var(--fg-subtle);
+}
+
+/* 多行文本框：沿用 `.ui-input` 的色彩与状态，关闭原生拖拽角标并支持按内容增高 */
+.ui-textarea {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	height: auto;
+	min-height: calc(var(--leading-ui) * 3 + var(--space-4) * 2);
+	padding: var(--space-4) var(--space-5);
+	border-radius: var(--radius-lg);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	resize: none;
+	transition:
+		border-color var(--dur-fast) var(--ease-standard),
+		background-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-textarea:where([data-autosize="true"]) {
+	field-sizing: content;
+	max-height: min(40vh, calc(var(--control-lg) * 12));
+}
+
 /* ============================ 列表行 ============================ */
 
 /**
@@ -426,4 +452,178 @@
 .ui-badge:where([data-shape="tag"]) {
 	border: 1px solid var(--border-default);
 	border-radius: var(--radius-sm);
+}
+
+/* ============================ 开关 ============================ */
+
+.ui-switch {
+	appearance: none;
+	position: relative;
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	width: var(--set-switch-width);
+	height: var(--set-switch-height);
+	margin: 0;
+	padding: 0 var(--set-switch-inset);
+	border: 1px solid transparent;
+	border-radius: var(--radius-pill);
+	background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
+	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		border-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-switch::before {
+	content: "";
+	width: var(--set-switch-thumb);
+	height: var(--set-switch-thumb);
+	border-radius: var(--radius-pill);
+	background: var(--accent-on-fill);
+	box-shadow: var(--shadow-settings-thumb);
+	translate: 0;
+	transition:
+		translate var(--dur-fast) var(--ease-enter),
+		background-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-switch:checked {
+	border-color: transparent;
+	background: var(--accent-fill);
+}
+
+.ui-switch:checked::before {
+	translate: calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px);
+	background: var(--accent-on-fill);
+}
+
+.ui-switch:focus-visible {
+	outline: var(--focus-ring);
+}
+
+.ui-switch:disabled {
+	cursor: default;
+	opacity: 0.5;
+}
+
+/* ============================ 复选框 ============================ */
+
+.ui-checkbox {
+	flex: none;
+	margin: 0;
+	accent-color: var(--accent-fill);
+	cursor: pointer;
+}
+
+.ui-checkbox:disabled {
+	cursor: default;
+}
+
+.ui-checkbox:focus-visible {
+	outline: var(--focus-ring);
+}
+
+/* ============================ 状态圆点 ============================ */
+
+.ui-status-dot {
+	display: inline-block;
+	flex: none;
+	width: var(--status-dot);
+	height: var(--status-dot);
+	border-radius: var(--radius-pill);
+	background: var(--status-ok-fg);
+}
+
+.ui-status-dot:where([data-tone="run"]) {
+	background: var(--status-run-fg);
+}
+
+.ui-status-dot:where([data-tone="accent"]) {
+	background: var(--accent-fill);
+}
+
+.ui-status-dot:where([data-tone="warn"]) {
+	background: var(--status-warn-fg);
+}
+
+.ui-status-dot:where([data-tone="err"]) {
+	background: var(--status-err-fg);
+}
+
+.ui-status-dot:where([data-tone="muted"]) {
+	background: var(--fg-subtle);
+}
+
+.ui-status-dot:where([data-tone="off"]) {
+	border: 1.5px solid var(--fg-subtle);
+	background: transparent;
+}
+
+/* ============================ 更多操作菜单 ============================ */
+
+.ui-action-menu {
+	--menu-pop-origin: top right;
+	position: fixed;
+	inset: auto;
+	top: anchor(bottom);
+	right: anchor(right);
+	z-index: var(--z-modal-popup);
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	margin: 0;
+	margin-block-start: var(--space-2);
+	min-width: var(--prov-levels-menu-width);
+	padding: var(--space-2);
+	border-radius: var(--radius-lg);
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-popover);
+	position-try-fallbacks: flip-block;
+}
+
+.ui-action-menu-item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	height: var(--control-sm);
+	padding: 0 var(--space-4);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-action-menu-item:hover:not(:disabled) {
+	background: var(--bg-hover);
+}
+
+.ui-action-menu-item.is-danger {
+	color: var(--status-err-fg);
+}
+
+.ui-action-menu-item:disabled {
+	color: var(--fg-subtle);
+	cursor: default;
+}
+
+.ui-action-menu-label {
+	flex: 1;
+	min-width: 0;
+}
+
+.ui-action-menu-divider {
+	flex: none;
+	width: 100%;
+	height: 1px;
+	margin: var(--space-1) 0;
+	border: 0;
+	background: var(--border-subtle);
 }

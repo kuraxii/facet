@@ -19,8 +19,10 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { Select } from "../common/select.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -36,6 +38,7 @@ import {
 import { AutomationSchedulePicker } from "./automation-schedule-picker.tsx";
 import { type DraftProjectOption, resolveDraftProjects } from "./draft-project-options.ts";
 import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
+import { StatusNote } from "./settings-layout.tsx";
 
 /** 没有 Agent 清单数据源时的兜底：只有内置 Pi。 */
 const DEFAULT_AGENTS: readonly AgentAvailability[] = [
@@ -333,9 +336,9 @@ export function AutomationEditor({
 
 							<label className="set-field">
 								<span className="set-label">{t("settings.automationsPage.prompt")}</span>
-								<textarea
+								<Textarea
 									rows={4}
-									className="ui-input automation-prompt scroll-y"
+									className="automation-prompt"
 									value={prompt}
 									disabled={isSubmitting}
 									placeholder={t("settings.automationsPage.promptPlaceholder")}
@@ -527,14 +530,10 @@ export function AutomationEditor({
 											<span className="set-item-text">
 												<span className="set-item-title">{t("settings.automationsPage.enabled")}</span>
 											</span>
-											<input
-												type="checkbox"
-												role="switch"
-												aria-checked={enabled}
-												className="set-switch"
+											<Switch
 												checked={enabled}
 												aria-label={t("settings.automationsPage.enabled")}
-												onChange={(event) => setEnabled(event.target.checked)}
+												onCheckedChange={setEnabled}
 											/>
 										</label>
 
@@ -542,14 +541,10 @@ export function AutomationEditor({
 											<span className="set-item-text">
 												<span className="set-item-title">{t("settings.automationsPage.reuseSession")}</span>
 											</span>
-											<input
-												type="checkbox"
-												role="switch"
-												aria-checked={reuseSession}
-												className="set-switch"
+											<Switch
 												checked={reuseSession}
 												aria-label={t("settings.automationsPage.reuseSession")}
-												onChange={(event) => setReuseSession(event.target.checked)}
+												onCheckedChange={setReuseSession}
 											/>
 										</label>
 
@@ -557,14 +552,10 @@ export function AutomationEditor({
 											<span className="set-item-text">
 												<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
 											</span>
-											<input
-												type="checkbox"
-												role="switch"
-												aria-checked={worktree}
-												className="set-switch"
+											<Switch
 												checked={worktree}
 												aria-label={t("settings.automationsPage.worktree")}
-												onChange={(event) => setWorktree(event.target.checked)}
+												onCheckedChange={setWorktree}
 											/>
 										</label>
 									</div>
@@ -575,11 +566,7 @@ export function AutomationEditor({
 				</ScrollArea>
 
 				<div className="auto-form-foot">
-					{error === undefined ? null : (
-						<div className="set-note is-error">
-							<span>{error}</span>
-						</div>
-					)}
+					{error === undefined ? null : <StatusNote message={error} />}
 					<div className="prov-foot-actions">
 						<Button variant="secondary" size="md" disabled={isSubmitting} onClick={onClose}>
 							{t("settings.automationsPage.cancel")}

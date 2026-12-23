@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
@@ -168,8 +169,9 @@ function PromptFileCard({
 				{!isLoading && readError === undefined ? (
 					<>
 						<div className="set-prompt-editor">
-							<textarea
-								className="ui-input set-prompt-textarea"
+							<Textarea
+								variant="ghost"
+								className="set-prompt-textarea"
 								value={value}
 								disabled={savePrompt === undefined}
 								onChange={(event) => {

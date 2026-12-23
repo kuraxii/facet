@@ -171,6 +171,12 @@
 | | `size` | `xs` 24 / `sm` 28 / `md` 32；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
 | `Input` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里） |
 | | `size` | `sm` 28 / `md` 32 / `lg` 40；`invalid` 转错误色并带 `aria-invalid` |
+| `Textarea` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里）；固定 `resize: none` 并自带 `scroll-y` 自定义细滚动条 |
+| | `autoSize` | 缺省 `true`（`field-sizing: content` 自适应高度）；需由外层容器撑满时传 `false`；`invalid` 转错误色并带 `aria-invalid` |
+| `Switch` | `checked` | 胶囊拨钮开关（`role="switch"`、`aria-checked`），业务层不再裸写 `<input type="checkbox" role="switch">` |
+| `Checkbox` | `checked` | 标准复选框（`accent-color: var(--accent-fill)`），业务层不再裸写 `<input type="checkbox">` |
+| `StatusDot` | `tone` | `ok` / `run` / `accent` / `warn` / `err` / `muted` / `off`；`pulse` 控制脉动呼吸动效 |
+| `ActionMenu` | `items` | 锚点定位的 `⋯` 弹出菜单，内置 Portal、`mountPageLayer`、`useOverlayPresence`、`Escape` 拦截与危险项分隔线 |
 | `ListRow` | `as` | `div`（展示）/ `button`（可点，自动 `type="button"`）/ `li` |
 | | `size` | `xs` 24 / `sm` 28 / `md` 32 |
 | | `variant` | `list`（`--radius-md`）/ `menu`（`--radius-sm`）；`selected` / `active` 走 `--bg-active`，`interactive={false}` 不给悬停 |

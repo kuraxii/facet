@@ -10,6 +10,7 @@
 import type { FacetSettings, TerminalLocalSettings, TerminalProfileInfo } from "@facet/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
@@ -29,13 +30,9 @@ export function TerminalLocalSection({
 	return (
 		<SettingsGroup label={t("settings.terminalPage.display")}>
 			<SettingsRow title={t("settings.terminalPage.cursorBlink")}>
-				<input
-					type="checkbox"
-					role="switch"
-					aria-checked={terminal.cursorBlink}
-					className="set-switch"
+				<Switch
 					checked={terminal.cursorBlink}
-					onChange={(event) => onChange({ ...terminal, cursorBlink: event.target.checked })}
+					onCheckedChange={(cursorBlink) => onChange({ ...terminal, cursorBlink })}
 					aria-label={t("settings.terminalPage.cursorBlink")}
 				/>
 			</SettingsRow>

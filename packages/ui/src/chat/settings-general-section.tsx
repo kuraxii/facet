@@ -11,6 +11,7 @@ import {
 } from "@facet/protocol";
 import { useEffect, useState } from "react";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { AutomationSettingsSource } from "./settings-data-source.ts";
@@ -158,42 +159,28 @@ export function GeneralSection({
 			{hasNotificationGroup ? (
 				<SettingsGroup label={t("settings.generalPage.notifications")}>
 					<SettingsRow title={t("settings.generalPage.notifyEnabled")}>
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={localNotifications.enabled}
-							className="set-switch"
+						<Switch
 							checked={localNotifications.enabled}
-							onChange={(event) =>
-								onLocalNotificationsChange({ ...localNotifications, enabled: event.target.checked })
-							}
+							onCheckedChange={(enabled) => onLocalNotificationsChange({ ...localNotifications, enabled })}
 							aria-label={t("settings.generalPage.notifyEnabled")}
 						/>
 					</SettingsRow>
 					<SettingsRow title={t("settings.generalPage.notifySettled")}>
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={localNotifications.onSettled}
-							className="set-switch"
+						<Switch
 							disabled={!localNotifications.enabled}
 							checked={localNotifications.onSettled}
-							onChange={(event) =>
-								onLocalNotificationsChange({ ...localNotifications, onSettled: event.target.checked })
+							onCheckedChange={(onSettled) =>
+								onLocalNotificationsChange({ ...localNotifications, onSettled })
 							}
 							aria-label={t("settings.generalPage.notifySettled")}
 						/>
 					</SettingsRow>
 					<SettingsRow title={t("settings.generalPage.notifyNeedsInput")}>
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={localNotifications.onNeedsInput}
-							className="set-switch"
+						<Switch
 							disabled={!localNotifications.enabled}
 							checked={localNotifications.onNeedsInput}
-							onChange={(event) =>
-								onLocalNotificationsChange({ ...localNotifications, onNeedsInput: event.target.checked })
+							onCheckedChange={(onNeedsInput) =>
+								onLocalNotificationsChange({ ...localNotifications, onNeedsInput })
 							}
 							aria-label={t("settings.generalPage.notifyNeedsInput")}
 						/>

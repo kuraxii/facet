@@ -11,6 +11,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "rea
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -264,14 +265,10 @@ export function AddHostDialog({
 							<span className="set-item-title">{t("host.autoConnect")}</span>
 						</div>
 						<div className="set-item-control">
-							<input
-								type="checkbox"
-								role="switch"
-								aria-checked={autoConnect}
-								className="set-switch"
+							<Switch
 								checked={autoConnect}
 								disabled={isSubmitting}
-								onChange={(event) => setAutoConnect(event.target.checked)}
+								onCheckedChange={setAutoConnect}
 								aria-label={t("host.autoConnect")}
 							/>
 						</div>

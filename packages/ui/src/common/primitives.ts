@@ -4,10 +4,14 @@
  * 五个原语与它们的类型从这里一起出去，包外（`@facet/ui/primitives`）与包内都走这一份，
  * 免得每加一个原语就要在几个地方各加一行。样式在 `styles/primitives.css`。
  */
+export type { ActionMenuItem, ActionMenuProps } from "./ActionMenu.tsx";
+export { ActionMenu } from "./ActionMenu.tsx";
 export type { BadgeProps, BadgeShape, BadgeVariant } from "./Badge.tsx";
 export { Badge } from "./Badge.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button.tsx";
 export { Button } from "./Button.tsx";
+export type { CheckboxProps } from "./Checkbox.tsx";
+export { Checkbox } from "./Checkbox.tsx";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./IconButton.tsx";
 export { IconButton } from "./IconButton.tsx";
 export type { InputProps, InputSize, InputVariant } from "./Input.tsx";
@@ -22,3 +26,9 @@ export type {
 	ListRowVariant,
 } from "./ListRow.tsx";
 export { ListRow } from "./ListRow.tsx";
+export type { StatusDotProps, StatusDotTone } from "./StatusDot.tsx";
+export { StatusDot } from "./StatusDot.tsx";
+export type { SwitchProps } from "./Switch.tsx";
+export { Switch } from "./Switch.tsx";
+export type { TextareaProps } from "./Textarea.tsx";
+export { Textarea } from "./Textarea.tsx";

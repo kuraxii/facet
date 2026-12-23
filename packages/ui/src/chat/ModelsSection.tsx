@@ -17,6 +17,8 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
+import { StatusDot } from "../common/StatusDot.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { Select, type SelectOption } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -247,15 +249,11 @@ export function ModelsSection({
 					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.modelsPage.autoCompaction")}>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={defaults?.autoCompaction ?? true}
-						className="set-switch"
+					<Switch
 						disabled={isSavingDefaults || defaults === undefined}
 						checked={defaults?.autoCompaction ?? true}
-						onChange={(event) => {
-							void changeDefaults({ autoCompaction: event.target.checked });
+						onCheckedChange={(autoCompaction) => {
+							void changeDefaults({ autoCompaction });
 						}}
 						aria-label={t("settings.modelsPage.autoCompaction")}
 					/>
@@ -323,8 +321,9 @@ export function ModelsSection({
 									</span>
 									{probe === undefined ? null : (
 										<span className="set-models-probe">
-											<i
-												className={probe.ok ? "set-models-dot is-on" : "set-models-dot is-off"}
+											<StatusDot
+												tone={probe.ok ? "ok" : "warn"}
+												className="set-models-dot-offset"
 												role="status"
 												aria-label={
 													probe.ok
@@ -404,7 +403,12 @@ function ProviderListRow({ row, onEdit }: { row: ProviderRow; onEdit: () => void
 				{custom === undefined ? null : <Badge shape="tag">{t("providers.custom")}</Badge>}
 			</span>
 			{provider.authenticated ? null : (
-				<span className="set-models-dot is-off" role="status" aria-label={t("providers.credentialMissing")} />
+				<StatusDot
+					tone="warn"
+					className="set-models-dot-offset"
+					role="status"
+					aria-label={t("providers.credentialMissing")}
+				/>
 			)}
 			<Button variant="secondary" size="sm" onClick={onEdit}>
 				{t("providers.edit")}

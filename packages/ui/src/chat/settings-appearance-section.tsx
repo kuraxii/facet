@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAutocomplete } from "../common/FontAutocomplete.tsx";
 import { buildFontSuggestions } from "../common/font-suggestions.ts";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { ThemeSelect, type ThemeSelectGroup, type ThemeSelectOption } from "../common/ThemeSelect.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { APP_THEME_OPTIONS, appThemeLabel, appThemesForBase } from "../theme.ts";
@@ -234,13 +235,9 @@ export function AppearanceSection({
 					/>
 				</SettingsRow>
 				<SettingsRow title={t("settings.appearancePage.reduceMotion")}>
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={appearance.reduceMotion}
-						className="set-switch"
+					<Switch
 						checked={appearance.reduceMotion}
-						onChange={(event) => patchAppearance({ reduceMotion: event.target.checked })}
+						onCheckedChange={(reduceMotion) => patchAppearance({ reduceMotion })}
 						aria-label={t("settings.appearancePage.reduceMotion")}
 					/>
 				</SettingsRow>

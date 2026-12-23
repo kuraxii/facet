@@ -274,7 +274,6 @@
 
 .extension-editor {
 	min-height: var(--extension-editor-height);
-	resize: vertical;
 }
 
 .extension-card-error {

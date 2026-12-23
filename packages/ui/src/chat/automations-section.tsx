@@ -23,6 +23,7 @@ import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { StatusDot, type StatusDotTone } from "../common/StatusDot.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -30,6 +31,13 @@ import { AutomationEditor } from "./automation-editor.tsx";
 import { formatRunMoment, runStatusView, scheduleLabel } from "./automation-schedule.ts";
 import type { AutomationsDataSource } from "./settings-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
+
+function statusDotToneOf(tone: ReturnType<typeof runStatusView>["tone"]): StatusDotTone {
+	if (tone === "done") return "ok";
+	if (tone === "failed") return "err";
+	if (tone === "running") return "accent";
+	return "muted";
+}
 
 /** 自动化分节参数。 */
 export interface AutomationsSectionProps {
@@ -311,11 +319,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 							onRetry={() => void reload()}
 						/>
 					)}
-					{actionError === undefined ? null : (
-						<div className="set-note is-error">
-							<span>{actionError}</span>
-						</div>
-					)}
+					{actionError === undefined ? null : <StatusNote message={actionError} />}
 				</div>
 			)}
 
@@ -348,10 +352,10 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 										>
 											<span className="auto-item-head">
 												{dotTone === undefined ? (
-													<span className="automation-run-dot" aria-hidden="true" />
+													<StatusDot tone="muted" />
 												) : (
-													<span
-														className={`automation-run-dot is-${dotTone.tone}`}
+													<StatusDot
+														tone={statusDotToneOf(dotTone.tone)}
 														role="img"
 														aria-label={t(dotTone.labelKey)}
 													/>
@@ -380,10 +384,10 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 										<div className="auto-detail-top">
 											<div className="auto-detail-title-row">
 												{selected.lastRun === undefined ? (
-													<span className="automation-run-dot" aria-hidden="true" />
+													<StatusDot tone="muted" />
 												) : (
-													<span
-														className={`automation-run-dot is-${runStatusView(selected.lastRun.status).tone}`}
+													<StatusDot
+														tone={statusDotToneOf(runStatusView(selected.lastRun.status).tone)}
 														role="img"
 														aria-label={t(runStatusView(selected.lastRun.status).labelKey)}
 													/>
@@ -465,8 +469,8 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 													return (
 														<div key={item.id} className="auto-run-row">
 															<div className="auto-run-rail">
-																<span
-																	className={`automation-run-dot is-${view.tone}`}
+																<StatusDot
+																	tone={statusDotToneOf(view.tone)}
 																	role="img"
 																	aria-label={t(view.labelKey)}
 																/>

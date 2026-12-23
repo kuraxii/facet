@@ -10,9 +10,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Badge } from "./Badge.tsx";
 import { Button, type ButtonProps } from "./Button.tsx";
+import { Checkbox } from "./Checkbox.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { Input } from "./Input.tsx";
 import { ListRow } from "./ListRow.tsx";
+import { StatusDot } from "./StatusDot.tsx";
+import { Switch } from "./Switch.tsx";
+import { Textarea } from "./Textarea.tsx";
 
 describe("Button", () => {
 	it("缺省是次级按钮、md 档，并且 type=button 不提交表单", () => {
@@ -120,6 +124,57 @@ describe("Input", () => {
 		);
 		expect(html).toContain('data-variant="ghost"');
 		expect(html).toContain('data-size="lg"');
+	});
+});
+
+describe("Textarea", () => {
+	it("缺省 default / autoSize，自带 ui-textarea 与 scroll-y", () => {
+		const html = renderToStaticMarkup(
+			createElement(Textarea, { value: "多行内容", onChange: () => {}, "aria-label": "简介" }),
+		);
+		expect(html).toContain('class="ui-input ui-textarea scroll-y"');
+		expect(html).toContain('data-variant="default"');
+		expect(html).toContain('data-autosize="true"');
+		expect(html).toContain("多行内容");
+	});
+
+	it("支持 ghost 变体、关闭 autoSize 与 invalid 标记", () => {
+		const html = renderToStaticMarkup(
+			createElement(Textarea, {
+				variant: "ghost",
+				autoSize: false,
+				invalid: true,
+				className: "custom",
+				"aria-label": "提示词",
+			}),
+		);
+		expect(html).toContain('class="ui-input ui-textarea scroll-y custom"');
+		expect(html).toContain('data-variant="ghost"');
+		expect(html).not.toContain('data-autosize="true"');
+		expect(html).toContain('data-invalid="true"');
+		expect(html).toContain('aria-invalid="true"');
+	});
+});
+
+describe("Switch / Checkbox / StatusDot", () => {
+	it("Switch 输出 role=switch、aria-checked 与 ui-switch", () => {
+		const html = renderToStaticMarkup(createElement(Switch, { checked: true, "aria-label": "启用" }));
+		expect(html).toContain('role="switch"');
+		expect(html).toContain('aria-checked="true"');
+		expect(html).toContain('class="ui-switch"');
+	});
+
+	it("Checkbox 输出 type=checkbox 与 ui-checkbox", () => {
+		const html = renderToStaticMarkup(createElement(Checkbox, { checked: false, onChange: () => {} }));
+		expect(html).toContain('type="checkbox"');
+		expect(html).toContain('class="ui-checkbox"');
+	});
+
+	it("StatusDot 输出语义 tone 与可选 pulse", () => {
+		const html = renderToStaticMarkup(createElement(StatusDot, { tone: "warn", pulse: true }));
+		expect(html).toContain('class="ui-status-dot is-pulse"');
+		expect(html).toContain('data-tone="warn"');
+		expect(html).toContain('aria-hidden="true"');
 	});
 });
 

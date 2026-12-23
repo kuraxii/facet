@@ -114,8 +114,13 @@ function createData(overrides?: Partial<SettingsDataSource>): SettingsDataSource
 	};
 }
 
+function changeSelect(select: HTMLSelectElement, value: string): void {
+	Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, value);
+	select.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
 describe("SettingsMcpSection MCP 管理", () => {
-	it("加载服务器列表、支持测试探测并调整单工具暴露策略", async () => {
+	it("服务器列表渲染独立卡片，探测后只展示耗时与资源清单而不显示工具清单", async () => {
 		const data = createData();
 		await act(async () => {
 			root.render(
@@ -126,8 +131,14 @@ describe("SettingsMcpSection MCP 管理", () => {
 			await Promise.resolve();
 		});
 
-		expect(container.textContent).toContain("docs");
-		expect(container.textContent).toContain("https://docs.example.com/mcp");
+		const card = container.querySelector<HTMLElement>(".set-host-card");
+		expect(card).not.toBeNull();
+		expect(card?.closest(".set-card")).toBeNull();
+		expect(card?.querySelector(".set-host-card-title")?.textContent).toBe("docs");
+		expect(card?.querySelector(".set-host-card-meta")).toBeNull();
+		expect(card?.textContent).not.toContain("https://docs.example.com/mcp");
+		expect(card?.querySelector("select")).toBeNull();
+		expect(card?.textContent).not.toContain("全局");
 
 		const testBtn = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
 			(b) => b.textContent?.trim() === "测试",
@@ -137,8 +148,96 @@ describe("SettingsMcpSection MCP 管理", () => {
 			await Promise.resolve();
 		});
 		expect(data.probeMcpServer).toHaveBeenCalledWith("docs", undefined);
-		expect(container.textContent).toContain("search_docs");
-		expect(container.textContent).toContain("docs://guide");
+		expect(card?.querySelector(".set-models-latency")?.textContent).toBe("25 ms");
+		expect(card?.textContent).not.toContain("search_docs");
+		expect(card?.textContent).toContain("1 个资源");
+		expect(card?.textContent).toContain("docs://guide");
+		expect(card?.querySelector("select")).toBeNull();
+	});
+
+	it("更多操作菜单支持编辑、删除与项目覆写下的还原全局配置", async () => {
+		const baseServer = SAMPLE_STATE.servers[0] as NonNullable<(typeof SAMPLE_STATE.servers)[number]>;
+		const data = createData({
+			loadMcpConfig: vi.fn(
+				async (cwd): Promise<McpConfigState> =>
+					cwd === undefined
+						? SAMPLE_STATE
+						: {
+								...SAMPLE_STATE,
+								cwd,
+								projectPath: `${cwd}/.pi/mcp.json`,
+								hasProjectMcpFile: true,
+								servers: [
+									{
+										...baseServer,
+										isOverride: true,
+										override: { exposure: "direct" },
+										overrideSource: `${cwd}/.pi/mcp.json`,
+										config: { ...baseServer.config, exposure: "direct" },
+									},
+								],
+							},
+			),
+		});
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<SettingsMcpSection data={data} projects={[{ path: "/work/app", name: "app" }]} />
+				</I18nProvider>,
+			);
+			await Promise.resolve();
+		});
+
+		// 全局视图下打开更多操作菜单可进入内联编辑页并点击返回，以及触发删除
+		const globalMoreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="docs 的更多操作"]');
+		act(() => globalMoreBtn?.click());
+		const editItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+			(item) => item.textContent?.trim() === "编辑服务器",
+		);
+		expect(editItem).not.toBeUndefined();
+		act(() => editItem?.click());
+		expect(document.body.querySelector("dialog.is-mcp-edit")).toBeNull();
+		const editor = container.querySelector<HTMLElement>(".mcp-editor");
+		expect(editor).not.toBeNull();
+		expect(editor?.textContent).toContain("编辑服务器");
+		expect(editor?.textContent).toContain("配置文件：/tmp/pi/mcp.json");
+		const backBtn = editor?.querySelector<HTMLButtonElement>(".mcp-editor-back");
+		act(() => backBtn?.click());
+		expect(container.querySelector(".mcp-editor")).toBeNull();
+
+		const globalMoreBtnAfterBack = container.querySelector<HTMLButtonElement>(
+			'button[aria-label="docs 的更多操作"]',
+		);
+		act(() => globalMoreBtnAfterBack?.click());
+		const removeItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+			(item) => item.textContent?.trim() === "删除",
+		);
+		expect(removeItem).not.toBeUndefined();
+		await act(async () => {
+			removeItem?.click();
+			await Promise.resolve();
+		});
+		expect(data.removeMcpServer).toHaveBeenCalledWith("docs", { scope: "global", cwd: undefined });
+
+		// 切到项目作用域后卡片不再显示工具加载方式覆写栏，可通过更多菜单还原全局配置
+		const scopeSelect = container.querySelector<HTMLSelectElement>('select[aria-label="配置作用域"]');
+		await act(async () => {
+			if (scopeSelect) changeSelect(scopeSelect, "/work/app");
+			await Promise.resolve();
+		});
+		expect(container.querySelector(".mcp-exposure-bar")).toBeNull();
+		const projectMoreBtn = container.querySelector<HTMLButtonElement>('button[aria-label="docs 的更多操作"]');
+		act(() => projectMoreBtn?.click());
+		const resetItem = [...document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(
+			(item) => item.textContent?.trim() === "还原全局配置",
+		);
+		expect(resetItem).not.toBeUndefined();
+		await act(async () => {
+			resetItem?.click();
+			await Promise.resolve();
+		});
+		expect(data.setMcpProjectOverride).toHaveBeenCalledWith("/work/app", "docs", null);
 	});
 
 	it("初始目录不在项目清单时作用域回退到全局，下拉标签仍显示当前选项", async () => {
@@ -159,7 +258,7 @@ describe("SettingsMcpSection MCP 管理", () => {
 		expect(data.loadMcpConfig).toHaveBeenCalledWith(undefined);
 	});
 
-	it("支持通过添加服务器弹窗提交 stdio 配置与项目作用域覆写", async () => {
+	it("支持通过内联添加服务器视图提交 stdio 配置、切换加载方式说明并展开高级设置", async () => {
 		const data = createData({
 			loadMcpConfig: vi.fn(async (cwd) => ({
 				...SAMPLE_STATE,
@@ -170,7 +269,11 @@ describe("SettingsMcpSection MCP 管理", () => {
 		await act(async () => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<SettingsMcpSection data={data} projects={[{ path: "/work/app", name: "app" }]} />
+					<SettingsMcpSection
+						data={data}
+						projects={[{ path: "/work/app", name: "app" }]}
+						initialCwd="/work/app"
+					/>
 				</I18nProvider>,
 			);
 			await Promise.resolve();
@@ -181,28 +284,58 @@ describe("SettingsMcpSection MCP 管理", () => {
 		);
 		act(() => addBtn?.click());
 
-		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.is-mcp-edit");
-		expect(dialog).not.toBeNull();
-		const inputs = [...(dialog?.querySelectorAll<HTMLInputElement>("input") ?? [])];
+		expect(document.body.querySelector("dialog.is-mcp-edit")).toBeNull();
+		const editor = container.querySelector<HTMLElement>(".mcp-editor");
+		expect(editor).not.toBeNull();
+		expect(editor?.textContent).toContain("写入位置");
+		expect(editor?.textContent).toContain("仅脚本 (codemode)");
+
+		const inputs = [...(editor?.querySelectorAll<HTMLInputElement>("input") ?? [])];
 		act(() => {
 			if (inputs[0]) setValue(inputs[0], "filesystem");
 			if (inputs[1]) setValue(inputs[1], "npx");
 			if (inputs[2]) setValue(inputs[2], "-y server-fs .");
 		});
+		expect(editor?.textContent).toContain("mcp__filesystem__<工具>");
+
+		// 切换「工具加载方式」到按需激活时说明文字同步变化
+		const onDemandBtn = [...(editor?.querySelectorAll<HTMLButtonElement>('[role="radio"]') ?? [])].find(
+			(btn) => btn.textContent?.trim() === "按需激活",
+		);
+		act(() => onDemandBtn?.click());
+		expect(editor?.textContent).toContain("按需激活 (deferred)");
+
+		// 展开高级设置并填写超时
+		const advToggle = editor?.querySelector<HTMLButtonElement>(".mcp-editor-advanced-toggle");
+		expect(advToggle?.getAttribute("aria-expanded")).toBe("false");
+		act(() => advToggle?.click());
+		expect(advToggle?.getAttribute("aria-expanded")).toBe("true");
+		const advInputs = [
+			...(editor?.querySelectorAll<HTMLInputElement>(".mcp-editor-advanced-body input") ?? []),
+		];
+		act(() => {
+			if (advInputs[1]) setValue(advInputs[1], "45");
+		});
+
 		await act(async () => {
-			dialog?.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+			editor?.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
 			await Promise.resolve();
 		});
 		expect(data.saveMcpServer).toHaveBeenCalledWith(
 			expect.objectContaining({
 				name: "filesystem",
-				scope: "global",
+				scope: "project",
+				cwd: "/work/app",
 				config: expect.objectContaining({
 					type: "stdio",
 					command: "npx",
 					args: ["-y", "server-fs", "."],
+					exposure: "deferred",
+					timeout: 45,
 				}),
 			}),
 		);
+		// 保存成功后自动返回列表
+		expect(container.querySelector(".mcp-editor")).toBeNull();
 	});
 });

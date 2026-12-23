@@ -8,6 +8,7 @@ import { Cable, Check, Server, Terminal, X } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -16,6 +17,7 @@ import { HostMoreMenu } from "./HostMoreMenu.tsx";
 import { formatHostSubtitle, isHostSwitchOn } from "./host-entry-meta.ts";
 import { type SavedHost, SSH_PREFIX } from "./host-list.ts";
 import { type HostNodeState, hostDotClassOf } from "./host-node-dot.ts";
+import { StatusNote } from "./settings-layout.tsx";
 
 /** 传给单张远程主机卡片的状态与回调。 */
 export interface HostCardProps {
@@ -143,15 +145,11 @@ export function HostCard({
 						<span className="set-host-card-meta mono ell">{formatHostSubtitle(host.endpoint)}</span>
 					</div>
 					<div className="set-host-card-actions">
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={switchChecked}
-							className="set-switch"
+						<Switch
 							checked={switchChecked}
 							aria-label={host.name}
-							onChange={(event) => {
-								if (event.target.checked) {
+							onCheckedChange={(checked) => {
+								if (checked) {
 									onToggleAutoConnect(host.id, true);
 									if (phase === "failed") {
 										onReconnect(host.endpoint);
@@ -216,16 +214,10 @@ export function HostCard({
 			)}
 
 			{phase === "connecting" && state?.stage !== undefined ? (
-				<div className="set-note">
-					<span>{state.stage}</span>
-				</div>
+				<StatusNote tone="info" message={state.stage} />
 			) : null}
 
-			{phase === "failed" && state?.failure !== undefined ? (
-				<div className="set-note is-error">
-					<span>{state.failure}</span>
-				</div>
-			) : null}
+			{phase === "failed" && state?.failure !== undefined ? <StatusNote message={state.failure} /> : null}
 		</div>
 	);
 }

@@ -6,7 +6,9 @@
 import { CornerDownLeft, GitBranch, X } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { Checkbox } from "../common/Checkbox.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -110,18 +112,13 @@ export function CommitDialog({
 				</div>
 
 				<label className={styles.commitCheckboxRow}>
-					<input
-						type="checkbox"
-						className={styles.commitCheckbox}
-						checked={includeUnstaged}
-						disabled={busy}
-						onChange={(event) => setIncludeUnstaged(event.target.checked)}
-					/>
+					<Checkbox checked={includeUnstaged} disabled={busy} onCheckedChange={setIncludeUnstaged} />
 					<span>{t("panel.includeUnstaged")}</span>
 				</label>
 
-				<textarea
+				<Textarea
 					ref={textareaRef}
+					autoSize={false}
 					className={styles.commitTextarea}
 					rows={4}
 					value={message}

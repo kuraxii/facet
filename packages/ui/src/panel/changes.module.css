@@ -522,33 +522,14 @@
 	cursor: pointer;
 }
 
-.commitCheckbox {
-	flex: none;
-	margin: 0;
-	accent-color: var(--accent-fill);
-}
-
 .commitTextarea {
-	width: 100%;
 	min-height: 96px;
-	padding: var(--space-4) var(--space-5);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg);
 	background: var(--bg-canvas);
-	color: var(--fg-default);
-	font-family: var(--font-sans);
-	font-size: var(--text-ui);
-	line-height: var(--leading-ui);
-	resize: vertical;
 }
 
 .commitTextarea:focus {
 	outline: none;
 	border-color: var(--accent-fill);
-}
-
-.commitTextarea::placeholder {
-	color: var(--fg-subtle);
 }
 
 .commitActions {

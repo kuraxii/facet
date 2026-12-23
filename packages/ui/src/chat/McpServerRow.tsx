@@ -1,20 +1,22 @@
 /**
  * 设置页「主机 → MCP」内的单个服务器卡片行。
  *
- * 承载状态点、作用域/传输/暴露徽标、启停开关、测试连接、OAuth 授权与回调输入、
- * 项目轻量化覆写还原以及探测后工具列表的逐工具暴露策略快捷调节。
+ * 承载名称与传输/作用域徽标、探测状态与耗时、OAuth 登录与回调输入、启用开关与 `⋯` 操作菜单；
+ * 探测成功后在主行展示状态点与耗时（如有资源则展示资源清单），不再在卡片下展开工具清单或加载方式覆写栏。
  */
-import type { McpExposure, McpOAuthStatus, McpProbeResult, McpServerRecord } from "@facet/protocol";
-import { Copy, KeyRound, LogOut, Pencil, RotateCcw, Trash2 } from "lucide-react";
+import type { McpOAuthStatus, McpProbeResult, McpServerRecord } from "@facet/protocol";
+import { Copy } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
-import { Select } from "../common/select.tsx";
+import { StatusDot } from "../common/StatusDot.tsx";
+import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { useHoverTip } from "../tip.tsx";
+import { McpServerMoreMenu } from "./McpServerMoreMenu.tsx";
+import { StatusNote } from "./settings-layout.tsx";
 
 export interface McpServerRowProps {
 	record: McpServerRecord;
@@ -23,8 +25,6 @@ export interface McpServerRowProps {
 	probeResult?: McpProbeResult;
 	oauthState?: McpOAuthStatus;
 	onToggleEnabled: (enabled: boolean) => void;
-	onChangeExposure: (exposure: McpExposure) => void;
-	onChangeToolExposure: (toolName: string, exposure: McpExposure) => void;
 	onResetOverride: () => void;
 	onProbe: () => void;
 	onEdit: () => void;
@@ -35,31 +35,66 @@ export interface McpServerRowProps {
 	onLogoutOAuth?: () => void;
 }
 
-function probeDotClass(record: McpServerRecord, isProbing: boolean, probeResult?: McpProbeResult): string {
-	if (record.config.enabled === false) {
-		return "dot is-off";
-	}
-	if (isProbing) {
-		return "dot is-warn is-pulse";
-	}
-	if (probeResult === undefined) {
-		return record.hasOAuthTokens ? "dot is-run" : "dot is-off";
-	}
-	if (probeResult.status === "connected") {
-		return "dot is-run";
-	}
-	if (probeResult.status === "needs_auth") {
-		return "dot is-warn";
-	}
-	return probeResult.status === "failed" ? "dot is-err" : "dot is-off";
-}
-
 function usesOAuthUi(record: McpServerRecord): boolean {
 	const { config } = record;
 	if (config.url === undefined || config.url.length === 0 || config.auth !== undefined) {
 		return false;
 	}
 	return !Object.keys(config.headers ?? {}).some((k) => k.toLowerCase() === "authorization");
+}
+
+function renderProbeStatus(
+	record: McpServerRecord,
+	isEnabled: boolean,
+	isProbing: boolean,
+	probeResult?: McpProbeResult,
+): ReactNode {
+	if (!isEnabled) {
+		return null;
+	}
+	if (isProbing) {
+		return (
+			<span className="mcp-probe-status">
+				<StatusDot tone="warn" pulse />
+				{probeResult?.status === "connected" ? (
+					<span className="set-models-latency mono">{probeResult.latencyMs} ms</span>
+				) : null}
+			</span>
+		);
+	}
+	if (probeResult !== undefined) {
+		if (probeResult.status === "connected") {
+			return (
+				<span className="mcp-probe-status">
+					<StatusDot tone="ok" />
+					<span className="set-models-latency mono">{probeResult.latencyMs} ms</span>
+				</span>
+			);
+		}
+		if (probeResult.status === "needs_auth") {
+			return (
+				<span className="mcp-probe-status">
+					<StatusDot tone="warn" />
+				</span>
+			);
+		}
+		if (probeResult.status === "failed") {
+			return (
+				<span className="mcp-probe-status">
+					<StatusDot tone="err" />
+				</span>
+			);
+		}
+		return null;
+	}
+	if (record.hasOAuthTokens) {
+		return (
+			<span className="mcp-probe-status">
+				<StatusDot tone="ok" />
+			</span>
+		);
+	}
+	return null;
 }
 
 export function McpServerRow({
@@ -69,8 +104,6 @@ export function McpServerRow({
 	probeResult,
 	oauthState,
 	onToggleEnabled,
-	onChangeExposure,
-	onChangeToolExposure,
 	onResetOverride,
 	onProbe,
 	onEdit,
@@ -81,25 +114,25 @@ export function McpServerRow({
 	onLogoutOAuth,
 }: McpServerRowProps): ReactNode {
 	const { t } = useI18n();
-	const tip = useHoverTip();
 	const [redirectDraft, setRedirectDraft] = useState("");
 	const isHttp = record.config.url !== undefined && record.config.url.length > 0;
 	const isEnabled = record.config.enabled !== false;
 	const canEditDirect = !isProjectScope || record.scope === "project";
 	const supportsOAuth = usesOAuthUi(record);
 	const isWaitingOAuth = oauthState?.phase === "waiting_browser";
-	const exposureOptions: { value: McpExposure; label: string }[] = [
-		{ value: "codemode", label: t("settings.mcpPage.exposureCodemode") },
-		{ value: "deferred", label: t("settings.mcpPage.exposureDeferred") },
-		{ value: "direct", label: t("settings.mcpPage.exposureDirect") },
-		{ value: "hidden", label: t("settings.mcpPage.exposureHidden") },
-	];
+	const needsSignInButton =
+		supportsOAuth &&
+		!isWaitingOAuth &&
+		onStartOAuth !== undefined &&
+		(!record.hasOAuthTokens || probeResult?.status === "needs_auth");
 
-	const scopeLabel = record.isOverride
+	const scopeBadge = record.isOverride
 		? t("settings.mcpPage.scopeOverride")
-		: record.scope === "project"
-			? t("settings.mcpPage.scopeProject")
-			: t("settings.mcpPage.scopeGlobal");
+		: isProjectScope
+			? record.scope === "project"
+				? t("settings.mcpPage.scopeProject")
+				: t("settings.mcpPage.scopeGlobal")
+			: undefined;
 
 	const handleRedirectSubmit = (event: FormEvent<HTMLFormElement>): void => {
 		event.preventDefault();
@@ -110,107 +143,48 @@ export function McpServerRow({
 		setRedirectDraft("");
 	};
 
-	const targetText = isHttp
-		? record.config.url
-		: [record.config.command, ...(record.config.args ?? [])].filter(Boolean).join(" ");
+	const resourcesHeading =
+		probeResult !== undefined && probeResult.resources.length > 0 && probeResult.resourceTemplates.length > 0
+			? `${t("settings.mcpPage.resourcesCount", { count: probeResult.resources.length })} · ${t("settings.mcpPage.resourceTemplatesCount", { count: probeResult.resourceTemplates.length })}`
+			: probeResult !== undefined && probeResult.resources.length > 0
+				? t("settings.mcpPage.resourcesCount", { count: probeResult.resources.length })
+				: probeResult !== undefined && probeResult.resourceTemplates.length > 0
+					? t("settings.mcpPage.resourceTemplatesCount", { count: probeResult.resourceTemplates.length })
+					: undefined;
 
 	return (
 		<div className="set-host-card">
 			<div className="set-host-card-row">
 				<div className="set-host-card-info">
-					<div className="set-host-card-title-row">
-						<i className={probeDotClass(record, isProbing, probeResult)} aria-hidden="true" />
+					<div className="mcp-card-title-row">
 						<span className="set-host-card-title ell">{record.name}</span>
 						<Badge>{isHttp ? "HTTP" : "stdio"}</Badge>
-						<Badge>{scopeLabel}</Badge>
-						{probeResult?.status === "connected" ? (
-							<Badge>{`${t("settings.mcpPage.toolsCount", { count: probeResult.tools.length })} · ${probeResult.latencyMs} ms`}</Badge>
-						) : null}
-						{probeResult?.status === "connected" && probeResult.resources.length > 0 ? (
-							<Badge>{t("settings.mcpPage.resourcesCount", { count: probeResult.resources.length })}</Badge>
-						) : null}
-						{probeResult?.status === "connected" && probeResult.resourceTemplates.length > 0 ? (
-							<Badge>
-								{t("settings.mcpPage.resourceTemplatesCount", {
-									count: probeResult.resourceTemplates.length,
-								})}
-							</Badge>
-						) : null}
+						{scopeBadge !== undefined ? <Badge>{scopeBadge}</Badge> : null}
 					</div>
-					{targetText ? <span className="set-host-card-meta mono ell">{targetText}</span> : null}
 					{record.config.description ? (
 						<span className="set-hint ell">{record.config.description}</span>
 					) : null}
 				</div>
 
-				<div className="mcp-row-controls">
-					<Select
-						value={record.config.exposure ?? "codemode"}
-						options={exposureOptions}
-						ariaLabel={`${record.name} ${t("settings.mcpPage.fieldExposure")}`}
-						onChange={(val) => onChangeExposure(val as McpExposure)}
-					/>
+				<div className="set-host-card-actions">
+					{renderProbeStatus(record, isEnabled, isProbing, probeResult)}
+					{needsSignInButton ? (
+						<Button size="sm" variant="secondary" onClick={onStartOAuth}>
+							{t("settings.mcpPage.signIn")}
+						</Button>
+					) : null}
 					<Button size="sm" variant="secondary" disabled={isProbing || !isEnabled} onClick={onProbe}>
-						{isProbing ? t("settings.mcpPage.probing") : t("settings.mcpPage.probe")}
+						{t("settings.mcpPage.probe")}
 					</Button>
-					{supportsOAuth && !isWaitingOAuth && onStartOAuth !== undefined ? (
-						<IconButton
-							size="sm"
-							aria-label={t("settings.mcpPage.signIn")}
-							{...tip.handlers(t("settings.mcpPage.signIn"))}
-							onClick={onStartOAuth}
-						>
-							<KeyRound size={ICON_SIZE.sm} />
-						</IconButton>
-					) : null}
-					{supportsOAuth && record.hasOAuthTokens && !isWaitingOAuth && onLogoutOAuth !== undefined ? (
-						<IconButton
-							size="sm"
-							aria-label={t("settings.mcpPage.signOut")}
-							{...tip.handlers(t("settings.mcpPage.signOut"))}
-							onClick={onLogoutOAuth}
-						>
-							<LogOut size={ICON_SIZE.sm} />
-						</IconButton>
-					) : null}
-					{isProjectScope && record.isOverride ? (
-						<IconButton
-							size="sm"
-							aria-label={t("settings.mcpPage.resetOverride")}
-							{...tip.handlers(t("settings.mcpPage.resetOverride"))}
-							onClick={onResetOverride}
-						>
-							<RotateCcw size={ICON_SIZE.sm} />
-						</IconButton>
-					) : null}
-					{canEditDirect ? (
-						<>
-							<IconButton
-								size="sm"
-								aria-label={t("settings.mcpPage.editServer")}
-								{...tip.handlers(t("settings.mcpPage.editServer"))}
-								onClick={onEdit}
-							>
-								<Pencil size={ICON_SIZE.sm} />
-							</IconButton>
-							<IconButton
-								size="sm"
-								aria-label={t("common.delete")}
-								{...tip.handlers(t("common.delete"))}
-								onClick={onRemove}
-							>
-								<Trash2 size={ICON_SIZE.sm} />
-							</IconButton>
-						</>
-					) : null}
-					<input
-						type="checkbox"
-						role="switch"
-						aria-checked={isEnabled}
-						aria-label={record.name}
-						className="set-switch"
-						checked={isEnabled}
-						onChange={(e) => onToggleEnabled(e.target.checked)}
+					<Switch checked={isEnabled} aria-label={record.name} onCheckedChange={onToggleEnabled} />
+					<McpServerMoreMenu
+						anchorKey={`${record.scope}-${record.name}`}
+						serverName={record.name}
+						onEdit={canEditDirect ? onEdit : undefined}
+						onResetOverride={isProjectScope && record.isOverride ? onResetOverride : undefined}
+						onSignIn={supportsOAuth && record.hasOAuthTokens && !isWaitingOAuth ? onStartOAuth : undefined}
+						onSignOut={supportsOAuth && record.hasOAuthTokens && !isWaitingOAuth ? onLogoutOAuth : undefined}
+						onRemove={canEditDirect ? onRemove : undefined}
 					/>
 				</div>
 			</div>
@@ -257,21 +231,14 @@ export function McpServerRow({
 			) : null}
 
 			{oauthState?.phase === "failed" && oauthState.error !== undefined ? (
-				<div className="set-note is-error">
-					<span>{oauthState.error}</span>
-				</div>
+				<StatusNote message={oauthState.error} />
 			) : null}
 
-			{probeResult?.error !== undefined ? (
-				<div className="set-note is-error">
-					<span>{probeResult.error}</span>
-				</div>
-			) : null}
+			{probeResult?.error !== undefined ? <StatusNote message={probeResult.error} /> : null}
 
-			{probeResult !== undefined &&
-			(probeResult.resources.length > 0 || probeResult.resourceTemplates.length > 0) ? (
+			{probeResult !== undefined && resourcesHeading !== undefined ? (
 				<div className="mcp-tools-list">
-					<p className="set-hint">{t("settings.mcpPage.resourcesLabel")}</p>
+					<p className="set-hint">{resourcesHeading}</p>
 					{probeResult.resources.map((resource) => (
 						<div key={resource.uri} className="mcp-tool-item">
 							<div className="mcp-tool-text">
@@ -290,27 +257,6 @@ export function McpServerRow({
 					))}
 				</div>
 			) : null}
-
-			{probeResult !== undefined && probeResult.tools.length > 0 ? (
-				<div className="mcp-tools-list">
-					{probeResult.instructions ? <p className="set-hint">{probeResult.instructions}</p> : null}
-					{probeResult.tools.map((tool) => (
-						<div key={tool.name} className="mcp-tool-item">
-							<div className="mcp-tool-text">
-								<span className="mcp-tool-name mono">{tool.name}</span>
-								{tool.description ? <span className="set-hint ell">{tool.description}</span> : null}
-							</div>
-							<Select
-								value={tool.effectiveExposure}
-								options={exposureOptions}
-								ariaLabel={`${record.name}/${tool.name}`}
-								onChange={(val) => onChangeToolExposure(tool.name, val as McpExposure)}
-							/>
-						</div>
-					))}
-				</div>
-			) : null}
-			{tip.render()}
 		</div>
 	);
 }

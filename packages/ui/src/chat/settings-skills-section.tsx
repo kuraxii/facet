@@ -3,6 +3,7 @@
  */
 import type { FacetSettings, SkillInfo } from "@facet/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
@@ -69,13 +70,9 @@ export function SkillsSection({ draft, patch, data }: SkillsSectionProps): React
 				const enabled = !disabledSet.has(skill.name);
 				return (
 					<SettingsRow key={skill.name} title={skill.name} description={skill.description}>
-						<input
-							type="checkbox"
-							role="switch"
-							aria-checked={enabled}
-							className="set-switch"
+						<Switch
 							checked={enabled}
-							onChange={(event) => handleToggle(skill.name, event.target.checked)}
+							onCheckedChange={(checked) => handleToggle(skill.name, checked)}
 							aria-label={skill.name}
 						/>
 					</SettingsRow>

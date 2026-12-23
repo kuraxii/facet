@@ -478,7 +478,6 @@
 	/* 名字那行与来源那行之间的距离 */
 	--set-models-meta-gap: 1px;
 	/* 行尾凭证状态点的直径，以及它到「编辑」按钮的距离 */
-	--set-models-dot: 6px;
 	--set-models-dot-gap: 12px;
 	/* 提供方编辑弹窗：宽度，以及头部与正文的左右内边距 */
 	--prov-dialog-width: 720px;
@@ -609,9 +608,14 @@
 	/* 对话正文那一层：类名就叫 `scroll`，由 `chat-area.tsx` 挂在滚动容器上 */
 	.scroll,
 	.panel-body,
+	.set-host-menu,
 	.set-font-menu,
 	.set-theme-list,
 	.prov-body,
+	.prov-levels-menu,
+	select.ui-input::picker(select),
+	.sb-filter-menu,
+	.chg-diff .diff-body,
 	.search-results,
 	.picker-list,
 	.cmd-pop,

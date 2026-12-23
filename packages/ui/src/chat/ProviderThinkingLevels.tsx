@@ -14,6 +14,7 @@ import { ChevronDown } from "lucide-react";
 import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "../common/Button.tsx";
+import { Checkbox } from "../common/Checkbox.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
@@ -109,10 +110,9 @@ export function ProviderThinkingLevels({
 		>
 			{THINKING_LEVELS.map((level) => (
 				<label key={level} className="prov-levels-item" data-level={level}>
-					<input
-						type="checkbox"
+					<Checkbox
 						checked={levels.includes(level)}
-						onChange={() => onChange(toggleThinkingLevel(levels, level))}
+						onCheckedChange={() => onChange(toggleThinkingLevel(levels, level))}
 					/>
 					<span className="prov-levels-name">{level}</span>
 				</label>

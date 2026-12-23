@@ -605,3 +605,200 @@ describe("写死数值的零债门禁", () => {
 		expect(CSS_FILES.length).toBeGreaterThan(10);
 	});
 });
+
+/**
+ * 已有标准原语的表单控件与模态容器禁止在业务代码里裸写原生标签或开启浏览器自带 resize 角标。
+ *
+ * - `<textarea>` 只允许出现在 `common/Textarea.tsx`；
+ * - `<select>` 只允许出现在 `common/select.tsx`；
+ * - 文本类 `<input>` 只允许出现在 `common/Input.tsx`；
+ * - 开关（`role="switch"`）与复选框（`type="checkbox"`）只允许出现在 `common/Switch.tsx` / `common/Checkbox.tsx`；
+ * - `<dialog>` 与 `.showModal()` 只允许走 `modal.tsx` 的 `Modal` 原语；
+ * - 样式表里禁止 `resize: vertical | horizontal | both | block | inline`。
+ */
+describe("已有原语的表单控件与容器禁止裸写", () => {
+	/** 仍保留原生 `<input>` 的非文本控件白名单（单选、文件、滑块、隐藏域、取色，以及扩展单多选切换行）。 */
+	const ALLOWED_NATIVE_INPUT_TYPE =
+		/\btype\s*=\s*(?:"(?:radio|file|range|hidden|color)"|\{[^}]*"checkbox"[^}]*"radio"[^}]*\})/;
+
+	it("业务代码不裸写 `<textarea>`，统一走 `Textarea` 原语", () => {
+		const offenders: string[] = [];
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.") || file === "ui/src/common/Textarea.tsx") {
+				continue;
+			}
+			const source = stripComments(readAny(file));
+			if (/<textarea\b/.test(source)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it("业务代码不裸写 `<select>`，统一走 `Select` 原语", () => {
+		const offenders: string[] = [];
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.") || file === "ui/src/common/select.tsx") {
+				continue;
+			}
+			const source = stripComments(readAny(file));
+			if (/<select\b/.test(source)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it("业务代码不裸写文本类 / 开关 / 复选 `<input>`，统一走 `Input` / `Switch` / `Checkbox` 原语", () => {
+		const offenders: string[] = [];
+		const primitiveFiles = new Set([
+			"ui/src/common/Input.tsx",
+			"ui/src/common/Switch.tsx",
+			"ui/src/common/Checkbox.tsx",
+		]);
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.") || primitiveFiles.has(file)) {
+				continue;
+			}
+			const source = stripComments(readAny(file));
+			for (const match of source.matchAll(/<input\b/g)) {
+				const head = source.slice(match.index, match.index + 1000);
+				const tagEnd = head.search(/(?<!=)>/);
+				const tag = tagEnd < 0 ? head : head.slice(0, tagEnd + 1);
+				if (!ALLOWED_NATIVE_INPUT_TYPE.test(tag)) {
+					offenders.push(`${file}: ${tag.replace(/\s+/g, " ").slice(0, 120)}`);
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it('业务代码不裸写 `<div className="set-note...">`，统一走 `StatusNote` 组件', () => {
+		const offenders: string[] = [];
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.") || file === "ui/src/chat/settings-layout.tsx") {
+				continue;
+			}
+			const source = stripComments(readAny(file));
+			if (/className\s*=\s*"set-note(?:\s|")/.test(source)) {
+				offenders.push(file);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it("业务代码不裸写 `<dialog>` 或调用原生 `.showModal()`，统一走 `Modal` 原语", () => {
+		const offenders: string[] = [];
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.") || file === "ui/src/modal.tsx") {
+				continue;
+			}
+			const source = stripComments(readAny(file));
+			if (/<dialog\b/.test(source)) {
+				offenders.push(`${file}: 裸写 <dialog>`);
+			}
+			if (/\.showModal\s*\(/.test(source)) {
+				offenders.push(`${file}: 调用原生 .showModal()`);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it("样式表禁止开启浏览器原生 `resize` 角标", () => {
+		const offenders: string[] = [];
+		const nativeResize = /\bresize\s*:\s*(?:vertical|horizontal|both|block|inline)\b/;
+		for (const file of CSS_FILES) {
+			for (const line of stripComments(read(file)).split("\n")) {
+				if (nativeResize.test(line)) {
+					offenders.push(`${file}: ${line.trim()}`);
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+});
+
+/**
+ * 滚动容器必须接入统一细滚动条（`ScrollArea` / `scroll-y` / `scroll-x` / `scroll-both` 或 `base.css` 白名单），
+ * 禁止业务样式表自绘第二套 `::-webkit-scrollbar` 外观或遗漏滚动条样式回落到系统粗滚动条。
+ */
+describe("滚动容器必须接入统一细滚动条", () => {
+	const SCROLL_PRIMITIVE_SELECTORS = new Set([".scroll-y", ".scroll-x", ".scroll-both", ".scroll-y-hidden"]);
+
+	/** 从 `base.css` 提取统一细滚动条 `:where(...)` 里的全部选择器。 */
+	function registeredScrollbarSelectors(): Set<string> {
+		const cleaned = stripComments(base);
+		const match = /:where\(\s*([\s\S]*?)\)\s*\{\s*&::-webkit-scrollbar\b/.exec(cleaned);
+		expect(match).not.toBeNull();
+		const items = (match?.[1] ?? "")
+			.split(",")
+			.map((item) => item.trim().replace(/\s+/g, " "))
+			.filter((item) => item.length > 0);
+		return new Set(items);
+	}
+
+	/** 收集某份样式表里显式用 `::-webkit-scrollbar { display: none }` 隐藏滚动条的选择器。 */
+	function hiddenScrollbarSelectors(source: string): Set<string> {
+		const hidden = new Set<string>();
+		for (const match of stripComments(source).matchAll(/([^{}]+)::-webkit-scrollbar\s*\{([^{}]*)\}/g)) {
+			if (/\bdisplay\s*:\s*none\b/.test(match[2] ?? "")) {
+				for (const sel of (match[1] ?? "").split(",")) {
+					const normalized = sel.trim().replace(/\s+/g, " ");
+					if (normalized.length > 0) {
+						hidden.add(normalized);
+					}
+				}
+			}
+		}
+		return hidden;
+	}
+
+	it("每个声明 `overflow: auto/scroll` 的容器都已接入统一细滚动条或显式隐藏", () => {
+		const registered = registeredScrollbarSelectors();
+		const offenders: string[] = [];
+		const scrollableDecl = /\boverflow(?:-[xy])?\s*:\s*(?:auto|scroll)\b/;
+
+		for (const file of CSS_FILES) {
+			const source = stripComments(read(file));
+			const hidden = hiddenScrollbarSelectors(source);
+			for (const match of source.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+				const body = match[2] ?? "";
+				if (!scrollableDecl.test(body)) {
+					continue;
+				}
+				for (const rawSel of (match[1] ?? "").split(",")) {
+					const sel = rawSel.trim().replace(/\s+/g, " ");
+					if (sel.length === 0 || SCROLL_PRIMITIVE_SELECTORS.has(sel) || hidden.has(sel)) {
+						continue;
+					}
+					const tail = sel.split(/\s+/).at(-1) ?? sel;
+					const covered =
+						registered.has(sel) ||
+						registered.has(tail) ||
+						[...registered].some((entry) => entry.endsWith(` ${tail}`));
+					if (!covered) {
+						offenders.push(`${file}: ${sel}`);
+					}
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+
+	it("`base.css` 之外禁止自绘 `::-webkit-scrollbar` 样式（仅允许 `display: none` 隐藏）", () => {
+		const offenders: string[] = [];
+		for (const file of CSS_FILES) {
+			if (file === "ui/src/styles/base.css") {
+				continue;
+			}
+			const source = stripComments(read(file));
+			for (const match of source.matchAll(/([^{}]*::-webkit-scrollbar[^{}]*)\{([^{}]*)\}/g)) {
+				const body = (match[2] ?? "").trim();
+				if (!/^display\s*:\s*none\s*;?$/.test(body)) {
+					offenders.push(`${file}: ${(match[1] ?? "").trim()} { ${body} }`);
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
+});

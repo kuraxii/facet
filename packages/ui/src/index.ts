@@ -202,10 +202,14 @@ export {
 } from "./chat/ui-scale.ts";
 export type { ScrollEdges, ScrollRestore, StickToBottom } from "./chat/use-stick-to-bottom.ts";
 export { useStickToBottom } from "./chat/use-stick-to-bottom.ts";
+export type { ActionMenuItem, ActionMenuProps } from "./common/ActionMenu.tsx";
+export { ActionMenu } from "./common/ActionMenu.tsx";
 export type { BadgeProps, BadgeShape, BadgeVariant } from "./common/Badge.tsx";
 export { Badge } from "./common/Badge.tsx";
 export type { ButtonProps, ButtonSize, ButtonVariant } from "./common/Button.tsx";
 export { Button } from "./common/Button.tsx";
+export type { CheckboxProps } from "./common/Checkbox.tsx";
+export { Checkbox } from "./common/Checkbox.tsx";
 export type { ConfirmDialogProps, ConfirmDialogTone } from "./common/ConfirmDialog.tsx";
 export { ConfirmDialog } from "./common/ConfirmDialog.tsx";
 export type { FileCommentPopoverProps, FileCommentTarget } from "./common/FileCommentPopover.tsx";
@@ -245,10 +249,16 @@ export type {
 export { ListRow } from "./common/ListRow.tsx";
 export type { SelectionActionPillItem, SelectionActionPillProps } from "./common/SelectionActionPill.tsx";
 export { SelectionActionPill } from "./common/SelectionActionPill.tsx";
+export type { StatusDotProps, StatusDotTone } from "./common/StatusDot.tsx";
+export { StatusDot } from "./common/StatusDot.tsx";
+export type { SwitchProps } from "./common/Switch.tsx";
+export { Switch } from "./common/Switch.tsx";
 export type { ScrollAreaProps } from "./common/scroll-area.tsx";
 export { ScrollArea, ScrollRow } from "./common/scroll-area.tsx";
 export type { SelectOption, SelectProps } from "./common/select.tsx";
 export { Select } from "./common/select.tsx";
+export type { TextareaProps } from "./common/Textarea.tsx";
+export { Textarea } from "./common/Textarea.tsx";
 export { GitGraphLanes, GRAPH_ROW_HEIGHT, LANE_GAP } from "./git/git-graph-lanes.tsx";
 export type {
 	GitGraphCommit,

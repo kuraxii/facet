@@ -70,7 +70,7 @@ jobs:
       previous_sha: ${{ steps.mode.outputs.previous_sha }}
     steps:
       # 夜间那份版本号要读仓库里的版本，这里也 checkout 一次；浅克隆够用
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
       - name: 判断这次要不要打
@@ -121,8 +121,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -151,7 +151,7 @@ jobs:
       - name: 核对 server 运行时 glibc 底线
         run: node scripts/check-glibc.mjs "server-runtime/linux-${{ matrix.arch }}" --max 2.31
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: server-runtime-linux-${{ matrix.arch }}
           path: server-runtime
@@ -180,10 +180,10 @@ jobs:
     # 打三个包 + 下载 Electron 与 Node 运行时，留足时间
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -222,7 +222,7 @@ jobs:
         run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
 
       - name: 下载其他架构的远端 server 运行时
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: server-runtime-*
           merge-multiple: true
@@ -262,7 +262,7 @@ jobs:
       - name: 核对 glibc 底线
         run: node scripts/check-glibc.mjs --max 2.31
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: facet-linux-${{ matrix.arch }}
           path: |
@@ -274,7 +274,7 @@ jobs:
           # 夜间构建每天都传一次，只留一周；标签构建留 90 天
           retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: facet-server-linux-${{ matrix.arch }}
           path: apps/desktop/dist-server-release/facet-server-*.tar.gz
@@ -297,10 +297,10 @@ jobs:
       # 不签名：runner 上没有证书，别让 electron-builder 去翻系统证书存储
       CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: npm
@@ -308,7 +308,7 @@ jobs:
       # 三处下载都不小：Electron 约 100 MB、自带 Node 运行时约 30 MB、NSIS/7zip 工具链约 50 MB。
       # 键跟着锁文件与 .node-version 走，版本一换自然失效
       - name: 缓存 Electron、Node 运行时与打包工具链
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~\AppData\Local\electron\Cache
@@ -327,7 +327,7 @@ jobs:
         run: node scripts/sync-version.mjs "${{ needs.preflight.outputs.version }}"
 
       - name: 下载 Linux 多架构远端 server 运行时
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: server-runtime-*
           merge-multiple: true
@@ -376,7 +376,7 @@ jobs:
           }
           Get-ChildItem dist/*, dist-server-release/* | ForEach-Object { "$($_.Name) $([math]::Round($_.Length / 1MB, 1)) MB" }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: facet-windows-x64
           path: apps/desktop/dist/*-setup.exe
@@ -384,7 +384,7 @@ jobs:
           # 夜间构建每天都传一次，只留一周；标签构建留 90 天
           retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: facet-server-windows-x64
           path: apps/desktop/dist-server-release/facet-server-*.zip
@@ -408,13 +408,13 @@ jobs:
       contents: write
     steps:
       # 版本号来自仓库里的 package.json，与打标签前那次发版提交一致
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
           # 夜间构建的说明要列「上次标签以来」的提交，得拿到完整历史与标签
           fetch-depth: 0
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: facet-*
           # 三份 artifact 解到同一个目录，下面按扩展名取文件

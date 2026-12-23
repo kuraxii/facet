@@ -9,6 +9,7 @@ import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createAutomationTools } from "./automation-tools.ts";
+import { createHostQueryTools } from "./host-tools.ts";
 import { createMcpConfigTools } from "./mcp-tools.ts";
 import type { BuiltinMcpTool, BuiltinMcpToolDeps } from "./types.ts";
 
@@ -17,7 +18,7 @@ export const BUILTIN_MCP_NAME = "facet";
 
 /** 内置 MCP 服务器的默认简介。 */
 export const BUILTIN_MCP_DESCRIPTION =
-	"Manage Facet scheduled automations and MCP server configurations on this host.";
+	"Manage Facet scheduled automations and MCP server configurations, and inspect registered projects, models, agents, and skills on this host.";
 
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -103,7 +104,7 @@ export async function startBuiltinMcpServer(
 	const token = randomBytes(32).toString("hex");
 	const expectedToken = Buffer.from(token, "utf8");
 	const fullDeps: BuiltinMcpToolDeps = { ...deps, builtinName: BUILTIN_MCP_NAME };
-	const allTools = [...createAutomationTools(), ...createMcpConfigTools()];
+	const allTools = [...createAutomationTools(), ...createMcpConfigTools(), ...createHostQueryTools()];
 	const readonlyTools = allTools.filter((tool) => tool.annotations.readOnlyHint === true);
 	const allByName = new Map(allTools.map((tool) => [tool.name, tool]));
 	const readonlyByName = new Map(readonlyTools.map((tool) => [tool.name, tool]));

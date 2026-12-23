@@ -7,12 +7,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AutomationService } from "../automation-service.ts";
 import { AutomationStore } from "../automation-store.ts";
 import { AutomationsChannel } from "../automations-channel.ts";
+import { SessionStore } from "../session-store.ts";
 import { type BuiltinMcpServerHandle, startBuiltinMcpServer } from "./server.ts";
 
 interface Fixture {
 	dir: string;
 	projectDir: string;
 	factory: PiAgentFactory;
+	sessionStore: SessionStore;
 	store: AutomationStore;
 	automations: AutomationService;
 	server: BuiltinMcpServerHandle;
@@ -24,6 +26,7 @@ async function createFixture(): Promise<Fixture> {
 	const dir = mkdtempSync(join(tmpdir(), "facet-builtin-mcp-srv-"));
 	const projectDir = mkdtempSync(join(tmpdir(), "facet-builtin-mcp-proj-"));
 	const factory = await PiAgentFactory.create({ agentDir: dir });
+	const sessionStore = await SessionStore.open({ file: join(dir, "session.db") });
 	const store = await AutomationStore.open({ file: join(dir, "automations.db") });
 	const channel = new AutomationsChannel(64);
 	const automations = new AutomationService({
@@ -38,7 +41,7 @@ async function createFixture(): Promise<Fixture> {
 			}),
 		},
 	});
-	const server = await startBuiltinMcpServer({ automations, factory });
+	const server = await startBuiltinMcpServer({ automations, sessionStore, factory });
 	factory.setBuiltinMcp({
 		name: server.name,
 		description: server.description,
@@ -47,7 +50,7 @@ async function createFixture(): Promise<Fixture> {
 		headers: server.headers,
 		defaultExposure: "direct",
 	});
-	const fixture: Fixture = { dir, projectDir, factory, store, automations, server };
+	const fixture: Fixture = { dir, projectDir, factory, sessionStore, store, automations, server };
 	fixtures.push(fixture);
 	return fixture;
 }
@@ -57,6 +60,7 @@ afterEach(async () => {
 		await fixture.server.close();
 		fixture.automations.stop();
 		fixture.store.close();
+		await fixture.sessionStore.close();
 		fixture.factory.dispose();
 		rmSync(fixture.dir, { recursive: true, force: true });
 		rmSync(fixture.projectDir, { recursive: true, force: true });
@@ -184,6 +188,75 @@ describe("builtin MCP server", () => {
 		expect(factory.getMcpConfig().servers.some((item) => item.name === "docs")).toBe(false);
 	});
 
+	it("lists registered projects, models, agents, and skills via read-only tools", async () => {
+		const { server, sessionStore, projectDir } = await createFixture();
+		sessionStore.upsertProject(projectDir, { hasName: true, name: "Facet Workspace" });
+
+		const projectsRes = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
+			name: "list_projects",
+			arguments: {},
+		});
+		const projectsResult = projectsRes.body.result as { content: Array<{ text: string }>; isError?: boolean };
+		expect(projectsResult.isError).toBeUndefined();
+		const projectsPayload = JSON.parse(projectsResult.content[0]?.text ?? "{}") as {
+			projects: Array<{ path: string; name?: string }>;
+		};
+		expect(projectsPayload.projects).toEqual(
+			expect.arrayContaining([expect.objectContaining({ path: projectDir, name: "Facet Workspace" })]),
+		);
+
+		const modelsRes = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
+			name: "list_models",
+			arguments: { availableOnly: false },
+		});
+		const modelsResult = modelsRes.body.result as { content: Array<{ text: string }>; isError?: boolean };
+		expect(modelsResult.isError).toBeUndefined();
+		const modelsPayload = JSON.parse(modelsResult.content[0]?.text ?? "{}") as {
+			models: Array<{ provider: string; id: string }>;
+			defaults: Record<string, unknown>;
+		};
+		expect(Array.isArray(modelsPayload.models)).toBe(true);
+		expect(modelsPayload.models.length).toBeGreaterThan(0);
+		expect(typeof modelsPayload.defaults).toBe("object");
+
+		const firstProvider = modelsPayload.models[0]?.provider;
+		if (firstProvider !== undefined) {
+			const filteredRes = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
+				name: "list_models",
+				arguments: { availableOnly: false, provider: firstProvider },
+			});
+			const filteredPayload = JSON.parse(
+				(filteredRes.body.result as { content: Array<{ text: string }> }).content[0]?.text ?? "{}",
+			) as { models: Array<{ provider: string }> };
+			expect(filteredPayload.models.length).toBeGreaterThan(0);
+			expect(filteredPayload.models.every((item) => item.provider === firstProvider)).toBe(true);
+		}
+
+		const agentsRes = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
+			name: "list_agents",
+			arguments: {},
+		});
+		const agentsResult = agentsRes.body.result as { content: Array<{ text: string }>; isError?: boolean };
+		expect(agentsResult.isError).toBeUndefined();
+		const agentsPayload = JSON.parse(agentsResult.content[0]?.text ?? "{}") as {
+			agents: Array<{ id: string; kind: string; available: boolean }>;
+		};
+		expect(agentsPayload.agents).toEqual(
+			expect.arrayContaining([expect.objectContaining({ id: "pi", kind: "pi", available: true })]),
+		);
+
+		const skillsRes = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
+			name: "list_skills",
+			arguments: {},
+		});
+		const skillsResult = skillsRes.body.result as { content: Array<{ text: string }>; isError?: boolean };
+		expect(skillsResult.isError).toBeUndefined();
+		const skillsPayload = JSON.parse(skillsResult.content[0]?.text ?? "{}") as {
+			skills: unknown[];
+		};
+		expect(Array.isArray(skillsPayload.skills)).toBe(true);
+	});
+
 	it("exposes only read-only tools and blocks writes on /mcp/readonly", async () => {
 		const { server, projectDir } = await createFixture();
 		const listed = await rpcCall(server.readonlyUrl, server.headers, "tools/list");
@@ -192,6 +265,10 @@ describe("builtin MCP server", () => {
 		).tools;
 		expect(tools.length).toBeGreaterThan(0);
 		expect(tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
+		const readonlyNames = tools.map((tool) => tool.name);
+		expect(readonlyNames).toEqual(
+			expect.arrayContaining(["list_projects", "list_models", "list_agents", "list_skills"]),
+		);
 
 		const blocked = await rpcCall(server.readonlyUrl, server.headers, "tools/call", {
 			name: "save_automation",

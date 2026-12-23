@@ -1,8 +1,9 @@
 /**
  * 内置 MCP 工具定义与依赖契约。
  */
-import type { PiAgentFactory } from "@facet/agent";
+import type { AcpAgentRuntime, PiAgentFactory } from "@facet/agent";
 import type { AutomationService } from "../automation-service.ts";
+import type { SessionStore } from "../session-store.ts";
 
 /** MCP 工具注解（对齐 MCP 2025-03-26 规范）。 */
 export interface BuiltinMcpToolAnnotations {
@@ -42,7 +43,11 @@ export interface BuiltinMcpTool {
 export interface BuiltinMcpToolDeps {
 	/** 本机自动化调度服务；未启用自动化时缺省 */
 	readonly automations?: AutomationService;
-	/** 会话工厂，用于读写与探测 MCP 服务器配置 */
+	/** 会话与项目登记存储；未启用时缺省 */
+	readonly sessionStore?: SessionStore;
+	/** ACP 代理后端运行时；未配置 ACP 时缺省（仅返回内置 Pi） */
+	readonly acpRuntime?: AcpAgentRuntime;
+	/** 会话工厂，用于读写与探测 MCP 服务器配置，以及查询模型与技能 */
 	readonly factory: PiAgentFactory;
 	/** 内置服务器自身名称，用于拦截自我覆盖与删除 */
 	readonly builtinName: string;

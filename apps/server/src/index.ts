@@ -332,6 +332,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 
 	const builtinMcp = await startBuiltinMcpServer({
 		automations: automationService,
+		sessionStore,
+		acpRuntime,
 		factory,
 	});
 	factory.setBuiltinMcp({

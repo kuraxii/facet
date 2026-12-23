@@ -11,6 +11,7 @@ import { gitAmendCommit, gitCreateCommit, gitPush } from "../../git.ts";
 import { gitBranches, gitCheckoutBranch } from "../../git-worktree.ts";
 import { getLogFilePath } from "../../log.ts";
 import { revealInFileManager } from "../../reveal.ts";
+import { RequestError } from "../context.ts";
 import type { RequestHandlerMap } from "../gateway.ts";
 import { asFileError, resolveProjectDirectory } from "../helpers.ts";
 import { normalizeProviderInput } from "../provider-input.ts";
@@ -22,6 +23,10 @@ type SystemMethod =
 	| "availableModels"
 	| "providers"
 	| "listSkills"
+	| "listPackages"
+	| "installPackage"
+	| "removePackage"
+	| "updatePackages"
 	| "listDirectory"
 	| "readFile"
 	| "writeFile"
@@ -86,6 +91,38 @@ export const systemHandlers: Pick<RequestHandlerMap, SystemMethod> = {
 	listSkills: (_params, context): RequestResults["listSkills"] => ({
 		skills: context.factory.listSkills(),
 	}),
+
+	listPackages: async (_params, context): Promise<RequestResults["listPackages"]> => {
+		try {
+			return await context.factory.listPackages();
+		} catch (error) {
+			throw new RequestError("rejected", error instanceof Error ? error.message : String(error));
+		}
+	},
+
+	installPackage: async (params, context): Promise<RequestResults["installPackage"]> => {
+		try {
+			return await context.factory.installPackage(params.source);
+		} catch (error) {
+			throw new RequestError("rejected", error instanceof Error ? error.message : String(error));
+		}
+	},
+
+	removePackage: async (params, context): Promise<RequestResults["removePackage"]> => {
+		try {
+			return await context.factory.removePackage(params.source);
+		} catch (error) {
+			throw new RequestError("rejected", error instanceof Error ? error.message : String(error));
+		}
+	},
+
+	updatePackages: async (params, context): Promise<RequestResults["updatePackages"]> => {
+		try {
+			return await context.factory.updatePackages(params.source);
+		} catch (error) {
+			throw new RequestError("rejected", error instanceof Error ? error.message : String(error));
+		}
+	},
 
 	listDirectory: async (params): Promise<RequestResults["listDirectory"]> => {
 		const cwd = await resolveProjectDirectory(params.cwd);

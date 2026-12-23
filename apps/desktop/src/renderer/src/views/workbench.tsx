@@ -376,7 +376,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			})),
 		[settingsProjects],
 	);
-	const settingsCwd = settingsEndpoint === host.endpoint ? (sessionCwd ?? draftCwd) : undefined;
 
 	const hostNodeStatuses = useMemo(() => {
 		const map = new Map<string, HostNodeState>();
@@ -1458,7 +1457,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
 							archived={archived}
 							mcpProjects={mcpProjects}
-							initialMcpCwd={settingsCwd}
 						/>
 					) : null}
 				</div>

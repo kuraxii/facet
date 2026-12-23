@@ -6,14 +6,14 @@
  * 一个本机没有的标识时界面显示什么。读失败要走原地说事实加重试的那条路。
  */
 
-import type { FacetSettings, TerminalProfileInfo } from "@facet/protocol";
-import { DEFAULT_SETTINGS } from "@facet/protocol";
+import type { FacetSettings, TerminalLocalSettings, TerminalProfileInfo } from "@facet/protocol";
+import { DEFAULT_SETTINGS, DEFAULT_TERMINAL_LOCAL_SETTINGS } from "@facet/protocol";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
-import { TerminalSection } from "./settings-terminal-section.tsx";
+import { TerminalLocalSection, TerminalSection } from "./settings-terminal-section.tsx";
 
 const PROFILES: TerminalProfileInfo[] = [
 	{ id: "pwsh", label: "PowerShell 7", path: "C:\\pwsh.exe" },
@@ -172,5 +172,39 @@ describe("终端设置分节", () => {
 		act(() => retry?.click());
 		await settle();
 		expect(container.querySelector("select")).not.toBeNull();
+	});
+
+	it("本机终端显示偏好支持切换光标样式", () => {
+		const container = document.createElement("div");
+		document.body.append(container);
+		let local: TerminalLocalSettings = { ...DEFAULT_TERMINAL_LOCAL_SETTINGS };
+		const root = createRoot(container);
+		const render = (): void => {
+			act(() => {
+				root.render(
+					<I18nProvider language="zh-CN">
+						<TerminalLocalSection
+							terminal={local}
+							onChange={(next) => {
+								local = next;
+								render();
+							}}
+						/>
+					</I18nProvider>,
+				);
+			});
+		};
+		render();
+		unmount = () => root.unmount();
+
+		const select = container.querySelector("select");
+		expect(select?.value).toBe("block");
+		act(() => {
+			if (select !== null) {
+				select.value = "bar";
+				select.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
+		expect(local.cursorStyle).toBe("bar");
 	});
 });

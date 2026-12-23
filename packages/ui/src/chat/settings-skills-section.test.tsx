@@ -229,4 +229,96 @@ describe("SkillsSection", () => {
 		await flush();
 		expect(view.container.textContent).toContain("没有可用的技能");
 	});
+
+	it("支持查看、安装、更新与卸载扩展/技能包，并在变更后刷新技能列表", async () => {
+		const loadSkills = vi.fn(async () => SAMPLE_SKILLS);
+		let currentPackages = [
+			{
+				source: "npm:@demo/kit",
+				scope: "user" as const,
+				installed: true,
+				filtered: false,
+				extensionCount: 1,
+				skillCount: 2,
+				promptCount: 0,
+				themeCount: 0,
+			},
+		];
+		const loadPackages = vi.fn(async () => ({ packages: currentPackages, issues: [] }));
+		const installPackage = vi.fn(async (source: string) => {
+			currentPackages = [
+				...currentPackages,
+				{
+					source,
+					scope: "user" as const,
+					installed: true,
+					filtered: false,
+					extensionCount: 0,
+					skillCount: 1,
+					promptCount: 0,
+					themeCount: 0,
+				},
+			];
+			return { packages: currentPackages, issues: [] };
+		});
+		const updatePackages = vi.fn(async () => ({ packages: currentPackages, issues: [] }));
+		const removePackage = vi.fn(async (source: string) => {
+			currentPackages = currentPackages.filter((item) => item.source !== source);
+			return { packages: currentPackages, issues: [] };
+		});
+
+		const view = mount(structuredClone(DEFAULT_SETTINGS), {
+			...fakeData(loadSkills),
+			loadPackages,
+			installPackage,
+			updatePackages,
+			removePackage,
+		});
+		await flush();
+
+		expect(view.container.textContent).toContain("npm:@demo/kit");
+		expect(view.container.textContent).toContain("1 个扩展");
+		expect(view.container.textContent).toContain("2 个技能");
+
+		// 安装新包
+		const input = view.container.querySelector<HTMLInputElement>("input[placeholder]");
+		const form = view.container.querySelector("form");
+		if (input === null || form === null) {
+			throw new Error("缺少包安装表单");
+		}
+		act(() => {
+			const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+			setter?.call(input, "npm:@demo/extra");
+			input.dispatchEvent(new Event("input", { bubbles: true }));
+		});
+		act(() => {
+			form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+		});
+		await flush();
+		expect(installPackage).toHaveBeenCalledWith("npm:@demo/extra");
+		expect(view.container.textContent).toContain("npm:@demo/extra");
+		expect(loadSkills).toHaveBeenCalledTimes(2);
+
+		// 更新全部
+		const updateAllBtn = Array.from(view.container.querySelectorAll("button")).find((btn) =>
+			(btn.textContent ?? "").includes("全部更新"),
+		);
+		act(() => updateAllBtn?.click());
+		await flush();
+		expect(updatePackages).toHaveBeenCalledWith(undefined);
+
+		// 卸载需要二次确认
+		const removeBtn = view.container.querySelector<HTMLButtonElement>(
+			'button[aria-label="卸载 npm:@demo/kit"]',
+		);
+		act(() => removeBtn?.click());
+		await flush();
+		const confirmBtn = Array.from(document.querySelectorAll("button")).find(
+			(btn) => (btn.textContent ?? "").trim() === "卸载",
+		);
+		act(() => confirmBtn?.click());
+		await flush();
+		expect(removePackage).toHaveBeenCalledWith("npm:@demo/kit");
+		expect(view.container.textContent).not.toContain("npm:@demo/kit");
+	});
 });

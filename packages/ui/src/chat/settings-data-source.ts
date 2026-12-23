@@ -23,6 +23,7 @@ import type {
 	McpServerConfig,
 	ModelInfo,
 	ModelRef,
+	PackageListResult,
 	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginState,
@@ -98,6 +99,14 @@ export interface SettingsDataSource {
 	loadTerminalProfiles: () => Promise<TerminalProfileInfo[]>;
 	/** 列出主机上可见的内置与用户技能 */
 	loadSkills: () => Promise<SkillInfo[]>;
+	/** 列出主机上已配置的扩展与技能包及解析诊断 */
+	loadPackages?: () => Promise<PackageListResult>;
+	/** 安装扩展/技能包并返回最新清单 */
+	installPackage?: (source: string) => Promise<PackageListResult>;
+	/** 卸载扩展/技能包并返回最新清单 */
+	removePackage?: (source: string) => Promise<PackageListResult>;
+	/** 更新指定或全部扩展/技能包并返回最新清单 */
+	updatePackages?: (source?: string) => Promise<PackageListResult>;
 	/** 生成诊断文本 */
 	diagnostics: () => Promise<string>;
 	/** 保存一段文本到用户选定的文件，取消时返回 false */

@@ -5,6 +5,7 @@ import type { FacetSettings, SkillInfo } from "@facet/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { SettingsPackagesGroup } from "./SettingsPackagesGroup.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
 import { partitionSkills, toggleDisabledSkill } from "./settings-skills-logic.ts";
@@ -81,26 +82,26 @@ export function SkillsSection({ draft, patch, data }: SkillsSectionProps): React
 		</SettingsGroup>
 	);
 
-	if (error !== undefined) {
-		return <StatusNote message={t("settings.skillsPage.readFailed", { error })} onRetry={reload} />;
-	}
-
-	if (skills === undefined) {
-		return <p className="set-hint">{t("settings.skillsPage.loading")}</p>;
-	}
-
-	if (skills.length === 0) {
-		return (
+	const skillsContent =
+		error !== undefined ? (
+			<StatusNote message={t("settings.skillsPage.readFailed", { error })} onRetry={reload} />
+		) : skills === undefined ? (
+			<p className="set-hint">{t("settings.skillsPage.loading")}</p>
+		) : skills.length === 0 ? (
 			<SettingsGroup label={t("settings.skillsPage.builtin")}>
 				<p className="set-hint">{t("settings.skillsPage.empty")}</p>
 			</SettingsGroup>
+		) : (
+			<>
+				{groups.user.length > 0 ? renderGroup(t("settings.skillsPage.user"), groups.user) : null}
+				{groups.builtin.length > 0 ? renderGroup(t("settings.skillsPage.builtin"), groups.builtin) : null}
+			</>
 		);
-	}
 
 	return (
 		<>
-			{groups.user.length > 0 ? renderGroup(t("settings.skillsPage.user"), groups.user) : null}
-			{groups.builtin.length > 0 ? renderGroup(t("settings.skillsPage.builtin"), groups.builtin) : null}
+			<SettingsPackagesGroup data={data} onPackagesMutated={reload} />
+			{skillsContent}
 		</>
 	);
 }

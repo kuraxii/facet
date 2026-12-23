@@ -7,7 +7,12 @@
  *
  * 清单是主机此刻的状态，不是设置的一部分：切走再回来要重取，读不到就在原地说事实并给重试。
  */
-import type { FacetSettings, TerminalLocalSettings, TerminalProfileInfo } from "@facet/protocol";
+import type {
+	FacetSettings,
+	TerminalCursorStyle,
+	TerminalLocalSettings,
+	TerminalProfileInfo,
+} from "@facet/protocol";
 import { useCallback, useEffect, useState } from "react";
 import { Input } from "../common/Input.tsx";
 import { Switch } from "../common/Switch.tsx";
@@ -29,6 +34,18 @@ export function TerminalLocalSection({
 	const { t } = useI18n();
 	return (
 		<SettingsGroup label={t("settings.terminalPage.display")}>
+			<SettingsRow title={t("settings.terminalPage.cursorStyle")}>
+				<Select
+					value={terminal.cursorStyle}
+					options={[
+						{ value: "block", label: t("settings.terminalPage.cursorStyleBlock") },
+						{ value: "underline", label: t("settings.terminalPage.cursorStyleUnderline") },
+						{ value: "bar", label: t("settings.terminalPage.cursorStyleBar") },
+					]}
+					onChange={(next) => onChange({ ...terminal, cursorStyle: next as TerminalCursorStyle })}
+					ariaLabel={t("settings.terminalPage.cursorStyle")}
+				/>
+			</SettingsRow>
 			<SettingsRow title={t("settings.terminalPage.cursorBlink")}>
 				<Switch
 					checked={terminal.cursorBlink}

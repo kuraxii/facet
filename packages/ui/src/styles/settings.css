@@ -2661,3 +2661,34 @@ dialog.dialog.is-automation[open] {
 	flex: 1;
 	min-width: 0;
 }
+
+.set-pkg-install-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	padding: var(--space-5) var(--space-6);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.set-pkg-install-row .ui-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.set-pkg-empty {
+	margin: 0;
+	padding: var(--space-5) var(--space-6);
+}
+
+.set-pkg-meta {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.set-pkg-actions {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}

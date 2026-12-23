@@ -75,6 +75,8 @@ export interface TerminalAppearance {
 	fontSize: number;
 	/** 行高倍数 */
 	lineHeight: number;
+	/** 光标形状，缺省为方块 */
+	cursorStyle?: "block" | "underline" | "bar";
 	/** 光标是否闪烁 */
 	cursorBlink: boolean;
 	/** 回滚行数 */
@@ -187,6 +189,7 @@ export function TerminalView({
 			fontWeight: TERMINAL_FONT_WEIGHT,
 			fontWeightBold: TERMINAL_FONT_WEIGHT_BOLD,
 			lineHeight: appearance.lineHeight,
+			cursorStyle: appearance.cursorStyle ?? "block",
 			cursorBlink: appearance.cursorBlink,
 			scrollback: appearance.scrollback,
 			// 图集按不透明底色绘制，字形边缘保留原有笔画厚度；浅色底上透明图集会让笔画显细
@@ -451,7 +454,9 @@ export function TerminalView({
 		terminal.options.fontWeight = TERMINAL_FONT_WEIGHT;
 		terminal.options.fontWeightBold = TERMINAL_FONT_WEIGHT_BOLD;
 		terminal.options.lineHeight = appearance.lineHeight;
+		terminal.options.cursorStyle = appearance.cursorStyle ?? "block";
 		terminal.options.cursorBlink = appearance.cursorBlink;
+		terminal.options.scrollback = appearance.scrollback;
 		terminal.options.overviewRuler = { width: appearance.scrollbarWidth };
 		terminal.options.theme = buildXtermTheme(appearance);
 		syncDisplayRef.current?.({ clearAtlas: true });

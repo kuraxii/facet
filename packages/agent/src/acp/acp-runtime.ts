@@ -28,7 +28,7 @@ export interface AcpAgentRuntimeOptions {
 	/** 测试可注入自定义命令探测环境 */
 	probeEnv?: CommandProbeEnv;
 	/** 按工作目录与后端能力解析应透传给 ACP 会话的 MCP 服务器列表 */
-	resolveMcpServers?: (options: { cwd: string; supportsHttp: boolean }) => McpServer[];
+	resolveMcpServers?: (options: { cwd: string; supportsHttp: boolean; automation?: boolean }) => McpServer[];
 	onError?: (error: unknown) => void;
 }
 
@@ -55,7 +55,7 @@ export class AcpAgentRuntime {
 	}
 
 	/** 创建一条新的 ACP 会话（先同步建好句柄，由 SessionHub 订阅后调 initialize）。 */
-	create(options: { agentId: string; cwd?: string; name?: string }): AcpAgent {
+	create(options: { agentId: string; cwd?: string; name?: string; automation?: boolean }): AcpAgent {
 		const profile = this.requireEnabledProfile(options.agentId);
 		const cwd = options.cwd ?? process.cwd();
 		return new AcpAgent({
@@ -67,7 +67,12 @@ export class AcpAgentRuntime {
 			resolveMcpServers:
 				this.resolveMcpServers === undefined
 					? undefined
-					: (caps) => this.resolveMcpServers?.({ cwd, supportsHttp: caps.supportsHttp }) ?? [],
+					: (caps) =>
+							this.resolveMcpServers?.({
+								cwd,
+								supportsHttp: caps.supportsHttp,
+								...(options.automation === true ? { automation: true } : {}),
+							}) ?? [],
 			onIndexSync: (info) => {
 				void this.index.upsert(info).catch((error) => this.onError?.(error));
 			},
@@ -76,7 +81,7 @@ export class AcpAgentRuntime {
 	}
 
 	/** 从轻量索引恢复一条已有 ACP 会话。 */
-	open(locator: string, cwdOverride?: string): AcpAgent {
+	open(locator: string, cwdOverride?: string, options?: { automation?: boolean }): AcpAgent {
 		const record = this.index.get(locator);
 		if (record === undefined) {
 			throw new Error(`ACP session not found in index: ${locator}`);
@@ -93,7 +98,12 @@ export class AcpAgentRuntime {
 			resolveMcpServers:
 				this.resolveMcpServers === undefined
 					? undefined
-					: (caps) => this.resolveMcpServers?.({ cwd, supportsHttp: caps.supportsHttp }) ?? [],
+					: (caps) =>
+							this.resolveMcpServers?.({
+								cwd,
+								supportsHttp: caps.supportsHttp,
+								...(options?.automation === true ? { automation: true } : {}),
+							}) ?? [],
 			onIndexSync: (info) => {
 				void this.index.upsert(info).catch((error) => this.onError?.(error));
 			},

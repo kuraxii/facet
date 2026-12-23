@@ -22,6 +22,7 @@ export type { AcpSessionRecord } from "./acp/acp-session-index.ts";
 export { AcpSessionIndex } from "./acp/acp-session-index.ts";
 export type { ManagedAgent } from "./agent-contract.ts";
 export { writeFileAtomic } from "./atomic-write.ts";
+export type { BuiltinMcpPreferences, BuiltinMcpServerRegistration } from "./builtin-mcp.ts";
 export type { CustomModelEntry, CustomProviderEntry } from "./model-config-store.ts";
 export { InvalidProviderError } from "./model-config-store.ts";
 export type { PageWindow } from "./paging.ts";

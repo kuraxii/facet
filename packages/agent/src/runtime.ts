@@ -46,6 +46,14 @@ import type {
 	ThinkingLevel,
 } from "@facet/protocol";
 import { writeFileAtomic } from "./atomic-write.ts";
+import {
+	type BuiltinMcpServerRegistration,
+	createBuiltinMcpInlineExtension,
+	toAcpBuiltinMcpServer,
+	toProbeBuiltinMcpRecord,
+	toPublicBuiltinMcpRecord,
+	writeBuiltinMcpPrefs,
+} from "./builtin-mcp.ts";
 import { builtinSkillPaths, filterDisabledSkills, listHostSkills } from "./builtin-skills.ts";
 import type { ContextObserverState } from "./context-breakdown/index.ts";
 import { toModelInfo } from "./convert.ts";
@@ -315,6 +323,8 @@ export class PiAgentFactory {
 	private readonly mcpOAuth: McpOAuthService;
 	/** 系统上下文变更监听器（由宿主订阅以自动重载受影响的活跃会话） */
 	private readonly systemContextListeners = new Set<SystemContextListener>();
+	/** 进程内注册的内置 MCP 服务端点（如 `facet`），缺省表示未挂载 */
+	private builtinMcp: BuiltinMcpServerRegistration | undefined;
 	private disposed = false;
 
 	private constructor(
@@ -950,14 +960,26 @@ export class PiAgentFactory {
 		return await this.open({ ...options, sessionFile: forked });
 	}
 
+	/** 注册或移除进程内内置 MCP 服务端点。 */
+	setBuiltinMcp(registration: BuiltinMcpServerRegistration | undefined): void {
+		this.builtinMcp = registration;
+	}
+
 	/** 读取全局与项目级（`<cwd>/.pi/mcp.json`）MCP 服务器配置状态。 */
 	getMcpConfig(cwd?: string): McpConfigState {
 		const normalizedCwd = cwd !== undefined && cwd.length > 0 ? normalizeProjectPath(cwd) : undefined;
-		return loadFacetMcpConfig({
+		const state = loadFacetMcpConfig({
 			agentDir: this.agentDir,
 			cwd: normalizedCwd,
 			authStore: this.mcpAuth,
 		});
+		if (this.builtinMcp === undefined) {
+			return state;
+		}
+		const builtinRecord = toPublicBuiltinMcpRecord(this.agentDir, this.builtinMcp);
+		// 内置条目排在列表首位，同名用户配置不覆盖内置条目
+		const others = state.servers.filter((server) => server.name !== builtinRecord.name);
+		return { ...state, servers: [builtinRecord, ...others] };
 	}
 
 	/** 新增、更新或重命名单个 MCP 服务器条目并落盘到 `mcp.json`。 */
@@ -968,9 +990,17 @@ export class PiAgentFactory {
 		cwd?: string;
 		previousName?: string;
 	}): Promise<McpConfigState> {
-		const scope = input.scope ?? "global";
 		const normalizedCwd =
 			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
+		if (this.builtinMcp !== undefined && input.name === this.builtinMcp.name) {
+			await writeBuiltinMcpPrefs(this.agentDir, this.builtinMcp.name, {
+				...(input.config.enabled === undefined ? {} : { enabled: input.config.enabled }),
+				...(input.config.exposure === undefined ? {} : { exposure: input.config.exposure }),
+			});
+			this.emitSystemContextChanged({ kind: "global" });
+			return this.getMcpConfig(normalizedCwd);
+		}
+		const scope = input.scope ?? "global";
 		await saveMcpServerConfig({
 			agentDir: this.agentDir,
 			scope,
@@ -994,6 +1024,16 @@ export class PiAgentFactory {
 		patch: McpOverridePatch | null;
 	}): Promise<McpConfigState> {
 		const normalizedCwd = normalizeProjectPath(input.cwd);
+		if (this.builtinMcp !== undefined && input.name === this.builtinMcp.name) {
+			if (input.patch !== null) {
+				await writeBuiltinMcpPrefs(this.agentDir, this.builtinMcp.name, {
+					...(input.patch.enabled === undefined ? {} : { enabled: input.patch.enabled }),
+					...(input.patch.exposure === undefined ? {} : { exposure: input.patch.exposure }),
+				});
+				this.emitSystemContextChanged({ kind: "global" });
+			}
+			return this.getMcpConfig(normalizedCwd);
+		}
 		await setMcpProjectOverrideConfig({
 			agentDir: this.agentDir,
 			cwd: normalizedCwd,
@@ -1010,6 +1050,9 @@ export class PiAgentFactory {
 		scope?: McpConfigScope;
 		cwd?: string;
 	}): Promise<McpConfigState> {
+		if (this.builtinMcp !== undefined && input.name === this.builtinMcp.name) {
+			throw new Error(`Cannot remove built-in MCP server "${this.builtinMcp.name}"`);
+		}
 		const scope = input.scope ?? "global";
 		const normalizedCwd =
 			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : undefined;
@@ -1031,7 +1074,10 @@ export class PiAgentFactory {
 
 	/** 探测单个已配置 MCP 服务器的连接、资源能力与工具列表。 */
 	async probeMcpServer(input: { name: string; cwd?: string }): Promise<McpProbeResult> {
-		const record = this.findMcpRecord(input.name, input.cwd);
+		const record =
+			this.builtinMcp !== undefined && input.name === this.builtinMcp.name
+				? toProbeBuiltinMcpRecord(this.agentDir, this.builtinMcp)
+				: this.findMcpRecord(input.name, input.cwd);
 		const probeCwd =
 			input.cwd !== undefined && input.cwd.length > 0 ? normalizeProjectPath(input.cwd) : process.cwd();
 		return await runMcpProbe({
@@ -1120,14 +1166,26 @@ export class PiAgentFactory {
 	}
 
 	/** 解析传给外部 ACP Agent 的启用 MCP 服务器列表。 */
-	resolveAcpMcpServers(options: { cwd: string; supportsHttp: boolean }): AcpMcpServer[] {
+	resolveAcpMcpServers(options: {
+		cwd: string;
+		supportsHttp: boolean;
+		automation?: boolean;
+	}): AcpMcpServer[] {
 		const normalizedCwd = normalizeProjectPath(options.cwd);
-		return resolveAcpMcpServers({
+		const configured = resolveAcpMcpServers({
 			agentDir: this.agentDir,
 			cwd: normalizedCwd,
 			supportsHttp: options.supportsHttp,
 			authStore: this.mcpAuth,
 		});
+		if (this.builtinMcp === undefined) {
+			return configured;
+		}
+		const builtin = toAcpBuiltinMcpServer(this.agentDir, this.builtinMcp, options);
+		if (builtin === undefined) {
+			return configured;
+		}
+		return [builtin, ...configured.filter((item) => item.name !== builtin.name)];
 	}
 
 	/** 读出当前目录下由 mcp.json 定义的服务器摘要，供会话启动时先列出全部条目。 */
@@ -1203,6 +1261,10 @@ export class PiAgentFactory {
 		const mcpMonitor = new McpSessionMonitor(this.mcpMonitorSeed(cwd), () =>
 			this.mcpMonitorSeed(sessionManager.getCwd()),
 		);
+		const builtinMcpExtension =
+			this.builtinMcp === undefined || skippedBuiltins.has("mcp")
+				? undefined
+				: createBuiltinMcpInlineExtension(this.agentDir, this.builtinMcp, tuning.automation === true);
 		const resourceLoader = new DefaultResourceLoader({
 			cwd,
 			agentDir: this.agentDir,
@@ -1211,6 +1273,7 @@ export class PiAgentFactory {
 				...(skippedBuiltins.has("mcp")
 					? []
 					: [{ name: "mcp", factory: mcpMonitor.extension, builtin: true, replaceable: true }]),
+				...(builtinMcpExtension === undefined ? [] : [builtinMcpExtension]),
 				// 内置扩展按名字剔除：跳过一个会额外调到模型的扩展，不必复制整份清单
 				...BUILTIN_EXTENSIONS.filter((extension) => !skippedBuiltins.has(extension.name)),
 				contextObserver.extension,

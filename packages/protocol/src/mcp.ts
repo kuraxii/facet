@@ -97,6 +97,8 @@ export interface McpServerRecord {
 	overrideSource?: string;
 	/** 对应 HTTP OAuth 服务是否已在 `mcp-auth.json` 存有 Token */
 	hasOAuthTokens: boolean;
+	/** 是否为 Facet 进程内置提供的 MCP 服务器（不可删除，仅可调整启用与暴露策略） */
+	builtin?: boolean;
 }
 
 /** 主机（及可选项目目录）下的 MCP 配置全量快照。 */

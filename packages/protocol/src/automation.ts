@@ -235,15 +235,23 @@ export type ScheduleRefusalCode =
 /** 日程解析结果；`rrule` 是规范化表达式（RRULE，或无法映射成 RRULE 的完整 5 段 cron）。 */
 export type ScheduleParseResult = { ok: true; rrule: string } | { ok: false; reason: ScheduleRefusalCode };
 
+/** 单个「时:分」时间点（24 小时制）。 */
+export interface ScheduleTime {
+	/** 小时（0–23） */
+	readonly hour: number;
+	/** 分钟（0–59） */
+	readonly minute: number;
+}
+
 /** 日程形状，供界面按本地语言拼描述文案。 */
 export type AutomationScheduleShape =
 	/** 每小时的第 minute 分 */
 	| { kind: "hourly"; minute: number }
-	/** 每天的这些小时的第 minute 分 */
-	| { kind: "daily"; hours: number[]; minute: number }
-	/** 每周这些星期几（0 为周日，1 为周一）的这些小时的第 minute 分 */
-	| { kind: "weekly"; days: number[]; hours: number[]; minute: number }
-	/** 无法归入上述形状的合法 cron 表达式（例如按月或日与星期同时受限） */
+	/** 每天的这些时间点（`times` 覆盖多分钟组合，`hours`/`minute` 保留单分钟兼容） */
+	| { kind: "daily"; hours: number[]; minute: number; times: ScheduleTime[] }
+	/** 每周这些星期几（0 为周日，1 为周一）的这些时间点 */
+	| { kind: "weekly"; days: number[]; hours: number[]; minute: number; times: ScheduleTime[] }
+	/** 无法归入上述形状的合法 cron 或复合表达式（例如按月、日与星期同时受限、或跨频率组合） */
 	| { kind: "custom" }
 	/** 求不出形状（表达式非法） */
 	| { kind: "invalid" };
@@ -645,9 +653,8 @@ function cronToRrule(parsed: ParsedCron): ParsedRrule | undefined {
 	return { kind: "rrule", freq: "WEEKLY", days: dayMode.days, hours: parsed.hours, minute };
 }
 
-/** 解析日程文本（RRULE 子集或完整 5 段 cron），成功时返回规范化表达式。 */
-export function parseScheduleExpression(expression: string): ScheduleParseResult {
-	const text = expression.trim();
+/** 解析单条日程文本（RRULE 子集或完整 5 段 cron），成功时返回规范化表达式。 */
+function parseSingleScheduleExpression(text: string): ScheduleParseResult {
 	if (text.length === 0) {
 		return { ok: false, reason: "empty" };
 	}
@@ -666,14 +673,66 @@ export function parseScheduleExpression(expression: string): ScheduleParseResult
 	return { ok: true, rrule: mapped === undefined ? cron.canonical : canonicalRrule(mapped) };
 }
 
-/** 从规范化表达式重新解析出结构；非法时返回 undefined。 */
-function parseCanonical(text: string): ParsedSchedule | undefined {
-	if (text.includes("=")) {
-		const parsed = parseRrule(text);
-		return typeof parsed === "string" ? undefined : parsed;
+/**
+ * 解析日程文本（单条或多行复合表达式，每行为 RRULE 子集或完整 5 段 cron）。
+ *
+ * 多行表达式取各子日程的触发并集，用于精确表达分钟与小时都不同的多个时间点（如 `09:10` 与 `13:30`）；
+ * 成功时逐行规范化、去重并用 `\n` 连接。
+ */
+export function parseScheduleExpression(expression: string): ScheduleParseResult {
+	const lines = expression
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+	if (lines.length === 0) {
+		return { ok: false, reason: "empty" };
 	}
-	const parsed = parseCron(text);
-	return typeof parsed === "string" ? undefined : parsed;
+	const canonicalLines: string[] = [];
+	const seen = new Set<string>();
+	for (const line of lines) {
+		const parsed = parseSingleScheduleExpression(line);
+		if (!parsed.ok) {
+			return parsed;
+		}
+		if (!seen.has(parsed.rrule)) {
+			seen.add(parsed.rrule);
+			canonicalLines.push(parsed.rrule);
+		}
+	}
+	return { ok: true, rrule: canonicalLines.join("\n") };
+}
+
+/** 从规范化表达式重新解析出所有子日程结构；任一条非法时返回 undefined。 */
+function parseCanonicalList(text: string): ParsedSchedule[] | undefined {
+	const lines = text
+		.split(/\r?\n/)
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+	if (lines.length === 0) {
+		return undefined;
+	}
+	const list: ParsedSchedule[] = [];
+	for (const line of lines) {
+		const parsed = line.includes("=") ? parseRrule(line) : parseCron(line);
+		if (typeof parsed === "string") {
+			return undefined;
+		}
+		list.push(parsed);
+	}
+	return list;
+}
+
+/** 将 `(hour, minute)` 列表按时间先后升序去重。 */
+function sortUniqueTimes(items: readonly ScheduleTime[]): ScheduleTime[] {
+	const byKey = new Map<number, ScheduleTime>();
+	for (const item of items) {
+		byKey.set(item.hour * 60 + item.minute, { hour: item.hour, minute: item.minute });
+	}
+	return [...byKey.entries()].sort((a, b) => a[0] - b[0]).map(([, time]) => time);
+}
+
+function sameNumberSet(a: readonly number[], b: readonly number[]): boolean {
+	return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
 /** 校验一条日程表达式；非法时返回拒绝码。 */
@@ -729,21 +788,61 @@ export function scheduleShape(rrule: string): AutomationScheduleShape {
 	if (!normalized.ok) {
 		return { kind: "invalid" };
 	}
-	const parsed = parseCanonical(normalized.rrule);
-	if (parsed === undefined) {
+	const list = parseCanonicalList(normalized.rrule);
+	if (list === undefined || list.length === 0) {
 		return { kind: "invalid" };
 	}
-	if (parsed.kind === "cron") {
-		return { kind: "custom" };
+	if (list.length === 1) {
+		const single = list[0];
+		if (single === undefined || single.kind === "cron") {
+			return { kind: "custom" };
+		}
+		if (single.freq === "HOURLY") {
+			return { kind: "hourly", minute: single.minute };
+		}
+		const hours = single.hours ?? [];
+		const times = sortUniqueTimes(hours.map((hour) => ({ hour, minute: single.minute })));
+		if (single.freq === "DAILY") {
+			return { kind: "daily", hours, minute: single.minute, times };
+		}
+		return { kind: "weekly", days: single.days ?? [], hours, minute: single.minute, times };
 	}
-	if (parsed.freq === "HOURLY") {
-		return { kind: "hourly", minute: parsed.minute };
+	// 多条子日程均为同频 DAILY 或同星期集合 WEEKLY 时，合并为多时间点形状供界面直接编辑与展示
+	if (list.every((item): item is ParsedRrule => item.kind === "rrule" && item.freq === "DAILY")) {
+		const times = sortUniqueTimes(
+			list.flatMap((item) => (item.hours ?? []).map((hour) => ({ hour, minute: item.minute }))),
+		);
+		const first = times[0];
+		if (first === undefined) {
+			return { kind: "custom" };
+		}
+		return {
+			kind: "daily",
+			hours: [...new Set(times.map((item) => item.hour))],
+			minute: first.minute,
+			times,
+		};
 	}
-	const hours = parsed.hours ?? [];
-	if (parsed.freq === "DAILY") {
-		return { kind: "daily", hours, minute: parsed.minute };
+	if (list.every((item): item is ParsedRrule => item.kind === "rrule" && item.freq === "WEEKLY")) {
+		const baseDays = list[0]?.days ?? [];
+		if (list.every((item) => sameNumberSet(item.days ?? [], baseDays))) {
+			const times = sortUniqueTimes(
+				list.flatMap((item) => (item.hours ?? []).map((hour) => ({ hour, minute: item.minute }))),
+			);
+			const first = times[0];
+			if (first === undefined) {
+				return { kind: "custom" };
+			}
+			return {
+				kind: "weekly",
+				days: baseDays,
+				hours: [...new Set(times.map((item) => item.hour))],
+				minute: first.minute,
+				times,
+			};
+		}
 	}
-	return { kind: "weekly", days: parsed.days ?? [], hours, minute: parsed.minute };
+	return { kind: "custom" };
 }
 
 /** 构造本地时刻；该本地时刻在夏令时里不存在时返回 undefined。 */
@@ -768,21 +867,8 @@ function cronDayMatches(parsed: ParsedCron, month: number, day: number, weekday:
 	return dayOfMonthMatches && dayOfWeekMatches;
 }
 
-/**
- * 求严格晚于 `after`、且不早于 `dtstart` 的下一次触发时刻（epoch ms）。
- *
- * 按本机时区求值；夏令时跳过的本地时刻直接跳过。表达式非法或在搜索范围内求不出触发点时
- * 返回 undefined。
- */
-export function nextOccurrenceAfter(rrule: string, dtstart: number, after: number): number | undefined {
-	const normalized = parseScheduleExpression(rrule);
-	if (!normalized.ok) {
-		return undefined;
-	}
-	const parsed = parseCanonical(normalized.rrule);
-	if (parsed === undefined) {
-		return undefined;
-	}
+/** 求单条规范化子日程严格晚于 `after` 且不早于 `dtstart` 的下一次触发时刻。 */
+function nextOccurrenceForSingle(parsed: ParsedSchedule, dtstart: number, after: number): number | undefined {
 	const floor = Math.max(after, dtstart - 1);
 	const origin = new Date(floor);
 	const startYear = origin.getFullYear();
@@ -855,6 +941,31 @@ export function nextOccurrenceAfter(rrule: string, dtstart: number, after: numbe
 		}
 	}
 	return undefined;
+}
+
+/**
+ * 求严格晚于 `after`、且不早于 `dtstart` 的下一次触发时刻（epoch ms）。
+ *
+ * 按本机时区求值；夏令时跳过的本地时刻直接跳过。多行复合日程取各子日程最早的下一次触发时刻。
+ * 表达式非法或在搜索范围内求不出触发点时返回 undefined。
+ */
+export function nextOccurrenceAfter(rrule: string, dtstart: number, after: number): number | undefined {
+	const normalized = parseScheduleExpression(rrule);
+	if (!normalized.ok) {
+		return undefined;
+	}
+	const list = parseCanonicalList(normalized.rrule);
+	if (list === undefined || list.length === 0) {
+		return undefined;
+	}
+	let earliest: number | undefined;
+	for (const parsed of list) {
+		const at = nextOccurrenceForSingle(parsed, dtstart, after);
+		if (at !== undefined && (earliest === undefined || at < earliest)) {
+			earliest = at;
+		}
+	}
+	return earliest;
 }
 
 /** 求不早于 `from`、且不早于 `dtstart` 的下一次触发时刻；没有触发点时返回 undefined。 */

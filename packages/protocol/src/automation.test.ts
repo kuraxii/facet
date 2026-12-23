@@ -135,12 +135,17 @@ describe("自动化日程解析", () => {
 			kind: "daily",
 			hours: [9, 18],
 			minute: 30,
+			times: [
+				{ hour: 9, minute: 30 },
+				{ hour: 18, minute: 30 },
+			],
 		});
 		expect(scheduleShape("0 9 * * 1-5")).toEqual({
 			kind: "weekly",
 			days: [1, 2, 3, 4, 5],
 			hours: [9],
 			minute: 0,
+			times: [{ hour: 9, minute: 0 }],
 		});
 		expect(scheduleShape("FREQ=NOPE")).toEqual({ kind: "invalid" });
 	});
@@ -241,5 +246,46 @@ describe("完整 cron 的下一次触发时刻（日与星期同时受限按 OR�
 	it("形状：无法归入预设的合法 cron 返回 custom", () => {
 		expect(scheduleShape("0 9 1 * *")).toEqual({ kind: "custom" });
 		expect(scheduleShape("0 9 * * 1-7")).toMatchObject({ kind: "daily" });
+	});
+});
+
+describe("多行复合日程（任意分钟与小时组合，无笛卡尔积）", () => {
+	it("工作日 09:10 与 13:30 精确触发，不产生 09:30 或 13:10", () => {
+		const parsed = parseScheduleExpression("10 9 * * 1-5\n30 13 * * 1-5\n10 9 * * 1-5");
+		expect(parsed).toEqual({
+			ok: true,
+			rrule:
+				"FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=9;BYMINUTE=10\nFREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;BYHOUR=13;BYMINUTE=30",
+		});
+		if (!parsed.ok) return;
+
+		// 2026-01-05 是周一
+		const dtstart = new Date(2026, 0, 5, 0, 0, 0, 0).getTime();
+		const t1 = firstOccurrenceAtOrAfter(parsed.rrule, dtstart, dtstart);
+		expect(t1).toBe(new Date(2026, 0, 5, 9, 10, 0, 0).getTime());
+
+		const t2 = nextOccurrenceAfter(parsed.rrule, dtstart, t1 as number);
+		expect(t2).toBe(new Date(2026, 0, 5, 13, 30, 0, 0).getTime());
+
+		const t3 = nextOccurrenceAfter(parsed.rrule, dtstart, t2 as number);
+		expect(t3).toBe(new Date(2026, 0, 6, 9, 10, 0, 0).getTime());
+
+		expect(scheduleShape(parsed.rrule)).toEqual({
+			kind: "weekly",
+			days: [1, 2, 3, 4, 5],
+			hours: [9, 13],
+			minute: 10,
+			times: [
+				{ hour: 9, minute: 10 },
+				{ hour: 13, minute: 30 },
+			],
+		});
+	});
+
+	it("多行复合日程里任一行非法则整条拒绝", () => {
+		expect(parseScheduleExpression("10 9 * * 1-5\nnot-a-cron")).toEqual({
+			ok: false,
+			reason: "bad-cron-shape",
+		});
 	});
 });

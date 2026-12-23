@@ -14536,6 +14536,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
 									"config": {
 										"optional": false,
 										"type": {
@@ -16374,6 +16380,12 @@
 										"element": {
 											"kind": "object",
 											"properties": {
+												"builtin": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
 												"config": {
 													"optional": false,
 													"type": {
@@ -18187,6 +18199,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
 									"config": {
 										"optional": false,
 										"type": {
@@ -22247,6 +22265,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
 									"config": {
 										"optional": false,
 										"type": {
@@ -23536,6 +23560,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
 									"config": {
 										"optional": false,
 										"type": {
@@ -24118,6 +24148,12 @@
 							"element": {
 								"kind": "object",
 								"properties": {
+									"builtin": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
 									"config": {
 										"optional": false,
 										"type": {

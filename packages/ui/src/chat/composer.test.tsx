@@ -657,6 +657,25 @@ describe("双层排队展示", () => {
 		expect(onOpt).toHaveBeenCalledWith("model", "claude-sonnet");
 		unmount();
 	});
+
+	it("ACP 会话上报 contextUsage 时展示上下文用量环并在浮层显示基础用量", async () => {
+		const { DEFAULT_ACP_CAPABILITIES } = await import("@facet/protocol");
+		const { container, unmount } = await renderComposer({
+			capabilities: { ...DEFAULT_ACP_CAPABILITIES },
+			contextUsage: { tokens: 13_051, contextWindow: 1_048_576, percent: 1.24 },
+		});
+
+		const contextChip = container.querySelector<HTMLButtonElement>('button[data-chip="context"]');
+		expect(contextChip).not.toBeNull();
+		expect(contextChip?.textContent).toContain("1%");
+
+		contextChip?.click();
+		await Promise.resolve();
+		const popover = container.querySelector(".chip-pop.is-context");
+		expect(popover).not.toBeNull();
+		expect(popover?.querySelector(".ctx-pop-action")).toBeNull();
+		unmount();
+	});
 });
 
 describe("模型与思考档位芯片", () => {

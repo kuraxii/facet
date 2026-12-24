@@ -437,7 +437,7 @@ export function Composer({
 							sessionMessages={sessionMessages}
 							streamingChars={streamingChars}
 							sessionStats={sessionStats}
-							showContextBreakdown={caps.hasContextBreakdown || caps.canCompact}
+							showContextBreakdown={caps.hasContextBreakdown || caps.canCompact || contextUsage !== undefined}
 							contextUsage={contextUsage}
 							onLoadContextDetails={onLoadContextDetails}
 							isCompacting={isCompacting}

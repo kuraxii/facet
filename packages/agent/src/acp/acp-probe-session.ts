@@ -18,7 +18,8 @@ import { resolveCommandPath } from "./acp-registry.ts";
 import { spawnAcpProcess, terminateAcpProcess } from "./acp-spawn.ts";
 
 const PROBE_STORE_FILENAME = "acp-draft-session.json";
-const PROBE_TIMEOUT_MS = 10_000;
+// Windows 下 agy.exe 首次启动探测较慢，放宽超时避免误判
+const PROBE_TIMEOUT_MS = process.platform === "win32" ? 15_000 : 10_000;
 
 interface StoredProbeSessions {
 	version: number;
@@ -131,6 +132,7 @@ export async function probeAcpDraftConfig(input: ProbeDraftConfigInput): Promise
 		command: profile.command,
 		args: profile.args,
 		profileEnv: profile.env,
+		prepareEnv: adapter?.auth?.prepareEnv,
 		resolveCommand: (cmd) => resolveCommandPath(cmd),
 		onStderrLine: (line) => stderr.push(line),
 		onSpawnError: (error) => failFast?.(error),
@@ -210,7 +212,7 @@ export async function probeAcpDraftConfig(input: ProbeDraftConfigInput): Promise
 			await probeStore.set(profile.id, sessionId);
 		}
 
-		let normalized = normalizeAcpSessionState(rawModes, rawConfigs, adapter?.toCanonicalModeId);
+		let normalized = normalizeAcpSessionState(rawModes, rawConfigs, adapter);
 		if (configId !== undefined && configValue !== undefined) {
 			const updated = await Promise.race([
 				withTimeout(
@@ -223,7 +225,7 @@ export async function probeAcpDraftConfig(input: ProbeDraftConfigInput): Promise
 				),
 				earlyFailure,
 			]);
-			normalized = normalizeAcpSessionState(rawModes, updated.configOptions, adapter?.toCanonicalModeId);
+			normalized = normalizeAcpSessionState(rawModes, updated.configOptions, adapter);
 		}
 
 		return {

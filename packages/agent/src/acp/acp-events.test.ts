@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+	ACP_FULL_ACCESS_MODE_ID,
 	AcpStreamBuilder,
+	mergeAcpModeUpdate,
 	normalizeAcpSessionState,
 	permissionPromptFromAcp,
+	resolveAcpWireModeId,
 	toAcpConfigOptions,
 } from "./acp-events.ts";
-import { ANTIGRAVITY_ACP_ADAPTER } from "./antigravity-adapter.ts";
+import {
+	AGY_SKIP_PERMISSIONS_FLAG,
+	ANTIGRAVITY_ACP_ADAPTER,
+	extractAntigravityPermissionWarning,
+	isAntigravityInteractiveRequest,
+	normalizeAntigravityToolUpdate,
+} from "./antigravity-adapter.ts";
 
 describe("ACP 纯函数事件与配置转换", () => {
 	it("session/load 重放时累积 Entry 而不输出实时事件", () => {
@@ -136,7 +145,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 		expect(perm.labelToOptionId.get("Allow once")).toBe("allow");
 	});
 
-	it("归一化 mode 与 configOptions，并在 Antigravity 下映射 t3code 权限语义", () => {
+	it("归一化 mode 与 configOptions，保留后端原生模式并按适配器追加 Full access", () => {
 		const normalized = normalizeAcpSessionState(
 			{
 				currentModeId: "default",
@@ -165,18 +174,22 @@ describe("ACP 纯函数事件与配置转换", () => {
 					options: [{ value: "default", name: "Default" }],
 				},
 			],
-			ANTIGRAVITY_ACP_ADAPTER.toCanonicalModeId,
+			ANTIGRAVITY_ACP_ADAPTER,
 		);
 		expect(normalized.modeConfigId).toBe("mode-opt");
 		expect(normalized.configOptions.map((item) => item.id)).toEqual(["model"]);
 		expect(normalized.mode).toEqual({
-			currentModeId: "supervised",
+			currentModeId: "default",
 			availableModes: [
-				{ id: "read-only", name: "Read only" },
-				{ id: "supervised", name: "Supervised" },
-				{ id: "auto-accept-edits", name: "Auto-accept edits" },
+				{ id: "default", name: "Default" },
+				{ id: "accept-edits", name: "Accept edits" },
 				{ id: "auto", name: "Auto" },
-				{ id: "full-access", name: "Full access" },
+				{ id: "plan", name: "Plan" },
+				{
+					id: ACP_FULL_ACCESS_MODE_ID,
+					name: "Full access",
+					description: "Auto-approve all tool permission requests.",
+				},
 			],
 		});
 
@@ -193,39 +206,131 @@ describe("ACP 纯函数事件与配置转换", () => {
 					options: [{ value: "accept-edits", name: "Accept edits" }],
 				},
 			],
-			ANTIGRAVITY_ACP_ADAPTER.toCanonicalModeId,
+			ANTIGRAVITY_ACP_ADAPTER,
 		);
 		expect(fromConfigOnly.mode).toEqual({
-			currentModeId: "auto-accept-edits",
+			currentModeId: "accept-edits",
 			availableModes: [
-				{ id: "auto-accept-edits", name: "Auto-accept edits" },
-				{ id: "full-access", name: "Full access" },
+				{ id: "accept-edits", name: "Accept edits" },
+				{
+					id: ACP_FULL_ACCESS_MODE_ID,
+					name: "Full access",
+					description: "Auto-approve all tool permission requests.",
+				},
 			],
 		});
 		expect(fromConfigOnly.configOptions).toEqual([]);
 	});
 
-	it("Antigravity 适配器实现通用 5 档语义与权限策略", () => {
-		expect(ANTIGRAVITY_ACP_ADAPTER.toWireModeId("full-access")).toBe("default");
-		expect(ANTIGRAVITY_ACP_ADAPTER.toWireModeId("auto-accept-edits")).toBe("accept-edits");
-		expect(ANTIGRAVITY_ACP_ADAPTER.toWireModeId("read-only")).toBe("plan");
+	it("Antigravity 适配器：线协议模式解析、提问隔离、安全提示提取与工具字段归一化", () => {
+		expect(resolveAcpWireModeId("full-access", ANTIGRAVITY_ACP_ADAPTER)).toBe("default");
+		expect(resolveAcpWireModeId("accept-edits", ANTIGRAVITY_ACP_ADAPTER)).toBe("accept-edits");
+		expect(resolveAcpWireModeId("plan", ANTIGRAVITY_ACP_ADAPTER)).toBe("plan");
+		expect(ANTIGRAVITY_ACP_ADAPTER.fullAccess?.launchArgs).toEqual([AGY_SKIP_PERMISSIONS_FLAG]);
 
-		const editReq = {
+		const questionReq = {
 			sessionId: "s1",
-			toolCall: { toolCallId: "t1", kind: "edit" as const },
-			options: [{ optionId: "allow_once", name: "Allow", kind: "allow_once" as const }],
+			toolCall: { toolCallId: "interaction_1", title: "Pick one" },
+			options: [{ optionId: "opt_a", name: "A", kind: "allow_once" as const }],
 		};
 		const execReq = {
 			sessionId: "s1",
-			toolCall: { toolCallId: "t2", kind: "execute" as const },
-			options: [{ optionId: "allow_once", name: "Allow", kind: "allow_once" as const }],
+			toolCall: { toolCallId: "tc_1", kind: "execute" as const },
+			options: [
+				{
+					optionId: "allow_always",
+					name: "Always allow",
+					kind: "allow_always" as const,
+					_meta: { "agy.security.warning": { message: "Allows arbitrary shell execution" } },
+				},
+			],
+		};
+		expect(isAntigravityInteractiveRequest(questionReq)).toBe(true);
+		expect(isAntigravityInteractiveRequest(execReq)).toBe(false);
+		expect(extractAntigravityPermissionWarning(execReq)).toBe("Allows arbitrary shell execution");
+		expect(permissionPromptFromAcp("r1", execReq, "Allows arbitrary shell execution").prompt.title).toContain(
+			"Allows arbitrary shell execution",
+		);
+
+		expect(
+			normalizeAntigravityToolUpdate({
+				kind: "execute",
+				rawInput: { CommandLine: "ls -la", Cwd: "/tmp" },
+				rawOutput: { combinedOutput: "ok", exitCode: 0 },
+			}),
+		).toEqual({
+			toolName: "execute",
+			rawInput: { command: "ls -la", cwd: "/tmp" },
+			rawOutput: { stdout: "ok", exitCode: 0 },
+		});
+
+		expect(
+			normalizeAntigravityToolUpdate({
+				kind: "edit",
+				rawInput: {
+					Path: "/a.ts",
+					Edits: [{ Target: "old", Replacement: "new" }],
+				},
+			}),
+		).toEqual({
+			rawInput: {
+				file_path: "/a.ts",
+				edits: [{ old_string: "old", new_string: "new" }],
+			},
+		});
+	});
+
+	it("mergeAcpModeUpdate 在后端回报 fullAccess 底层线协议模式时保留 full-access", () => {
+		const current = {
+			currentModeId: "full-access",
+			availableModes: [
+				{ id: "default", name: "Default" },
+				{ id: "accept-edits", name: "Accept edits" },
+				{ id: "full-access", name: "Full access" },
+			],
 		};
 
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(editReq, "supervised")).toBe("ask");
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(editReq, "auto-accept-edits")).toBe("allow");
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(execReq, "auto-accept-edits")).toBe("ask");
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(execReq, "auto")).toBe("ask");
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(execReq, "full-access")).toBe("allow");
-		expect(ANTIGRAVITY_ACP_ADAPTER.decidePermission(editReq, "read-only")).toBe("deny");
+		// full-access 底层发 default，后端随后回报 default，应保持 full-access
+		expect(
+			mergeAcpModeUpdate(current, { currentModeId: "default", availableModes: [] }, ANTIGRAVITY_ACP_ADAPTER),
+		).toEqual(current);
+
+		// 后端实际切换到其他模式（如 accept-edits）时应正常采纳
+		expect(
+			mergeAcpModeUpdate(
+				current,
+				{ currentModeId: "accept-edits", availableModes: [] },
+				ANTIGRAVITY_ACP_ADAPTER,
+			).currentModeId,
+		).toBe("accept-edits");
+	});
+
+	it("AcpStreamBuilder 过滤屏蔽命令并记录 usage_update 上下文用量", () => {
+		const builder = new AcpStreamBuilder("antigravity", ANTIGRAVITY_ACP_ADAPTER);
+		builder.applyUpdate(
+			{
+				sessionUpdate: "available_commands_update",
+				availableCommands: [
+					{ name: "compact", description: "Compact" },
+					{ name: "logout", description: "Log out" },
+				],
+			},
+			{ replay: false },
+		);
+		expect(builder.commands.map((cmd) => cmd.name)).toEqual(["compact"]);
+
+		builder.applyUpdate(
+			{
+				sessionUpdate: "usage_update",
+				used: 250_000,
+				size: 1_000_000,
+			},
+			{ replay: false },
+		);
+		expect(builder.contextUsage).toEqual({
+			tokens: 250_000,
+			contextWindow: 1_000_000,
+			percent: 25,
+		});
 	});
 });

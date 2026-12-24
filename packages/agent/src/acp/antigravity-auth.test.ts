@@ -48,6 +48,7 @@ describe("Antigravity OAuth 认证辅助", () => {
 		expect(env.GEMINI_API_KEY).toBeUndefined();
 		expect(env.GOOGLE_API_KEY).toBeUndefined();
 		expect(env.AGY_ACP_ENABLE_OAUTH).toBeUndefined();
+		expect(env.AGY_CLI_DISABLE_AUTO_UPDATE).toBe("true");
 		expect(env.DISPLAY).toBeUndefined();
 		expect(env.BROWSER).toBeUndefined();
 	});

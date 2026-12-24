@@ -20,6 +20,7 @@ import type {
 	AssistantMessage,
 	ContentBlock,
 	ContextRef,
+	ContextUsage,
 	Entry,
 	ImageBlock,
 	InputBlock,
@@ -43,102 +44,130 @@ const EMPTY_USAGE = {
 	cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 };
 
-/** Facet 统一的 ACP 会话模式标识。 */
-export type CanonicalAcpModeId = "read-only" | "supervised" | "auto-accept-edits" | "auto" | "full-access";
+/** 客户端叠加的全放行模式标识（仅当后端适配器声明 `fullAccess` 时附加）。 */
+export const ACP_FULL_ACCESS_MODE_ID = "full-access";
 
-/** 统一模式展示名（通用层真值，不依赖具体后端）。 */
-const CANONICAL_MODE_LABELS: Readonly<Record<CanonicalAcpModeId, string>> = {
-	"read-only": "Read only",
-	supervised: "Supervised",
-	"auto-accept-edits": "Auto-accept edits",
-	auto: "Auto",
-	"full-access": "Full access",
-};
+/** 后端全放行模式配置（启动参数 + 客户端兜底自动回复）。 */
+export interface AcpFullAccessConfig {
+	/** 展示给用户的模式名（如 `"Full access"`） */
+	readonly label: string;
+	/** 模式说明（可选） */
+	readonly description?: string;
+	/** 发往后端线协议的 mode 值（如 Antigravity 的 `"default"`） */
+	readonly wireModeId: string;
+	/** 启动子进程时附加的免审批参数（如 `["--dangerously-skip-permissions"]`）；声明后进出该模式会重启子进程 */
+	readonly launchArgs?: readonly string[];
+	/** 客户端收到非提问类的 `session/request_permission` 时是否自动回复 `allow_once` 兜底 */
+	readonly autoApproveRequests?: boolean;
+}
 
-/** 统一模式展示顺序。 */
-const CANONICAL_MODE_ORDER: Readonly<Record<string, number>> = {
-	"read-only": 0,
-	supervised: 1,
-	"auto-accept-edits": 2,
-	auto: 3,
-	"full-access": 4,
-};
-
-/** 权限请求的自动处置策略。 */
-export type AcpPermissionDecision = "ask" | "allow" | "deny";
+/** 后端工具调用字段归一化结果（缺省字段表示沿用原始值）。 */
+export interface AcpToolUpdateNormalization {
+	/** 归一化后的工具名 */
+	readonly toolName?: string;
+	/** 归一化后的工具入参 */
+	readonly rawInput?: unknown;
+	/** 归一化后的工具原始输出 */
+	readonly rawOutput?: unknown;
+}
 
 /** 具体 ACP 后端的认证配置（由适配器声明，通用层按需触发 `authenticate` 与链接捕获）。 */
 export interface AcpAuthConfig {
 	/** `authenticate` 请求使用的 `methodId`（如 Antigravity 的 `"oauth-personal"`） */
 	readonly methodId: string;
-	/** 准备子进程环境变量（例如注入受控 `BROWSER` 拦截 OAuth 链接） */
+	/** 准备子进程环境变量（例如清理干扰变量、禁用后台自动更新） */
 	readonly prepareEnv?: (baseEnv: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
 	/** 从子进程输出行中提取 OAuth 授权链接 */
 	readonly extractAuthUrl?: (line: string) => string | undefined;
 }
 
-/** 具体 ACP 后端适配器契约：引用通用层的 5 个标准模式语义并给出各自实现。 */
+/**
+ * 具体 ACP 后端适配器契约。
+ *
+ * 原生模式原样透传、权限边界交还给后端；适配器只在必要处提供全放行策略、提问识别、
+ * 高危安全提示提取、命令过滤、工具字段归一化与认证配置。
+ */
 export interface AcpAgentAdapter {
-	/** 将后端下发的原始模式 id 映射为 Facet 统一模式 id（未识别时返回原始值） */
-	readonly toCanonicalModeId: (wireModeId: string) => CanonicalAcpModeId | string;
-	/** 将 Facet 统一模式 id 映射为发往后端线协议的模式 id */
-	readonly toWireModeId: (canonicalModeId: CanonicalAcpModeId) => string;
-	/** 根据当前统一模式语义决定如何处置 `session/request_permission` */
-	readonly decidePermission: (
-		request: AcpRequestPermissionRequest,
-		canonicalModeId: CanonicalAcpModeId | undefined,
-	) => AcpPermissionDecision;
+	/** 可选的全放行模式配置（后端原生未提供 full-access mode 时使用） */
+	readonly fullAccess?: AcpFullAccessConfig;
+	/** 识别借用 `session/request_permission` 通道发出的交互式提问，防止 `full-access` 误自动批准 */
+	readonly isInteractiveRequest?: (request: AcpRequestPermissionRequest) => boolean;
+	/** 提取权限请求里附带的高危安全提示文案 */
+	readonly extractPermissionWarning?: (request: AcpRequestPermissionRequest) => string | undefined;
+	/** 需要从 `available_commands_update` 中屏蔽的斜杠命令名集合（如 `logout`） */
+	readonly withheldCommands?: ReadonlySet<string>;
+	/** 归一化后端特有命名的工具入参与输出字段 */
+	readonly normalizeToolUpdate?: (input: {
+		kind?: string | null;
+		rawInput?: unknown;
+		rawOutput?: unknown;
+	}) => AcpToolUpdateNormalization;
 	/** 可选的认证配置 */
 	readonly auth?: AcpAuthConfig;
 }
 
-/** 校验一个模式 id 是否属于 Facet 定义的 5 个标准模式语义之一。 */
-export function isCanonicalAcpModeId(modeId: string | undefined): modeId is CanonicalAcpModeId {
-	return modeId !== undefined && Object.hasOwn(CANONICAL_MODE_LABELS, modeId);
+/** 将界面选中的模式 id 解析为发往 ACP 后端线协议的模式 id。 */
+export function resolveAcpWireModeId(modeId: string, adapter?: Pick<AcpAgentAdapter, "fullAccess">): string {
+	if (modeId === ACP_FULL_ACCESS_MODE_ID && adapter?.fullAccess !== undefined) {
+		return adapter.fullAccess.wireModeId;
+	}
+	return modeId;
 }
 
-function canonicalizeModeState(
-	modeState: AcpModeState,
-	toCanonicalModeId?: (wireModeId: string) => string,
+/**
+ * 合并来自 ACP 后端的模式状态更新，保留客户端叠加的 `full-access` 模式。
+ *
+ * 当当前处于 `full-access` 且后端回报的模式正好等于 `fullAccess.wireModeId`
+ * （如 Antigravity 回报 `default`）时，保持 `full-access` 不被冲回；
+ * 若后端切到了其他模式（如 `plan` / `accept-edits` / `auto`），则正常采纳后端状态。
+ */
+export function mergeAcpModeUpdate(
+	current: AcpModeState | undefined,
+	incoming: AcpModeState,
+	adapter?: Pick<AcpAgentAdapter, "fullAccess">,
 ): AcpModeState {
-	if (toCanonicalModeId === undefined) {
+	const availableModes =
+		incoming.availableModes.length > 0 ? incoming.availableModes : (current?.availableModes ?? []);
+	let currentModeId = incoming.currentModeId;
+	if (
+		current?.currentModeId === ACP_FULL_ACCESS_MODE_ID &&
+		adapter?.fullAccess !== undefined &&
+		incoming.currentModeId === adapter.fullAccess.wireModeId
+	) {
+		currentModeId = ACP_FULL_ACCESS_MODE_ID;
+	}
+	return { currentModeId, availableModes };
+}
+
+function appendFullAccessMode(modeState: AcpModeState, fullAccess?: AcpFullAccessConfig): AcpModeState {
+	if (
+		fullAccess === undefined ||
+		modeState.availableModes.some((mode) => mode.id === ACP_FULL_ACCESS_MODE_ID)
+	) {
 		return modeState;
 	}
-	const byId = new Map<string, { id: string; name: string; description?: string }>();
-	for (const mode of modeState.availableModes) {
-		const canonicalId = toCanonicalModeId(mode.id);
-		const label = CANONICAL_MODE_LABELS[canonicalId as CanonicalAcpModeId] ?? mode.name;
-		if (!byId.has(canonicalId)) {
-			byId.set(canonicalId, {
-				id: canonicalId,
-				name: label,
-				...(mode.description === undefined ? {} : { description: mode.description }),
-			});
-		}
-	}
-	if (!byId.has("full-access")) {
-		byId.set("full-access", { id: "full-access", name: CANONICAL_MODE_LABELS["full-access"] });
-	}
-	const availableModes = [...byId.values()].sort((left, right) => {
-		const leftRank = CANONICAL_MODE_ORDER[left.id] ?? Number.MAX_SAFE_INTEGER;
-		const rightRank = CANONICAL_MODE_ORDER[right.id] ?? Number.MAX_SAFE_INTEGER;
-		return leftRank - rightRank;
-	});
 	return {
-		currentModeId: toCanonicalModeId(modeState.currentModeId),
-		availableModes,
+		currentModeId: modeState.currentModeId,
+		availableModes: [
+			...modeState.availableModes,
+			{
+				id: ACP_FULL_ACCESS_MODE_ID,
+				name: fullAccess.label,
+				...(fullAccess.description === undefined ? {} : { description: fullAccess.description }),
+			},
+		],
 	};
 }
 
-/** 将 ACP 的 SessionModeState 转换为 Facet 协议类型。 */
+/** 将 ACP 的 SessionModeState 转换为 Facet 协议类型（保留后端原生模式，按需追加 full-access）。 */
 export function toAcpModeState(
 	raw: AcpSessionModeState | null | undefined,
-	toCanonicalModeId?: (wireModeId: string) => string,
+	adapter?: Pick<AcpAgentAdapter, "fullAccess">,
 ): AcpModeState | undefined {
 	if (raw === null || raw === undefined) {
 		return undefined;
 	}
-	return canonicalizeModeState(
+	return appendFullAccessMode(
 		{
 			currentModeId: raw.currentModeId,
 			availableModes: raw.availableModes.map((mode) => ({
@@ -149,7 +178,7 @@ export function toAcpModeState(
 					: { description: mode.description }),
 			})),
 		},
-		toCanonicalModeId,
+		adapter?.fullAccess,
 	);
 }
 
@@ -171,15 +200,15 @@ export interface NormalizedAcpSessionState {
 export function normalizeAcpSessionState(
 	rawModes: AcpSessionModeState | null | undefined,
 	rawConfigOptions: readonly AcpSessionConfigOption[] | null | undefined,
-	toCanonicalModeId?: (wireModeId: string) => string,
+	adapter?: Pick<AcpAgentAdapter, "fullAccess">,
 ): NormalizedAcpSessionState {
 	const allOptions = toAcpConfigOptions(rawConfigOptions);
 	const modeOption = allOptions.find((opt) => opt.category === "mode");
 	const configOptions = allOptions.filter((opt) => opt.category !== "mode");
 
-	let mode = toAcpModeState(rawModes, toCanonicalModeId);
+	let mode = toAcpModeState(rawModes, adapter);
 	if (mode === undefined && modeOption !== undefined) {
-		mode = canonicalizeModeState(
+		mode = appendFullAccessMode(
 			{
 				currentModeId: modeOption.currentValue,
 				availableModes: modeOption.options.map((opt) => ({
@@ -188,7 +217,7 @@ export function normalizeAcpSessionState(
 					...(opt.description === undefined ? {} : { description: opt.description }),
 				})),
 			},
-			toCanonicalModeId,
+			adapter?.fullAccess,
 		);
 	}
 
@@ -345,6 +374,7 @@ export function toAcpToolOutput(
 export function permissionPromptFromAcp(
 	requestId: string,
 	request: AcpRequestPermissionRequest,
+	warning?: string,
 ): { prompt: UiPrompt; labelToOptionId: Map<string, string>; options: AcpPermissionOption[] } {
 	const labelToOptionId = new Map<string, string>();
 	const labels: string[] = [];
@@ -360,10 +390,11 @@ export function permissionPromptFromAcp(
 	if (request.toolCall.kind) {
 		titleParts.unshift(`[${request.toolCall.kind}]`);
 	}
+	const baseTitle = titleParts.join(" ");
 	return {
 		prompt: {
 			requestId,
-			title: titleParts.join(" "),
+			title: warning !== undefined && warning.length > 0 ? `${baseTitle}\n${warning}` : baseTitle,
 			kind: "select",
 			options: labels,
 		},
@@ -394,11 +425,12 @@ export class AcpStreamBuilder {
 	private activeTools = new Map<string, ActiveToolRecord>();
 	private currentCommands: SlashCommand[] = [];
 	private currentTitle: string | undefined;
-	private readonly toCanonicalModeId?: (wireModeId: string) => string;
+	private currentUsage: ContextUsage | undefined;
+	private readonly adapter?: AcpAgentAdapter;
 
-	constructor(agentId: string, toCanonicalModeId?: (wireModeId: string) => string) {
+	constructor(agentId: string, adapter?: AcpAgentAdapter) {
 		this.agentId = agentId;
-		this.toCanonicalModeId = toCanonicalModeId;
+		this.adapter = adapter;
 	}
 
 	/** 返回当前只读历史条目列表。 */
@@ -414,6 +446,11 @@ export class AcpStreamBuilder {
 	/** 提取会话信息里回报的标题。 */
 	get title(): string | undefined {
 		return this.currentTitle;
+	}
+
+	/** 提取最近一次 `usage_update` 回报的上下文用量。 */
+	get contextUsage(): ContextUsage | undefined {
+		return this.currentUsage === undefined ? undefined : { ...this.currentUsage };
 	}
 
 	/** 首条用户消息的简短摘要。 */
@@ -540,9 +577,16 @@ export class AcpStreamBuilder {
 			case "tool_call": {
 				this.flushUser(options.replay, events, ts);
 				this.ensureAssistantForTool(options.replay, events, ts);
-				const toolName = update.name ?? update.title ?? update.kind ?? "tool";
-				const input = update.rawInput ?? (update.title ? { title: update.title } : {});
-				const output = toAcpToolOutput(update.content, update.rawOutput, update.status === "failed");
+				const normalized = this.adapter?.normalizeToolUpdate?.({
+					kind: update.kind,
+					rawInput: update.rawInput,
+					rawOutput: update.rawOutput,
+				});
+				const toolName = normalized?.toolName ?? update.name ?? update.title ?? update.kind ?? "tool";
+				const rawInput = normalized?.rawInput ?? update.rawInput;
+				const rawOutput = normalized?.rawOutput ?? update.rawOutput;
+				const input = rawInput ?? (update.title ? { title: update.title } : {});
+				const output = toAcpToolOutput(update.content, rawOutput, update.status === "failed");
 				const record: ActiveToolRecord = {
 					callId: update.toolCallId,
 					toolName,
@@ -581,16 +625,23 @@ export class AcpStreamBuilder {
 			}
 			case "tool_call_update": {
 				const existing = this.activeTools.get(update.toolCallId);
-				const toolName = update.name ?? update.title ?? existing?.toolName ?? "tool";
+				const normalized = this.adapter?.normalizeToolUpdate?.({
+					kind: update.kind,
+					rawInput: update.rawInput,
+					rawOutput: update.rawOutput,
+				});
+				const toolName = normalized?.toolName ?? update.name ?? update.title ?? existing?.toolName ?? "tool";
+				const rawInput = normalized?.rawInput ?? update.rawInput;
+				const rawOutput = normalized?.rawOutput ?? update.rawOutput;
 				const nextStatus = update.status ?? existing?.status ?? "in_progress";
 				const nextOutput =
-					update.content !== undefined || update.rawOutput !== undefined
-						? toAcpToolOutput(update.content, update.rawOutput, nextStatus === "failed")
+					update.content !== undefined || rawOutput !== undefined
+						? toAcpToolOutput(update.content, rawOutput, nextStatus === "failed")
 						: (existing?.output ?? { content: [] });
 				const updated: ActiveToolRecord = {
 					callId: update.toolCallId,
 					toolName,
-					input: update.rawInput ?? existing?.input ?? {},
+					input: rawInput ?? existing?.input ?? {},
 					output: nextOutput,
 					status: nextStatus,
 				};
@@ -624,16 +675,19 @@ export class AcpStreamBuilder {
 				break;
 			}
 			case "available_commands_update": {
-				this.currentCommands = update.availableCommands.map((cmd) => ({
-					name: cmd.name,
-					description: cmd.description,
-					source: "extension",
-					handler: "pi",
-				}));
+				const withheld = this.adapter?.withheldCommands;
+				this.currentCommands = update.availableCommands
+					.filter((cmd) => withheld === undefined || !withheld.has(cmd.name))
+					.map((cmd) => ({
+						name: cmd.name,
+						description: cmd.description,
+						source: "extension",
+						handler: "pi",
+					}));
 				break;
 			}
 			case "config_option_update": {
-				const normalized = normalizeAcpSessionState(undefined, update.configOptions, this.toCanonicalModeId);
+				const normalized = normalizeAcpSessionState(undefined, update.configOptions, this.adapter);
 				events.push({
 					type: "acp_state",
 					...(normalized.mode === undefined ? {} : { mode: normalized.mode }),
@@ -642,11 +696,20 @@ export class AcpStreamBuilder {
 				break;
 			}
 			case "current_mode_update": {
-				const currentModeId = this.toCanonicalModeId?.(update.currentModeId) ?? update.currentModeId;
 				events.push({
 					type: "acp_state",
-					mode: { currentModeId, availableModes: [] },
+					mode: { currentModeId: update.currentModeId, availableModes: [] },
 				});
+				break;
+			}
+			case "usage_update": {
+				if (typeof update.size === "number" && update.size > 0 && typeof update.used === "number") {
+					this.currentUsage = {
+						tokens: update.used,
+						contextWindow: update.size,
+						percent: Math.min(100, (update.used / update.size) * 100),
+					};
+				}
 				break;
 			}
 			case "session_info_update": {

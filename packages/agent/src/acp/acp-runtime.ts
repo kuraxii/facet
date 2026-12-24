@@ -171,10 +171,12 @@ async function runAcpHandshakeProbe(profile: AcpAgentProfile): Promise<{ ok: boo
 	const earlyFailure = new Promise<never>((_resolve, reject) => {
 		failFast = reject;
 	});
+	const adapter = getAcpAgentAdapter(profile.id);
 	const child = spawnAcpProcess({
 		command: profile.command,
 		args: profile.args,
 		profileEnv: profile.env,
+		prepareEnv: adapter?.auth?.prepareEnv,
 		resolveCommand: (cmd) => resolveCommandPath(cmd),
 		onStderrLine: (line) => stderr.push(line),
 		onSpawnError: (error) => failFast?.(error),
@@ -191,6 +193,7 @@ async function runAcpHandshakeProbe(profile: AcpAgentProfile): Promise<{ ok: boo
 			Readable.toWeb(child.stdout) as ReadableStream<Uint8Array>,
 		),
 	);
+	const handshakeTimeoutMs = process.platform === "win32" ? 15_000 : 5_000;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	try {
 		await Promise.race([
@@ -201,7 +204,10 @@ async function runAcpHandshakeProbe(profile: AcpAgentProfile): Promise<{ ok: boo
 			}),
 			earlyFailure,
 			new Promise<never>((_resolve, reject) => {
-				timer = setTimeout(() => reject(new Error("Timed out waiting for ACP initialize")), 5000);
+				timer = setTimeout(
+					() => reject(new Error("Timed out waiting for ACP initialize")),
+					handshakeTimeoutMs,
+				);
 			}),
 		]);
 		return { ok: true };

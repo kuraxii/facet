@@ -26,7 +26,6 @@ const STRIPPED_ANTIGRAVITY_ENV_KEYS = [
 	"CLOUDSDK_CORE_PROJECT",
 	"AGY_ACP_CCPA_PROJECT",
 	"AGY_ACP_ENABLE_OAUTH",
-	"AGY_CLI_DISABLE_AUTO_UPDATE",
 	"BROWSER",
 	"DISPLAY",
 	"WAYLAND_DISPLAY",
@@ -38,6 +37,8 @@ export function prepareAntigravityAuthEnv(baseEnv: NodeJS.ProcessEnv): NodeJS.Pr
 	for (const key of STRIPPED_ANTIGRAVITY_ENV_KEYS) {
 		delete next[key];
 	}
+	// 禁用 agy 后台自动更新，避免 Windows 抢焦点或会话/探活中途替换可执行文件
+	next.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
 	return next;
 }
 

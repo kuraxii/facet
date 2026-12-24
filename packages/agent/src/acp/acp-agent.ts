@@ -55,11 +55,24 @@ import type { QueuedMessageItem } from "../queue-state.ts";
 import { compileTurnContext, stripImageIdentity } from "../turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "../types.ts";
 import {
+	computeAcpSessionStats,
+	emptyAcpContextBreakdown,
+	findAcpEntryBefore,
+	formatAcpInitFailure,
+	sliceAcpEntriesAfter,
+	sliceAcpEntryPage,
+} from "./acp-entries.ts";
+
+export { formatAcpInitFailure };
+
+import {
+	ACP_FULL_ACCESS_MODE_ID,
 	type AcpAgentAdapter,
 	AcpStreamBuilder,
-	isCanonicalAcpModeId,
+	mergeAcpModeUpdate,
 	normalizeAcpSessionState,
 	permissionPromptFromAcp,
+	resolveAcpWireModeId,
 	toAcpPromptBlocks,
 } from "./acp-events.ts";
 import { resolveCommandPath } from "./acp-registry.ts";
@@ -115,21 +128,6 @@ export interface AcpAgentOptions {
 	onError?: (error: unknown) => void;
 }
 
-/** 从 stderr 与登录指引拼出清晰可读的失败原因。 */
-export function formatAcpInitFailure(
-	error: unknown,
-	stderrLines: readonly string[],
-	profile: AcpAgentProfile,
-): string {
-	const base = error instanceof Error ? error.message : String(error);
-	const detail = stderrLines.slice(-6).join("\n").trim();
-	const parts = [detail.length > 0 ? `${base}\n${detail}` : base];
-	if (profile.loginHint) {
-		parts.push(`Hint: ${profile.loginHint}`);
-	}
-	return parts.join("\n");
-}
-
 /** 单个外部 ACP Agent 会话适配器。 */
 export class AcpAgent implements ManagedAgent {
 	readonly id: string;
@@ -154,6 +152,10 @@ export class AcpAgent implements ManagedAgent {
 	private disposed = false;
 	private activePrompt: Promise<PromptDisposition> | undefined;
 	private replayingHistory = false;
+	private suppressReplayUpdates = false;
+	private fullAccessLaunch = false;
+	private supportsResume = false;
+	private cachedMcpServers: McpServer[] = [];
 	private updateChain: Promise<void> = Promise.resolve();
 
 	private child: ChildProcessWithoutNullStreams | undefined;
@@ -183,7 +185,7 @@ export class AcpAgent implements ManagedAgent {
 		this.resolveMcpServers = options.resolveMcpServers;
 		this.onIndexSync = options.onIndexSync;
 		this.onError = options.onError;
-		this.builder = new AcpStreamBuilder(this.agentId, this.adapter?.toCanonicalModeId);
+		this.builder = new AcpStreamBuilder(this.agentId, this.adapter);
 	}
 
 	get file(): string | undefined {
@@ -242,6 +244,7 @@ export class AcpAgent implements ManagedAgent {
 			const agentCaps = initResult.agentCapabilities;
 			const supportsHistoryLoad = Boolean(agentCaps?.loadSession);
 			const supportsImages = Boolean(agentCaps?.promptCapabilities?.image);
+			this.supportsResume = Boolean(agentCaps?.sessionCapabilities?.resume);
 			this.caps = {
 				...DEFAULT_ACP_CAPABILITIES,
 				supportsHistoryLoad,
@@ -256,13 +259,14 @@ export class AcpAgent implements ManagedAgent {
 
 			const mcpServers =
 				this.resolveMcpServers?.({ supportsHttp: Boolean(agentCaps?.mcpCapabilities?.http) }) ?? [];
+			this.cachedMcpServers = mcpServers;
 
 			if (this.externalSessionId !== undefined) {
 				await this.attachExistingSession(
 					connection,
 					this.externalSessionId,
 					supportsHistoryLoad,
-					Boolean(agentCaps?.sessionCapabilities?.resume),
+					this.supportsResume,
 					mcpServers,
 				);
 			} else {
@@ -271,11 +275,7 @@ export class AcpAgent implements ManagedAgent {
 					mcpServers,
 				});
 				this.externalSessionId = created.sessionId;
-				const normalized = normalizeAcpSessionState(
-					created.modes,
-					created.configOptions,
-					this.adapter?.toCanonicalModeId,
-				);
+				const normalized = normalizeAcpSessionState(created.modes, created.configOptions, this.adapter);
 				this.modeState = normalized.mode;
 				this.modeConfigId = normalized.modeConfigId;
 				this.configOptions = normalized.configOptions;
@@ -317,11 +317,7 @@ export class AcpAgent implements ManagedAgent {
 				});
 				await this.updateChain;
 				this.builder.finishTurn({ replay: true });
-				const normalized = normalizeAcpSessionState(
-					loaded?.modes,
-					loaded?.configOptions,
-					this.adapter?.toCanonicalModeId,
-				);
+				const normalized = normalizeAcpSessionState(loaded?.modes, loaded?.configOptions, this.adapter);
 				this.modeState = normalized.mode;
 				this.modeConfigId = normalized.modeConfigId;
 				this.configOptions = normalized.configOptions;
@@ -335,11 +331,7 @@ export class AcpAgent implements ManagedAgent {
 				sessionId: externalSessionId,
 				cwd: this.cwd,
 			});
-			const normalized = normalizeAcpSessionState(
-				resumed.modes,
-				resumed.configOptions,
-				this.adapter?.toCanonicalModeId,
-			);
+			const normalized = normalizeAcpSessionState(resumed.modes, resumed.configOptions, this.adapter);
 			this.modeState = normalized.mode;
 			this.modeConfigId = normalized.modeConfigId;
 			this.configOptions = normalized.configOptions;
@@ -351,23 +343,19 @@ export class AcpAgent implements ManagedAgent {
 			mcpServers,
 		});
 		this.externalSessionId = created.sessionId;
-		const normalized = normalizeAcpSessionState(
-			created.modes,
-			created.configOptions,
-			this.adapter?.toCanonicalModeId,
-		);
+		const normalized = normalizeAcpSessionState(created.modes, created.configOptions, this.adapter);
 		this.modeState = normalized.mode;
 		this.modeConfigId = normalized.modeConfigId;
 		this.configOptions = normalized.configOptions;
 	}
 
-	private openConnection(): ClientConnection {
+	private openConnection(extraArgs: readonly string[] = []): ClientConnection {
 		const app = client({ name: "facet" })
 			.onRequest("session/request_permission", async ({ params }) => {
 				return await this.handlePermissionRequest(params);
 			})
 			.onNotification("session/update", async ({ params }) => {
-				if (params.sessionId !== this.externalSessionId) {
+				if (params.sessionId !== this.externalSessionId || this.suppressReplayUpdates) {
 					return;
 				}
 				const replay = this.replayingHistory;
@@ -386,7 +374,7 @@ export class AcpAgent implements ManagedAgent {
 			const { profile, cwd } = this.transportTarget;
 			const child = spawnAcpProcess({
 				command: profile.command,
-				args: profile.args,
+				args: [...profile.args, ...extraArgs],
 				cwd,
 				profileEnv: profile.env,
 				prepareEnv: this.adapter?.auth?.prepareEnv,
@@ -402,7 +390,7 @@ export class AcpAgent implements ManagedAgent {
 					if (this.stderrLines.length > MAX_STDERR_LINES) {
 						this.stderrLines.shift();
 					}
-					if (!this.disposed && this.phase !== "idle") {
+					if (!this.disposed && this.child === child && this.phase !== "idle") {
 						this.emit({
 							type: "notice",
 							level: "error",
@@ -413,7 +401,7 @@ export class AcpAgent implements ManagedAgent {
 			});
 			this.child = child;
 			child.on("exit", (code, signal) => {
-				if (this.disposed) {
+				if (this.disposed || this.child !== child) {
 					return;
 				}
 				this.cancelUi();
@@ -431,7 +419,7 @@ export class AcpAgent implements ManagedAgent {
 		}
 
 		void connection.closed.then(() => {
-			if (!this.disposed) {
+			if (!this.disposed && this.connection === connection) {
 				this.cancelUi();
 			}
 		});
@@ -443,11 +431,7 @@ export class AcpAgent implements ManagedAgent {
 		for (const event of events) {
 			if (event.type === "acp_state") {
 				if (event.mode !== undefined) {
-					const available = this.modeState?.availableModes ?? [];
-					this.modeState = {
-						currentModeId: event.mode.currentModeId,
-						availableModes: event.mode.availableModes.length > 0 ? event.mode.availableModes : available,
-					};
+					this.modeState = mergeAcpModeUpdate(this.modeState, event.mode, this.adapter);
 				}
 				if (event.configOptions !== undefined) {
 					this.configOptions = event.configOptions;
@@ -501,27 +485,22 @@ export class AcpAgent implements ManagedAgent {
 	private async handlePermissionRequest(
 		request: RequestPermissionRequest,
 	): Promise<RequestPermissionResponse> {
-		const currentModeId = this.modeState?.currentModeId;
-		const canonicalModeId = isCanonicalAcpModeId(currentModeId) ? currentModeId : undefined;
-		const decision = this.adapter?.decidePermission(request, canonicalModeId) ?? "ask";
-		if (decision === "allow") {
-			const allowOption = request.options.find(
-				(opt) => opt.kind === "allow_once" || opt.kind === "allow_always",
-			);
+		const isFullAccess = this.modeState?.currentModeId === ACP_FULL_ACCESS_MODE_ID;
+		const autoApprove = this.adapter?.fullAccess?.autoApproveRequests === true;
+		const isInteractive = this.adapter?.isInteractiveRequest?.(request) === true;
+		// 仅在确认处于 full-access 且非交互式提问（如 interaction_*）时自动放行；其他模式一律交还给用户审批
+		if (isFullAccess && autoApprove && !isInteractive) {
+			const allowOption =
+				request.options.find((opt) => opt.kind === "allow_once") ??
+				request.options.find((opt) => opt.kind === "allow_always");
 			if (allowOption !== undefined) {
 				return { outcome: { outcome: "selected", optionId: allowOption.optionId } };
 			}
-		} else if (decision === "deny") {
-			const denyOption = request.options.find(
-				(opt) => opt.kind === "reject_once" || opt.kind === "reject_always",
-			);
-			return denyOption !== undefined
-				? { outcome: { outcome: "selected", optionId: denyOption.optionId } }
-				: { outcome: { outcome: "cancelled" } };
 		}
 
 		const requestId = `perm-${randomUUID()}`;
-		const mapped = permissionPromptFromAcp(requestId, request);
+		const warning = this.adapter?.extractPermissionWarning?.(request);
+		const mapped = permissionPromptFromAcp(requestId, request, warning);
 		const defaultDenyOptionId = mapped.options.find(
 			(opt) => opt.kind === "reject_once" || opt.kind === "reject_always",
 		)?.optionId;
@@ -737,25 +716,43 @@ export class AcpAgent implements ManagedAgent {
 		if (this.connection === undefined || this.externalSessionId === undefined) {
 			throw new Error("ACP session is not ready");
 		}
-		const targetModeId =
-			this.adapter !== undefined && isCanonicalAcpModeId(modeId) ? this.adapter.toWireModeId(modeId) : modeId;
+		const targetModeId = resolveAcpWireModeId(modeId, this.adapter);
+		const wantFullAccess = modeId === ACP_FULL_ACCESS_MODE_ID;
+		const launchArgs = this.adapter?.fullAccess?.launchArgs;
+		if (
+			this.transportTarget.kind === "spawn" &&
+			launchArgs !== undefined &&
+			launchArgs.length > 0 &&
+			wantFullAccess !== this.fullAccessLaunch
+		) {
+			if (this.isBusy) {
+				throw new Error("Cannot switch full-access mode while a turn is running");
+			}
+			await this.reconnectForFullAccess(wantFullAccess, modeId, targetModeId);
+			return;
+		}
+		await this.applyWireMode(this.connection, this.externalSessionId, modeId, targetModeId);
+	}
+
+	private async applyWireMode(
+		connection: ClientConnection,
+		externalSessionId: string,
+		displayModeId: string,
+		wireModeId: string,
+	): Promise<void> {
 		if (this.modeConfigId !== undefined) {
 			// 优先走 ACP 新版 session/set_config_option（v2 已移除 session/set_mode）
-			const response = await this.connection.agent.request("session/set_config_option", {
-				sessionId: this.externalSessionId,
+			const response = await connection.agent.request("session/set_config_option", {
+				sessionId: externalSessionId,
 				configId: this.modeConfigId,
-				value: targetModeId,
+				value: wireModeId,
 			});
-			const normalized = normalizeAcpSessionState(
-				undefined,
-				response.configOptions,
-				this.adapter?.toCanonicalModeId,
-			);
+			const normalized = normalizeAcpSessionState(undefined, response.configOptions, this.adapter);
 			const nextBase = normalized.mode ?? this.modeState;
 			this.modeState =
 				nextBase !== undefined
-					? { ...nextBase, currentModeId: modeId }
-					: { currentModeId: modeId, availableModes: [] };
+					? { ...nextBase, currentModeId: displayModeId }
+					: { currentModeId: displayModeId, availableModes: [] };
 			if (normalized.modeConfigId !== undefined) {
 				this.modeConfigId = normalized.modeConfigId;
 			}
@@ -763,16 +760,94 @@ export class AcpAgent implements ManagedAgent {
 			this.emit({ type: "acp_state", mode: this.modeState, configOptions: this.configOptions });
 			return;
 		}
-		await this.connection.agent.request("session/set_mode", {
-			sessionId: this.externalSessionId,
-			modeId: targetModeId,
+		await connection.agent.request("session/set_mode", {
+			sessionId: externalSessionId,
+			modeId: wireModeId,
 		});
 		if (this.modeState !== undefined) {
-			this.modeState = { ...this.modeState, currentModeId: modeId };
+			this.modeState = { ...this.modeState, currentModeId: displayModeId };
 		} else {
-			this.modeState = { currentModeId: modeId, availableModes: [] };
+			this.modeState = { currentModeId: displayModeId, availableModes: [] };
 		}
 		this.emit({ type: "acp_state", mode: this.modeState, configOptions: this.configOptions });
+	}
+
+	/** 进出进程级 full-access 时重启子进程，并以 `session/resume` 优先无重放接回原外部会话。 */
+	private async reconnectForFullAccess(
+		enableFullAccess: boolean,
+		displayModeId: string,
+		wireModeId: string,
+	): Promise<void> {
+		const externalSessionId = this.externalSessionId;
+		if (externalSessionId === undefined) {
+			throw new Error("ACP session is not ready");
+		}
+		const previousChoices = this.configOptions.map((opt) => [opt.id, opt.currentValue] as const);
+		this.cleanupConnection();
+
+		const extraArgs = enableFullAccess ? (this.adapter?.fullAccess?.launchArgs ?? []) : [];
+		const connection = this.openConnection(extraArgs);
+		this.connection = connection;
+
+		await connection.agent.request("initialize", {
+			protocolVersion: PROTOCOL_VERSION,
+			clientInfo: { name: "facet", version: "0.1.0" },
+			clientCapabilities: {},
+		});
+		if (this.adapter?.auth !== undefined) {
+			await connection.agent.request("authenticate", {
+				methodId: this.adapter.auth.methodId,
+			});
+		}
+
+		let rawModes: Parameters<typeof normalizeAcpSessionState>[0];
+		let rawConfigs: Parameters<typeof normalizeAcpSessionState>[1];
+		if (this.supportsResume) {
+			const resumed = await connection.agent.request("session/resume", {
+				sessionId: externalSessionId,
+				cwd: this.cwd,
+			});
+			rawModes = resumed.modes;
+			rawConfigs = resumed.configOptions;
+		} else if (this.caps.supportsHistoryLoad) {
+			this.suppressReplayUpdates = true;
+			try {
+				const loaded = await connection.agent.request("session/load", {
+					sessionId: externalSessionId,
+					cwd: this.cwd,
+					mcpServers: this.cachedMcpServers,
+				});
+				rawModes = loaded?.modes;
+				rawConfigs = loaded?.configOptions;
+			} finally {
+				this.suppressReplayUpdates = false;
+			}
+		} else {
+			const created = await connection.agent.request("session/new", {
+				cwd: this.cwd,
+				mcpServers: this.cachedMcpServers,
+			});
+			this.externalSessionId = created.sessionId;
+			rawModes = created.modes;
+			rawConfigs = created.configOptions;
+		}
+
+		this.fullAccessLaunch = enableFullAccess;
+		const normalized = normalizeAcpSessionState(rawModes, rawConfigs, this.adapter);
+		this.modeState = normalized.mode;
+		this.modeConfigId = normalized.modeConfigId;
+		this.configOptions = normalized.configOptions;
+
+		const activeSessionId = this.externalSessionId ?? externalSessionId;
+		await this.applyWireMode(connection, activeSessionId, displayModeId, wireModeId);
+
+		// 若重连后的会话未沿用原模型/思考深度，按之前选中的值补齐
+		for (const [configId, value] of previousChoices) {
+			const current = this.configOptions.find((opt) => opt.id === configId);
+			if (current !== undefined && current.currentValue !== value) {
+				await this.setAcpConfigOption(configId, value);
+			}
+		}
 	}
 
 	async setAcpConfigOption(configId: string, value: string): Promise<void> {
@@ -785,13 +860,9 @@ export class AcpAgent implements ManagedAgent {
 			configId,
 			value,
 		});
-		const normalized = normalizeAcpSessionState(
-			undefined,
-			response.configOptions,
-			this.adapter?.toCanonicalModeId,
-		);
+		const normalized = normalizeAcpSessionState(undefined, response.configOptions, this.adapter);
 		if (normalized.mode !== undefined) {
-			this.modeState = normalized.mode;
+			this.modeState = mergeAcpModeUpdate(this.modeState, normalized.mode, this.adapter);
 		}
 		if (normalized.modeConfigId !== undefined) {
 			this.modeConfigId = normalized.modeConfigId;
@@ -801,49 +872,15 @@ export class AcpAgent implements ManagedAgent {
 	}
 
 	contextUsage(): ContextUsage | undefined {
-		return undefined;
+		return this.builder.contextUsage;
 	}
 
 	contextBreakdown(): ContextBreakdown {
-		return {
-			contextWindow: 0,
-			reportedTokens: null,
-			reportedPercent: null,
-			estimatedTokens: 0,
-			categories: [],
-			hiddenTools: [],
-			compactions: 0,
-		};
+		return emptyAcpContextBreakdown();
 	}
 
 	stats(): SessionStats {
-		let userMessages = 0;
-		let assistantMessages = 0;
-		let toolCalls = 0;
-		let toolResults = 0;
-		for (const entry of this.builder.entries) {
-			const msg = entry.message;
-			if (!msg) continue;
-			if (msg.role === "user") userMessages += 1;
-			else if (msg.role === "assistant") {
-				assistantMessages += 1;
-				toolCalls += msg.content.filter((b) => b.type === "toolCall").length;
-			} else if (msg.role === "toolResult") {
-				toolResults += 1;
-			}
-		}
-		return {
-			sessionId: this.id,
-			sessionFile: undefined,
-			userMessages,
-			assistantMessages,
-			toolCalls,
-			toolResults,
-			totalMessages: this.builder.entries.length,
-			tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-			cost: 0,
-			contextUsage: undefined,
-		};
+		return computeAcpSessionStats(this.id, this.builder.entries, this.contextUsage());
 	}
 
 	commands(): SlashCommand[] {
@@ -851,46 +888,15 @@ export class AcpAgent implements ManagedAgent {
 	}
 
 	entryPage(cursor: string | undefined, limit: number): { entries: Entry[]; nextCursor: string | undefined } {
-		const entries = this.builder.entries;
-		const size = Math.max(1, limit);
-		if (cursor === undefined) {
-			const start = Math.max(0, entries.length - size);
-			return {
-				entries: entries.slice(start),
-				nextCursor: start > 0 ? entries[start]?.id : undefined,
-			};
-		}
-		const index = entries.findIndex((entry) => entry.id === cursor);
-		if (index < 0) {
-			throw new Error(`unknown session entry: ${cursor}`);
-		}
-		const start = Math.max(0, index - size);
-		return {
-			entries: entries.slice(start, index),
-			nextCursor: start > 0 ? entries[start]?.id : undefined,
-		};
+		return sliceAcpEntryPage(this.builder.entries, cursor, limit);
 	}
 
 	entriesAfter(afterEntryId: string | null): { entries: Entry[]; leafId: string | null } {
-		const entries = this.builder.entries;
-		const leafId = entries[entries.length - 1]?.id ?? null;
-		if (afterEntryId === null) {
-			return { entries: [...entries], leafId };
-		}
-		const index = entries.findIndex((entry) => entry.id === afterEntryId);
-		if (index < 0) {
-			throw new Error(`unknown session entry: ${afterEntryId}`);
-		}
-		return { entries: entries.slice(index + 1), leafId };
+		return sliceAcpEntriesAfter(this.builder.entries, afterEntryId);
 	}
 
 	entryBefore(entryId: string): string | null {
-		const entries = this.builder.entries;
-		const index = entries.findIndex((entry) => entry.id === entryId);
-		if (index <= 0) {
-			return null;
-		}
-		return entries[index - 1]?.id ?? null;
+		return findAcpEntryBefore(this.builder.entries, entryId);
 	}
 
 	async revertTo(): Promise<string | undefined> {
@@ -921,7 +927,7 @@ export class AcpAgent implements ManagedAgent {
 			availableThinkingLevels: [],
 			activeToolNames: [],
 			queued: { steering: [], followUp: [] },
-			contextUsage: undefined,
+			contextUsage: this.contextUsage(),
 			stats: this.stats(),
 			modelFallbackMessage: undefined,
 		};

@@ -48,6 +48,7 @@ import {
 	type TurnPhase,
 	type UiPrompt,
 	type UiResponse,
+	type Usage,
 } from "@facet/protocol";
 import type { ManagedAgent } from "../agent-contract.ts";
 import { collectFileStatsForRefs } from "../file-stat.ts";
@@ -69,6 +70,7 @@ import {
 	ACP_FULL_ACCESS_MODE_ID,
 	type AcpAgentAdapter,
 	AcpStreamBuilder,
+	extractAcpPromptUsage,
 	mergeAcpModeUpdate,
 	normalizeAcpSessionState,
 	permissionPromptFromAcp,
@@ -599,6 +601,8 @@ export class AcpAgent implements ManagedAgent {
 		const run = (async (): Promise<PromptDisposition> => {
 			let aborted = false;
 			let failure: string | undefined;
+			let turnUsage: Usage | undefined;
+			const promptStartedAt = Date.now();
 			try {
 				const fileStats = options.refs?.some((ref) => ref.kind === "file" || ref.kind === "file-comment")
 					? await collectFileStatsForRefs(options.refs, this.cwd)
@@ -619,6 +623,7 @@ export class AcpAgent implements ManagedAgent {
 					prompt: blocks,
 				});
 				await this.updateChain;
+				turnUsage = extractAcpPromptUsage(response);
 				aborted = this.abortRequested || response.stopReason === "cancelled";
 			} catch (error) {
 				await this.updateChain;
@@ -629,7 +634,13 @@ export class AcpAgent implements ManagedAgent {
 				}
 			} finally {
 				this.cancelUi();
-				const tailEvents = this.builder.finishTurn({ replay: false, aborted });
+				const durationMs = Math.max(0, Date.now() - promptStartedAt);
+				const tailEvents = this.builder.finishTurn({
+					replay: false,
+					aborted,
+					...(turnUsage === undefined ? {} : { usage: turnUsage }),
+					...(durationMs > 0 ? { durationMs } : {}),
+				});
 				for (const evt of tailEvents) {
 					this.emitTrackedEvent(evt);
 				}

@@ -30,6 +30,7 @@ import type {
 	TextMention,
 	ToolOutput,
 	UiPrompt,
+	Usage,
 	UserMessage,
 } from "@facet/protocol";
 import { stripImageIdentity, stripTurnContextEnvelope } from "../turn-context.ts";
@@ -403,12 +404,51 @@ export function permissionPromptFromAcp(
 	};
 }
 
+/** 从 ACP `session/prompt` 响应中提取模型用量（含隐藏 CoT 的 `thoughtTokens`）。 */
+export function extractAcpPromptUsage(response: unknown): Usage | undefined {
+	if (typeof response !== "object" || response === null) {
+		return undefined;
+	}
+	const rawUsage = (response as { usage?: unknown }).usage;
+	if (typeof rawUsage !== "object" || rawUsage === null) {
+		return undefined;
+	}
+	const record = rawUsage as Record<string, unknown>;
+	const readCount = (key: string): number | undefined => {
+		const value = record[key];
+		return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : undefined;
+	};
+	const input = readCount("inputTokens");
+	const output = readCount("outputTokens");
+	const cacheRead = readCount("cachedReadTokens") ?? 0;
+	const cacheWrite = readCount("cachedWriteTokens") ?? 0;
+	const reasoning = readCount("thoughtTokens") ?? 0;
+	const reportedTotal = readCount("totalTokens");
+	if (input === undefined && output === undefined && reportedTotal === undefined) {
+		return undefined;
+	}
+	const safeInput = input ?? 0;
+	const safeOutput = output ?? 0;
+	const totalTokens = reportedTotal ?? safeInput + safeOutput + cacheRead + cacheWrite;
+	return {
+		input: safeInput,
+		output: safeOutput,
+		cacheRead,
+		cacheWrite,
+		reasoning,
+		totalTokens,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+	};
+}
+
 interface ActiveToolRecord {
 	callId: string;
 	toolName: string;
 	input: unknown;
 	output: ToolOutput;
 	status: "pending" | "in_progress" | "completed" | "failed";
+	startedAt: number;
+	endedAt?: number;
 }
 
 /**
@@ -587,12 +627,15 @@ export class AcpStreamBuilder {
 				const rawOutput = normalized?.rawOutput ?? update.rawOutput;
 				const input = rawInput ?? (update.title ? { title: update.title } : {});
 				const output = toAcpToolOutput(update.content, rawOutput, update.status === "failed");
+				const status = update.status ?? "pending";
 				const record: ActiveToolRecord = {
 					callId: update.toolCallId,
 					toolName,
 					input,
 					output,
-					status: update.status ?? "pending",
+					status,
+					startedAt: ts,
+					...(status === "completed" || status === "failed" ? { endedAt: ts } : {}),
 				};
 				this.activeTools.set(update.toolCallId, record);
 				if (this.currentAssistant !== undefined) {
@@ -644,6 +687,10 @@ export class AcpStreamBuilder {
 					input: rawInput ?? existing?.input ?? {},
 					output: nextOutput,
 					status: nextStatus,
+					startedAt: existing?.startedAt ?? ts,
+					...(nextStatus === "completed" || nextStatus === "failed"
+						? { endedAt: existing?.endedAt ?? ts }
+						: {}),
 				};
 				this.activeTools.set(update.toolCallId, updated);
 				if (!options.replay) {
@@ -736,11 +783,17 @@ export class AcpStreamBuilder {
 	}
 
 	/** 结束一次重放或实时回合，提交尚未落盘的用户/助手/工具条目。 */
-	finishTurn(options: { replay: boolean; aborted?: boolean; timestamp?: number }): SessionEvent[] {
+	finishTurn(options: {
+		replay: boolean;
+		aborted?: boolean;
+		timestamp?: number;
+		usage?: Usage;
+		durationMs?: number;
+	}): SessionEvent[] {
 		const ts = options.timestamp ?? Date.now();
 		const events: SessionEvent[] = [];
 		this.flushUser(options.replay, events, ts);
-		this.flushAssistant(options.replay, events, ts, options.aborted);
+		this.flushAssistant(options.replay, events, ts, options.aborted, options.usage, options.durationMs);
 		this.activeTools.clear();
 		return events;
 	}
@@ -785,12 +838,31 @@ export class AcpStreamBuilder {
 		}
 	}
 
-	private flushAssistant(replay: boolean, events: SessionEvent[], ts: number, aborted = false): void {
+	private flushAssistant(
+		replay: boolean,
+		events: SessionEvent[],
+		ts: number,
+		aborted = false,
+		usage?: Usage,
+		turnDurationMs?: number,
+	): void {
 		if (this.currentAssistant === undefined) {
 			return;
 		}
+		let totalToolDurationMs = 0;
+		for (const tool of this.activeTools.values()) {
+			if (tool.endedAt !== undefined && tool.endedAt >= tool.startedAt) {
+				totalToolDurationMs += tool.endedAt - tool.startedAt;
+			}
+		}
+		const modelDurationMs =
+			turnDurationMs !== undefined && turnDurationMs > 0
+				? Math.max(1, turnDurationMs - totalToolDurationMs)
+				: undefined;
 		const finalized: AssistantMessage = {
 			...this.currentAssistant,
+			...(usage === undefined ? {} : { usage }),
+			...(modelDurationMs === undefined ? {} : { durationMs: modelDurationMs }),
 			stopReason: aborted ? "aborted" : "stop",
 		};
 		this.currentAssistant = undefined;
@@ -802,6 +874,10 @@ export class AcpStreamBuilder {
 			events.push({ type: "entry_committed", entry });
 		}
 		for (const tool of this.activeTools.values()) {
+			const toolDurationMs =
+				tool.endedAt !== undefined && tool.endedAt >= tool.startedAt
+					? tool.endedAt - tool.startedAt
+					: undefined;
 			const toolMessage: Message = {
 				role: "toolResult",
 				callId: tool.callId,
@@ -809,6 +885,7 @@ export class AcpStreamBuilder {
 				content: tool.output.content,
 				...(tool.output.details === undefined ? {} : { details: tool.output.details }),
 				isError: tool.status === "failed",
+				...(toolDurationMs === undefined ? {} : { durationMs: toolDurationMs }),
 				timestamp: ts,
 			};
 			const toolEntry = this.appendEntry(toolMessage, ts);

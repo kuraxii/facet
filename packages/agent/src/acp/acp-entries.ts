@@ -41,6 +41,12 @@ export function computeAcpSessionStats(
 	let assistantMessages = 0;
 	let toolCalls = 0;
 	let toolResults = 0;
+	let input = 0;
+	let output = 0;
+	let cacheRead = 0;
+	let cacheWrite = 0;
+	let total = 0;
+	let cost = 0;
 	for (const entry of entries) {
 		const msg = entry.message;
 		if (!msg) continue;
@@ -48,6 +54,12 @@ export function computeAcpSessionStats(
 		else if (msg.role === "assistant") {
 			assistantMessages += 1;
 			toolCalls += msg.content.filter((b) => b.type === "toolCall").length;
+			input += msg.usage.input;
+			output += msg.usage.output;
+			cacheRead += msg.usage.cacheRead;
+			cacheWrite += msg.usage.cacheWrite;
+			total += msg.usage.totalTokens;
+			cost += msg.usage.cost.total;
 		} else if (msg.role === "toolResult") {
 			toolResults += 1;
 		}
@@ -60,8 +72,8 @@ export function computeAcpSessionStats(
 		toolCalls,
 		toolResults,
 		totalMessages: entries.length,
-		tokens: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
-		cost: 0,
+		tokens: { input, output, cacheRead, cacheWrite, total },
+		cost,
 		contextUsage,
 	};
 }

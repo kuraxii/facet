@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	ACP_FULL_ACCESS_MODE_ID,
 	AcpStreamBuilder,
+	extractAcpPromptUsage,
 	mergeAcpModeUpdate,
 	normalizeAcpSessionState,
 	permissionPromptFromAcp,
@@ -332,5 +333,66 @@ describe("ACP 纯函数事件与配置转换", () => {
 			contextWindow: 1_000_000,
 			percent: 25,
 		});
+	});
+
+	it("从 PromptResponse 提取 usage 并按扣除工具耗时后的时长写入助手消息与工具耗时", () => {
+		const usage = extractAcpPromptUsage({
+			stopReason: "end_turn",
+			usage: {
+				inputTokens: 13_000,
+				outputTokens: 240,
+				cachedReadTokens: 4_000,
+				cachedWriteTokens: 100,
+				thoughtTokens: 180,
+				totalTokens: 13_240,
+			},
+		});
+		expect(usage).toEqual({
+			input: 13_000,
+			output: 240,
+			cacheRead: 4_000,
+			cacheWrite: 100,
+			reasoning: 180,
+			totalTokens: 13_240,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		});
+
+		const builder = new AcpStreamBuilder("antigravity", ANTIGRAVITY_ACP_ADAPTER);
+		builder.applyUpdate(
+			{
+				sessionUpdate: "tool_call",
+				toolCallId: "tc-1",
+				title: "Read",
+				kind: "read",
+				status: "in_progress",
+			},
+			{ replay: false, timestamp: 1_000 },
+		);
+		builder.applyUpdate(
+			{
+				sessionUpdate: "tool_call_update",
+				toolCallId: "tc-1",
+				status: "completed",
+			},
+			{ replay: false, timestamp: 1_400 },
+		);
+		builder.applyUpdate(
+			{ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok" } },
+			{ replay: false, timestamp: 2_000 },
+		);
+		builder.finishTurn({ replay: false, timestamp: 2_000, usage, durationMs: 2_400 });
+
+		const assistant = builder.entries[0]?.message;
+		const toolResult = builder.entries[1]?.message;
+		expect(assistant?.role).toBe("assistant");
+		if (assistant?.role === "assistant") {
+			expect(assistant.usage).toEqual(usage);
+			// 总耗时 2400ms 减去工具耗时 400ms = 2000ms 模型耗时
+			expect(assistant.durationMs).toBe(2_000);
+		}
+		expect(toolResult?.role).toBe("toolResult");
+		if (toolResult?.role === "toolResult") {
+			expect(toolResult.durationMs).toBe(400);
+		}
 	});
 });

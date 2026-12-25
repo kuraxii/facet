@@ -1309,7 +1309,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			}
 		}
 		this.recordBridge.noteEventOf(row, event);
-		// 一轮结束与压缩结束都会改动上下文占用，重新估算一次推给所有端
+		// 单步结束、实时用量更新、初始化就绪、换模型、整轮结束与压缩/重载结束都会改动上下文占用
 		if (event.type === "turnFinished") {
 			// 中止的一轮不留收尾：用户自己按的停止不该变成一条未读提示
 			row.turnOutcome =
@@ -1320,6 +1320,14 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 							outcome: event.failure === undefined ? "completed" : "failed",
 							message: event.failure,
 						};
+			this.publishUsage(row);
+		}
+		if (
+			event.type === "turn_end" ||
+			event.type === "usage" ||
+			event.type === "model" ||
+			(event.type === "initialized" && event.initialization.kind === "ready")
+		) {
 			this.publishUsage(row);
 		}
 		if (event.type === "phase") {

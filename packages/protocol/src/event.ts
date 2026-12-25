@@ -10,7 +10,7 @@ import type { ExtensionUiState, SessionInitialization } from "./extension-ui.ts"
 import type { McpSessionServerStatus } from "./mcp.ts";
 import type { Message } from "./message.ts";
 import type { ModelInfo, ThinkingLevel } from "./model.ts";
-import type { Entry, EntryKind, Maintenance, ToolInfo, TurnPhase } from "./session.ts";
+import type { ContextUsage, Entry, EntryKind, Maintenance, ToolInfo, TurnPhase } from "./session.ts";
 
 /** 提示级别，用于扩展或主机侧发出的通知。 */
 export type NoticeLevel = "info" | "warning" | "error";
@@ -81,6 +81,8 @@ export type SessionEvent =
 	| { type: "mcp"; servers: McpSessionServerStatus[] }
 	/** 会话已完成重载（扩展、技能、系统提示词或 MCP 配置已重新加载） */
 	| { type: "reloaded" }
+	/** 上下文用量发生变更（如 ACP `usage_update` 实时推送） */
+	| { type: "usage"; usage: ContextUsage | undefined }
 	/** 扩展或主机侧发出的通知 */
 	| { type: "notice"; level: NoticeLevel; message: string };
 

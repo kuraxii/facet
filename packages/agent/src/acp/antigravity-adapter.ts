@@ -2,16 +2,14 @@
  * Antigravity ACP 后端适配器实现。
  *
  * - 原生模式（`default` / `accept-edits` / `auto` / `plan`）原样透传，不做重命名也不替后端做二次拦截。
- * - `full-access` 采用「启动参数 `--dangerously-skip-permissions` + 客户端自动回复 `allow_once`」双保险，
- *   但明确排除 `interaction_*` 提问请求，避免误自动批准用户选择题。
+ * - `full-access` 底层下发 `default`，由客户端对非交互式提问的 `session/request_permission`
+ *   自动回复 `allow_once` 放行，切模式无需重启子进程；明确排除 `interaction_*` 提问请求，
+ *   避免误自动批准用户选择题。
  * - 归一化 `agy` 帕斯卡命名的工具参数、过滤 `/logout`、提取权限安全警告与禁用自动更新。
  */
 import type { RequestPermissionRequest } from "@agentclientprotocol/sdk";
 import type { AcpAgentAdapter, AcpToolUpdateNormalization } from "./acp-events.ts";
 import { extractAntigravityAuthUrl, prepareAntigravityAuthEnv } from "./antigravity-auth.ts";
-
-/** 传给 `agy acp` 的进程级免审批参数。 */
-export const AGY_SKIP_PERMISSIONS_FLAG = "--dangerously-skip-permissions";
 
 /** 屏蔽会清掉整机共享登录态的斜杠命令。 */
 const WITHHELD_COMMANDS: ReadonlySet<string> = new Set(["logout"]);
@@ -170,7 +168,6 @@ export const ANTIGRAVITY_ACP_ADAPTER: AcpAgentAdapter = {
 		label: "Full access",
 		description: "Auto-approve all tool permission requests.",
 		wireModeId: "default",
-		launchArgs: [AGY_SKIP_PERMISSIONS_FLAG],
 		autoApproveRequests: true,
 	},
 	isInteractiveRequest: isAntigravityInteractiveRequest,

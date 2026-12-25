@@ -10,7 +10,6 @@ import {
 	toAcpConfigOptions,
 } from "./acp-events.ts";
 import {
-	AGY_SKIP_PERMISSIONS_FLAG,
 	ANTIGRAVITY_ACP_ADAPTER,
 	extractAntigravityPermissionWarning,
 	isAntigravityInteractiveRequest,
@@ -227,7 +226,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 		expect(resolveAcpWireModeId("full-access", ANTIGRAVITY_ACP_ADAPTER)).toBe("default");
 		expect(resolveAcpWireModeId("accept-edits", ANTIGRAVITY_ACP_ADAPTER)).toBe("accept-edits");
 		expect(resolveAcpWireModeId("plan", ANTIGRAVITY_ACP_ADAPTER)).toBe("plan");
-		expect(ANTIGRAVITY_ACP_ADAPTER.fullAccess?.launchArgs).toEqual([AGY_SKIP_PERMISSIONS_FLAG]);
+		expect(ANTIGRAVITY_ACP_ADAPTER.fullAccess?.autoApproveRequests).toBe(true);
 
 		const questionReq = {
 			sessionId: "s1",

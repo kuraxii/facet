@@ -48,7 +48,7 @@ const EMPTY_USAGE = {
 /** 客户端叠加的全放行模式标识（仅当后端适配器声明 `fullAccess` 时附加）。 */
 export const ACP_FULL_ACCESS_MODE_ID = "full-access";
 
-/** 后端全放行模式配置（启动参数 + 客户端兜底自动回复）。 */
+/** 后端全放行模式配置（线协议保持默认模式，由客户端对权限请求自动回复放行）。 */
 export interface AcpFullAccessConfig {
 	/** 展示给用户的模式名（如 `"Full access"`） */
 	readonly label: string;
@@ -56,9 +56,7 @@ export interface AcpFullAccessConfig {
 	readonly description?: string;
 	/** 发往后端线协议的 mode 值（如 Antigravity 的 `"default"`） */
 	readonly wireModeId: string;
-	/** 启动子进程时附加的免审批参数（如 `["--dangerously-skip-permissions"]`）；声明后进出该模式会重启子进程 */
-	readonly launchArgs?: readonly string[];
-	/** 客户端收到非提问类的 `session/request_permission` 时是否自动回复 `allow_once` 兜底 */
+	/** 客户端收到非提问类的 `session/request_permission` 时是否自动回复 `allow_once` */
 	readonly autoApproveRequests?: boolean;
 }
 

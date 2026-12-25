@@ -268,10 +268,15 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 		});
 	}
 
-	// 置顶优先，其余按最近活动倒序
+	// 置顶优先，其次运行中（含等待输入/审批）优先，最后按最近活动倒序
 	active.sort((left, right) => {
 		if (left.isPinned !== right.isPinned) {
 			return left.isPinned ? -1 : 1;
+		}
+		const leftInFlight = left.bucket === "running" || left.bucket === "needs_input";
+		const rightInFlight = right.bucket === "running" || right.bucket === "needs_input";
+		if (leftInFlight !== rightInFlight) {
+			return leftInFlight ? -1 : 1;
 		}
 		return right.updatedAt - left.updatedAt;
 	});

@@ -72,13 +72,13 @@ describe("inbox-model", () => {
 			],
 		});
 
-		expect(data.active.map((item) => item.key)).toEqual([offlineKey, localKey]);
-		expect(data.active[0]?.hostOnline).toBe(false);
-		expect(data.active[0]?.projectMonogram).toBe("CL");
-		expect(data.active[0]?.bucket).toBe("done");
-		expect(data.active[1]?.attention).toBe("running");
-		expect(data.active[1]?.bucket).toBe("running");
-		expect(data.active[1]?.projectName).toBe("facet");
+		expect(data.active.map((item) => item.key)).toEqual([localKey, offlineKey]);
+		expect(data.active[0]?.attention).toBe("running");
+		expect(data.active[0]?.bucket).toBe("running");
+		expect(data.active[0]?.projectName).toBe("facet");
+		expect(data.active[1]?.hostOnline).toBe(false);
+		expect(data.active[1]?.projectMonogram).toBe("CL");
+		expect(data.active[1]?.bucket).toBe("done");
 
 		expect(data.settled.map((item) => item.key)).toEqual([settledKey]);
 		expect(deriveAttention({ activity: "idle", pendingInput: 1, seenAt: NOW, turnOutcome: undefined })).toBe(
@@ -95,7 +95,7 @@ describe("inbox-model", () => {
 			keyword: "",
 			limit: 10,
 		});
-		expect(searchAll.map((item) => item.key)).toEqual([offlineKey, localKey, settledKey]);
+		expect(searchAll.map((item) => item.key)).toEqual([localKey, offlineKey, settledKey]);
 		const searchByProj = searchInboxEntries({
 			activeCards: data.active,
 			settledItems: data.settled,
@@ -165,8 +165,44 @@ describe("置顶", () => {
 		expect(data.active[1]?.isPinned).toBe(false);
 	});
 
-	it("没有置顶时按最近活动倒序", () => {
-		const data = buildInbox({ now: NOW, feeds: [feedOf(["/s/new.jsonl", "/s/old.jsonl"], [])] });
-		expect(data.active.map((item) => item.file)).toEqual(["/s/new.jsonl", "/s/old.jsonl"]);
+	it("没有置顶时运行中与等待输入排在空闲之前，同档内按最近活动倒序", () => {
+		const data = buildInbox({
+			now: NOW,
+			feeds: [
+				{
+					endpoint: "local",
+					hostLabel: "This computer",
+					isLocal: true,
+					isOnline: true,
+					statuses: new Map([
+						[
+							"/s/run-new.jsonl",
+							{ activity: "running", pendingInput: 0, seenAt: NOW, turnOutcome: undefined },
+						],
+						[
+							"/s/run-old.jsonl",
+							{ activity: "running", pendingInput: 0, seenAt: NOW, turnOutcome: undefined },
+						],
+						["/s/ask.jsonl", { activity: "idle", pendingInput: 1, seenAt: NOW, turnOutcome: undefined }],
+					]),
+					tiers: new Map(),
+					pinned: new Set(["/s/pinned-idle.jsonl"]),
+					sessions: [
+						summary({ id: "p", path: "/s/pinned-idle.jsonl", modified: NOW - 100_000 }),
+						summary({ id: "i1", path: "/s/idle-newest.jsonl", modified: NOW - 100 }),
+						summary({ id: "r1", path: "/s/run-new.jsonl", modified: NOW - 1_000 }),
+						summary({ id: "a1", path: "/s/ask.jsonl", modified: NOW - 2_000 }),
+						summary({ id: "r2", path: "/s/run-old.jsonl", modified: NOW - 50_000 }),
+					],
+				},
+			],
+		});
+		expect(data.active.map((item) => item.file)).toEqual([
+			"/s/pinned-idle.jsonl",
+			"/s/run-new.jsonl",
+			"/s/ask.jsonl",
+			"/s/run-old.jsonl",
+			"/s/idle-newest.jsonl",
+		]);
 	});
 });

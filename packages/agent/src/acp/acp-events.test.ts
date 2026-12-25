@@ -319,7 +319,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 		);
 		expect(builder.commands.map((cmd) => cmd.name)).toEqual(["compact"]);
 
-		builder.applyUpdate(
+		const usageEvents = builder.applyUpdate(
 			{
 				sessionUpdate: "usage_update",
 				used: 250_000,
@@ -327,6 +327,16 @@ describe("ACP 纯函数事件与配置转换", () => {
 			},
 			{ replay: false },
 		);
+		expect(usageEvents).toEqual([
+			{
+				type: "usage",
+				usage: {
+					tokens: 250_000,
+					contextWindow: 1_000_000,
+					percent: 25,
+				},
+			},
+		]);
 		expect(builder.contextUsage).toEqual({
 			tokens: 250_000,
 			contextWindow: 1_000_000,

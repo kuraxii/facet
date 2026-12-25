@@ -754,6 +754,9 @@ export class AcpStreamBuilder {
 						contextWindow: update.size,
 						percent: Math.min(100, (update.used / update.size) * 100),
 					};
+					if (!options.replay) {
+						events.push({ type: "usage", usage: { ...this.currentUsage } });
+					}
 				}
 				break;
 			}

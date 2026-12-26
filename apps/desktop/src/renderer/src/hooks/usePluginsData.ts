@@ -31,6 +31,8 @@ export function usePluginsData(
 			loadPlugins: () => client.listPlugins(),
 			loadDetail: (pluginId) => client.getPluginDetail(pluginId),
 			installPlugin: (source) => client.installPlugin(source),
+			checkUpdates: () => client.checkPluginUpdates(),
+			updatePlugin: (pluginId) => client.updatePlugin(pluginId),
 			removePlugin: (pluginId) => client.removePlugin(pluginId),
 			setEnabled: (pluginId, enabled) => client.setPluginEnabled(pluginId, enabled),
 			setPinned: (pluginId, pinned) => client.setPluginPinned(pluginId, pinned),

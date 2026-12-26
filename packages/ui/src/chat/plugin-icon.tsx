@@ -8,13 +8,19 @@ import {
 	Activity,
 	Blocks,
 	Bot,
+	Briefcase,
 	Check,
 	FolderOpen,
 	Globe,
+	Hash,
+	Headphones,
 	Layers,
 	Link,
 	type LucideIcon,
+	Mail,
+	MessageCircle,
 	MessageSquare,
+	Phone,
 	Plug,
 	Plus,
 	Puzzle,
@@ -29,6 +35,7 @@ import {
 	Trash2,
 	Webhook,
 	Wrench,
+	Zap,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -36,6 +43,7 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 const ICON_MAP: Readonly<Record<string, LucideIcon>> = {
 	puzzle: Puzzle,
 	"message-square": MessageSquare,
+	"message-circle": MessageCircle,
 	bot: Bot,
 	globe: Globe,
 	blocks: Blocks,
@@ -57,6 +65,12 @@ const ICON_MAP: Readonly<Record<string, LucideIcon>> = {
 	shield: Shield,
 	"qr-code": QrCode,
 	layers: Layers,
+	mail: Mail,
+	phone: Phone,
+	hash: Hash,
+	briefcase: Briefcase,
+	zap: Zap,
+	headphones: Headphones,
 };
 
 /** 渲染单个插件的线性图标。 */

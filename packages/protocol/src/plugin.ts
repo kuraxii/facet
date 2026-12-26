@@ -16,6 +16,9 @@ export interface PluginBadge {
 	count?: number;
 }
 
+/** 插件页面的渲染模式：`webview` 为沙箱 iframe 逃生舱，`declarative` 由宿主原生组件渲染。 */
+export type PluginPageMode = "webview" | "declarative";
+
 /** 插件向主栏与侧栏声明的单个页面入口。 */
 export interface PluginPageContribution {
 	/** 页面标识（同一插件内唯一） */
@@ -24,7 +27,11 @@ export interface PluginPageContribution {
 	title: string;
 	/** 线性图标名（未匹配时回退默认插件图标） */
 	icon?: string;
-	/** 相对插件根目录的 HTML 入口路径 */
+	/** 渲染模式，缺省按 `webview` 处理 */
+	mode?: PluginPageMode;
+	/** 声明式模式下获取视图文档的插件 RPC 方法名，缺省 `ui.render` */
+	viewRpc?: string;
+	/** 相对插件根目录的 HTML 入口路径（声明式页面归一化为空串） */
 	entry: string;
 	/** 首次安装时是否默认固定到侧栏 */
 	sidebarDefault?: boolean;

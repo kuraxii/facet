@@ -15364,6 +15364,22 @@
 														"kind": "string"
 													}
 												},
+												"mode": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "declarative"
+															},
+															{
+																"kind": "literal",
+																"value": "webview"
+															}
+														]
+													}
+												},
 												"sidebarDefault": {
 													"optional": true,
 													"type": {
@@ -15372,6 +15388,12 @@
 												},
 												"title": {
 													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"viewRpc": {
+													"optional": true,
 													"type": {
 														"kind": "string"
 													}
@@ -17513,6 +17535,22 @@
 														"kind": "string"
 													}
 												},
+												"mode": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "declarative"
+															},
+															{
+																"kind": "literal",
+																"value": "webview"
+															}
+														]
+													}
+												},
 												"sidebarDefault": {
 													"optional": true,
 													"type": {
@@ -17521,6 +17559,12 @@
 												},
 												"title": {
 													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"viewRpc": {
+													"optional": true,
 													"type": {
 														"kind": "string"
 													}
@@ -17682,6 +17726,22 @@
 															"kind": "string"
 														}
 													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
 													"sidebarDefault": {
 														"optional": true,
 														"type": {
@@ -17690,6 +17750,12 @@
 													},
 													"title": {
 														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
 														"type": {
 															"kind": "string"
 														}
@@ -18857,6 +18923,22 @@
 															"kind": "string"
 														}
 													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
 													"sidebarDefault": {
 														"optional": true,
 														"type": {
@@ -18865,6 +18947,12 @@
 													},
 													"title": {
 														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
 														"type": {
 															"kind": "string"
 														}
@@ -24115,6 +24203,22 @@
 															"kind": "string"
 														}
 													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
 													"sidebarDefault": {
 														"optional": true,
 														"type": {
@@ -24123,6 +24227,12 @@
 													},
 													"title": {
 														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
 														"type": {
 															"kind": "string"
 														}
@@ -26171,6 +26281,22 @@
 														"kind": "string"
 													}
 												},
+												"mode": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "declarative"
+															},
+															{
+																"kind": "literal",
+																"value": "webview"
+															}
+														]
+													}
+												},
 												"sidebarDefault": {
 													"optional": true,
 													"type": {
@@ -26179,6 +26305,12 @@
 												},
 												"title": {
 													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"viewRpc": {
+													"optional": true,
 													"type": {
 														"kind": "string"
 													}
@@ -26340,6 +26472,22 @@
 															"kind": "string"
 														}
 													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
 													"sidebarDefault": {
 														"optional": true,
 														"type": {
@@ -26348,6 +26496,12 @@
 													},
 													"title": {
 														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
 														"type": {
 															"kind": "string"
 														}
@@ -26513,6 +26667,22 @@
 														"kind": "string"
 													}
 												},
+												"mode": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "declarative"
+															},
+															{
+																"kind": "literal",
+																"value": "webview"
+															}
+														]
+													}
+												},
 												"sidebarDefault": {
 													"optional": true,
 													"type": {
@@ -26521,6 +26691,12 @@
 												},
 												"title": {
 													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"viewRpc": {
+													"optional": true,
 													"type": {
 														"kind": "string"
 													}
@@ -26682,6 +26858,22 @@
 															"kind": "string"
 														}
 													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
 													"sidebarDefault": {
 														"optional": true,
 														"type": {
@@ -26690,6 +26882,12 @@
 													},
 													"title": {
 														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
 														"type": {
 															"kind": "string"
 														}

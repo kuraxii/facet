@@ -1,20 +1,32 @@
 /**
  * 宿主插件声明的线性图标映射。
  *
- * 将插件清单里的字符串图标名映射到 `lucide-react` 图标；未识别时统一回退 `Puzzle`，
+ * 将插件清单或声明式视图里的字符串图标名映射到 `lucide-react` 图标；未识别时统一回退 `Puzzle`，
  * 尺寸强制取自 `ICON_SIZE`。
  */
 import {
+	Activity,
 	Blocks,
 	Bot,
+	Check,
+	FolderOpen,
 	Globe,
+	Layers,
+	Link,
 	type LucideIcon,
 	MessageSquare,
 	Plug,
+	Plus,
 	Puzzle,
+	QrCode,
 	Radio,
+	RefreshCw,
+	Send,
+	Settings,
+	Shield,
 	Sparkles,
 	Terminal,
+	Trash2,
 	Webhook,
 	Wrench,
 } from "lucide-react";
@@ -33,6 +45,18 @@ const ICON_MAP: Readonly<Record<string, LucideIcon>> = {
 	radio: Radio,
 	terminal: Terminal,
 	wrench: Wrench,
+	send: Send,
+	plus: Plus,
+	"refresh-cw": RefreshCw,
+	"trash-2": Trash2,
+	"folder-open": FolderOpen,
+	check: Check,
+	settings: Settings,
+	link: Link,
+	activity: Activity,
+	shield: Shield,
+	"qr-code": QrCode,
+	layers: Layers,
 };
 
 /** 渲染单个插件的线性图标。 */
@@ -41,7 +65,7 @@ export function PluginIcon({
 	size = ICON_SIZE.md,
 	className,
 }: {
-	/** 插件清单声明的图标名 */
+	/** 插件清单或视图声明的图标名 */
 	name?: string;
 	/** 图标尺寸，取自 `ICON_SIZE` */
 	size?: number;

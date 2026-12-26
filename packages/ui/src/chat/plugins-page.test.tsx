@@ -103,6 +103,8 @@ describe("PluginsPage", () => {
 		});
 		await flush();
 		expect(container.textContent).toContain("还没有安装插件");
+		// 未打开「添加插件」时不得提前挂载模态层，避免首次进入播放退场动画
+		expect(document.querySelector(".modal-layer")).toBeNull();
 	});
 
 	it("点击插件进入详情页并渲染权限、固定按钮与 README，支持打开页面", async () => {

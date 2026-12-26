@@ -11,62 +11,7 @@ export const MAX_PINNED_SIDEBAR_PLUGINS = 2;
 /** 宿主与插件 iframe 之间的 `postMessage` 协议标识。 */
 export const PLUGIN_BRIDGE_PROTOCOL = "facet-plugin-bridge/v1";
 
-/** 同步到插件沙箱 iframe 的 CSS 变量名清单。 */
-export const PLUGIN_THEME_TOKEN_NAMES: readonly string[] = [
-	"--bg-canvas",
-	"--bg-subtle",
-	"--bg-surface",
-	"--bg-elevated",
-	"--bg-hover",
-	"--bg-active",
-	"--fg-default",
-	"--fg-muted",
-	"--fg-subtle",
-	"--border-subtle",
-	"--border-default",
-	"--accent-fg",
-	"--accent-fill",
-	"--accent-fill-hover",
-	"--accent-fill-active",
-	"--accent-on-fill",
-	"--status-ok-fg",
-	"--status-warn-fg",
-	"--status-err-fg",
-	"--status-run-fg",
-	"--status-warn-bg",
-	"--status-err-bg",
-	"--status-warn-border",
-	"--shadow-control",
-	"--shadow-popover",
-	"--font-sans",
-	"--font-mono",
-	"--text-xs",
-	"--text-ui",
-	"--text-body",
-	"--text-title-sm",
-	"--text-title-md",
-	"--leading-tight",
-	"--leading-ui",
-	"--leading-prose",
-	"--space-1",
-	"--space-2",
-	"--space-3",
-	"--space-4",
-	"--space-5",
-	"--space-6",
-	"--space-8",
-	"--space-10",
-	"--space-12",
-	"--control-xs",
-	"--control-sm",
-	"--control-md",
-	"--control-lg",
-	"--radius-sm",
-	"--radius-md",
-	"--radius-lg",
-	"--radius-xl",
-	"--radius-pill",
-];
+export { buildPluginHostCss, PLUGIN_THEME_TOKEN_NAMES } from "./plugin-host-css.ts";
 
 /** 侧栏或「更多」菜单中的单个插件页面条目。 */
 export interface SidebarPluginPageItem {
@@ -147,15 +92,6 @@ export function partitionSidebarPlugins(plugins: readonly PluginSummary[]): Side
 	}
 
 	return { pinnedItems, overflowItems, hasPluginIssue };
-}
-
-/** 生成注入插件 iframe 的宿主主题 CSS。 */
-export function buildPluginHostCss(tokens: Readonly<Record<string, string>>, base: string): string {
-	const lines = Object.entries(tokens)
-		.filter(([key, value]) => key.startsWith("--") && value.trim().length > 0)
-		.map(([key, value]) => `\t${key}: ${value};`);
-	const colorScheme = base === "light" ? "light" : "dark";
-	return `:root {\n\tcolor-scheme: ${colorScheme};\n${lines.join("\n")}\n}\nhtml, body {\n\tmargin: 0;\n\tpadding: 0;\n\tbackground: var(--bg-canvas);\n\tcolor: var(--fg-default);\n\tfont-family: var(--font-sans);\n\tfont-size: var(--text-body);\n\tline-height: var(--leading-ui);\n}`;
 }
 
 /** 构造注入插件 HTML 的轻量化 bridge SDK 脚本。 */

@@ -1,19 +1,18 @@
 /**
- * 中栏沙箱插件页面容器。
+ * 中栏插件页面容器（双轨分发：`declarative` 原生渲染 + `webview` 沙箱 iframe 逃生舱）。
  *
- * 使用 `<iframe sandbox="allow-scripts" srcDoc={...} />` 隔离插件脚本与样式：
- * - 实时读取并同步宿主根元素的语义主题 CSS 变量，自然融入 Facet 8 套明暗主题；
- * - 通过 `facet-plugin-bridge/v1` `postMessage` 协议向插件暴露受控宿主能力（RPC、目录选择、
- *   确认弹窗、轻提示、打开会话、只读项目与模型列表）；
- * - 仅接受来自当前 iframe `contentWindow` 的消息，杜绝跨窗口伪造。
+ * - `mode === "declarative"`：交由 `PluginDeclarativePage` 用 Facet 原生 React 原语渲染；
+ * - `mode === "webview"`（缺省）：使用 `<iframe sandbox="allow-scripts" srcDoc={...} />` 隔离插件
+ *   脚本与样式，同步主题 CSS 变量并通过 `facet-plugin-bridge/v1` 提供受控宿主能力。
  */
-import type { PluginPageDocument } from "@facet/protocol";
+import type { PluginPageDocument, PluginPageMode } from "@facet/protocol";
 import { RotateCw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { PluginDeclarativePage } from "./plugin-declarative-page.tsx";
 import type { PluginsDataSource } from "./plugins-data-source.ts";
 import {
 	buildPluginHostCss,
@@ -24,12 +23,16 @@ import {
 } from "./plugins-model.ts";
 import { StatusNote } from "./settings-layout.tsx";
 
-/** 沙箱插件页参数。 */
+/** 插件页容器参数。 */
 export interface PluginPageViewProps {
 	/** 插件标识 */
 	pluginId: string;
 	/** 页面标识 */
 	pageId: string;
+	/** 显式渲染模式；未传时按插件清单自动探测，缺省回退 `webview` */
+	mode?: PluginPageMode;
+	/** 声明式模式下的视图 RPC 方法名 */
+	viewRpc?: string;
 	/** 本机插件数据源 */
 	data: PluginsDataSource;
 	/** 打开指定会话文件并切回主栏对话 */
@@ -42,6 +45,11 @@ interface PendingConfirm {
 	description: string;
 	confirmLabel?: string;
 	tone: "default" | "caution" | "danger";
+}
+
+interface ResolvedPageMode {
+	mode: PluginPageMode;
+	viewRpc?: string;
 }
 
 function readHostThemeSnapshot(): { tokens: Record<string, string>; base: string } {
@@ -64,8 +72,78 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-/** 渲染单个宿主插件提供的沙箱页面。 */
-export function PluginPageView({ pluginId, pageId, data, onOpenSession }: PluginPageViewProps): ReactNode {
+/** 渲染单个宿主插件页面（自动分发到声明式原生渲染器或沙箱 iframe）。 */
+export function PluginPageView({
+	pluginId,
+	pageId,
+	mode,
+	viewRpc,
+	data,
+	onOpenSession,
+}: PluginPageViewProps): ReactNode {
+	const [resolved, setResolved] = useState<ResolvedPageMode | undefined>(() =>
+		mode === undefined ? undefined : { mode, ...(viewRpc === undefined ? {} : { viewRpc }) },
+	);
+
+	useEffect(() => {
+		if (mode !== undefined) {
+			setResolved({ mode, ...(viewRpc === undefined ? {} : { viewRpc }) });
+			return;
+		}
+		let cancelled = false;
+		setResolved(undefined);
+		void data
+			.loadPlugins()
+			.then((list) => {
+				if (cancelled) return;
+				const page = list.find((item) => item.id === pluginId)?.pages.find((entry) => entry.id === pageId);
+				setResolved({
+					mode: page?.mode ?? "webview",
+					...(page?.viewRpc === undefined ? {} : { viewRpc: page.viewRpc }),
+				});
+			})
+			.catch(() => {
+				if (!cancelled) setResolved({ mode: "webview" });
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [data, mode, pageId, pluginId, viewRpc]);
+
+	if (resolved === undefined) {
+		return <PluginPageLoading />;
+	}
+	if (resolved.mode === "declarative") {
+		return (
+			<PluginDeclarativePage
+				pluginId={pluginId}
+				pageId={pageId}
+				viewRpc={resolved.viewRpc}
+				data={data}
+				onOpenSession={onOpenSession}
+			/>
+		);
+	}
+	return <PluginWebviewPage pluginId={pluginId} pageId={pageId} data={data} onOpenSession={onOpenSession} />;
+}
+
+function PluginPageLoading(): ReactNode {
+	const { t } = useI18n();
+	return (
+		<div className="plugin-page">
+			<div className="plugin-empty">
+				<p className="plugin-hint">{t("plugins.loading")}</p>
+			</div>
+		</div>
+	);
+}
+
+function PluginWebviewPage({
+	pluginId,
+	pageId,
+	data,
+	onOpenSession,
+}: Omit<PluginPageViewProps, "mode" | "viewRpc">): ReactNode {
 	const { t, language } = useI18n();
 	const iframeRef = useRef<HTMLIFrameElement | null>(null);
 	const [doc, setDoc] = useState<PluginPageDocument | undefined>(undefined);
@@ -98,7 +176,6 @@ export function PluginPageView({ pluginId, pageId, data, onOpenSession }: Plugin
 		);
 	}, []);
 
-	// 监听主题切换并实时推送变量到 iframe
 	useEffect(() => {
 		if (typeof MutationObserver === "undefined") return;
 		const pushTheme = (): void => {
@@ -118,7 +195,6 @@ export function PluginPageView({ pluginId, pageId, data, onOpenSession }: Plugin
 		return () => observer.disconnect();
 	}, []);
 
-	// 订阅插件变更事件并通知 iframe 按需刷新
 	useEffect(() => {
 		return data.subscribe(() => {
 			const target = iframeRef.current?.contentWindow;
@@ -127,7 +203,6 @@ export function PluginPageView({ pluginId, pageId, data, onOpenSession }: Plugin
 		});
 	}, [data]);
 
-	// 处理来自当前 iframe 的受控桥接请求
 	useEffect(() => {
 		const onMessage = (event: MessageEvent): void => {
 			const win = iframeRef.current?.contentWindow;
@@ -217,13 +292,7 @@ export function PluginPageView({ pluginId, pageId, data, onOpenSession }: Plugin
 	}
 
 	if (srcDoc === undefined) {
-		return (
-			<div className="plugin-page">
-				<div className="plugin-empty">
-					<p className="plugin-hint">{t("plugins.loading")}</p>
-				</div>
-			</div>
-		);
+		return <PluginPageLoading />;
 	}
 
 	return (

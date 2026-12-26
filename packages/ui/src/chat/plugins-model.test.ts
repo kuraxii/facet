@@ -8,6 +8,7 @@ import {
 	injectPluginBridgeIntoHtml,
 	MAX_PINNED_SIDEBAR_PLUGINS,
 	PLUGIN_BRIDGE_PROTOCOL,
+	PLUGIN_THEME_TOKEN_NAMES,
 	parsePluginBridgeRequest,
 	partitionSidebarPlugins,
 } from "./plugins-model.ts";
@@ -48,7 +49,22 @@ describe("partitionSidebarPlugins", () => {
 
 describe("injectPluginBridgeIntoHtml", () => {
 	it("向 head 注入主题 CSS 与 facetPlugin 桥接引导脚本", () => {
+		expect(PLUGIN_THEME_TOKEN_NAMES).toEqual(
+			expect.arrayContaining([
+				"--ring",
+				"--set-input-bg",
+				"--shadow-settings",
+				"--scrollbar-width",
+				"--set-switch-width",
+			]),
+		);
 		const css = buildPluginHostCss({ "--bg-canvas": "#0d1117", "--fg-default": "#f0f6fc" }, "dark");
+		expect(css).toContain("appearance: base-select;");
+		expect(css).toContain("::-webkit-scrollbar");
+		expect(css).toContain(".facet-btn");
+		expect(css).toContain(".facet-switch");
+		expect(css).toContain(".facet-card");
+		expect(css).toContain(".facet-select");
 		const html = injectPluginBridgeIntoHtml("<!doctype html><html><head></head><body>hi</body></html>", css, {
 			pluginId: "facet-im",
 			pageId: "main",

@@ -346,3 +346,270 @@
 	border: 0;
 	background: var(--bg-canvas);
 }
+
+/* 声明式原生插件页：全部复用 Facet 语义变量与 `.set-card` / `.set-item` 刻度。 */
+
+.plugin-decl-shell {
+	display: grid;
+	flex: 1;
+	grid-template-columns: var(--set-sidebar-width) minmax(0, 1fr);
+	min-width: 0;
+	min-height: 0;
+}
+
+.plugin-decl-nav {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	border-right: 1px solid var(--border-subtle);
+	background: var(--bg-subtle);
+}
+
+.plugin-decl-nav-scroll {
+	flex: 1;
+	min-height: 0;
+}
+
+.plugin-decl-nav-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-6);
+}
+
+.plugin-decl-nav-item {
+	cursor: pointer;
+}
+
+.plugin-decl-main {
+	width: 100%;
+	padding: var(--space-10) var(--space-12);
+}
+
+.plugin-decl-content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	width: 100%;
+	max-width: var(--set-content-max-width);
+	margin-inline: auto;
+}
+
+.plugin-decl-card > :not(.set-item) {
+	margin-bottom: 0;
+}
+
+.plugin-decl-card-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-6);
+	padding: var(--space-8) 0 var(--space-6);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.plugin-decl-card-id {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	min-width: 0;
+}
+
+.plugin-decl-card-titles {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.plugin-decl-card-head-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.plugin-decl-card-error {
+	padding-top: var(--space-6);
+}
+
+.plugin-decl-rows {
+	display: flex;
+	flex-direction: column;
+}
+
+.plugin-decl-rows > .set-item + .set-item {
+	border-top: 1px solid var(--border-subtle);
+}
+
+.plugin-decl-row-control {
+	max-width: 60%;
+}
+
+.plugin-decl-input {
+	width: var(--set-input-width);
+}
+
+.plugin-decl-dir {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.plugin-decl-dir-path {
+	max-width: var(--set-select-max-width);
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.plugin-decl-readonly {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.plugin-decl-readonly-val {
+	max-width: var(--set-select-max-width);
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+.plugin-decl-card-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	padding: var(--space-5) 0 var(--space-6);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.plugin-decl-foot-group {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.plugin-decl-sublist {
+	padding: var(--space-4) 0 var(--space-6);
+	border-top: 1px solid var(--border-subtle);
+}
+
+.plugin-decl-sub-empty {
+	padding: var(--space-3) var(--space-2);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.plugin-decl-list-card {
+	padding-block: var(--space-6);
+}
+
+.plugin-decl-list-head {
+	margin: 0 0 var(--space-4);
+	color: var(--fg-default);
+	font-size: var(--text-body);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.plugin-decl-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+}
+
+.plugin-decl-list-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-4);
+	border-radius: var(--radius-md);
+	background: var(--bg-subtle);
+}
+
+.plugin-decl-list-main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.plugin-decl-list-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.plugin-decl-list-title {
+	color: var(--fg-default);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.plugin-decl-list-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.plugin-decl-qr {
+	align-items: center;
+	gap: var(--space-5);
+	padding: var(--space-10);
+}
+
+.plugin-decl-qr-box {
+	padding: var(--space-4);
+	border-radius: var(--radius-lg);
+	background: var(--accent-on-fill);
+	line-height: 0;
+}
+
+.plugin-decl-qr-img {
+	display: block;
+	width: calc(var(--control-lg) * 5);
+	height: calc(var(--control-lg) * 5);
+}
+
+.plugin-decl-form-card {
+	padding-block: var(--space-8);
+}
+
+.plugin-decl-modal-body {
+	padding: var(--space-10);
+}
+
+.plugin-decl-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+}
+
+.plugin-decl-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-5);
+}
+
+.plugin-decl-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	min-width: 0;
+}
+
+.plugin-decl-field.is-full {
+	grid-column: 1 / -1;
+}

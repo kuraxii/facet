@@ -15,7 +15,7 @@ import { StatusDot } from "../common/StatusDot.tsx";
 import { Switch } from "../common/Switch.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { Modal } from "../modal.tsx";
+import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { PluginDetailView } from "./plugin-detail-view.tsx";
 import { PluginIcon } from "./plugin-icon.tsx";
@@ -46,6 +46,7 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 	const [actionError, setActionError] = useState<string | undefined>(undefined);
 	const [busyId, setBusyId] = useState<string | undefined>(undefined);
 	const [installOpen, setInstallOpen] = useState(false);
+	const installMounted = useModalPresence(installOpen);
 	const [installSource, setInstallSource] = useState("");
 	const [pendingRemove, setPendingRemove] = useState<PluginSummary | undefined>(undefined);
 	const listSeq = useRef(0);
@@ -280,41 +281,43 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 				</div>
 			</ScrollArea>
 
-			<Modal open={installOpen} onClose={() => setInstallOpen(false)} label={t("plugins.addTitle")}>
-				<form className="plugin-install-form" onSubmit={(event) => void handleInstall(event)}>
-					<h2 className="plugin-dialog-title">{t("plugins.addTitle")}</h2>
-					<label className="plugin-field">
-						<span className="plugin-meta-label">{t("plugins.sourceLabel")}</span>
-						<div className="plugin-source-row">
-							<Input
+			{installMounted ? (
+				<Modal open={installOpen} onClose={() => setInstallOpen(false)} label={t("plugins.addTitle")}>
+					<form className="plugin-install-form" onSubmit={(event) => void handleInstall(event)}>
+						<h2 className="plugin-dialog-title">{t("plugins.addTitle")}</h2>
+						<label className="plugin-field">
+							<span className="plugin-meta-label">{t("plugins.sourceLabel")}</span>
+							<div className="plugin-source-row">
+								<Input
+									size="md"
+									value={installSource}
+									placeholder={t("plugins.sourcePlaceholder")}
+									onChange={(event) => setInstallSource(event.target.value)}
+								/>
+								{data.pickFolder === undefined ? null : (
+									<Button type="button" variant="secondary" size="md" onClick={() => void handlePickFolder()}>
+										<FolderOpen size={ICON_SIZE.md} />
+										<span>{t("plugins.pickFolder")}</span>
+									</Button>
+								)}
+							</div>
+						</label>
+						<div className="plugin-dialog-actions">
+							<Button type="button" variant="ghost" size="md" onClick={() => setInstallOpen(false)}>
+								{t("common.cancel")}
+							</Button>
+							<Button
+								type="submit"
+								variant="primary"
 								size="md"
-								value={installSource}
-								placeholder={t("plugins.sourcePlaceholder")}
-								onChange={(event) => setInstallSource(event.target.value)}
-							/>
-							{data.pickFolder === undefined ? null : (
-								<Button type="button" variant="secondary" size="md" onClick={() => void handlePickFolder()}>
-									<FolderOpen size={ICON_SIZE.md} />
-									<span>{t("plugins.pickFolder")}</span>
-								</Button>
-							)}
+								disabled={isBusy || installSource.trim().length === 0}
+							>
+								{t("plugins.install")}
+							</Button>
 						</div>
-					</label>
-					<div className="plugin-dialog-actions">
-						<Button type="button" variant="ghost" size="md" onClick={() => setInstallOpen(false)}>
-							{t("common.cancel")}
-						</Button>
-						<Button
-							type="submit"
-							variant="primary"
-							size="md"
-							disabled={isBusy || installSource.trim().length === 0}
-						>
-							{t("plugins.install")}
-						</Button>
-					</div>
-				</form>
-			</Modal>
+					</form>
+				</Modal>
+			) : null}
 
 			<ConfirmDialog
 				open={pendingRemove !== undefined}

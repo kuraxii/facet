@@ -4,6 +4,8 @@
  * 顶部为 `+ 新建会话` 入口；主区平铺跨主机的 3 行活跃任务卡（不按时间或项目树拆分）；
  * 底部收起 `Settled` 归档抽屉与页脚设置按钮。
  */
+
+import type { PluginSummary } from "@facet/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlarmClock, Plus, Settings } from "lucide-react";
 import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
@@ -21,6 +23,7 @@ import { SettledDrawer } from "./SettledDrawer.tsx";
 import { SidebarFilters } from "./SidebarFilters.tsx";
 import { type MenuPosition, menuPositionOf, SessionMenu } from "./SidebarMenus.tsx";
 import type { SidebarSession } from "./sidebar-model.ts";
+import { type ActivePluginPageRef, SidebarPluginActions } from "./sidebar-plugin-actions.tsx";
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH } from "./sidebar-state.ts";
 import { useSidebarFilter } from "./use-sidebar-filter.ts";
 
@@ -69,6 +72,15 @@ export interface SessionSidebarProps {
 	/** 打开自动化弹窗 */
 	onOpenAutomations?: () => void;
 	isAutomationsOpen?: boolean;
+	/** 打开插件中心 */
+	onOpenPlugins?: () => void;
+	isPluginsOpen?: boolean;
+	/** 已安装宿主插件列表（用于侧栏固定入口与更多菜单） */
+	plugins?: readonly PluginSummary[];
+	/** 当前正在展示的插件页面 */
+	activePluginPage?: ActivePluginPageRef;
+	/** 打开指定插件页面 */
+	onOpenPluginPage?: (pluginId: string, pageId: string) => void;
 }
 
 export const SessionSidebar = memo(function SessionSidebar({
@@ -95,6 +107,11 @@ export const SessionSidebar = memo(function SessionSidebar({
 	isSettingsOpen = false,
 	onOpenAutomations,
 	isAutomationsOpen = false,
+	onOpenPlugins,
+	isPluginsOpen = false,
+	plugins,
+	activePluginPage,
+	onOpenPluginPage,
 	settledHeight,
 	onSettledHeightChange,
 }: SessionSidebarProps) {
@@ -200,6 +217,13 @@ export const SessionSidebar = memo(function SessionSidebar({
 						{t("settings.automations")}
 					</Button>
 				)}
+				<SidebarPluginActions
+					{...(onOpenPlugins === undefined ? {} : { onOpenPlugins })}
+					isPluginsOpen={isPluginsOpen}
+					{...(plugins === undefined ? {} : { plugins })}
+					{...(activePluginPage === undefined ? {} : { activePluginPage })}
+					{...(onOpenPluginPage === undefined ? {} : { onOpenPluginPage })}
+				/>
 			</div>
 
 			<SidebarFilters

@@ -212,6 +212,42 @@
 	background: var(--bg-active);
 }
 
+/* 插件快捷项：文字占满中间空间，右侧仅放状态点或等宽计数 */
+.sb-plugin-btn {
+	min-width: 0;
+}
+
+.sb-plugin-label {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+}
+
+.sb-plugin-count {
+	flex: none;
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+	font-variant-numeric: tabular-nums;
+}
+
+.sb-plugin-more {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+}
+
+.sb-plugin-menu {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-2);
+}
+
+.sb-plugin-menu-item {
+	width: 100%;
+}
+
 .sb-pop {
 	position: absolute;
 	top: calc(100% + 4px);

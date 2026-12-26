@@ -116,6 +116,21 @@ export {
 	parsePairingLink,
 	parseRemotePort,
 } from "./chat/pairing-link.ts";
+export { PluginIcon } from "./chat/plugin-icon.tsx";
+export { PluginPageView, type PluginPageViewProps } from "./chat/plugin-page-view.tsx";
+export type { PluginsDataSource } from "./chat/plugins-data-source.ts";
+export {
+	buildPluginHostCss,
+	injectPluginBridgeIntoHtml,
+	MAX_PINNED_SIDEBAR_PLUGINS,
+	PLUGIN_BRIDGE_PROTOCOL,
+	PLUGIN_THEME_TOKEN_NAMES,
+	parsePluginBridgeRequest,
+	partitionSidebarPlugins,
+	type SidebarPluginPageItem,
+	type SidebarPluginPartition,
+} from "./chat/plugins-model.ts";
+export { PluginsPage, type PluginsPageProps } from "./chat/plugins-page.tsx";
 export type { QueueStripProps } from "./chat/QueueStrip.tsx";
 export { QueueStrip } from "./chat/QueueStrip.tsx";
 export type {
@@ -179,6 +194,7 @@ export {
 	sessionTitle,
 	shortTime,
 } from "./chat/sidebar-model.ts";
+export type { ActivePluginPageRef } from "./chat/sidebar-plugin-actions.tsx";
 export {
 	clampSidebarWidth,
 	normalizeSettledHeight,

@@ -1,0 +1,348 @@
+/* 宿主插件中心页与沙箱插件容器样式。所有刻度严格走 `:root` 变量。 */
+
+.plugin-page {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background: var(--bg-canvas);
+}
+
+.plugin-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-6);
+	min-height: calc(var(--control-lg) + var(--space-4));
+	padding: 0 var(--space-10);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.plugin-head-lead {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.plugin-head-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.plugin-title {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-title-md);
+	font-weight: 600;
+	line-height: var(--leading-display);
+}
+
+.plugin-errors {
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding: var(--space-6) var(--space-10) 0;
+}
+
+.plugin-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+}
+
+.plugin-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	width: 100%;
+	max-width: var(--chat-column-max);
+	margin: 0 auto;
+	padding: var(--space-10);
+}
+
+.plugin-empty {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-4);
+	min-height: calc(var(--control-lg) * 6);
+	padding: var(--space-12) var(--space-10);
+	text-align: center;
+}
+
+.plugin-empty-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: calc(var(--control-lg) + var(--space-4));
+	height: calc(var(--control-lg) + var(--space-4));
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--bg-subtle);
+	color: var(--fg-subtle);
+}
+
+.plugin-hint {
+	margin: 0;
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+.plugin-list {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.plugin-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-6);
+	padding: var(--space-6);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--bg-surface);
+	transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.plugin-card:hover {
+	background: var(--bg-hover);
+}
+
+.plugin-card-main {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-6);
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.plugin-icon-box {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: var(--control-lg);
+	height: var(--control-lg);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--bg-subtle);
+	color: var(--fg-default);
+}
+
+.plugin-card-copy {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.plugin-row-head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	min-width: 0;
+}
+
+.plugin-card-name {
+	color: var(--fg-default);
+	font-size: var(--text-body);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.plugin-card-desc {
+	color: var(--fg-muted);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+.plugin-card-actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-4);
+}
+
+.plugin-detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+}
+
+.plugin-detail-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-6);
+	padding-bottom: var(--space-6);
+	border-bottom: 1px solid var(--border-subtle);
+}
+
+.plugin-detail-identity {
+	display: flex;
+	align-items: center;
+	gap: var(--space-6);
+	min-width: 0;
+}
+
+.plugin-detail-titles {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.plugin-detail-name {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-title-md);
+	font-weight: 600;
+	line-height: var(--leading-display);
+}
+
+.plugin-detail-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.plugin-desc {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-body);
+	line-height: var(--leading-prose);
+}
+
+.plugin-detail-meta {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: var(--space-3) var(--space-6);
+	align-items: center;
+	padding: var(--space-6);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--bg-subtle);
+}
+
+.plugin-meta-label {
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.plugin-meta {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+	word-break: break-all;
+}
+
+.plugin-perms {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.plugin-readme {
+	padding: var(--space-8);
+	border: 1px solid var(--border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--bg-surface);
+}
+
+.plugin-install-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-6);
+	padding: var(--space-10);
+}
+
+.plugin-dialog-title {
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-title-sm);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.plugin-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.plugin-source-row {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.plugin-source-row > .ui-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.plugin-dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--space-3);
+}
+
+.plugin-frame-host {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	background: var(--bg-canvas);
+}
+
+.plugin-frame-bar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	min-height: var(--control-lg);
+	padding: 0 var(--space-8);
+	border-bottom: 1px solid var(--border-subtle);
+	background: var(--bg-canvas);
+}
+
+.plugin-frame-title {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.plugin-frame {
+	flex: 1;
+	width: 100%;
+	min-width: 0;
+	min-height: 0;
+	border: 0;
+	background: var(--bg-canvas);
+}

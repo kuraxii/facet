@@ -53,7 +53,10 @@ export function PluginDetailView({
 }: PluginDetailViewProps): ReactNode {
 	const { t } = useI18n();
 	const primaryPage = plugin.pages[0];
-	const isGit = plugin.source.startsWith("git:");
+	const isRemote =
+		plugin.source.startsWith("git:") ||
+		plugin.source.startsWith("github:") ||
+		plugin.source.startsWith("archive:");
 
 	return (
 		<article className="plugin-detail">
@@ -66,7 +69,13 @@ export function PluginDetailView({
 						<div className="plugin-row-head">
 							<h2 className="plugin-detail-name">{plugin.name}</h2>
 							<Badge>{`v${plugin.version}`}</Badge>
-							{plugin.updateAvailable ? <Badge variant="accent">{t("plugins.updateAvailable")}</Badge> : null}
+							{plugin.updateAvailable ? (
+								<Badge variant="accent">
+									{plugin.latestVersion
+										? `${t("plugins.updateAvailable")} v${plugin.latestVersion}`
+										: t("plugins.updateAvailable")}
+								</Badge>
+							) : null}
 							{plugin.status === "error" ? <StatusDot tone="err" /> : null}
 						</div>
 						<span className="plugin-meta mono">{plugin.id}</span>
@@ -80,13 +89,13 @@ export function PluginDetailView({
 					) : null}
 					{onUpdate !== undefined ? (
 						<Button
-							variant={isGit ? (plugin.updateAvailable ? "primary" : "ghost") : "secondary"}
+							variant={isRemote ? (plugin.updateAvailable ? "primary" : "ghost") : "secondary"}
 							size="md"
 							disabled={!canManage || busy}
 							onClick={() => onUpdate(plugin.id)}
 						>
 							<RefreshCw size={ICON_SIZE.md} />
-							<span>{isGit ? t("plugins.update") : t("plugins.reload")}</span>
+							<span>{isRemote ? t("plugins.update") : t("plugins.reload")}</span>
 						</Button>
 					) : null}
 					{primaryPage !== undefined ? (

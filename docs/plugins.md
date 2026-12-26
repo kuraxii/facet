@@ -81,14 +81,16 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
    - `setPluginPinned(id, pinned)`：更新固定态、写回 `registry.json` 并广播 `plugins/changed`；
    - `removePlugin(id)`：先停用并清理注册的 RPC，再移除注册表项；托管目录一并删除；
 4. **插件安装（`installPlugin(source)`）**：
+   - 直接归档 URL（`archive:https://...` 或 `.tar.gz` / `.tgz`）：纯 Node（`apps/server/src/plugin-archive.ts`）下载并安全解压到临时目录（拒绝符号链接、硬链接与路径穿越，自动剥离单层包裹目录），校验清单后移入 `pluginsDir/<id>`；
+   - GitHub 仓库（`github:<owner>/<repo>` 或 `https://github.com/<owner>/<repo>(.git)`）：**优先拉取最新 GitHub Release 的 `.tar.gz` / `.tgz` 产物包**并记录 `releaseTag`（源码仓库无需提交 `dist/`）；仓库尚未发布 Release 时自动回退 `git clone --depth 1`；
    - 本地路径（存在 `facet-plugin.json`）：按 `local:<resolvedPath>` 登记并立即激活；
-   - Git 地址（`git:`、`https://...` 或 `.git`）：经统一出口 `apps/server/src/git-exec.ts` 执行 `git clone --depth 1` 到临时目录，校验清单后移入 `pluginsDir/<id>`，并记录当前 `commit` SHA；
+   - 其他 Git 地址（`git:`、`https://...` 或 `.git`）：经统一出口 `apps/server/src/git-exec.ts` 执行 `git clone --depth 1` 到临时目录，校验清单后移入 `pluginsDir/<id>`，并记录当前 `commit` SHA；
 5. **插件更新检测与更新/热重载（`checkPluginUpdates()` / `updatePlugin(pluginId?)`）**：
-   - `checkPluginUpdates()`：并发对全部 `git:` 插件执行 `git ls-remote <url> HEAD`（8s 超时，单条失败安静跳过），对比本地 `commit` 标记 `updateAvailable` 与 `latestCommit`；
+   - `checkPluginUpdates()`：对 `github:` 插件查询 GitHub `/releases/latest` 对比 `releaseTag` 并写入 `latestVersion`；对 `git:` 插件并发执行 `git ls-remote <url> HEAD` 对比本地 `commit`；单条失败安静跳过；
    - `updatePlugin(pluginId)`：
-     - `git:` 托管插件：浅克隆至临时目录并校验 `manifest.id === pluginId` → 停用旧实例 → 备份旧目录并原子替换 → 保留 `enabled`、`pinned`、`.data`、`.secrets` 与隐藏会话 → 破 ESM 缓存加载新版本；若新版本激活失败则自动回滚旧目录并抛出错误；
+     - `github:` / `archive:` / `git:` 托管插件：拉取最新 Release 归档包或浅克隆至临时目录并校验 `manifest.id === pluginId` → 停用旧实例 → 备份旧目录并原子替换 → 保留 `enabled`、`pinned`、`.data`、`.secrets` 与隐藏会话 → 破 ESM 缓存加载新版本；若新版本激活失败则自动回滚旧目录并抛出错误；
      - `local:` / `dir:` 插件：不修改用户目录，停用旧实例并重新读取清单与模块热重载；
-   - `updatePlugin()`（省略 `pluginId`）：先执行更新检测，再依次更新全部存在新提交的 `git:` 插件；
+   - `updatePlugin()`（省略 `pluginId`）：先执行更新检测，再依次更新全部存在新版本的 `github:` / `git:` 插件；
 6. **后端运行时上下文（`FacetPluginRuntimeContext`）**：
    - `pluginId`：插件标识；
    - `dataDir`：插件私有数据目录；

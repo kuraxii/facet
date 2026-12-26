@@ -26,6 +26,14 @@ import {
 import { gitExec } from "./git-exec.ts";
 import { errorLog, infoLog, warnLog } from "./log.ts";
 import {
+	downloadPluginArchive,
+	extractTarGz,
+	fetchLatestGitHubPluginRelease,
+	isArchiveUrl,
+	normalizeArchiveUrl,
+	parseGitHubRepo,
+} from "./plugin-archive.ts";
+import {
 	inlinePluginPageHtml,
 	type ParsedPluginManifest,
 	PLUGIN_MANIFEST_FILENAME,
@@ -66,6 +74,8 @@ interface RegistryEntry {
 	managed: boolean;
 	/** Git 托管插件当前已安装的完整 40 位 commit SHA */
 	commit?: string;
+	/** GitHub Release 插件当前已安装的标签（如 `v0.2.0`） */
+	releaseTag?: string;
 	/** 用户意图：是否启用 */
 	enabled: boolean;
 	/** 用户意图：是否固定到侧栏 */
@@ -184,6 +194,8 @@ interface LoadedPlugin {
 	badge?: PluginBadge;
 	/** 最近一次检测到的远端 HEAD 完整 SHA */
 	latestCommit?: string;
+	/** 最近一次检测到的远端 Release 版本号 */
+	latestVersion?: string;
 	/** 远端是否存在新提交 */
 	updateAvailable?: boolean;
 	active: boolean;
@@ -204,6 +216,8 @@ export interface PluginHostOptions {
 	sessionsFactory?: (pluginId: string) => PluginSessionsFacade;
 	/** 单测用的共享会话门面兜底 */
 	sessions?: PluginSessionsFacade;
+	/** 可选自定义 `fetch`（用于单测注入 mock，不访问外网） */
+	fetchImpl?: typeof fetch;
 }
 
 const NOOP_SESSIONS: PluginSessionsFacade = {
@@ -299,6 +313,7 @@ function toSummary(id: string, state: LoadedPlugin): PluginSummary {
 		...(state.error === undefined ? {} : { error: state.error }),
 		...(installedCommit === undefined ? {} : { installedCommit }),
 		...(latestCommit === undefined ? {} : { latestCommit }),
+		...(state.latestVersion === undefined ? {} : { latestVersion: state.latestVersion }),
 		...(state.updateAvailable === true ? { updateAvailable: true } : {}),
 		installedAt: state.entry.installedAt,
 	};
@@ -375,6 +390,7 @@ export class PluginHost {
 	private readonly onChanged: () => void;
 	private readonly sessionsFactory: (pluginId: string) => PluginSessionsFacade;
 	private readonly plugins = new Map<string, LoadedPlugin>();
+	private readonly fetchImpl: typeof fetch;
 	private started = false;
 	private loadSeq = 0;
 
@@ -383,6 +399,7 @@ export class PluginHost {
 		this.registryFile = join(this.pluginsDir, REGISTRY_FILENAME);
 		this.onChanged = options.onChanged;
 		this.sessionsFactory = options.sessionsFactory ?? (() => options.sessions ?? NOOP_SESSIONS);
+		this.fetchImpl = options.fetchImpl ?? fetch;
 	}
 
 	/** 启动：加载注册表、自动发现托管目录中的插件并激活已启用项。 */
@@ -494,8 +511,86 @@ export class PluginHost {
 		let installPath: string;
 		let managed: boolean;
 		let normalizedSource: string;
+		let releaseTag: string | undefined;
 
-		if (isGitSource(source)) {
+		const githubRepo = parseGitHubRepo(source);
+		if (isArchiveUrl(source)) {
+			const archiveUrl = normalizeArchiveUrl(source);
+			const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
+			try {
+				const archive = await downloadPluginArchive(archiveUrl, this.fetchImpl);
+				await extractTarGz(archive, tempDir);
+				const manifest = await readManifestFromDir(tempDir);
+				const targetDir = join(this.pluginsDir, manifest.id);
+				const existing = this.plugins.get(manifest.id);
+				if (existing !== undefined) {
+					await this.deactivateState(manifest.id, existing);
+				}
+				await rm(targetDir, { recursive: true, force: true });
+				await rename(tempDir, targetDir);
+				installPath = targetDir;
+				managed = true;
+				normalizedSource = `archive:${archiveUrl}`;
+			} catch (error) {
+				await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+				if (error instanceof PluginHostError) {
+					throw error;
+				}
+				throw new PluginHostError(errorText(error));
+			}
+		} else if (githubRepo !== undefined) {
+			const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
+			try {
+				const release = await fetchLatestGitHubPluginRelease(
+					githubRepo.owner,
+					githubRepo.repo,
+					this.fetchImpl,
+				);
+				if (release !== undefined) {
+					const archive = await downloadPluginArchive(release.downloadUrl, this.fetchImpl);
+					await extractTarGz(archive, tempDir);
+					const manifest = await readManifestFromDir(tempDir);
+					const targetDir = join(this.pluginsDir, manifest.id);
+					const existing = this.plugins.get(manifest.id);
+					if (existing !== undefined) {
+						await this.deactivateState(manifest.id, existing);
+					}
+					await rm(targetDir, { recursive: true, force: true });
+					await rename(tempDir, targetDir);
+					installPath = targetDir;
+					managed = true;
+					normalizedSource = `github:${githubRepo.owner}/${githubRepo.repo}`;
+					releaseTag = release.tag;
+				} else {
+					const gitUrl = `https://github.com/${githubRepo.owner}/${githubRepo.repo}.git`;
+					const result = await gitExec.runRead(this.pluginsDir, ["clone", "--depth", "1", gitUrl, tempDir], {
+						timeoutMs: GIT_CLONE_TIMEOUT_MS,
+					});
+					if (result.code !== 0) {
+						throw new PluginHostError(
+							result.stderr.trim() || result.stdout.trim() || `git clone failed (${String(result.code)})`,
+						);
+					}
+					const manifest = await readManifestFromDir(tempDir);
+					const targetDir = join(this.pluginsDir, manifest.id);
+					const existing = this.plugins.get(manifest.id);
+					if (existing !== undefined) {
+						await this.deactivateState(manifest.id, existing);
+					}
+					await rm(targetDir, { recursive: true, force: true });
+					await rename(tempDir, targetDir);
+					installPath = targetDir;
+					managed = true;
+					normalizedSource = `git:${gitUrl}`;
+				}
+			} catch (error) {
+				await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+				if (error instanceof PluginHostError) {
+					throw error;
+				}
+				throw new PluginHostError(errorText(error));
+			}
+		} else if (isGitSource(source)) {
 			const gitUrl = normalizeGitUrl(source);
 			const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
 			try {
@@ -550,6 +645,7 @@ export class PluginHost {
 			installPath,
 			managed,
 			...(installedCommit === undefined ? {} : { commit: installedCommit }),
+			...(releaseTag === undefined ? {} : { releaseTag }),
 			enabled: true,
 			pinned: manifest.pages.some((page) => page.sidebarDefault === true),
 			installedAt: Date.now(),
@@ -562,15 +658,34 @@ export class PluginHost {
 	}
 
 	/**
-	 * 并发检测全部 Git 托管插件是否存在远端新提交。
+	 * 并发检测全部 GitHub Release 与 Git 托管插件是否存在远端新版本。
 	 *
 	 * 单条探测失败或超时安静跳过，不影响其他插件与主机运行。
 	 */
 	async checkPluginUpdates(): Promise<PluginSummary[]> {
-		const targets = [...this.plugins.entries()].filter(([, state]) => state.entry.source.startsWith("git:"));
+		const targets = [...this.plugins.entries()].filter(
+			([, state]) => state.entry.source.startsWith("github:") || state.entry.source.startsWith("git:"),
+		);
 		let changed = false;
 		await Promise.all(
 			targets.map(async ([_id, state]) => {
+				if (state.entry.source.startsWith("github:")) {
+					const repoRef = parseGitHubRepo(state.entry.source);
+					if (repoRef === undefined) return;
+					const release = await fetchLatestGitHubPluginRelease(
+						repoRef.owner,
+						repoRef.repo,
+						this.fetchImpl,
+					).catch(() => undefined);
+					if (release === undefined) return;
+					const nextAvailable = release.tag !== state.entry.releaseTag;
+					if (state.latestVersion !== release.version || state.updateAvailable !== nextAvailable) {
+						state.latestVersion = release.version;
+						state.updateAvailable = nextAvailable;
+						changed = true;
+					}
+					return;
+				}
 				const gitUrl = normalizeGitUrl(state.entry.source);
 				let localCommit = state.entry.commit;
 				if (localCommit === undefined) {
@@ -600,9 +715,9 @@ export class PluginHost {
 	}
 
 	/**
-	 * 更新指定插件或批量更新全部存在新提交的 Git 托管插件。
+	 * 更新指定插件或批量更新全部存在新版本的 GitHub Release / Git 托管插件。
 	 *
-	 * - `git:` 托管插件：浅克隆到临时目录校验清单后原子替换旧目录；新版激活失败时自动回滚旧目录。
+	 * - `github:` / `archive:` / `git:` 托管插件：下载或浅克隆至临时目录校验清单后原子替换旧目录；新版激活失败自动回滚。
 	 * - `local:` / `dir:` 插件：不改用户目录，仅停用旧实例并破 ESM 缓存热重载。
 	 */
 	async updatePlugin(
@@ -614,7 +729,11 @@ export class PluginHost {
 		}
 		await this.checkPluginUpdates();
 		const candidates = [...this.plugins.entries()]
-			.filter(([, state]) => state.entry.source.startsWith("git:") && state.updateAvailable === true)
+			.filter(
+				([, state]) =>
+					(state.entry.source.startsWith("github:") || state.entry.source.startsWith("git:")) &&
+					state.updateAvailable === true,
+			)
 			.map(([id]) => id);
 		const updatedIds: string[] = [];
 		for (const id of candidates) {
@@ -628,46 +747,36 @@ export class PluginHost {
 		return { plugins: this.listPlugins(), updatedIds };
 	}
 
-	private async updateSinglePlugin(pluginId: string): Promise<PluginSummary> {
-		const state = this.requirePlugin(pluginId);
-		if (!state.entry.source.startsWith("git:")) {
-			await this.deactivateState(pluginId, state);
-			await this.loadEntry(pluginId, state.entry);
-			await this.saveRegistry();
-			this.onChanged();
-			return toSummary(pluginId, this.requirePlugin(pluginId));
-		}
-
-		const gitUrl = normalizeGitUrl(state.entry.source);
-		const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
-		const backupDir = join(this.pluginsDir, `.backup-${pluginId}-${randomUUID()}`);
+	private async swapPluginDirAtomically(
+		pluginId: string,
+		state: LoadedPlugin,
+		tempDir: string,
+		nextMeta: { commit?: string; releaseTag?: string; latestCommit?: string; latestVersion?: string },
+	): Promise<PluginSummary> {
 		const targetDir = state.entry.installPath;
+		const backupDir = join(this.pluginsDir, `.backup-${pluginId}-${randomUUID()}`);
 		const prevCommit = state.entry.commit;
+		const prevReleaseTag = state.entry.releaseTag;
 		let movedOldToBackup = false;
 		let movedNewToTarget = false;
 
 		try {
-			const result = await gitExec.runRead(this.pluginsDir, ["clone", "--depth", "1", gitUrl, tempDir], {
-				timeoutMs: GIT_CLONE_TIMEOUT_MS,
-			});
-			if (result.code !== 0) {
-				throw new PluginHostError(
-					result.stderr.trim() || result.stdout.trim() || `git clone failed (${String(result.code)})`,
-				);
-			}
 			const nextManifest = await readManifestFromDir(tempDir);
 			if (nextManifest.id !== pluginId) {
 				throw new PluginHostError(`Updated manifest id '${nextManifest.id}' does not match '${pluginId}'`);
 			}
-			const newCommit = await readGitHeadCommit(tempDir);
-
 			await this.deactivateState(pluginId, state);
 			await rename(targetDir, backupDir);
 			movedOldToBackup = true;
 			await rename(tempDir, targetDir);
 			movedNewToTarget = true;
 
-			state.entry.commit = newCommit;
+			if (nextMeta.commit !== undefined) {
+				state.entry.commit = nextMeta.commit;
+			}
+			if (nextMeta.releaseTag !== undefined) {
+				state.entry.releaseTag = nextMeta.releaseTag;
+			}
 			await this.loadEntry(pluginId, state.entry);
 			const nextState = this.requirePlugin(pluginId);
 
@@ -679,22 +788,90 @@ export class PluginHost {
 				movedOldToBackup = false;
 				movedNewToTarget = false;
 				state.entry.commit = prevCommit;
+				state.entry.releaseTag = prevReleaseTag;
 				await this.loadEntry(pluginId, state.entry);
 				this.onChanged();
 				throw new PluginHostError(`Update failed and rolled back: ${failureMessage}`);
 			}
 
 			await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
-			nextState.latestCommit = newCommit;
+			if (nextMeta.latestCommit !== undefined) {
+				nextState.latestCommit = nextMeta.latestCommit;
+			}
+			if (nextMeta.latestVersion !== undefined) {
+				nextState.latestVersion = nextMeta.latestVersion;
+			}
 			nextState.updateAvailable = false;
 			await this.saveRegistry();
 			this.onChanged();
 			return toSummary(pluginId, nextState);
 		} catch (error) {
-			await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
 			if (movedOldToBackup && !movedNewToTarget) {
 				await rename(backupDir, targetDir).catch(() => undefined);
 			}
+			if (error instanceof PluginHostError) {
+				throw error;
+			}
+			throw new PluginHostError(errorText(error));
+		}
+	}
+
+	private async updateSinglePlugin(pluginId: string): Promise<PluginSummary> {
+		const state = this.requirePlugin(pluginId);
+		if (
+			!state.entry.source.startsWith("github:") &&
+			!state.entry.source.startsWith("archive:") &&
+			!state.entry.source.startsWith("git:")
+		) {
+			await this.deactivateState(pluginId, state);
+			await this.loadEntry(pluginId, state.entry);
+			await this.saveRegistry();
+			this.onChanged();
+			return toSummary(pluginId, this.requirePlugin(pluginId));
+		}
+
+		const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
+		try {
+			if (state.entry.source.startsWith("github:")) {
+				const repoRef = parseGitHubRepo(state.entry.source);
+				if (repoRef === undefined) {
+					throw new PluginHostError(`Invalid GitHub plugin source: ${state.entry.source}`);
+				}
+				const release = await fetchLatestGitHubPluginRelease(repoRef.owner, repoRef.repo, this.fetchImpl);
+				if (release === undefined) {
+					throw new PluginHostError(`No release archive found for ${repoRef.owner}/${repoRef.repo}`);
+				}
+				const archive = await downloadPluginArchive(release.downloadUrl, this.fetchImpl);
+				await extractTarGz(archive, tempDir);
+				return await this.swapPluginDirAtomically(pluginId, state, tempDir, {
+					releaseTag: release.tag,
+					latestVersion: release.version,
+				});
+			}
+
+			if (state.entry.source.startsWith("archive:")) {
+				const archiveUrl = normalizeArchiveUrl(state.entry.source);
+				const archive = await downloadPluginArchive(archiveUrl, this.fetchImpl);
+				await extractTarGz(archive, tempDir);
+				return await this.swapPluginDirAtomically(pluginId, state, tempDir, {});
+			}
+
+			const gitUrl = normalizeGitUrl(state.entry.source);
+			const result = await gitExec.runRead(this.pluginsDir, ["clone", "--depth", "1", gitUrl, tempDir], {
+				timeoutMs: GIT_CLONE_TIMEOUT_MS,
+			});
+			if (result.code !== 0) {
+				throw new PluginHostError(
+					result.stderr.trim() || result.stdout.trim() || `git clone failed (${String(result.code)})`,
+				);
+			}
+			const newCommit = await readGitHeadCommit(tempDir);
+			return await this.swapPluginDirAtomically(pluginId, state, tempDir, {
+				commit: newCommit,
+				latestCommit: newCommit,
+			});
+		} catch (error) {
+			await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
 			if (error instanceof PluginHostError) {
 				throw error;
 			}

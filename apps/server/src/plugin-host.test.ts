@@ -4,8 +4,9 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { gitExec } from "./git-exec.ts";
+import { buildTestTarGz } from "./plugin-archive-fixture.ts";
 import { PluginHost } from "./plugin-host.ts";
 
 const tempDirs: string[] = [];
@@ -317,6 +318,99 @@ describe("PluginHost", () => {
 		await expect(host.updatePlugin("git-demo")).rejects.toThrow("rolled back");
 		expect(host.listPlugins()[0]?.status).toBe("enabled");
 		expect(await host.invokePluginRpc("git-demo", "ver", {})).toEqual({ v: 2 });
+		await host.close();
+	});
+
+	it("优先从 GitHub Release tar.gz 安装、按 tag 检测更新并支持坏版本原子回滚", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-gh-");
+		let currentTag = "v0.1.0";
+		let currentArchive = buildTestTarGz([
+			{
+				name: "gh-demo/facet-plugin.json",
+				content: JSON.stringify({
+					id: "gh-demo",
+					name: "GH Demo",
+					version: "0.1.0",
+					entry: "./server.mjs",
+				}),
+			},
+			{
+				name: "gh-demo/server.mjs",
+				content: `export async function activate(ctx) { ctx.registerRpc("ver", () => ({ v: "0.1.0" })); }`,
+			},
+		]);
+
+		const fetchMock = vi.fn<typeof fetch>(async (input) => {
+			const url = String(input);
+			if (url.includes("/releases/latest")) {
+				return new Response(
+					JSON.stringify({
+						tag_name: currentTag,
+						assets: [
+							{
+								name: `gh-demo-${currentTag}.tar.gz`,
+								browser_download_url: `https://example.com/gh-demo-${currentTag}.tar.gz`,
+							},
+						],
+					}),
+					{ status: 200 },
+				);
+			}
+			return new Response(new Uint8Array(currentArchive), { status: 200 });
+		});
+
+		const host = new PluginHost({ pluginsDir, onChanged: () => {}, fetchImpl: fetchMock });
+		await host.start();
+		const installed = await host.installPlugin("https://github.com/kuraxii/gh-demo");
+		expect(installed.plugin.source).toBe("github:kuraxii/gh-demo");
+		expect(installed.plugin.version).toBe("0.1.0");
+		expect(await host.invokePluginRpc("gh-demo", "ver", {})).toEqual({ v: "0.1.0" });
+
+		// 发布正常 v0.2.0
+		currentTag = "v0.2.0";
+		currentArchive = buildTestTarGz([
+			{
+				name: "gh-demo/facet-plugin.json",
+				content: JSON.stringify({
+					id: "gh-demo",
+					name: "GH Demo",
+					version: "0.2.0",
+					entry: "./server.mjs",
+				}),
+			},
+			{
+				name: "gh-demo/server.mjs",
+				content: `export async function activate(ctx) { ctx.registerRpc("ver", () => ({ v: "0.2.0" })); }`,
+			},
+		]);
+		const checked = await host.checkPluginUpdates();
+		expect(checked[0]?.updateAvailable).toBe(true);
+		expect(checked[0]?.latestVersion).toBe("0.2.0");
+
+		const updated = await host.updatePlugin("gh-demo");
+		expect(updated.plugin?.version).toBe("0.2.0");
+		expect(await host.invokePluginRpc("gh-demo", "ver", {})).toEqual({ v: "0.2.0" });
+
+		// 发布坏版本 v0.3.0，验证自动回滚至 v0.2.0
+		currentTag = "v0.3.0";
+		currentArchive = buildTestTarGz([
+			{
+				name: "gh-demo/facet-plugin.json",
+				content: JSON.stringify({
+					id: "gh-demo",
+					name: "GH Demo",
+					version: "0.3.0",
+					entry: "./server.mjs",
+				}),
+			},
+			{
+				name: "gh-demo/server.mjs",
+				content: `export async function activate() { throw new Error("v0.3.0 boom"); }`,
+			},
+		]);
+		await expect(host.updatePlugin("gh-demo")).rejects.toThrow("rolled back");
+		expect(host.listPlugins()[0]?.version).toBe("0.2.0");
+		expect(await host.invokePluginRpc("gh-demo", "ver", {})).toEqual({ v: "0.2.0" });
 		await host.close();
 	});
 });

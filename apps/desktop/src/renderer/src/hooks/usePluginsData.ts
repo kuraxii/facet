@@ -48,7 +48,7 @@ export function usePluginsData(
 			},
 			pickFolder: () => bridge.pickDirectory(),
 			loadProjects: () => client.listProjects(),
-			loadModels: () => client.listModels(),
+			loadModels: () => client.listAvailableModels(),
 			showToast: (message, tone) => toast.show({ level: toToastLevel(tone), message }),
 		};
 	}, [client, toast]);

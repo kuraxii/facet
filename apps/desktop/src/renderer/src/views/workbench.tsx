@@ -28,7 +28,6 @@ import {
 	type ThinkingLevel,
 } from "@facet/protocol";
 import {
-	AutomationsPage,
 	Button,
 	CodeThemeProvider,
 	type ComposerHandle,
@@ -95,6 +94,7 @@ import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
 import type { MultiHostInbox } from "../hooks/useMultiHostInbox.ts";
+import { usePluginsData } from "../hooks/usePluginsData.ts";
 import { useRemoteAccess } from "../hooks/useRemoteAccess.ts";
 import { useRuntimeProjects } from "../hooks/useRuntimeProjects.ts";
 import { useSessionActions } from "../hooks/useSessionActions.ts";
@@ -123,6 +123,7 @@ import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { McpStatusBanner } from "./mcp-status-banner.tsx";
+import { NonChatMainView } from "./non-chat-main.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
@@ -367,6 +368,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback, refreshDefaultsCallback);
 	// 自动化只管理本机：数据源固定接本机运行时，不随设置页主机下拉切换
 	const automationsData = useAutomationsData(hosts.localRuntime);
+	// 宿主插件同样固定接本机运行时
+	const { data: pluginsData, plugins: hostPlugins } = usePluginsData(hosts.localRuntime, toast);
 	const settingsProjects = useRuntimeProjects(settingsRuntime);
 	const mcpProjects = useMemo<readonly McpProjectChoice[]>(
 		() =>
@@ -1049,14 +1052,18 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 			</div>
 		) : null;
 
-	/** 主区的内容：自动化视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
+	/** 主区的内容：非对话整页视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
 	const mainContent =
-		chromeView.page === "automations" ? (
-			<AutomationsPage
-				data={automationsData}
-				canEdit={settingsRuntime.getSnapshot().handshake?.canManage === true}
+		chromeView.page !== "chat" ? (
+			<NonChatMainView
+				page={chromeView.page}
+				activePluginPage={chromeView.activePluginPage}
+				automationsData={automationsData}
+				pluginsData={pluginsData}
+				canManage={settingsRuntime.getSnapshot().handshake?.canManage === true}
+				onOpenPluginPage={shell.openPluginPage}
 				onOpenSession={(file: string) => {
-					shell.closeAutomations();
+					shell.closeMainView();
 					session.selectSession(file);
 				}}
 			/>
@@ -1313,13 +1320,13 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						settledItems={inbox.settledItems}
 						activeKey={chromeView.activeSessionKey}
 						onSelectTarget={(endpoint, file) => {
-							shell.closeAutomations();
+							shell.closeMainView();
 							handleSelectTarget(endpoint, file);
 						}}
 						onSettle={handleSettleCard}
 						onReopen={handleReopenItem}
 						onStartNew={() => {
-							shell.closeAutomations();
+							shell.closeMainView();
 							session.resetActive();
 							onActiveTargetChange(undefined);
 						}}
@@ -1342,6 +1349,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						isSettingsOpen={shell.settingsOpen}
 						onOpenAutomations={shell.openAutomations}
 						isAutomationsOpen={chromeView.page === "automations"}
+						onOpenPlugins={shell.openPlugins}
+						isPluginsOpen={chromeView.page === "plugins"}
+						plugins={hostPlugins}
+						activePluginPage={chromeView.activePluginPage}
+						onOpenPluginPage={shell.openPluginPage}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

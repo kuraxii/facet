@@ -17,9 +17,12 @@ import { bridge } from "../../bridge.ts";
 import { prefersLight } from "./appearance.ts";
 import {
 	closeAutomationsRoute,
+	closeMainViewRoute,
 	closeSettingsRoute,
 	INITIAL_CHROME_ROUTES,
 	openAutomationsRoute,
+	openPluginPageRoute,
+	openPluginsRoute,
 	openSettingsRoute,
 	type ShellMainView,
 } from "./chrome-routes.ts";
@@ -56,6 +59,12 @@ export interface ShellChrome {
 	openAutomations: () => void;
 	/** 主栏回到对话 */
 	closeAutomations: () => void;
+	/** 主栏切到插件中心（幂等） */
+	openPlugins: () => void;
+	/** 主栏切到指定插件页面（幂等） */
+	openPluginPage: (pluginId: string, pageId: string) => void;
+	/** 关闭任意非对话主栏视图并回到对话 */
+	closeMainView: () => void;
 	/** 应用本机界面缩放 */
 	changeUiScale: (next: number) => void;
 }
@@ -161,6 +170,12 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const closeSettings = useCallback(() => setRoutes(closeSettingsRoute), []);
 	const openAutomations = useCallback(() => setRoutes(openAutomationsRoute), []);
 	const closeAutomations = useCallback(() => setRoutes(closeAutomationsRoute), []);
+	const openPlugins = useCallback(() => setRoutes(openPluginsRoute), []);
+	const openPluginPage = useCallback(
+		(pluginId: string, pageId: string) => setRoutes((state) => openPluginPageRoute(state, pluginId, pageId)),
+		[],
+	);
+	const closeMainView = useCallback(() => setRoutes(closeMainViewRoute), []);
 
 	/** 代码编辑器主题跟着本机外观走，解析后交给正文与代码块共用。 */
 	const codeTheme = useMemo<CodeThemeValue>(() => {
@@ -182,6 +197,9 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		closeSettings,
 		openAutomations,
 		closeAutomations,
+		openPlugins,
+		openPluginPage,
+		closeMainView,
 		changeUiScale,
 	};
 }

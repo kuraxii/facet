@@ -80,6 +80,9 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		closeSettings: chrome.closeSettings,
 		openAutomations: chrome.openAutomations,
 		closeAutomations: chrome.closeAutomations,
+		openPlugins: chrome.openPlugins,
+		openPluginPage: chrome.openPluginPage,
+		closeMainView: chrome.closeMainView,
 		changeUiScale: chrome.changeUiScale,
 	};
 }

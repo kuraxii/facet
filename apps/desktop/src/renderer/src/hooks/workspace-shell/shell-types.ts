@@ -7,6 +7,7 @@
 import type { AppearanceSettings } from "@facet/protocol";
 import type { CodeThemeValue, RightPanelState, RightPanelTab, SettingsSection } from "@facet/ui";
 import type { HostWorkspaceSnapshot } from "../../workspace-state.ts";
+import type { ShellMainView } from "./chrome-routes.ts";
 import type { PanelPatch } from "./useWorkspacePanels.ts";
 
 /** 右栏那边由本 Hook 组合出的动作：窄档走抽屉，平铺态改意图位。 */
@@ -134,8 +135,8 @@ export interface WorkspaceShell {
 	settledHeight: number | undefined;
 	/** 会话搜索框是否展开 */
 	isSearchOpen: boolean;
-	/** 主栏显示对话还是自动化整页 */
-	mainView: "chat" | "automations";
+	/** 主栏当前显示的整页视图 */
+	mainView: ShellMainView;
 	/** 设置弹窗是否打开（独立叠加层，不影响 mainView） */
 	settingsOpen: boolean;
 	/** 设置页停在哪一节 */
@@ -162,6 +163,12 @@ export interface WorkspaceShell {
 	openAutomations: () => void;
 	/** 主栏回到对话 */
 	closeAutomations: () => void;
+	/** 主栏切到插件中心（幂等） */
+	openPlugins: () => void;
+	/** 主栏切到指定插件页面（幂等） */
+	openPluginPage: (pluginId: string, pageId: string) => void;
+	/** 关闭任意非对话主栏视图并回到对话 */
+	closeMainView: () => void;
 	/** 换设置页的分节 */
 	setSettingsSection: (section: SettingsSection) => void;
 	/**

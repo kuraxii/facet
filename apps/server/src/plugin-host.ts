@@ -585,6 +585,11 @@ export class PluginHost {
 		if (page === undefined) {
 			throw new PluginHostError(`Page '${pageId}' not found in plugin '${pluginId}'`);
 		}
+		if (page.mode === "declarative" || page.entry.length === 0) {
+			throw new PluginHostError(
+				`Page '${pageId}' in plugin '${pluginId}' is declarative and has no HTML entry`,
+			);
+		}
 		try {
 			const html = await inlinePluginPageHtml(state.entry.installPath, page.entry);
 			return { pluginId, pageId, title: page.title, html };

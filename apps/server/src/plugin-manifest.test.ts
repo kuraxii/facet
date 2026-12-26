@@ -79,6 +79,45 @@ describe("parsePluginManifest", () => {
 			}).ok,
 		).toBe(false);
 	});
+
+	it("支持无 entry 的 declarative 声明式页面并拒绝非法 mode", () => {
+		const okResult = parsePluginManifest({
+			id: "facet-im",
+			name: "IM 机器人",
+			version: "0.2.0",
+			ui: {
+				pages: [
+					{
+						id: "main",
+						title: "IM 机器人",
+						mode: "declarative",
+						viewRpc: "im.render",
+						sidebarDefault: true,
+					},
+				],
+			},
+		});
+		expect(okResult.ok).toBe(true);
+		if (okResult.ok) {
+			expect(okResult.manifest.pages[0]).toEqual({
+				id: "main",
+				title: "IM 机器人",
+				mode: "declarative",
+				viewRpc: "im.render",
+				entry: "",
+				sidebarDefault: true,
+			});
+		}
+
+		expect(
+			parsePluginManifest({
+				id: "facet-im",
+				name: "IM 机器人",
+				version: "0.2.0",
+				ui: { pages: [{ id: "main", title: "IM", mode: "native", entry: "a.html" }] },
+			}).ok,
+		).toBe(false);
+	});
 });
 
 describe("resolveSafePluginPath", () => {

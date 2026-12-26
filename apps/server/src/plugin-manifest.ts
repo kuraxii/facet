@@ -5,7 +5,12 @@
  */
 import { readFile, stat } from "node:fs/promises";
 import { dirname, isAbsolute, normalize, relative, resolve } from "node:path";
-import { isValidPluginId, isValidPluginPageId, type PluginPageContribution } from "@facet/protocol";
+import {
+	isValidPluginId,
+	isValidPluginPageId,
+	type PluginPageContribution,
+	type PluginPageMode,
+} from "@facet/protocol";
 
 /** 插件清单文件名。 */
 export const PLUGIN_MANIFEST_FILENAME = "facet-plugin.json";
@@ -158,9 +163,29 @@ export function parsePluginManifest(raw: unknown): ParseManifestResult {
 				if (title === undefined) {
 					return { ok: false, error: `Page '${pageId}' must have a non-empty 'title'` };
 				}
-				const pageEntry = asNonEmptyString(page.entry);
-				if (pageEntry === undefined || !isSafeRelativeAssetPath(pageEntry)) {
-					return { ok: false, error: `Page '${pageId}' has an invalid 'entry' path` };
+				let mode: PluginPageMode | undefined;
+				if (page.mode !== undefined) {
+					if (page.mode !== "webview" && page.mode !== "declarative") {
+						return { ok: false, error: `Page '${pageId}' has an invalid 'mode'` };
+					}
+					mode = page.mode;
+				}
+				const viewRpc = asNonEmptyString(page.viewRpc);
+				let pageEntry = "";
+				if (mode === "declarative") {
+					if (page.entry !== undefined) {
+						const rawPageEntry = asNonEmptyString(page.entry);
+						if (rawPageEntry === undefined || !isSafeRelativeAssetPath(rawPageEntry)) {
+							return { ok: false, error: `Page '${pageId}' has an invalid 'entry' path` };
+						}
+						pageEntry = rawPageEntry;
+					}
+				} else {
+					const rawPageEntry = asNonEmptyString(page.entry);
+					if (rawPageEntry === undefined || !isSafeRelativeAssetPath(rawPageEntry)) {
+						return { ok: false, error: `Page '${pageId}' has an invalid 'entry' path` };
+					}
+					pageEntry = rawPageEntry;
 				}
 				const pageIcon = asNonEmptyString(page.icon);
 				const sidebarDefault = page.sidebarDefault === true;
@@ -168,6 +193,8 @@ export function parsePluginManifest(raw: unknown): ParseManifestResult {
 					id: pageId,
 					title,
 					...(pageIcon === undefined ? {} : { icon: pageIcon }),
+					...(mode === undefined ? {} : { mode }),
+					...(viewRpc === undefined ? {} : { viewRpc }),
 					entry: pageEntry,
 					...(sidebarDefault ? { sidebarDefault: true } : {}),
 				});

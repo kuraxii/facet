@@ -67,6 +67,8 @@ function makeData(plugins: PluginSummary[], readme?: string): PluginsDataSource 
 			}),
 		),
 		installPlugin: vi.fn(async () => ({ plugin: makePlugin(), plugins })),
+		checkUpdates: vi.fn(async () => plugins),
+		updatePlugin: vi.fn(async () => ({ plugins, updatedIds: [] })),
 		removePlugin: vi.fn(async () => []),
 		setEnabled: vi.fn(async (_id, enabled) => {
 			const updated = makePlugin({ enabled, status: enabled ? "enabled" : "disabled" });
@@ -145,5 +147,55 @@ describe("PluginsPage", () => {
 			openBtn?.click();
 		});
 		expect(onOpenPage).toHaveBeenCalledWith("facet-im", "main");
+	});
+
+	it("支持可更新徽标与全部更新，本地插件详情页支持重新加载与错误重试", async () => {
+		const gitPlugin = makePlugin({
+			id: "git-im",
+			name: "Git IM",
+			source: "git:https://example.com/git-im.git",
+			updateAvailable: true,
+		});
+		const localErrPlugin = makePlugin({
+			id: "local-err",
+			name: "Local Err",
+			status: "error",
+			error: "boom",
+		});
+		const data = makeData([gitPlugin, localErrPlugin]);
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<PluginsPage data={data} />
+				</I18nProvider>,
+			);
+		});
+		await flush();
+
+		expect(container.textContent).toContain("可更新");
+		const updateAllBtn = findButtonByText("全部更新");
+		expect(updateAllBtn).toBeTruthy();
+		await act(async () => {
+			updateAllBtn?.click();
+		});
+		await flush();
+		expect(data.updatePlugin).toHaveBeenCalledWith(undefined);
+
+		// 点开出错的本地插件，点「重新加载」触发热重载
+		const errCard = [...container.querySelectorAll<HTMLButtonElement>(".plugin-card-main")].find((btn) =>
+			btn.textContent?.includes("Local Err"),
+		);
+		await act(async () => {
+			errCard?.click();
+		});
+		await flush();
+		const reloadBtn = findButtonByText("重新加载");
+		expect(reloadBtn).toBeTruthy();
+		await act(async () => {
+			reloadBtn?.click();
+		});
+		await flush();
+		expect(data.updatePlugin).toHaveBeenCalledWith("local-err");
 	});
 });

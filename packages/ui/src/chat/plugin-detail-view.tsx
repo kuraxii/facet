@@ -5,7 +5,7 @@
  * 加载错误；正文直接复用 `Markdown` 渲染插件根目录自带的 `README.md`。
  */
 import type { PluginDetail, PluginSummary } from "@facet/protocol";
-import { Pin, PinOff, Trash2 } from "lucide-react";
+import { Pin, PinOff, RefreshCw, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
@@ -29,6 +29,8 @@ export interface PluginDetailViewProps {
 	busy: boolean;
 	/** 打开该插件主页面 */
 	onOpenPage?: (pluginId: string, pageId: string) => void;
+	/** 更新 Git 插件或热重载本地直挂插件 */
+	onUpdate?: (pluginId: string) => void;
 	/** 切换侧栏固定态 */
 	onTogglePinned: (plugin: PluginSummary) => void;
 	/** 切换启用态 */
@@ -44,12 +46,14 @@ export function PluginDetailView({
 	canManage,
 	busy,
 	onOpenPage,
+	onUpdate,
 	onTogglePinned,
 	onToggleEnabled,
 	onRequestRemove,
 }: PluginDetailViewProps): ReactNode {
 	const { t } = useI18n();
 	const primaryPage = plugin.pages[0];
+	const isGit = plugin.source.startsWith("git:");
 
 	return (
 		<article className="plugin-detail">
@@ -62,6 +66,7 @@ export function PluginDetailView({
 						<div className="plugin-row-head">
 							<h2 className="plugin-detail-name">{plugin.name}</h2>
 							<Badge>{`v${plugin.version}`}</Badge>
+							{plugin.updateAvailable ? <Badge variant="accent">{t("plugins.updateAvailable")}</Badge> : null}
 							{plugin.status === "error" ? <StatusDot tone="err" /> : null}
 						</div>
 						<span className="plugin-meta mono">{plugin.id}</span>
@@ -71,6 +76,17 @@ export function PluginDetailView({
 					{plugin.enabled && plugin.status !== "error" && primaryPage !== undefined ? (
 						<Button variant="secondary" size="md" onClick={() => onOpenPage?.(plugin.id, primaryPage.id)}>
 							{t("plugins.openPage", { title: primaryPage.title })}
+						</Button>
+					) : null}
+					{onUpdate !== undefined ? (
+						<Button
+							variant={isGit ? (plugin.updateAvailable ? "primary" : "ghost") : "secondary"}
+							size="md"
+							disabled={!canManage || busy}
+							onClick={() => onUpdate(plugin.id)}
+						>
+							<RefreshCw size={ICON_SIZE.md} />
+							<span>{isGit ? t("plugins.update") : t("plugins.reload")}</span>
 						</Button>
 					) : null}
 					{primaryPage !== undefined ? (
@@ -99,7 +115,12 @@ export function PluginDetailView({
 
 			{plugin.description.length > 0 ? <p className="plugin-desc">{plugin.description}</p> : null}
 
-			{plugin.error !== undefined ? <StatusNote message={plugin.error} /> : null}
+			{plugin.error !== undefined ? (
+				<StatusNote
+					message={plugin.error}
+					onRetry={canManage && onUpdate !== undefined ? () => onUpdate(plugin.id) : undefined}
+				/>
+			) : null}
 
 			<div className="plugin-detail-meta">
 				<span className="plugin-meta-label">{t("plugins.source")}</span>

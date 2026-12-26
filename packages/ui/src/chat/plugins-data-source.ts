@@ -19,6 +19,12 @@ export interface PluginsDataSource {
 	loadDetail: (pluginId: string) => Promise<PluginDetail>;
 	/** 从本地路径或 Git 地址安装插件 */
 	installPlugin: (source: string) => Promise<{ plugin: PluginSummary; plugins: PluginSummary[] }>;
+	/** 检测全部 Git 托管插件是否存在远端新提交 */
+	checkUpdates?: () => Promise<PluginSummary[]>;
+	/** 更新指定或全部可更新插件，或热重载本地直挂插件 */
+	updatePlugin?: (
+		pluginId?: string,
+	) => Promise<{ plugin?: PluginSummary; plugins: PluginSummary[]; updatedIds: string[] }>;
 	/** 卸载插件并返回最新列表 */
 	removePlugin: (pluginId: string) => Promise<PluginSummary[]>;
 	/** 启用或停用插件 */

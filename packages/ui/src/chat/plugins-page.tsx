@@ -52,22 +52,28 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 	const listSeq = useRef(0);
 	const detailSeq = useRef(0);
 
-	const reloadList = useCallback(async (): Promise<void> => {
-		const seq = ++listSeq.current;
-		try {
-			const loaded = await data.loadPlugins();
-			if (seq !== listSeq.current) return;
-			setPlugins(loaded);
-			setLoadError(undefined);
-			setSelectedId((current) =>
-				current !== undefined && loaded.some((item) => item.id === current) ? current : undefined,
-			);
-		} catch (error) {
-			if (seq === listSeq.current) setLoadError(errorText(error));
-		} finally {
-			if (seq === listSeq.current) setLoading(false);
-		}
-	}, [data]);
+	const reloadList = useCallback(
+		async (checkRemote = false): Promise<void> => {
+			const seq = ++listSeq.current;
+			try {
+				const loaded =
+					checkRemote && data.checkUpdates !== undefined
+						? await data.checkUpdates()
+						: await data.loadPlugins();
+				if (seq !== listSeq.current) return;
+				setPlugins(loaded);
+				setLoadError(undefined);
+				setSelectedId((current) =>
+					current !== undefined && loaded.some((item) => item.id === current) ? current : undefined,
+				);
+			} catch (error) {
+				if (seq === listSeq.current) setLoadError(errorText(error));
+			} finally {
+				if (seq === listSeq.current) setLoading(false);
+			}
+		},
+		[data],
+	);
 
 	const reloadDetail = useCallback(
 		async (pluginId: string | undefined): Promise<void> => {
@@ -159,9 +165,22 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 		});
 	};
 
+	const handleUpdate = (pluginId?: string): void => {
+		if (data.updatePlugin === undefined) return;
+		const updater = data.updatePlugin;
+		void runAction(pluginId === undefined ? "update-all" : `update:${pluginId}`, async () => {
+			const result = await updater(pluginId);
+			setPlugins(result.plugins);
+			if (selectedId !== undefined && (pluginId === undefined || selectedId === pluginId)) {
+				await reloadDetail(selectedId);
+			}
+		});
+	};
+
 	const selectedSummary =
 		selectedId === undefined ? undefined : plugins.find((item) => item.id === selectedId);
 	const isBusy = busyId !== undefined;
+	const hasUpdates = plugins.some((item) => item.updateAvailable === true);
 
 	return (
 		<div className="plugin-page">
@@ -177,7 +196,13 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 					)}
 				</div>
 				<div className="plugin-head-actions">
-					<Button variant="ghost" size="md" disabled={isBusy} onClick={() => void reloadList()}>
+					{hasUpdates && canManage && data.updatePlugin !== undefined ? (
+						<Button variant="secondary" size="md" disabled={isBusy} onClick={() => handleUpdate(undefined)}>
+							<RefreshCw size={ICON_SIZE.md} />
+							<span>{t("plugins.updateAll")}</span>
+						</Button>
+					) : null}
+					<Button variant="ghost" size="md" disabled={isBusy} onClick={() => void reloadList(true)}>
 						<RefreshCw size={ICON_SIZE.md} />
 						<span>{t("plugins.refresh")}</span>
 					</Button>
@@ -214,6 +239,7 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 							canManage={canManage}
 							busy={isBusy}
 							onOpenPage={onOpenPluginPage}
+							onUpdate={data.updatePlugin === undefined ? undefined : handleUpdate}
 							onTogglePinned={handleTogglePinned}
 							onToggleEnabled={handleToggleEnabled}
 							onRequestRemove={setPendingRemove}
@@ -249,6 +275,9 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 												<div className="plugin-row-head">
 													<span className="plugin-card-name">{plugin.name}</span>
 													<Badge>{`v${plugin.version}`}</Badge>
+													{plugin.updateAvailable ? (
+														<Badge variant="accent">{t("plugins.updateAvailable")}</Badge>
+													) : null}
 													{plugin.status === "error" ? <StatusDot tone="err" /> : null}
 												</div>
 												{plugin.description.length > 0 ? (

@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { gitExec } from "./git-exec.ts";
 import { PluginHost } from "./plugin-host.ts";
 
 const tempDirs: string[] = [];
@@ -215,6 +216,107 @@ describe("PluginHost", () => {
 		expect(events).toContain("unsub:s1");
 		expect(events).toContain("release:s1");
 		expect(events).toContain("deleteOwned:im-bridge");
+		await host.close();
+	});
+
+	it("支持本地插件热重载与错误恢复，保留 pinned 和 secrets", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-reload-");
+		const pluginDir = await makeTempDir("facet-plugin-reload-");
+		await writeSamplePlugin(pluginDir, {
+			id: "reload-demo",
+			sidebarDefault: true,
+			backend: `
+				export async function activate(ctx) {
+					await ctx.secrets.set("k", "v1");
+					ctx.registerRpc("ver", () => ({ v: 1 }));
+				}
+			`,
+		});
+
+		const host = new PluginHost({ pluginsDir, onChanged: () => {} });
+		await host.start();
+		await host.installPlugin(pluginDir);
+		expect(await host.invokePluginRpc("reload-demo", "ver", {})).toEqual({ v: 1 });
+
+		// 模拟写坏后重载报错，再修复并热重载恢复
+		await writeFile(
+			join(pluginDir, "server.mjs"),
+			`export async function activate() { throw new Error("broken v2"); }`,
+			"utf8",
+		);
+		const failed = await host.updatePlugin("reload-demo");
+		expect(failed.plugin?.status).toBe("error");
+		expect(failed.plugin?.error).toContain("broken v2");
+
+		await writeFile(
+			join(pluginDir, "server.mjs"),
+			`
+				export async function activate(ctx) {
+					const kept = await ctx.secrets.get("k");
+					ctx.registerRpc("ver", () => ({ v: 2, kept }));
+				}
+			`,
+			"utf8",
+		);
+		const recovered = await host.updatePlugin("reload-demo");
+		expect(recovered.plugin?.status).toBe("enabled");
+		expect(recovered.plugin?.pinned).toBe(true);
+		expect(await host.invokePluginRpc("reload-demo", "ver", {})).toEqual({ v: 2, kept: "v1" });
+		await host.close();
+	});
+
+	it("支持 Git 托管插件更新检测、原子更新与激活失败自动回滚", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-git-");
+		const remoteDir = await makeTempDir("facet-plugin-remote-");
+		await writeSamplePlugin(remoteDir, {
+			id: "git-demo",
+			backend: `export async function activate(ctx) { ctx.registerRpc("ver", () => ({ v: 1 })); }`,
+		});
+		const runGit = async (args: readonly string[]): Promise<void> => {
+			const res = await gitExec.runRead(remoteDir, args, { timeoutMs: 15_000 });
+			expect(res.code, res.stderr || res.stdout).toBe(0);
+		};
+		await runGit(["init"]);
+		await runGit(["config", "user.email", "test@example.com"]);
+		await runGit(["config", "user.name", "Test"]);
+		await runGit(["add", "-A"]);
+		await runGit(["commit", "-m", "v1"]);
+
+		const host = new PluginHost({ pluginsDir, onChanged: () => {} });
+		await host.start();
+		const installed = await host.installPlugin(`git:${remoteDir}`);
+		expect(installed.plugin.status).toBe("enabled");
+		expect(installed.plugin.installedCommit).toHaveLength(7);
+
+		// 追加一个正常的新提交
+		await writeFile(
+			join(remoteDir, "server.mjs"),
+			`export async function activate(ctx) { ctx.registerRpc("ver", () => ({ v: 2 })); }`,
+			"utf8",
+		);
+		await runGit(["add", "-A"]);
+		await runGit(["commit", "-m", "v2"]);
+
+		const checked = await host.checkPluginUpdates();
+		expect(checked[0]?.updateAvailable).toBe(true);
+
+		const updated = await host.updatePlugin();
+		expect(updated.updatedIds).toEqual(["git-demo"]);
+		expect(await host.invokePluginRpc("git-demo", "ver", {})).toEqual({ v: 2 });
+		expect(host.listPlugins()[0]?.updateAvailable).toBeUndefined();
+
+		// 追加一个启动即抛错的提交，验证自动回滚至 v2
+		await writeFile(
+			join(remoteDir, "server.mjs"),
+			`export async function activate() { throw new Error("v3 crash"); }`,
+			"utf8",
+		);
+		await runGit(["add", "-A"]);
+		await runGit(["commit", "-m", "v3"]);
+
+		await expect(host.updatePlugin("git-demo")).rejects.toThrow("rolled back");
+		expect(host.listPlugins()[0]?.status).toBe("enabled");
+		expect(await host.invokePluginRpc("git-demo", "ver", {})).toEqual({ v: 2 });
 		await host.close();
 	});
 });

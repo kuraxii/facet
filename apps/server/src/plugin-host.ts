@@ -23,6 +23,7 @@ import {
 	type StreamingBehavior,
 	type ThinkingLevel,
 } from "@facet/protocol";
+import { gitExec } from "./git-exec.ts";
 import { errorLog, infoLog, warnLog } from "./log.ts";
 import {
 	inlinePluginPageHtml,
@@ -31,7 +32,6 @@ import {
 	parsePluginManifest,
 	resolveSafePluginPath,
 } from "./plugin-manifest.ts";
-import { runShellCommand } from "./shell-exec.ts";
 
 /** 插件注册表文件名。 */
 const REGISTRY_FILENAME = "registry.json";
@@ -43,6 +43,10 @@ const SECRETS_DIR_NAME = ".secrets";
 const README_MAX_BYTES = 256 * 1024;
 /** Git 克隆超时时间（60s）。 */
 const GIT_CLONE_TIMEOUT_MS = 60_000;
+/** Git 远端 HEAD 探测超时时间（8s）。 */
+const GIT_LS_REMOTE_TIMEOUT_MS = 8_000;
+/** 40 位十六进制 Git commit SHA 校验。 */
+const GIT_SHA_PATTERN = /^[0-9a-f]{40}$/i;
 
 /** 插件业务错误：RPC 处理器据此翻成 `rejected`。 */
 export class PluginHostError extends Error {
@@ -60,6 +64,8 @@ interface RegistryEntry {
 	installPath: string;
 	/** 是否属于 `PluginHost` 托管目录（卸载时删除目录） */
 	managed: boolean;
+	/** Git 托管插件当前已安装的完整 40 位 commit SHA */
+	commit?: string;
 	/** 用户意图：是否启用 */
 	enabled: boolean;
 	/** 用户意图：是否固定到侧栏 */
@@ -176,6 +182,10 @@ interface LoadedPlugin {
 	manifest?: ParsedPluginManifest;
 	error?: string;
 	badge?: PluginBadge;
+	/** 最近一次检测到的远端 HEAD 完整 SHA */
+	latestCommit?: string;
+	/** 远端是否存在新提交 */
+	updateAvailable?: boolean;
 	active: boolean;
 	rpcHandlers: Map<string, (params: unknown) => Promise<unknown> | unknown>;
 	/** 插件激活期间创建的会话订阅/租约清理回调；停用或卸载时自动兜底释放 */
@@ -237,11 +247,34 @@ function normalizeGitUrl(source: string): string {
 	return source.startsWith("git:") ? source.slice(4).trim() : source.trim();
 }
 
-function quoteShellArg(arg: string): string {
-	if (process.platform === "win32") {
-		return `"${arg.replaceAll('"', '""')}"`;
+function shortCommit(sha: string | undefined): string | undefined {
+	if (sha === undefined || !GIT_SHA_PATTERN.test(sha)) {
+		return undefined;
 	}
-	return `'${arg.replaceAll("'", "'\\''")}'`;
+	return sha.slice(0, 7).toLowerCase();
+}
+
+async function readGitHeadCommit(dir: string): Promise<string | undefined> {
+	const result = await gitExec
+		.runRead(dir, ["rev-parse", "HEAD"], { timeoutMs: GIT_LS_REMOTE_TIMEOUT_MS })
+		.catch(() => undefined);
+	if (result === undefined || result.code !== 0) {
+		return undefined;
+	}
+	const sha = result.stdout.trim().split(/\s+/)[0];
+	return sha !== undefined && GIT_SHA_PATTERN.test(sha) ? sha.toLowerCase() : undefined;
+}
+
+async function readRemoteHeadCommit(cwd: string, gitUrl: string): Promise<string | undefined> {
+	const result = await gitExec
+		.runRead(cwd, ["ls-remote", gitUrl, "HEAD"], { timeoutMs: GIT_LS_REMOTE_TIMEOUT_MS })
+		.catch(() => undefined);
+	if (result === undefined || result.code !== 0) {
+		return undefined;
+	}
+	const firstLine = result.stdout.trim().split(/\r?\n/)[0];
+	const sha = firstLine?.trim().split(/\s+/)[0];
+	return sha !== undefined && GIT_SHA_PATTERN.test(sha) ? sha.toLowerCase() : undefined;
 }
 
 /** 将内部记录投影为协议摘要。 */
@@ -249,6 +282,8 @@ function toSummary(id: string, state: LoadedPlugin): PluginSummary {
 	const manifest = state.manifest;
 	const status: PluginSummary["status"] =
 		state.error !== undefined ? "error" : state.entry.enabled ? "enabled" : "disabled";
+	const installedCommit = shortCommit(state.entry.commit);
+	const latestCommit = shortCommit(state.latestCommit);
 	return {
 		id,
 		name: manifest?.name ?? id,
@@ -262,6 +297,9 @@ function toSummary(id: string, state: LoadedPlugin): PluginSummary {
 		pages: manifest?.pages ?? [],
 		...(state.badge === undefined ? {} : { badge: state.badge }),
 		...(state.error === undefined ? {} : { error: state.error }),
+		...(installedCommit === undefined ? {} : { installedCommit }),
+		...(latestCommit === undefined ? {} : { latestCommit }),
+		...(state.updateAvailable === true ? { updateAvailable: true } : {}),
 		installedAt: state.entry.installedAt,
 	};
 }
@@ -338,6 +376,7 @@ export class PluginHost {
 	private readonly sessionsFactory: (pluginId: string) => PluginSessionsFacade;
 	private readonly plugins = new Map<string, LoadedPlugin>();
 	private started = false;
+	private loadSeq = 0;
 
 	constructor(options: PluginHostOptions) {
 		this.pluginsDir = resolve(options.pluginsDir);
@@ -460,15 +499,13 @@ export class PluginHost {
 			const gitUrl = normalizeGitUrl(source);
 			const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
 			try {
-				const result = await runShellCommand(
-					`git clone --depth 1 ${quoteShellArg(gitUrl)} ${quoteShellArg(tempDir)}`,
-					{ cwd: this.pluginsDir, timeoutMs: GIT_CLONE_TIMEOUT_MS, maxOutputChars: 1000 },
-				);
-				if (result.timedOut) {
-					throw new PluginHostError("git clone timed out");
-				}
-				if (result.exitCode !== 0) {
-					throw new PluginHostError(result.output.trim() || `git clone failed (${String(result.exitCode)})`);
+				const result = await gitExec.runRead(this.pluginsDir, ["clone", "--depth", "1", gitUrl, tempDir], {
+					timeoutMs: GIT_CLONE_TIMEOUT_MS,
+				});
+				if (result.code !== 0) {
+					throw new PluginHostError(
+						result.stderr.trim() || result.stdout.trim() || `git clone failed (${String(result.code)})`,
+					);
 				}
 				const manifest = await readManifestFromDir(tempDir);
 				const targetDir = join(this.pluginsDir, manifest.id);
@@ -505,10 +542,14 @@ export class PluginHost {
 		}
 
 		const manifest = await readManifestFromDir(installPath);
+		const installedCommit = normalizedSource.startsWith("git:")
+			? await readGitHeadCommit(installPath)
+			: undefined;
 		const entry: RegistryEntry = {
 			source: normalizedSource,
 			installPath,
 			managed,
+			...(installedCommit === undefined ? {} : { commit: installedCommit }),
 			enabled: true,
 			pinned: manifest.pages.some((page) => page.sidebarDefault === true),
 			installedAt: Date.now(),
@@ -518,6 +559,147 @@ export class PluginHost {
 		this.onChanged();
 		const loaded = this.requirePlugin(manifest.id);
 		return { plugin: toSummary(manifest.id, loaded), plugins: this.listPlugins() };
+	}
+
+	/**
+	 * 并发检测全部 Git 托管插件是否存在远端新提交。
+	 *
+	 * 单条探测失败或超时安静跳过，不影响其他插件与主机运行。
+	 */
+	async checkPluginUpdates(): Promise<PluginSummary[]> {
+		const targets = [...this.plugins.entries()].filter(([, state]) => state.entry.source.startsWith("git:"));
+		let changed = false;
+		await Promise.all(
+			targets.map(async ([_id, state]) => {
+				const gitUrl = normalizeGitUrl(state.entry.source);
+				let localCommit = state.entry.commit;
+				if (localCommit === undefined) {
+					localCommit = await readGitHeadCommit(state.entry.installPath);
+					if (localCommit !== undefined) {
+						state.entry.commit = localCommit;
+						changed = true;
+					}
+				}
+				const remoteCommit = await readRemoteHeadCommit(this.pluginsDir, gitUrl);
+				if (remoteCommit === undefined) {
+					return;
+				}
+				const nextAvailable = localCommit !== undefined ? remoteCommit !== localCommit : true;
+				if (state.latestCommit !== remoteCommit || state.updateAvailable !== nextAvailable) {
+					state.latestCommit = remoteCommit;
+					state.updateAvailable = nextAvailable;
+					changed = true;
+				}
+			}),
+		);
+		if (changed) {
+			await this.saveRegistry();
+			this.onChanged();
+		}
+		return this.listPlugins();
+	}
+
+	/**
+	 * 更新指定插件或批量更新全部存在新提交的 Git 托管插件。
+	 *
+	 * - `git:` 托管插件：浅克隆到临时目录校验清单后原子替换旧目录；新版激活失败时自动回滚旧目录。
+	 * - `local:` / `dir:` 插件：不改用户目录，仅停用旧实例并破 ESM 缓存热重载。
+	 */
+	async updatePlugin(
+		pluginId?: string,
+	): Promise<{ plugin?: PluginSummary; plugins: PluginSummary[]; updatedIds: string[] }> {
+		if (pluginId !== undefined) {
+			const updated = await this.updateSinglePlugin(pluginId);
+			return { plugin: updated, plugins: this.listPlugins(), updatedIds: [pluginId] };
+		}
+		await this.checkPluginUpdates();
+		const candidates = [...this.plugins.entries()]
+			.filter(([, state]) => state.entry.source.startsWith("git:") && state.updateAvailable === true)
+			.map(([id]) => id);
+		const updatedIds: string[] = [];
+		for (const id of candidates) {
+			try {
+				await this.updateSinglePlugin(id);
+				updatedIds.push(id);
+			} catch (error) {
+				warnLog("plugins", `Failed to update plugin '${id}'`, { error });
+			}
+		}
+		return { plugins: this.listPlugins(), updatedIds };
+	}
+
+	private async updateSinglePlugin(pluginId: string): Promise<PluginSummary> {
+		const state = this.requirePlugin(pluginId);
+		if (!state.entry.source.startsWith("git:")) {
+			await this.deactivateState(pluginId, state);
+			await this.loadEntry(pluginId, state.entry);
+			await this.saveRegistry();
+			this.onChanged();
+			return toSummary(pluginId, this.requirePlugin(pluginId));
+		}
+
+		const gitUrl = normalizeGitUrl(state.entry.source);
+		const tempDir = join(this.pluginsDir, `.tmp-${randomUUID()}`);
+		const backupDir = join(this.pluginsDir, `.backup-${pluginId}-${randomUUID()}`);
+		const targetDir = state.entry.installPath;
+		const prevCommit = state.entry.commit;
+		let movedOldToBackup = false;
+		let movedNewToTarget = false;
+
+		try {
+			const result = await gitExec.runRead(this.pluginsDir, ["clone", "--depth", "1", gitUrl, tempDir], {
+				timeoutMs: GIT_CLONE_TIMEOUT_MS,
+			});
+			if (result.code !== 0) {
+				throw new PluginHostError(
+					result.stderr.trim() || result.stdout.trim() || `git clone failed (${String(result.code)})`,
+				);
+			}
+			const nextManifest = await readManifestFromDir(tempDir);
+			if (nextManifest.id !== pluginId) {
+				throw new PluginHostError(`Updated manifest id '${nextManifest.id}' does not match '${pluginId}'`);
+			}
+			const newCommit = await readGitHeadCommit(tempDir);
+
+			await this.deactivateState(pluginId, state);
+			await rename(targetDir, backupDir);
+			movedOldToBackup = true;
+			await rename(tempDir, targetDir);
+			movedNewToTarget = true;
+
+			state.entry.commit = newCommit;
+			await this.loadEntry(pluginId, state.entry);
+			const nextState = this.requirePlugin(pluginId);
+
+			if (state.entry.enabled && nextState.error !== undefined) {
+				const failureMessage = nextState.error;
+				await this.deactivateState(pluginId, nextState);
+				await rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
+				await rename(backupDir, targetDir);
+				movedOldToBackup = false;
+				movedNewToTarget = false;
+				state.entry.commit = prevCommit;
+				await this.loadEntry(pluginId, state.entry);
+				this.onChanged();
+				throw new PluginHostError(`Update failed and rolled back: ${failureMessage}`);
+			}
+
+			await rm(backupDir, { recursive: true, force: true }).catch(() => undefined);
+			nextState.latestCommit = newCommit;
+			nextState.updateAvailable = false;
+			await this.saveRegistry();
+			this.onChanged();
+			return toSummary(pluginId, nextState);
+		} catch (error) {
+			await rm(tempDir, { recursive: true, force: true }).catch(() => undefined);
+			if (movedOldToBackup && !movedNewToTarget) {
+				await rename(backupDir, targetDir).catch(() => undefined);
+			}
+			if (error instanceof PluginHostError) {
+				throw error;
+			}
+			throw new PluginHostError(errorText(error));
+		}
 	}
 
 	/** 停用并卸载插件；清理该插件名下归属会话，托管目录一并删除，本地直挂目录保留。 */
@@ -682,8 +864,8 @@ export class PluginHost {
 				},
 				sessions: trackedSessions,
 			};
-			// 追加时间戳查询串以支持停用后再启用时热重载最新模块
-			const moduleUrl = `${pathToFileURL(entryPath).href}?v=${Date.now()}`;
+			// 追加时间戳与单调序号查询串，保证同毫秒内多次热重载也绕过 Node ESM 模块缓存
+			const moduleUrl = `${pathToFileURL(entryPath).href}?v=${String(Date.now())}-${String(++this.loadSeq)}`;
 			const loaded = (await import(moduleUrl)) as PluginBackendModule;
 			if (typeof loaded.activate === "function") {
 				await loaded.activate(ctx);

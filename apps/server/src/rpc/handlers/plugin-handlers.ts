@@ -13,6 +13,8 @@ type PluginMethod =
 	| "listPlugins"
 	| "getPluginDetail"
 	| "installPlugin"
+	| "checkPluginUpdates"
+	| "updatePlugin"
 	| "removePlugin"
 	| "setPluginEnabled"
 	| "setPluginPinned"
@@ -47,6 +49,13 @@ export const pluginHandlers: Pick<RequestHandlerMap, PluginMethod> = {
 
 	installPlugin: (params, context): Promise<RequestResults["installPlugin"]> =>
 		translateAsync(() => hostOf(context).installPlugin(params.source)),
+
+	checkPluginUpdates: async (_params, context): Promise<RequestResults["checkPluginUpdates"]> => ({
+		plugins: await translateAsync(() => hostOf(context).checkPluginUpdates()),
+	}),
+
+	updatePlugin: (params, context): Promise<RequestResults["updatePlugin"]> =>
+		translateAsync(() => hostOf(context).updatePlugin(params.pluginId)),
 
 	removePlugin: async (params, context): Promise<RequestResults["removePlugin"]> => ({
 		plugins: await translateAsync(() => hostOf(context).removePlugin(params.pluginId)),

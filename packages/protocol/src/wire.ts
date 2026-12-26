@@ -22,6 +22,7 @@ import type { GitBranchesResult, GitCommitDetail, GitCommits, GitDiff, GitStatus
 import type { McpConfigState, McpImportResult, McpOAuthStatus, McpProbeResult } from "./mcp.ts";
 import type { AgentDefaults, CustomProviderInfo, ModelInfo, ProviderInfo, UpstreamModel } from "./model.ts";
 import type { PackageListResult } from "./package.ts";
+import type { PluginDetail, PluginPageDocument, PluginRpcResult, PluginSummary } from "./plugin.ts";
 import type { ProjectRecord, WorktreeRecord } from "./project.ts";
 import type { PairingCodeResult, RemoteAccessStatus } from "./remote-access.ts";
 import type { DISPATCH_SCHEMAS, REQUEST_SCHEMAS } from "./schema/contracts.ts";
@@ -505,6 +506,22 @@ export interface RequestResults {
 	removePackage: PackageListResult;
 	/** 更新指定或全部扩展/技能包并返回最新包列表 */
 	updatePackages: PackageListResult;
+	/** 列出本机全部已安装宿主插件摘要 */
+	listPlugins: { plugins: PluginSummary[] };
+	/** 获取单个宿主插件详情、README 与权限声明 */
+	getPluginDetail: PluginDetail;
+	/** 安装宿主插件（本地路径或 Git 地址）并返回新增项与最新列表 */
+	installPlugin: { plugin: PluginSummary; plugins: PluginSummary[] };
+	/** 卸载宿主插件并返回最新列表 */
+	removePlugin: { plugins: PluginSummary[] };
+	/** 启用或停用宿主插件并返回变更项与最新列表 */
+	setPluginEnabled: { plugin: PluginSummary; plugins: PluginSummary[] };
+	/** 固定或取消固定宿主插件到侧栏并返回变更项与最新列表 */
+	setPluginPinned: { plugin: PluginSummary; plugins: PluginSummary[] };
+	/** 获取安全内联后的插件页面 HTML 文档 */
+	getPluginPageHtml: PluginPageDocument;
+	/** 调用已启用插件注册的后端 RPC */
+	invokePluginRpc: PluginRpcResult;
 	createTerminal: { terminal: TerminalInfo };
 	writeTerminal: Record<string, never>;
 	resizeTerminal: Record<string, never>;

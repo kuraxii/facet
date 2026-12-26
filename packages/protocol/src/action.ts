@@ -66,6 +66,13 @@ export type ModelsAction =
 export type AutomationAction = { type: "automation/changed" };
 
 /**
+ * 插件状态动作。沿主机级 `sessions:/<hostId>` 通道广播，不新增通道种类以保持 v3 兼容。
+ *
+ * 只推「变了」这一件事，不带插件清单：快照由端用 `listPlugins` 自己取。
+ */
+export type PluginAction = { type: "plugins/changed" };
+
+/**
  * 工作树动作。一个项目目录一条通道，主机盯着这个目录并推出变化。
  *
  * 只推“变了”这一件事，不带具体文件与状态：状态由端自己按需取，多个端因此拿到各自时刻
@@ -199,7 +206,8 @@ export type Action =
 	| TerminalAction
 	| ModelsAction
 	| WorkspaceAction
-	| AutomationAction;
+	| AutomationAction
+	| PluginAction;
 
 /** 动作来源。缺省表示主机侧产生。 */
 export interface ActionOrigin {
@@ -216,7 +224,7 @@ export function channelKindForAction(
 	if (action.type.startsWith("terminal/")) {
 		return "terminal";
 	}
-	if (action.type.startsWith("sessions/")) {
+	if (action.type.startsWith("sessions/") || action.type.startsWith("plugins/")) {
 		return "sessions";
 	}
 	if (action.type.startsWith("models/")) {

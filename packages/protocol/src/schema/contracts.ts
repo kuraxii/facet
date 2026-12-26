@@ -768,6 +768,46 @@ export const REQUEST_SCHEMAS = {
 	installPackage: { auth: "admin", params: Type.Object({ source: Id }), nonEmpty: ["source"] },
 	removePackage: { auth: "admin", params: Type.Object({ source: Id }), nonEmpty: ["source"] },
 	updatePackages: { auth: "admin", params: Type.Object({ source: Type.Optional(Id) }) },
+	listPlugins: { auth: "public", params: NoParams },
+	getPluginDetail: {
+		auth: "public",
+		params: Type.Object({ pluginId: Id }),
+		nonEmpty: ["pluginId"],
+	},
+	installPlugin: {
+		auth: "admin",
+		params: Type.Object({ source: Type.String() }),
+		nonEmpty: ["source"],
+	},
+	removePlugin: {
+		auth: "admin",
+		params: Type.Object({ pluginId: Id }),
+		nonEmpty: ["pluginId"],
+	},
+	setPluginEnabled: {
+		auth: "admin",
+		params: Type.Object({ pluginId: Id, enabled: Type.Boolean() }),
+		nonEmpty: ["pluginId"],
+	},
+	setPluginPinned: {
+		auth: "write",
+		params: Type.Object({ pluginId: Id, pinned: Type.Boolean() }),
+		nonEmpty: ["pluginId"],
+	},
+	getPluginPageHtml: {
+		auth: "public",
+		params: Type.Object({ pluginId: Id, pageId: Id }),
+		nonEmpty: ["pluginId", "pageId"],
+	},
+	invokePluginRpc: {
+		auth: "write",
+		params: Type.Object({
+			pluginId: Id,
+			method: Id,
+			params: Type.Optional(Type.Unknown()),
+		}),
+		nonEmpty: ["pluginId", "method"],
+	},
 	createTerminal: {
 		auth: "write",
 		params: Type.Object({

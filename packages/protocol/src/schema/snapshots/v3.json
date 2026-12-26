@@ -612,6 +612,42 @@
 				}
 			}
 		},
+		"getPluginDetail": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["pluginId"]
+		},
+		"getPluginPageHtml": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"pageId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["pageId", "pluginId"]
+		},
 		"getRemoteAccess": {
 			"auth": "admin",
 			"params": {
@@ -963,6 +999,48 @@
 			},
 			"nonEmpty": ["source"]
 		},
+		"installPlugin": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["source"]
+		},
+		"invokePluginRpc": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"method": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					},
+					"params": {
+						"type": {
+							"kind": "unknown"
+						},
+						"optional": true
+					},
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["method", "pluginId"]
+		},
 		"killTerminal": {
 			"auth": "write",
 			"params": {
@@ -1059,6 +1137,13 @@
 			"nonEmpty": ["cwd"]
 		},
 		"listPackages": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
+		},
+		"listPlugins": {
 			"auth": "public",
 			"params": {
 				"kind": "object",
@@ -1565,6 +1650,21 @@
 				}
 			},
 			"nonEmpty": ["source"]
+		},
+		"removePlugin": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["pluginId"]
 		},
 		"removeProject": {
 			"auth": "write",
@@ -2623,6 +2723,48 @@
 				}
 			},
 			"nonEmpty": ["cwd", "name"]
+		},
+		"setPluginEnabled": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"enabled": {
+						"type": {
+							"kind": "boolean"
+						},
+						"optional": false
+					},
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["pluginId"]
+		},
+		"setPluginPinned": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"pinned": {
+						"type": {
+							"kind": "boolean"
+						},
+						"optional": false
+					},
+					"pluginId": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": ["pluginId"]
 		},
 		"setRemoteAccess": {
 			"auth": "admin",
@@ -4524,6 +4666,34 @@
 					}
 				}
 			},
+			"getPluginDetail": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"getPluginPageHtml": {
+				"kind": "object",
+				"properties": {
+					"pageId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {},
@@ -4819,6 +4989,40 @@
 					}
 				}
 			},
+			"installPlugin": {
+				"kind": "object",
+				"properties": {
+					"source": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"invokePluginRpc": {
+				"kind": "object",
+				"properties": {
+					"method": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"params": {
+						"optional": true,
+						"type": {
+							"kind": "unknown"
+						}
+					},
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {
@@ -4897,6 +5101,13 @@
 				}
 			},
 			"listPackages": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
+				}
+			},
+			"listPlugins": {
 				"kind": "object",
 				"properties": {},
 				"stringIndex": {
@@ -5309,6 +5520,17 @@
 				"kind": "object",
 				"properties": {
 					"source": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"removePlugin": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
 						"optional": false,
 						"type": {
 							"kind": "string"
@@ -6414,6 +6636,40 @@
 									}
 								}
 							]
+						}
+					}
+				}
+			},
+			"setPluginEnabled": {
+				"kind": "object",
+				"properties": {
+					"enabled": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"setPluginPinned": {
+				"kind": "object",
+				"properties": {
+					"pinned": {
+						"optional": false,
+						"type": {
+							"kind": "boolean"
+						}
+					},
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
 						}
 					}
 				}
@@ -14980,6 +15236,228 @@
 					}
 				}
 			},
+			"getPluginDetail": {
+				"kind": "object",
+				"properties": {
+					"installPath": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"permissions": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
+							}
+						}
+					},
+					"plugin": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"badge": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"count": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"tone": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "accent"
+														},
+														{
+															"kind": "literal",
+															"value": "err"
+														},
+														{
+															"kind": "literal",
+															"value": "ok"
+														},
+														{
+															"kind": "literal",
+															"value": "warn"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"description": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"installedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"pages": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"entry": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"icon": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"sidebarDefault": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"title": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"pinned": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"source": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "disabled"
+											},
+											{
+												"kind": "literal",
+												"value": "enabled"
+											},
+											{
+												"kind": "literal",
+												"value": "error"
+											}
+										]
+									}
+								},
+								"version": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"readme": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
+			"getPluginPageHtml": {
+				"kind": "object",
+				"properties": {
+					"html": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"pageId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"pluginId": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					},
+					"title": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"getRemoteAccess": {
 				"kind": "object",
 				"properties": {
@@ -16922,6 +17400,359 @@
 					}
 				}
 			},
+			"installPlugin": {
+				"kind": "object",
+				"properties": {
+					"plugin": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"badge": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"count": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"tone": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "accent"
+														},
+														{
+															"kind": "literal",
+															"value": "err"
+														},
+														{
+															"kind": "literal",
+															"value": "ok"
+														},
+														{
+															"kind": "literal",
+															"value": "warn"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"description": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"installedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"pages": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"entry": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"icon": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"sidebarDefault": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"title": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"pinned": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"source": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "disabled"
+											},
+											{
+												"kind": "literal",
+												"value": "enabled"
+											},
+											{
+												"kind": "literal",
+												"value": "error"
+											}
+										]
+									}
+								},
+								"version": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"invokePluginRpc": {
+				"kind": "object",
+				"properties": {
+					"data": {
+						"optional": false,
+						"type": {
+							"kind": "unknown"
+						}
+					}
+				}
+			},
 			"killTerminal": {
 				"kind": "object",
 				"properties": {},
@@ -17903,6 +18734,181 @@
 										"optional": false,
 										"type": {
 											"kind": "number"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"listPlugins": {
+				"kind": "object",
+				"properties": {
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
 										}
 									}
 								}
@@ -22994,6 +24000,181 @@
 					}
 				}
 			},
+			"removePlugin": {
+				"kind": "object",
+				"properties": {
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
 			"removeProject": {
 				"kind": "object",
 				"properties": {
@@ -24866,6 +26047,690 @@
 										}
 									},
 									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"setPluginEnabled": {
+				"kind": "object",
+				"properties": {
+					"plugin": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"badge": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"count": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"tone": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "accent"
+														},
+														{
+															"kind": "literal",
+															"value": "err"
+														},
+														{
+															"kind": "literal",
+															"value": "ok"
+														},
+														{
+															"kind": "literal",
+															"value": "warn"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"description": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"installedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"pages": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"entry": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"icon": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"sidebarDefault": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"title": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"pinned": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"source": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "disabled"
+											},
+											{
+												"kind": "literal",
+												"value": "enabled"
+											},
+											{
+												"kind": "literal",
+												"value": "error"
+											}
+										]
+									}
+								},
+								"version": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					}
+				}
+			},
+			"setPluginPinned": {
+				"kind": "object",
+				"properties": {
+					"plugin": {
+						"optional": false,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"badge": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"count": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"tone": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "accent"
+														},
+														{
+															"kind": "literal",
+															"value": "err"
+														},
+														{
+															"kind": "literal",
+															"value": "ok"
+														},
+														{
+															"kind": "literal",
+															"value": "warn"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"description": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"installedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"pages": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"entry": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"icon": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"sidebarDefault": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"title": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"pinned": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"source": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "disabled"
+											},
+											{
+												"kind": "literal",
+												"value": "enabled"
+											},
+											{
+												"kind": "literal",
+												"value": "error"
+											}
+										]
+									}
+								},
+								"version": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"version": {
 										"optional": false,
 										"type": {
 											"kind": "string"
@@ -35437,6 +37302,18 @@
 												"optional": false,
 												"type": {
 													"kind": "literal",
+													"value": "plugins/changed"
+												}
+											}
+										}
+									},
+									{
+										"kind": "object",
+										"properties": {
+											"type": {
+												"optional": false,
+												"type": {
+													"kind": "literal",
 													"value": "session/compact"
 												}
 											}
@@ -42852,6 +44729,18 @@
 							"type": {
 								"kind": "literal",
 								"value": "chat/turnCancelled"
+							}
+						}
+					}
+				},
+				{
+					"kind": "object",
+					"properties": {
+						"type": {
+							"optional": false,
+							"type": {
+								"kind": "literal",
+								"value": "plugins/changed"
 							}
 						}
 					}

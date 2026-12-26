@@ -24,6 +24,7 @@ export * from "./mcp.ts";
 export type * from "./message.ts";
 export type * from "./model.ts";
 export type * from "./package.ts";
+export * from "./plugin.ts";
 export type * from "./project.ts";
 export * from "./remote-access.ts";
 export type * from "./request.ts";

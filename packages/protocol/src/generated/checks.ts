@@ -1793,6 +1793,154 @@ function buildRequestUpdatePackages(): (value: unknown) => boolean {
 const checkRequestUpdatePackages = buildRequestUpdatePackages();
 
 /**
+ * listPlugins 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestListPlugins(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestListPlugins = buildRequestListPlugins();
+
+/**
+ * getPluginDetail 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetPluginDetail(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("pluginId" in value && typeof value.pluginId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0
+		);
+	};
+}
+
+const checkRequestGetPluginDetail = buildRequestGetPluginDetail();
+
+/**
+ * installPlugin 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestInstallPlugin(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("source" in value && typeof value.source === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.source === "string" && source.source.length > 0
+		);
+	};
+}
+
+const checkRequestInstallPlugin = buildRequestInstallPlugin();
+
+/**
+ * removePlugin 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestRemovePlugin(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("pluginId" in value && typeof value.pluginId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0
+		);
+	};
+}
+
+const checkRequestRemovePlugin = buildRequestRemovePlugin();
+
+/**
+ * setPluginEnabled 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetPluginEnabled(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("pluginId" in value && "enabled" in value) && (typeof value.pluginId === "string" && typeof value.enabled === "boolean"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0
+		);
+	};
+}
+
+const checkRequestSetPluginEnabled = buildRequestSetPluginEnabled();
+
+/**
+ * setPluginPinned 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSetPluginPinned(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("pluginId" in value && "pinned" in value) && (typeof value.pluginId === "string" && typeof value.pinned === "boolean"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0
+		);
+	};
+}
+
+const checkRequestSetPluginPinned = buildRequestSetPluginPinned();
+
+/**
+ * getPluginPageHtml 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestGetPluginPageHtml(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("pluginId" in value && "pageId" in value) && (typeof value.pluginId === "string" && typeof value.pageId === "string"))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0 &&
+			typeof source.pageId === "string" && source.pageId.length > 0
+		);
+	};
+}
+
+const checkRequestGetPluginPageHtml = buildRequestGetPluginPageHtml();
+
+/**
+ * invokePluginRpc 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestInvokePluginRpc(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("pluginId" in value && "method" in value) && ((typeof value.pluginId === "string" && typeof value.method === "string") && (value.params === undefined || (!("params" in value) || true))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.pluginId === "string" && source.pluginId.length > 0 &&
+			typeof source.method === "string" && source.method.length > 0
+		);
+	};
+}
+
+const checkRequestInvokePluginRpc = buildRequestInvokePluginRpc();
+
+/**
  * createTerminal 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2290,6 +2438,14 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"installPackage": { auth: "admin", check: checkRequestInstallPackage },
 	"removePackage": { auth: "admin", check: checkRequestRemovePackage },
 	"updatePackages": { auth: "admin", check: checkRequestUpdatePackages },
+	"listPlugins": { auth: "public", check: checkRequestListPlugins },
+	"getPluginDetail": { auth: "public", check: checkRequestGetPluginDetail },
+	"installPlugin": { auth: "admin", check: checkRequestInstallPlugin },
+	"removePlugin": { auth: "admin", check: checkRequestRemovePlugin },
+	"setPluginEnabled": { auth: "admin", check: checkRequestSetPluginEnabled },
+	"setPluginPinned": { auth: "write", check: checkRequestSetPluginPinned },
+	"getPluginPageHtml": { auth: "public", check: checkRequestGetPluginPageHtml },
+	"invokePluginRpc": { auth: "write", check: checkRequestInvokePluginRpc },
 	"createTerminal": { auth: "write", check: checkRequestCreateTerminal },
 	"writeTerminal": { auth: "write", check: checkRequestWriteTerminal },
 	"resizeTerminal": { auth: "write", check: checkRequestResizeTerminal },

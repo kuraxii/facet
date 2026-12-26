@@ -7919,6 +7919,12 @@
 											"kind": "string"
 										}
 									},
+									"latestVersion": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"name": {
 										"optional": false,
 										"type": {
@@ -15778,6 +15784,12 @@
 										"kind": "string"
 									}
 								},
+								"latestVersion": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -17967,6 +17979,12 @@
 										"kind": "string"
 									}
 								},
+								"latestVersion": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -18171,6 +18189,12 @@
 										}
 									},
 									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestVersion": {
 										"optional": true,
 										"type": {
 											"kind": "string"
@@ -19386,6 +19410,12 @@
 										}
 									},
 									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestVersion": {
 										"optional": true,
 										"type": {
 											"kind": "string"
@@ -24689,6 +24719,12 @@
 											"kind": "string"
 										}
 									},
+									"latestVersion": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"name": {
 										"optional": false,
 										"type": {
@@ -26785,6 +26821,12 @@
 										"kind": "string"
 									}
 								},
+								"latestVersion": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -26989,6 +27031,12 @@
 										}
 									},
 									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestVersion": {
 										"optional": true,
 										"type": {
 											"kind": "string"
@@ -27207,6 +27255,12 @@
 										"kind": "string"
 									}
 								},
+								"latestVersion": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -27411,6 +27465,12 @@
 										}
 									},
 									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestVersion": {
 										"optional": true,
 										"type": {
 											"kind": "string"
@@ -30639,6 +30699,12 @@
 										"kind": "string"
 									}
 								},
+								"latestVersion": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -30843,6 +30909,12 @@
 										}
 									},
 									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestVersion": {
 										"optional": true,
 										"type": {
 											"kind": "string"

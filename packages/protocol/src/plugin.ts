@@ -70,6 +70,8 @@ export interface PluginSummary {
 	installedCommit?: string;
 	/** 最近一次检测到的远端 HEAD 短 SHA */
 	latestCommit?: string;
+	/** 最近一次检测到的远端 Release 版本号或标签 */
+	latestVersion?: string;
 	/** 远端存在新提交时为 `true` */
 	updateAvailable?: boolean;
 	/** 登记安装时间戳（epoch ms） */

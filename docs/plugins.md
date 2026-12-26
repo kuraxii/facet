@@ -1,0 +1,178 @@
+# 宿主插件（Host Plugins）
+
+本文是 facet 宿主插件扩展点的设计真值：插件边界、清单契约、目录与存储、服务端 `PluginHost` 生命周期、协议契约、UI 槽位与桥接规范、安全边界与分期路线。
+
+## 1. 定位与边界
+
+facet 里存在两类生命周期完全不同的插件，二者分工清晰、互不替代：
+
+| 维度 | pi 会话级扩展 / 技能（`plugins/extensions`、`plugins/skills`） | 宿主级插件（本文，`<FACET_HOME>/plugins`） |
+| :--- | :--- | :--- |
+| 生命周期 | 绑定单次 Agent 会话 | 随 `apps/server` host daemon 常驻启停 |
+| 典型场景 | 工具注入、`SKILL.md`、提示词模板、会话交互表单 | IM 机器人桥接、外部 Webhook / 长连接、独立管理台页面 |
+| 界面入口 | 会话内斜杠命令、设置页「主机 → 技能」 | 侧栏「插件」中心、最多 2 个固定（Pinned）快捷入口、`更多` 溢出菜单、中栏整页视图 |
+| 配置与凭据 | `<agentDir>` 与项目 `.pi/` | `<FACET_HOME>/plugins/registry.json` 与 `.secrets/<id>.json`（`0600`） |
+
+核心原则：**facet 核心源码零业务耦合**。核心只提供通用的宿主扩展点、受控运行时上下文与沙箱页面容器，IM 等重型集成全部留在独立插件包内演进。
+
+## 2. 清单契约（`facet-plugin.json`）
+
+每个宿主插件根目录必须包含 `facet-plugin.json`：
+
+```json
+{
+  "id": "facet-im",
+  "name": "IM 机器人",
+  "version": "0.1.0",
+  "description": "接入微信、飞书、钉钉、企微、Telegram 等 IM 渠道。",
+  "icon": "message-square",
+  "entry": "./dist/server.mjs",
+  "readme": "README.md",
+  "permissions": ["sessions:read", "sessions:write", "secrets"],
+  "ui": {
+    "pages": [
+      {
+        "id": "main",
+        "title": "IM 机器人",
+        "icon": "message-square",
+        "entry": "./dist/ui/index.html",
+        "sidebarDefault": false
+      }
+    ]
+  }
+}
+```
+
+字段约束：
+
+- `id` / `ui.pages[].id`：必须满足 `/^[a-z0-9][a-z0-9._-]{0,63}$/`，同插件内页面 `id` 不得重复；
+- `name` / `version`：非空字符串；
+- `description`：可选，缺省空串；
+- `icon`：可选，取值对应内置线性图标映射表，未识别时回退 `Puzzle`；
+- `entry`：可选的 Node ESM 后端入口相对路径；缺少时视为纯 UI 插件；
+- `readme`：可选的 Markdown 文档相对路径，缺省读取根目录 `README.md`；
+- `permissions`：可选字符串数组，用于详情页展示声明的能力；
+- `ui.pages[].entry`：插件目录内的相对 HTML 入口路径，禁止绝对路径与 `..` 逃逸。
+
+## 3. 目录与存储
+
+缺省位于 `<FACET_HOME>/plugins/`，支持环境变量 `FACET_PLUGINS_DIR` 覆盖：
+
+| 路径 | 含义 |
+| :--- | :--- |
+| `<pluginsDir>/<pluginId>/` | 远程安装（如 Git 克隆）的托管插件目录，卸载时随插件删除 |
+| `<pluginsDir>/registry.json` | 插件注册表：记录来源（`local:<path>` / `git:<url>` / `dir:<id>`）、启用态 `enabled`、侧栏固定态 `pinned` 与安装时间 |
+| `<pluginsDir>/.data/<pluginId>/` | 插件独立数据目录，激活时自动创建并注入 `ctx.dataDir` |
+| `<pluginsDir>/.secrets/<pluginId>.json` | 插件私有凭据文件（POSIX 权限 `0600`），仅后端可读写，绝不回传前端 |
+
+本地目录直挂的插件以 `local:<resolvedPath>` 登记，卸载时只移除注册表项与停用后端，不删除用户开发目录。
+
+## 4. 服务端 `PluginHost` 生命周期
+
+实现在 `apps/server/src/plugin-host.ts`，清单解析与资源内联在 `apps/server/src/plugin-manifest.ts`：
+
+1. **启动与自动发现（`start()`）**：读取 `registry.json` 并扫描 `pluginsDir/*/facet-plugin.json`（跳过 `.data`、`.secrets` 等隐藏目录），对已启用插件执行后端模块动态加载与 `activate(ctx)`；
+2. **错误隔离**：任意插件的清单非法、入口缺失或 `activate()` 抛错，仅将该插件标记为 `status: "error"` 并记录事实 `error` 字符串，不阻断其他插件或主机启动；
+3. **动态启停与卸载**：
+   - `setPluginEnabled(id, enabled)`：运行时调用 `activate(ctx)` 或 `deactivate()`，写回 `registry.json` 并广播 `plugins/changed`；
+   - `setPluginPinned(id, pinned)`：更新固定态、写回 `registry.json` 并广播 `plugins/changed`；
+   - `removePlugin(id)`：先停用并清理注册的 RPC，再移除注册表项；托管目录一并删除；
+4. **插件安装（`installPlugin(source)`）**：
+   - 本地路径（存在 `facet-plugin.json`）：按 `local:<resolvedPath>` 登记并立即激活；
+   - Git 地址（`git:`、`https://...` 或 `.git`）：经统一出口 `apps/server/src/shell-exec.ts` 执行 `git clone --depth 1` 到临时目录，校验清单后移入 `pluginsDir/<id>`；
+5. **后端运行时上下文（`FacetPluginRuntimeContext`）**：
+   - `pluginId`：插件标识；
+   - `dataDir`：插件私有数据目录；
+   - `secrets`：`get(key)` / `set(key, value)` / `delete(key)`，`0600` 持久化；
+   - `registerRpc(method, handler)`：注册前端页面可调用的插件 RPC（仅在插件启用期间有效）；
+   - `setBadge(badge)`：更新侧栏与插件页的状态点或计数（`{ tone?, count? }`），并广播变化；
+   - `emitChanged()`：通知所有订阅端触发 `plugins/changed`；
+   - `log`：`info` / `warn` / `error` 日志出口；
+   - `sessions`：按 `pluginId` 隔离的受控会话门面（底层通过 `session.db` 的通用 `owner` + `hidden` 与 `automation` 工具隔离解耦）：
+     - `listSessions()`：列出对侧栏可见的普通活跃会话；
+     - `listOwnedSessions(scope?)`：只列出当前插件（或子 scope `plugin:<id>:<scope>`）名下会话；
+     - `createSession({ cwd?, name?, agentId?, model?, thinkingLevel?, scope?, hidden = true })`：创建会话，默认对侧栏隐藏且保留完整交互工具；
+     - `openSession(sessionFile, { cwd?, scope?, hidden? })`：打开已有会话继续对话；
+     - `sendMessage(sessionId, text, { streamingBehavior? })`：发送消息（支持 `steer` / `followUp`）；
+     - `abortSession(sessionId)`：中止当前回合与排队任务；
+     - `subscribeSession(sessionId, listener)`：同时订阅 `chat:/<id>` 与 `session:/<id>` 通道（含 `chat/delta`、`chat/messageUpdated`、`chat/turnFinished` 等流式动作），插件停用/卸载时自动兜底退订；
+     - `holdSession(sessionId)`：持有租约防止长对话期间空闲回收，停用/卸载时自动兜底释放；
+     - `listModels()` / `setModel(sessionId, model)` / `setThinkingLevel(sessionId, level)`：查询与切换模型/思考档位；
+     - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）。
+6. **页面文档内联（`inlinePluginPageHtml`）**：读取入口 HTML，将插件目录内相对路径的 `<link rel="stylesheet" href="./...">` 与 `<script src="./...">` 安全内联（跳过 `http(s):` 外链，总上限 `2 MiB`）。产物可直接通过 RPC 跨本机 socket、SSH 隧道、远程直连与 Web 端传输，无需额外 HTTP 静态端口。
+
+## 5. 协议契约（兼容 v3）
+
+- **类型定义**：`packages/protocol/src/plugin.ts`，定义 `PluginBadge`、`PluginPageContribution`、`PluginStatus`、`PluginSummary`、`PluginDetail`、`PluginPageDocument`、`PluginRpcResult` 与 ID 校验纯函数。
+- **变更推送**：不新增 `ChannelKind`（保持 v3 封闭联合兼容），在开放联合 `Action` 中追加 `PluginAction = { type: "plugins/changed" }`，沿主机级通道 `sessions:/<hostId>` 推送；客户端收到后递增 `pluginRevisionCount` 并重拉清单。
+- **RPC 方法**（`packages/protocol/src/schema/contracts.ts`）：
+
+| 方法 | 权限档 | 说明 |
+| :--- | :--- | :--- |
+| `listPlugins` | public | 列出本机全部已安装插件摘要 |
+| `getPluginDetail` | public | 读取插件详情、`README.md` 与权限声明 |
+| `installPlugin` | admin | 从本地目录或 Git 地址安装插件 |
+| `removePlugin` | admin | 停用并卸载插件 |
+| `setPluginEnabled` | admin | 启用或停用插件 |
+| `setPluginPinned` | write | 固定或取消固定插件入口到侧栏 |
+| `getPluginPageHtml` | public | 获取内联后的插件页面 HTML 文档 |
+| `invokePluginRpc` | write | 路由调用已启用插件注册的 RPC 方法 |
+
+## 6. 界面与交互规范
+
+### 6.1 侧栏入口（`.sb-actions`）
+
+自上而下固定顺序：
+
+1. `+ 新建会话`（`secondary` 卡片按钮，唯一主入口，不可被插件替换）；
+2. `自动化`（`ghost` 行）；
+3. `插件`（`ghost` 行，存在 `status === "error"` 插件时右侧显示错误色 `StatusDot`）；
+4. 已固定（Pinned）的启用插件页快捷项（最多 `MAX_PINNED_SIDEBAR_PLUGINS = 2` 个，保持侧栏收件箱高度克制）；
+5. 当存在未固定或超出上限的启用插件页时，出现 `更多` 按钮，点击弹出紧凑菜单列出全部溢出页面。
+
+状态只由颜色、图标与等宽数字计数表达，不在侧栏写入状态文字。
+
+### 6.2 中栏主视图路由
+
+`apps/desktop/src/renderer/src/hooks/workspace-shell/chrome-routes.ts` 将主栏视图泛化为：
+
+```ts
+type ShellMainView =
+  | "chat"
+  | "automations"
+  | "plugins"
+  | { kind: "plugin"; pluginId: string; pageId: string };
+```
+
+所有非 `chat` 视图均与设置弹窗正交，进入后清空侧栏会话高亮与顶栏标题；点任意会话卡或新建会话立即切回 `chat`。
+
+### 6.3 插件中心页（`PluginsPage`）
+
+- **列表视图**：页头含标题、`刷新`、`+ 添加插件`（支持填写本地路径 / Git 地址或直接选择本地目录）；列表行展示图标、名称、版本徽标、描述、错误状态点、`打开` 入口与启停 `Switch`。
+- **详情视图**：顶部 `< 插件` 返回，操作行集中提供 `打开 <页面名>`、`固定到侧栏` / `取消固定`、`卸载`（走 `ConfirmDialog`）、启停开关；展示版本、来源路径、权限标签与错误事实；正文复用 `<Markdown>` 原生渲染插件自带的 `README.md`。
+
+### 6.4 沙箱插件页容器（`PluginPageView`）
+
+- 使用 `<iframe sandbox="allow-scripts" srcDoc={...} />` 隔离插件 DOM、样式与脚本，崩溃或报错局限在页面内，不影响主对话与外壳。
+- 宿主监听根元素 `data-theme` / `data-theme-base` / `style` 变化，实时将 `--bg-*`、`--fg-*`、`--border-*`、`--accent-*`、`--status-*`、`--radius-*`、`--font-*` 等 CSS 变量同步到 iframe，使插件无缝跟随 8 套深浅主题。
+- 双向通信采用 `facet-plugin-bridge/v1` `postMessage` 协议（校验 `event.source === iframe.contentWindow`）：
+  - `rpc:call`：转发到 `invokePluginRpc(pluginId, method, params)`；
+  - `host:openSession`：切回主栏并打开指定会话文件；
+  - `host:pickDirectory`：调用原生目录选择器；
+  - `host:confirm`：拉起宿主原生 `ConfirmDialog` 并回传布尔结果；
+  - `host:toast`：触发宿主轻提示；
+  - `host:listProjects` / `host:listModels`：读取主机项目与模型列表；
+  - 宿主推送 `event: "plugins/changed"` 通知插件页按需刷新。
+
+## 7. 安全边界
+
+1. **路径逃逸防护**：`resolveSafePluginPath` 拒绝绝对路径及归一化后越出插件根目录的任何路径。
+2. **凭据不落地前端**：插件 API Key / Token / Cookie 只经 `ctx.secrets` 读写 `.secrets/<id>.json`（`0600`），RPC 只回传脱敏状态。
+3. **Iframe 沙箱**：禁用 `allow-same-origin` 与顶层导航，插件脚本只能通过受控 `facet-plugin-bridge/v1` 消息与宿主交互。
+4. **权限分档**：安装、卸载、启停限定 `admin` 档（本机管理连接）；固定状态与插件 RPC 为 `write` 档；只读查询为 `public` 档。
+
+## 8. 分期路线
+
+- **P1（已完成，本次交付）**：协议契约、服务端 `PluginHost` 与清单/内联器、`client-core` 订阅与请求、侧栏 `插件` + 固定项 + `更多` 菜单、`PluginsPage`（列表 / 详情 / README / 安装 / 启停 / 卸载）、`PluginPageView` 沙箱与主题/桥接、桌面端路由接线。
+- **P2（后续）**：独立仓库实现 IM 桥接插件（如飞书、微信、Telegram），并按需扩展侧栏收件箱的来源小标与筛选维度。
+- **P3（后续）**：插件页目标主机切换（管理 24h 远端主机上的常驻插件）、插件市场/索引元插件、自动更新检查与细粒度权限审批。

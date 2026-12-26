@@ -18,6 +18,7 @@
 | `docs/side-question.md` | 右栏旁路问答：内存会话的种子取法、显示水位、名字与引用残留的护栏、ACP 限制、分层改动与实施顺序 |
 | `docs/roadmap.md` | 功能演进路线：MCP 全链路闭环与 Workflow（特定场景工作流）的基线、缺口与分阶段规划 |
 | `docs/automations.md` | 自动化（定时任务）：范围决策、数据模型、调度语义、执行与工具隔离、存储与协议、分层落点、界面、测试与分期 |
+| `docs/plugins.md` | 宿主插件：边界分工、清单契约、目录与存储、服务端 `PluginHost`、协议契约、侧栏与沙箱页面桥接、安全边界与分期 |
 | `docs/ui_design_specification.md` | 界面设计、配色与尺寸规范 |
 | `docs/i18n.md` | 界面语言与文案规则 |
 

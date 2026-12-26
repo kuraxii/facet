@@ -664,6 +664,19 @@ export class SessionClient {
 		return await this.transport.request("installPlugin", { source });
 	}
 
+	/** 检测全部 Git 托管宿主插件是否存在远端新提交。 */
+	async checkPluginUpdates(): Promise<PluginSummary[]> {
+		const result = await this.transport.request("checkPluginUpdates", {});
+		return result.plugins;
+	}
+
+	/** 更新指定或全部可更新插件，或热重载本地直挂插件。 */
+	async updatePlugin(
+		pluginId?: string,
+	): Promise<{ plugin?: PluginSummary; plugins: PluginSummary[]; updatedIds: string[] }> {
+		return await this.transport.request("updatePlugin", pluginId === undefined ? {} : { pluginId });
+	}
+
 	/** 卸载宿主插件并返回最新列表。 */
 	async removePlugin(pluginId: string): Promise<PluginSummary[]> {
 		const result = await this.transport.request("removePlugin", { pluginId });

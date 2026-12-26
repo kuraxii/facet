@@ -35,7 +35,8 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
         "id": "main",
         "title": "IM 机器人",
         "icon": "message-square",
-        "entry": "./dist/ui/index.html",
+        "mode": "declarative",
+        "viewRpc": "ui.render",
         "sidebarDefault": false
       }
     ]
@@ -52,7 +53,9 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
 - `entry`：可选的 Node ESM 后端入口相对路径；缺少时视为纯 UI 插件；
 - `readme`：可选的 Markdown 文档相对路径，缺省读取根目录 `README.md`；
 - `permissions`：可选字符串数组，用于详情页展示声明的能力；
-- `ui.pages[].entry`：插件目录内的相对 HTML 入口路径，禁止绝对路径与 `..` 逃逸。
+- `ui.pages[].mode`：可选，取值 `"declarative" | "webview"`（缺省 `"webview"`）；
+- `ui.pages[].viewRpc`：`mode: "declarative"` 时获取视图文档的插件 RPC 方法名，缺省 `"ui.render"`；
+- `ui.pages[].entry`：插件目录内的相对 HTML 入口路径（禁止绝对路径与 `..` 逃逸）。`mode: "declarative"` 时可省略，解析后归一化为空串。
 
 ## 3. 目录与存储
 
@@ -151,7 +154,24 @@ type ShellMainView =
 - **列表视图**：页头含标题、`刷新`、`+ 添加插件`（支持填写本地路径 / Git 地址或直接选择本地目录）；列表行展示图标、名称、版本徽标、描述、错误状态点、`打开` 入口与启停 `Switch`。
 - **详情视图**：顶部 `< 插件` 返回，操作行集中提供 `打开 <页面名>`、`固定到侧栏` / `取消固定`、`卸载`（走 `ConfirmDialog`）、启停开关；展示版本、来源路径、权限标签与错误事实；正文复用 `<Markdown>` 原生渲染插件自带的 `README.md`。
 
-### 6.4 沙箱插件页容器（`PluginPageView`）
+### 6.4 双轨页面容器（`PluginPageView`）：声明式原生为主、沙箱 Webview 为逃生舱
+
+对齐 VS Code 的插件 UI 架构原则：**能不让插件自己画 UI，就由宿主原生组件渲染；仅在自由排版/画布场景使用沙箱 iframe 逃生舱。**
+
+#### A. 声明式原生页（`mode: "declarative"`，推荐主通道）
+
+- 插件无需编写 HTML/CSS 或打包前端资产，后端通过 `viewRpc`（缺省 `ui.render`）返回符合 `PluginViewDocument`（定义于 `packages/protocol/src/plugin-view.ts`）的纯 JSON 视图描述；
+- 宿主在 `PluginDeclarativePage` 中直接复用 `Button`、`Input`、`Select`、`Switch`、`Badge`、`StatusDot`、`ScrollArea`、`Modal`、`ConfirmDialog`、`Markdown` 渲染，字体、动效、主题与无障碍行为 100% 原生一致；
+- 支持单顶栏（标题、副标、`headerActions`、刷新）、可选左侧双栏导航（`nav` + `activeNavId`）、受控轮询（`pollIntervalMs` 最小 1000ms + `pollRpc`）以及 6 类内容区块：
+  - `empty`：居中图标盒空态与主按钮；
+  - `card`：设置风格卡片（头部状态点/图标/开关、错误条、`.set-item` 行原语 `text` / `select` / `model` / `thinking` / `directory` / `switch` / `readonly`、底栏操作与 `subList`）；
+  - `qr`：扫码面板（SVG 经 `toSafeSvgImageSrc` 校验后以 `<img>` 安全渲染，禁止 `dangerouslySetInnerHTML`）；
+  - `form`：内联表单或按钮 `openModal` 拉起的原生表单弹窗；
+  - `list`：紧凑条目列表；
+  - `markdown`：原生 `Markdown` 正文。
+- 界面表达遵循 `AGENTS.md`：状态一律用 `StatusDot` 颜色/圆点表达，不在标题或卡片中堆砌「运行正常」「未开启」等状态词。
+
+#### B. 沙箱 Webview 逃生舱（`mode: "webview"`，缺省）
 
 - 使用 `<iframe sandbox="allow-scripts" srcDoc={...} />` 隔离插件 DOM、样式与脚本，崩溃或报错局限在页面内，不影响主对话与外壳。
 - 宿主监听根元素 `data-theme` / `data-theme-base` / `style` 变化，实时将 `--bg-*`、`--fg-*`、`--border-*`、`--accent-*`、`--status-*`、`--radius-*`、`--font-*` 等 CSS 变量同步到 iframe，使插件无缝跟随 8 套深浅主题。

@@ -20,7 +20,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"acpLoginCancel": {
 			"auth": "admin",
@@ -35,7 +37,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId"]
+			"nonEmpty": [
+				"loginId"
+			]
 		},
 		"acpLoginStart": {
 			"auth": "admin",
@@ -50,7 +54,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["agentId"]
+			"nonEmpty": [
+				"agentId"
+			]
 		},
 		"acpLoginSubmit": {
 			"auth": "admin",
@@ -71,7 +77,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["code", "loginId"]
+			"nonEmpty": [
+				"code",
+				"loginId"
+			]
 		},
 		"addProject": {
 			"auth": "write",
@@ -92,7 +101,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"archiveSession": {
 			"auth": "write",
@@ -107,7 +118,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"availableModels": {
 			"auth": "public",
@@ -136,7 +149,16 @@
 					}
 				}
 			},
-			"nonEmpty": ["runId"]
+			"nonEmpty": [
+				"runId"
+			]
+		},
+		"checkPluginUpdates": {
+			"auth": "public",
+			"params": {
+				"kind": "object",
+				"properties": {}
+			}
 		},
 		"contextDetails": {
 			"auth": "public",
@@ -151,7 +173,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"createPairingCode": {
 			"auth": "admin",
@@ -349,7 +373,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["fromSessionId"]
+			"nonEmpty": [
+				"fromSessionId"
+			]
 		},
 		"createTerminal": {
 			"auth": "write",
@@ -398,7 +424,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["providerId"]
+			"nonEmpty": [
+				"providerId"
+			]
 		},
 		"deleteSession": {
 			"auth": "write",
@@ -413,7 +441,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"diagnostics": {
 			"auth": "admin",
@@ -447,7 +477,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"entriesAfter": {
 			"auth": "public",
@@ -468,7 +500,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"exportAutomations": {
 			"auth": "public",
@@ -508,7 +542,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["baseUrl"]
+			"nonEmpty": [
+				"baseUrl"
+			]
 		},
 		"forkSession": {
 			"auth": "write",
@@ -535,7 +571,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"getAcpDraftConfig": {
 			"auth": "public",
@@ -568,7 +606,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["agentId"]
+			"nonEmpty": [
+				"agentId"
+			]
 		},
 		"getAgentDefaults": {
 			"auth": "public",
@@ -625,7 +665,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["pluginId"]
+			"nonEmpty": [
+				"pluginId"
+			]
 		},
 		"getPluginPageHtml": {
 			"auth": "public",
@@ -646,7 +688,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["pageId", "pluginId"]
+			"nonEmpty": [
+				"pageId",
+				"pluginId"
+			]
 		},
 		"getRemoteAccess": {
 			"auth": "admin",
@@ -675,7 +720,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"gitBranches": {
 			"auth": "public",
@@ -690,7 +737,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"gitCheckout": {
 			"auth": "write",
@@ -711,7 +760,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["branch", "cwd"]
+			"nonEmpty": [
+				"branch",
+				"cwd"
+			]
 		},
 		"gitCommit": {
 			"auth": "public",
@@ -732,7 +784,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "sha"]
+			"nonEmpty": [
+				"cwd",
+				"sha"
+			]
 		},
 		"gitCommitDiff": {
 			"auth": "public",
@@ -765,7 +820,11 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "path", "sha"]
+			"nonEmpty": [
+				"cwd",
+				"path",
+				"sha"
+			]
 		},
 		"gitCommits": {
 			"auth": "public",
@@ -803,7 +862,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"gitCreateCommit": {
 			"auth": "write",
@@ -830,7 +891,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "message"]
+			"nonEmpty": [
+				"cwd",
+				"message"
+			]
 		},
 		"gitDiff": {
 			"auth": "public",
@@ -873,7 +937,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "path"]
+			"nonEmpty": [
+				"cwd",
+				"path"
+			]
 		},
 		"gitPush": {
 			"auth": "write",
@@ -888,7 +955,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"gitStatus": {
 			"auth": "public",
@@ -925,7 +994,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"importAutomations": {
 			"auth": "write",
@@ -982,7 +1053,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["jsonText"]
+			"nonEmpty": [
+				"jsonText"
+			]
 		},
 		"installPackage": {
 			"auth": "admin",
@@ -997,7 +1070,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["source"]
+			"nonEmpty": [
+				"source"
+			]
 		},
 		"installPlugin": {
 			"auth": "admin",
@@ -1012,7 +1087,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["source"]
+			"nonEmpty": [
+				"source"
+			]
 		},
 		"invokePluginRpc": {
 			"auth": "write",
@@ -1039,7 +1116,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["method", "pluginId"]
+			"nonEmpty": [
+				"method",
+				"pluginId"
+			]
 		},
 		"killTerminal": {
 			"auth": "write",
@@ -1054,7 +1134,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"listAgents": {
 			"auth": "public",
@@ -1084,7 +1166,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["automationId"]
+			"nonEmpty": [
+				"automationId"
+			]
 		},
 		"listAutomations": {
 			"auth": "public",
@@ -1106,7 +1190,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"listCustomProviders": {
 			"auth": "public",
@@ -1134,7 +1220,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd"]
+			"nonEmpty": [
+				"cwd"
+			]
 		},
 		"listPackages": {
 			"auth": "public",
@@ -1258,7 +1346,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId"]
+			"nonEmpty": [
+				"loginId"
+			]
 		},
 		"mcpOAuthLogout": {
 			"auth": "admin",
@@ -1279,7 +1369,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["name"]
+			"nonEmpty": [
+				"name"
+			]
 		},
 		"mcpOAuthStart": {
 			"auth": "admin",
@@ -1300,7 +1392,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["name"]
+			"nonEmpty": [
+				"name"
+			]
 		},
 		"mcpOAuthStatus": {
 			"auth": "admin",
@@ -1315,7 +1409,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId"]
+			"nonEmpty": [
+				"loginId"
+			]
 		},
 		"mcpOAuthSubmitRedirect": {
 			"auth": "admin",
@@ -1336,7 +1432,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId", "redirectUrl"]
+			"nonEmpty": [
+				"loginId",
+				"redirectUrl"
+			]
 		},
 		"models": {
 			"auth": "public",
@@ -1371,7 +1470,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"pinSession": {
 			"auth": "write",
@@ -1392,7 +1493,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"probeAgent": {
 			"auth": "admin",
@@ -1407,7 +1510,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["agentId"]
+			"nonEmpty": [
+				"agentId"
+			]
 		},
 		"probeMcpServer": {
 			"auth": "admin",
@@ -1428,7 +1533,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["name"]
+			"nonEmpty": [
+				"name"
+			]
 		},
 		"providerLoginCancel": {
 			"auth": "admin",
@@ -1443,7 +1550,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId"]
+			"nonEmpty": [
+				"loginId"
+			]
 		},
 		"providerLoginRespond": {
 			"auth": "admin",
@@ -1478,7 +1587,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["loginId"]
+			"nonEmpty": [
+				"loginId"
+			]
 		},
 		"providerLoginStart": {
 			"auth": "admin",
@@ -1509,7 +1620,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["providerId"]
+			"nonEmpty": [
+				"providerId"
+			]
 		},
 		"providers": {
 			"auth": "public",
@@ -1537,7 +1650,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "path"]
+			"nonEmpty": [
+				"cwd",
+				"path"
+			]
 		},
 		"releaseSession": {
 			"auth": "write",
@@ -1552,7 +1668,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"reloadSession": {
 			"auth": "write",
@@ -1567,7 +1685,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"removeAutomation": {
 			"auth": "write",
@@ -1582,7 +1702,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"removeCustomProvider": {
 			"auth": "admin",
@@ -1597,7 +1719,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["providerId"]
+			"nonEmpty": [
+				"providerId"
+			]
 		},
 		"removeMcpServer": {
 			"auth": "admin",
@@ -1634,7 +1758,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["name"]
+			"nonEmpty": [
+				"name"
+			]
 		},
 		"removePackage": {
 			"auth": "admin",
@@ -1649,7 +1775,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["source"]
+			"nonEmpty": [
+				"source"
+			]
 		},
 		"removePlugin": {
 			"auth": "admin",
@@ -1664,7 +1792,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["pluginId"]
+			"nonEmpty": [
+				"pluginId"
+			]
 		},
 		"removeProject": {
 			"auth": "write",
@@ -1679,7 +1809,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["path"]
+			"nonEmpty": [
+				"path"
+			]
 		},
 		"removeWorktree": {
 			"auth": "write",
@@ -1706,7 +1838,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["path"]
+			"nonEmpty": [
+				"path"
+			]
 		},
 		"renameProject": {
 			"auth": "write",
@@ -1727,7 +1861,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["path"]
+			"nonEmpty": [
+				"path"
+			]
 		},
 		"renameSession": {
 			"auth": "write",
@@ -1748,7 +1884,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"resizeTerminal": {
 			"auth": "write",
@@ -1777,7 +1915,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"respondUi": {
 			"auth": "write",
@@ -1940,7 +2080,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["requestId", "sessionId"]
+			"nonEmpty": [
+				"requestId",
+				"sessionId"
+			]
 		},
 		"revealPath": {
 			"auth": "admin",
@@ -1955,7 +2098,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["path"]
+			"nonEmpty": [
+				"path"
+			]
 		},
 		"revokePairedDevice": {
 			"auth": "admin",
@@ -1970,7 +2115,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["deviceId"]
+			"nonEmpty": [
+				"deviceId"
+			]
 		},
 		"runAutomationNow": {
 			"auth": "write",
@@ -1985,7 +2132,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"saveAutomation": {
 			"auth": "write",
@@ -2224,7 +2373,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["apiKey", "providerId"]
+			"nonEmpty": [
+				"apiKey",
+				"providerId"
+			]
 		},
 		"saveCustomProvider": {
 			"auth": "admin",
@@ -2532,7 +2684,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["name"]
+			"nonEmpty": [
+				"name"
+			]
 		},
 		"serializeTerminal": {
 			"auth": "public",
@@ -2547,7 +2701,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		},
 		"setAgentDefaults": {
 			"auth": "admin",
@@ -2722,7 +2878,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "name"]
+			"nonEmpty": [
+				"cwd",
+				"name"
+			]
 		},
 		"setPluginEnabled": {
 			"auth": "admin",
@@ -2743,7 +2902,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["pluginId"]
+			"nonEmpty": [
+				"pluginId"
+			]
 		},
 		"setPluginPinned": {
 			"auth": "write",
@@ -2764,7 +2925,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["pluginId"]
+			"nonEmpty": [
+				"pluginId"
+			]
 		},
 		"setRemoteAccess": {
 			"auth": "admin",
@@ -2802,7 +2965,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"snapshot": {
 			"auth": "public",
@@ -2817,7 +2982,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionId"]
+			"nonEmpty": [
+				"sessionId"
+			]
 		},
 		"subscribe": {
 			"auth": "public",
@@ -2872,7 +3039,10 @@
 					}
 				}
 			},
-			"nonEmpty": ["id", "provider"]
+			"nonEmpty": [
+				"id",
+				"provider"
+			]
 		},
 		"unarchiveSession": {
 			"auth": "write",
@@ -2887,7 +3057,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"unsettleSession": {
 			"auth": "write",
@@ -2902,7 +3074,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["sessionFile"]
+			"nonEmpty": [
+				"sessionFile"
+			]
 		},
 		"unsubscribe": {
 			"auth": "public",
@@ -2924,6 +3098,20 @@
 				"kind": "object",
 				"properties": {
 					"source": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": true
+					}
+				}
+			}
+		},
+		"updatePlugin": {
+			"auth": "admin",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
 						"type": {
 							"kind": "string"
 						},
@@ -2978,7 +3166,11 @@
 					}
 				}
 			},
-			"nonEmpty": ["cwd", "expectedRevision", "path"]
+			"nonEmpty": [
+				"cwd",
+				"expectedRevision",
+				"path"
+			]
 		},
 		"writeTerminal": {
 			"auth": "write",
@@ -2999,7 +3191,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["id"]
+			"nonEmpty": [
+				"id"
+			]
 		}
 	},
 	"dispatches": {
@@ -3023,7 +3217,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["entryId"]
+			"nonEmpty": [
+				"entryId"
+			]
 		},
 		"chat/turnCancelled": {
 			"auth": "write",
@@ -3450,7 +3646,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["configId"]
+			"nonEmpty": [
+				"configId"
+			]
 		},
 		"session/acpModeSet": {
 			"auth": "write",
@@ -3472,7 +3670,9 @@
 					}
 				}
 			},
-			"nonEmpty": ["modeId"]
+			"nonEmpty": [
+				"modeId"
+			]
 		},
 		"session/compact": {
 			"auth": "write",
@@ -4237,6 +4437,13 @@
 							"kind": "string"
 						}
 					}
+				}
+			},
+			"checkPluginUpdates": {
+				"kind": "object",
+				"properties": {},
+				"stringIndex": {
+					"kind": "never"
 				}
 			},
 			"contextDetails": {
@@ -6862,6 +7069,17 @@
 					}
 				}
 			},
+			"updatePlugin": {
+				"kind": "object",
+				"properties": {
+					"pluginId": {
+						"optional": true,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"updateSettings": {
 				"kind": "object",
 				"properties": {
@@ -7601,6 +7819,221 @@
 						"optional": false,
 						"type": {
 							"kind": "boolean"
+						}
+					}
+				}
+			},
+			"checkPluginUpdates": {
+				"kind": "object",
+				"properties": {
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
 						}
 					}
 				}
@@ -15333,6 +15766,18 @@
 										"kind": "number"
 									}
 								},
+								"installedCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"latestCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -15432,6 +15877,12 @@
 												"value": "error"
 											}
 										]
+									}
+								},
+								"updateAvailable": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
 									}
 								},
 								"version": {
@@ -17504,6 +17955,18 @@
 										"kind": "number"
 									}
 								},
+								"installedCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"latestCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -17605,6 +18068,12 @@
 										]
 									}
 								},
+								"updateAvailable": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
+									}
+								},
 								"version": {
 									"optional": false,
 									"type": {
@@ -17693,6 +18162,18 @@
 										"optional": false,
 										"type": {
 											"kind": "number"
+										}
+									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
 										}
 									},
 									"name": {
@@ -17794,6 +18275,12 @@
 													"value": "error"
 												}
 											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"version": {
@@ -18892,6 +19379,18 @@
 											"kind": "number"
 										}
 									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"name": {
 										"optional": false,
 										"type": {
@@ -18991,6 +19490,12 @@
 													"value": "error"
 												}
 											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"version": {
@@ -24172,6 +24677,18 @@
 											"kind": "number"
 										}
 									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"name": {
 										"optional": false,
 										"type": {
@@ -24271,6 +24788,12 @@
 													"value": "error"
 												}
 											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"version": {
@@ -26250,6 +26773,18 @@
 										"kind": "number"
 									}
 								},
+								"installedCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"latestCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -26351,6 +26886,12 @@
 										]
 									}
 								},
+								"updateAvailable": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
+									}
+								},
 								"version": {
 									"optional": false,
 									"type": {
@@ -26439,6 +26980,18 @@
 										"optional": false,
 										"type": {
 											"kind": "number"
+										}
+									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
 										}
 									},
 									"name": {
@@ -26540,6 +27093,12 @@
 													"value": "error"
 												}
 											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"version": {
@@ -26636,6 +27195,18 @@
 										"kind": "number"
 									}
 								},
+								"installedCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"latestCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"name": {
 									"optional": false,
 									"type": {
@@ -26737,6 +27308,12 @@
 										]
 									}
 								},
+								"updateAvailable": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
+									}
+								},
 								"version": {
 									"optional": false,
 									"type": {
@@ -26825,6 +27402,18 @@
 										"optional": false,
 										"type": {
 											"kind": "number"
+										}
+									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
 										}
 									},
 									"name": {
@@ -26926,6 +27515,12 @@
 													"value": "error"
 												}
 											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
 										}
 									},
 									"version": {
@@ -29945,6 +30540,437 @@
 										}
 									}
 								}
+							}
+						}
+					}
+				}
+			},
+			"updatePlugin": {
+				"kind": "object",
+				"properties": {
+					"plugin": {
+						"optional": true,
+						"type": {
+							"kind": "object",
+							"properties": {
+								"badge": {
+									"optional": true,
+									"type": {
+										"kind": "object",
+										"properties": {
+											"count": {
+												"optional": true,
+												"type": {
+													"kind": "number"
+												}
+											},
+											"tone": {
+												"optional": true,
+												"type": {
+													"kind": "union",
+													"variants": [
+														{
+															"kind": "literal",
+															"value": "accent"
+														},
+														{
+															"kind": "literal",
+															"value": "err"
+														},
+														{
+															"kind": "literal",
+															"value": "ok"
+														},
+														{
+															"kind": "literal",
+															"value": "warn"
+														}
+													]
+												}
+											}
+										}
+									}
+								},
+								"description": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"enabled": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"error": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"id": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"installedAt": {
+									"optional": false,
+									"type": {
+										"kind": "number"
+									}
+								},
+								"installedCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"latestCommit": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"name": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"pages": {
+									"optional": false,
+									"type": {
+										"kind": "array",
+										"element": {
+											"kind": "object",
+											"properties": {
+												"entry": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"icon": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"id": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"mode": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "declarative"
+															},
+															{
+																"kind": "literal",
+																"value": "webview"
+															}
+														]
+													}
+												},
+												"sidebarDefault": {
+													"optional": true,
+													"type": {
+														"kind": "boolean"
+													}
+												},
+												"title": {
+													"optional": false,
+													"type": {
+														"kind": "string"
+													}
+												},
+												"viewRpc": {
+													"optional": true,
+													"type": {
+														"kind": "string"
+													}
+												}
+											}
+										}
+									}
+								},
+								"pinned": {
+									"optional": false,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"source": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								},
+								"status": {
+									"optional": false,
+									"type": {
+										"kind": "union",
+										"variants": [
+											{
+												"kind": "literal",
+												"value": "disabled"
+											},
+											{
+												"kind": "literal",
+												"value": "enabled"
+											},
+											{
+												"kind": "literal",
+												"value": "error"
+											}
+										]
+									}
+								},
+								"updateAvailable": {
+									"optional": true,
+									"type": {
+										"kind": "boolean"
+									}
+								},
+								"version": {
+									"optional": false,
+									"type": {
+										"kind": "string"
+									}
+								}
+							}
+						}
+					},
+					"plugins": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "object",
+								"properties": {
+									"badge": {
+										"optional": true,
+										"type": {
+											"kind": "object",
+											"properties": {
+												"count": {
+													"optional": true,
+													"type": {
+														"kind": "number"
+													}
+												},
+												"tone": {
+													"optional": true,
+													"type": {
+														"kind": "union",
+														"variants": [
+															{
+																"kind": "literal",
+																"value": "accent"
+															},
+															{
+																"kind": "literal",
+																"value": "err"
+															},
+															{
+																"kind": "literal",
+																"value": "ok"
+															},
+															{
+																"kind": "literal",
+																"value": "warn"
+															}
+														]
+													}
+												}
+											}
+										}
+									},
+									"description": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"enabled": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"error": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"id": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"installedAt": {
+										"optional": false,
+										"type": {
+											"kind": "number"
+										}
+									},
+									"installedCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"latestCommit": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"name": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"pages": {
+										"optional": false,
+										"type": {
+											"kind": "array",
+											"element": {
+												"kind": "object",
+												"properties": {
+													"entry": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"icon": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"id": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"mode": {
+														"optional": true,
+														"type": {
+															"kind": "union",
+															"variants": [
+																{
+																	"kind": "literal",
+																	"value": "declarative"
+																},
+																{
+																	"kind": "literal",
+																	"value": "webview"
+																}
+															]
+														}
+													},
+													"sidebarDefault": {
+														"optional": true,
+														"type": {
+															"kind": "boolean"
+														}
+													},
+													"title": {
+														"optional": false,
+														"type": {
+															"kind": "string"
+														}
+													},
+													"viewRpc": {
+														"optional": true,
+														"type": {
+															"kind": "string"
+														}
+													}
+												}
+											}
+										}
+									},
+									"pinned": {
+										"optional": false,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"source": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									},
+									"status": {
+										"optional": false,
+										"type": {
+											"kind": "union",
+											"variants": [
+												{
+													"kind": "literal",
+													"value": "disabled"
+												},
+												{
+													"kind": "literal",
+													"value": "enabled"
+												},
+												{
+													"kind": "literal",
+													"value": "error"
+												}
+											]
+										}
+									},
+									"updateAvailable": {
+										"optional": true,
+										"type": {
+											"kind": "boolean"
+										}
+									},
+									"version": {
+										"optional": false,
+										"type": {
+											"kind": "string"
+										}
+									}
+								}
+							}
+						}
+					},
+					"updatedIds": {
+						"optional": false,
+						"type": {
+							"kind": "array",
+							"element": {
+								"kind": "string"
 							}
 						}
 					}

@@ -512,6 +512,10 @@ export interface RequestResults {
 	getPluginDetail: PluginDetail;
 	/** 安装宿主插件（本地路径或 Git 地址）并返回新增项与最新列表 */
 	installPlugin: { plugin: PluginSummary; plugins: PluginSummary[] };
+	/** 检测全部 Git 托管插件是否存在远端新提交并返回最新列表 */
+	checkPluginUpdates: { plugins: PluginSummary[] };
+	/** 更新指定或全部可更新插件，或热重载本地直挂插件 */
+	updatePlugin: { plugin?: PluginSummary; plugins: PluginSummary[]; updatedIds: string[] };
 	/** 卸载宿主插件并返回最新列表 */
 	removePlugin: { plugins: PluginSummary[] };
 	/** 启用或停用宿主插件并返回变更项与最新列表 */

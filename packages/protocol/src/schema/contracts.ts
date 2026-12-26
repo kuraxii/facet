@@ -779,6 +779,11 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ source: Type.String() }),
 		nonEmpty: ["source"],
 	},
+	checkPluginUpdates: { auth: "public", params: NoParams },
+	updatePlugin: {
+		auth: "admin",
+		params: Type.Object({ pluginId: Type.Optional(Id) }),
+	},
 	removePlugin: {
 		auth: "admin",
 		params: Type.Object({ pluginId: Id }),

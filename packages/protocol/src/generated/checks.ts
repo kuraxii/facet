@@ -1844,6 +1844,32 @@ function buildRequestInstallPlugin(): (value: unknown) => boolean {
 const checkRequestInstallPlugin = buildRequestInstallPlugin();
 
 /**
+ * checkPluginUpdates 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestCheckPluginUpdates(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && true));
+	return check_0;
+}
+
+const checkRequestCheckPluginUpdates = buildRequestCheckPluginUpdates();
+
+/**
+ * updatePlugin 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestUpdatePlugin(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (value.pluginId === undefined || (!("pluginId" in value) || typeof value.pluginId === "string"))));
+	return check_0;
+}
+
+const checkRequestUpdatePlugin = buildRequestUpdatePlugin();
+
+/**
  * removePlugin 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2441,6 +2467,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"listPlugins": { auth: "public", check: checkRequestListPlugins },
 	"getPluginDetail": { auth: "public", check: checkRequestGetPluginDetail },
 	"installPlugin": { auth: "admin", check: checkRequestInstallPlugin },
+	"checkPluginUpdates": { auth: "public", check: checkRequestCheckPluginUpdates },
+	"updatePlugin": { auth: "admin", check: checkRequestUpdatePlugin },
 	"removePlugin": { auth: "admin", check: checkRequestRemovePlugin },
 	"setPluginEnabled": { auth: "admin", check: checkRequestSetPluginEnabled },
 	"setPluginPinned": { auth: "write", check: checkRequestSetPluginPinned },

@@ -25,12 +25,12 @@ function cloneSnapshot(src: ProtocolContractSnapshot): ProtocolContractSnapshot 
 describe("v3 协议契约快照门禁", () => {
 	const current = buildProtocolSnapshot();
 
-	it("快照完整覆盖 119 个请求、13 个派发动作与 7 类服务端信封", () => {
-		expect(Object.keys(current.requests)).toHaveLength(119);
+	it("快照完整覆盖 121 个请求、13 个派发动作与 7 类服务端信封", () => {
+		expect(Object.keys(current.requests)).toHaveLength(121);
 		expect(Object.keys(current.dispatches)).toHaveLength(13);
 		expect(Object.keys(current.serverFrames)).toHaveLength(7);
-		expect(Object.keys(current.types.requestParams)).toHaveLength(119);
-		expect(Object.keys(current.types.requestResults)).toHaveLength(119);
+		expect(Object.keys(current.types.requestParams)).toHaveLength(121);
+		expect(Object.keys(current.types.requestResults)).toHaveLength(121);
 		expect(Object.keys(current.types.dispatchActions)).toHaveLength(13);
 	});
 

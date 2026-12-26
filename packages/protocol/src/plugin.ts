@@ -66,6 +66,12 @@ export interface PluginSummary {
 	badge?: PluginBadge;
 	/** 加载、激活或清单校验失败时的事实说明 */
 	error?: string;
+	/** Git 托管插件当前已安装提交的短 SHA */
+	installedCommit?: string;
+	/** 最近一次检测到的远端 HEAD 短 SHA */
+	latestCommit?: string;
+	/** 远端存在新提交时为 `true` */
+	updateAvailable?: boolean;
 	/** 登记安装时间戳（epoch ms） */
 	installedAt: number;
 }

@@ -19,10 +19,44 @@
 import { resolve } from "node:path";
 import type { ProjectRecord, SessionSummary, WorktreeRecord } from "@facet/protocol";
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 /** 等别的连接放锁的上限，毫秒。 */
 export const BUSY_TIMEOUT_MS = 2000;
+
+/** 自动化归属命名空间前缀。 */
+export const AUTOMATION_OWNER_PREFIX = "automation:";
+/** 宿主插件归属命名空间前缀。 */
+export const PLUGIN_OWNER_PREFIX = "plugin:";
+
+/** 会话归属与侧栏可见性策略（与运行期工具隔离 `automation` 解耦）。 */
+export interface SessionOwnership {
+	/** 归属命名空间标识，如 `automation:<id>` 或 `plugin:<pluginId>[:<scope>]` */
+	owner: string;
+	/** 是否对侧栏收件箱、清单推送与自动命名隐藏 */
+	hidden: boolean;
+}
+
+/** 构造自动化任务的归属标识。 */
+export function automationOwnerOf(automationId: string): string {
+	return `${AUTOMATION_OWNER_PREFIX}${automationId}`;
+}
+
+/** 构造宿主插件（及可选子 scope，如单个机器人）的归属标识。 */
+export function pluginOwnerOf(pluginId: string, scope?: string): string {
+	return scope !== undefined && scope.length > 0
+		? `${PLUGIN_OWNER_PREFIX}${pluginId}:${scope}`
+		: `${PLUGIN_OWNER_PREFIX}${pluginId}`;
+}
+
+/** 若归属标识属于自动化命名空间，解析出任务标识；否则返回 undefined。 */
+export function parseAutomationOwner(owner: string | undefined): string | undefined {
+	if (owner === undefined || !owner.startsWith(AUTOMATION_OWNER_PREFIX)) {
+		return undefined;
+	}
+	const id = owner.slice(AUTOMATION_OWNER_PREFIX.length);
+	return id.length > 0 ? id : undefined;
+}
 
 /** 建表语句。列名用 snake_case，协议与 RPC 上是 camelCase，映射只写在本文件。 */
 export const SCHEMA = `
@@ -43,12 +77,15 @@ CREATE TABLE IF NOT EXISTS session (
   settled_at          INTEGER,
   archived_at         INTEGER,
   seen_at             INTEGER NOT NULL DEFAULT 0,
-  automation_id       TEXT                      -- 拥有它的自动化任务标识；非空即不进侧栏清单与推送
+  automation_id       TEXT,                     -- 旧列保留兼容：与 owner='automation:<id>' 同步写
+  owner               TEXT,                     -- 通用归属命名空间（如 automation:<id> / plugin:<id>[:<scope>]）
+  hidden              INTEGER NOT NULL DEFAULT 0 -- 是否对侧栏收件箱与清单推送隐藏（0=可见，1=隐藏）
 );
 CREATE INDEX IF NOT EXISTS session_activity ON session(last_activity_at DESC);
 CREATE INDEX IF NOT EXISTS session_archived ON session(archived_at) WHERE archived_at IS NOT NULL;
 -- 路径是外部写者的入口：装载、归档拦截、清单与补行都按它查，缺了索引就是每条写路径一次全表扫
 CREATE INDEX IF NOT EXISTS session_path ON session(path);
+CREATE INDEX IF NOT EXISTS session_owner ON session(owner) WHERE owner IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS project (
   path         TEXT PRIMARY KEY,
@@ -118,6 +155,10 @@ export interface SessionRecord {
 	seenAt: number;
 	/** 拥有这个会话的自动化任务标识；非空时只在任务运行历史里出现，不进侧栏清单与推送 */
 	automationId: string | undefined;
+	/** 通用归属命名空间（如 `automation:<id>` / `plugin:<id>[:<scope>]`）；普通会话为空 */
+	owner: string | undefined;
+	/** 是否对侧栏收件箱、清单推送与自动命名隐藏 */
+	hidden: boolean;
 }
 
 /**
@@ -186,6 +227,8 @@ export interface SessionRecordSink {
 	noteEvent(patch: SessionEventPatch): void;
 	/** 会话被删掉时整行移除；列表读这张表，留着会一直出现在侧栏里 */
 	remove(id: string): void;
+	/** 把会话登记到通用归属命名空间并记录侧栏可见性 */
+	claimSessionOwner(recordId: string, path: string, ownership: SessionOwnership): void;
 	/** 把会话登记到自动化任务名下；`recordId` 是会话行主键，`path` 是会话文件或定位符 */
 	claimAutomationSession(recordId: string, path: string, automationId: string): void;
 	/**
@@ -259,6 +302,12 @@ export function overrideOf(value: unknown): "settled" | undefined {
 
 /** 把一行查询结果还原成记录。 */
 export function toRecord(row: Row): SessionRecord {
+	const legacyAutomationId = stringOrUndefined(row.automation_id);
+	const rawOwner = stringOrUndefined(row.owner);
+	const owner =
+		rawOwner ?? (legacyAutomationId === undefined ? undefined : automationOwnerOf(legacyAutomationId));
+	const automationId = legacyAutomationId ?? parseAutomationOwner(owner);
+	const hidden = numberOrUndefined(row.hidden) === 1 || legacyAutomationId !== undefined;
 	return {
 		id: String(row.id),
 		path: String(row.path ?? ""),
@@ -276,7 +325,9 @@ export function toRecord(row: Row): SessionRecord {
 		settledAt: numberOrUndefined(row.settled_at),
 		archivedAt: numberOrUndefined(row.archived_at),
 		seenAt: numberOrUndefined(row.seen_at) ?? 0,
-		automationId: stringOrUndefined(row.automation_id),
+		automationId,
+		owner,
+		hidden,
 	};
 }
 

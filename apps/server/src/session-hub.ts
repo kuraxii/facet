@@ -62,6 +62,22 @@ import {
 	type Subscription,
 	type TurnTicket,
 } from "./session-hub/types.ts";
+import { automationOwnerOf, parseAutomationOwner, type SessionOwnership } from "./session-store.ts";
+
+/** 解析会话归属：显式 `ownership` 优先，其次按 `automation + automationId` 推导隐藏归属。 */
+function resolveOwnership(options: {
+	ownership?: SessionOwnership;
+	automation?: boolean;
+	automationId?: string;
+}): SessionOwnership | undefined {
+	if (options.ownership !== undefined) {
+		return options.ownership;
+	}
+	if (options.automation === true && options.automationId !== undefined) {
+		return { owner: automationOwnerOf(options.automationId), hidden: true };
+	}
+	return undefined;
+}
 
 export {
 	ChannelNotFoundError,
@@ -167,23 +183,28 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		}
 	}
 
-	/** 把会话行的自动化归属写进会话库；行还没有文件路径时等路径就位再调。 */
-	private claimAutomation(row: SessionState<A>, automationId: string | undefined): void {
-		if (automationId === undefined) {
+	/** 把会话行的通用归属与隐藏策略写进会话库；行还没有文件路径时等路径就位再调。 */
+	private claimOwner(row: SessionState<A>, ownership: SessionOwnership | undefined): void {
+		if (ownership === undefined) {
 			return;
 		}
-		this.recordBridge.claimAutomation(
-			this.recordBridge.recordIdOf(row.file, row.sessionId),
-			row.file,
-			automationId,
-		);
+		this.recordBridge.claimOwner(this.recordBridge.recordIdOf(row.file, row.sessionId), row.file, ownership);
 	}
 
 	/** 建一个新会话并登记。Pi 会话立即建文件；ACP 会话待初始化分配外部 id 后补全定位符。 */
 	async createSession(
-		options: PiAgentLaunchOptions & { agentId?: string; automationId?: string } = {},
+		options: PiAgentLaunchOptions & {
+			agentId?: string;
+			automationId?: string;
+			ownership?: SessionOwnership;
+		} = {},
 	): Promise<SessionSnapshot> {
-		const { automationId, ...launchOptions } = options;
+		const { automationId, ownership: explicitOwnership, ...launchOptions } = options;
+		const ownership = resolveOwnership({
+			ownership: explicitOwnership,
+			automation: options.automation,
+			automationId,
+		});
 		let cwd = options.cwd;
 		if (cwd === undefined && this.scratchDir !== undefined) {
 			cwd = this.scratchDir;
@@ -209,12 +230,15 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			}
 			this.attach(agent as unknown as A);
 			const created = this.table.get(agent.id);
-			if (created !== undefined && options.automation === true) {
-				created.automation = true;
-				created.automationId = automationId;
-			}
-			if (options.automation === true && created !== undefined) {
-				this.claimAutomation(created, automationId);
+			if (created !== undefined) {
+				if (options.automation === true) {
+					created.automation = true;
+				}
+				if (ownership !== undefined) {
+					created.ownership = ownership;
+					created.automationId = parseAutomationOwner(ownership.owner);
+					this.claimOwner(created, ownership);
+				}
 			}
 			this.noteSessions(agent.file, "changed");
 			infoLog("sessions", "Created session", { sessionId: agent.id, agentId, cwd });
@@ -224,12 +248,15 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		const agent = await this.factory.create({ ...launchOptions, cwd, deferInitialization: true });
 		this.attach(agent, startEpoch);
 		const created = this.table.get(agent.id);
-		if (created !== undefined && options.automation === true) {
-			created.automation = true;
-			created.automationId = automationId;
-		}
-		if (options.automation === true && created !== undefined) {
-			this.claimAutomation(created, automationId);
+		if (created !== undefined) {
+			if (options.automation === true) {
+				created.automation = true;
+			}
+			if (ownership !== undefined) {
+				created.ownership = ownership;
+				created.automationId = parseAutomationOwner(ownership.owner);
+				this.claimOwner(created, ownership);
+			}
 		}
 		this.noteSessions(agent.file === undefined ? undefined : normalizeFile(agent.file), "changed");
 		infoLog("sessions", "Created session", { sessionId: agent.id, agentId: PI_AGENT_ID, cwd });
@@ -245,7 +272,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	async openSession(
 		file: string,
 		cwd?: string,
-		options: { automation?: boolean; automationId?: string } = {},
+		options: { automation?: boolean; automationId?: string; ownership?: SessionOwnership } = {},
 	): Promise<SessionSnapshot> {
 		// 归档的会话不给装载：装载之后唯一的去处就是往里写，而它只该被读
 		this.recordBridge.assertWritable(file);
@@ -253,6 +280,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			return await this.openAcpSession(file, cwd, options);
 		}
 		const automation = options.automation === true;
+		const ownership = resolveOwnership(options);
 		const key = normalizeFile(file);
 		// 尚未写入首条消息的会话也有运行内文件路径，可以直接复用。
 		const sessionId = this.sessionIdByFile(key) ?? (await this.factory.peekSessionId(key));
@@ -267,9 +295,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (automation && !existing.automation) {
 				throw new Error("Session is already open as an interactive session");
 			}
-			if (automation && options.automationId !== undefined) {
-				existing.automationId = options.automationId;
-				this.claimAutomation(existing, options.automationId);
+			if (ownership !== undefined) {
+				existing.ownership = ownership;
+				existing.automationId = parseAutomationOwner(ownership.owner);
+				this.claimOwner(existing, ownership);
 			}
 			this.noteSessions(key, "changed");
 			return this.snapshotRow(this.requireRow(sessionId));
@@ -280,7 +309,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			file: key,
 			inheritFrom: undefined,
 			automation,
-			automationId: automation ? options.automationId : undefined,
+			ownership,
+			automationId: parseAutomationOwner(ownership?.owner),
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -319,9 +349,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	private async openAcpSession(
 		locator: string,
 		cwd?: string,
-		options: { automation?: boolean; automationId?: string } = {},
+		options: { automation?: boolean; automationId?: string; ownership?: SessionOwnership } = {},
 	): Promise<SessionSnapshot> {
 		const automation = options.automation === true;
+		const ownership = resolveOwnership(options);
 		const acpRuntime = this.acpRuntime;
 		if (acpRuntime === undefined) {
 			throw new SessionFileMissingError(locator);
@@ -339,9 +370,10 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			if (automation && !existing.automation) {
 				throw new Error("Session is already open as an interactive session");
 			}
-			if (automation && options.automationId !== undefined) {
-				existing.automationId = options.automationId;
-				this.claimAutomation(existing, options.automationId);
+			if (ownership !== undefined) {
+				existing.ownership = ownership;
+				existing.automationId = parseAutomationOwner(ownership.owner);
+				this.claimOwner(existing, ownership);
 			}
 			this.noteSessions(locator, "changed");
 			return this.snapshotRow(existing);
@@ -350,7 +382,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			sessionId: existingId,
 			file: locator,
 			automation,
-			automationId: automation ? options.automationId : undefined,
+			ownership,
+			automationId: parseAutomationOwner(ownership?.owner),
 			agent: undefined,
 			unsubscribe: undefined,
 			holders: new Set(),
@@ -380,8 +413,8 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			this.syncIdlePhase(row);
 		})();
 		this.table.set(existingId, row);
-		if (automation) {
-			this.claimAutomation(row, options.automationId);
+		if (ownership !== undefined) {
+			this.claimOwner(row, ownership);
 		}
 		try {
 			await row.opening;
@@ -472,6 +505,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			file: agent.file === undefined ? undefined : normalizeFile(agent.file),
 			inheritFrom: undefined,
 			automation: false,
+			ownership: undefined,
 			automationId: undefined,
 			agent,
 			unsubscribe: undefined,
@@ -1260,7 +1294,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			...(row.file === undefined ? {} : { path: row.file }),
 			cwd: agent.snapshot().cwd,
 		});
-		this.claimAutomation(row, row.automationId);
+		this.claimOwner(row, row.ownership);
 		this.startInitialization(row);
 		this.status.note(row);
 		this.syncIdlePhase(row);
@@ -1291,7 +1325,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			const normalized = normalizeFile(row.agent.file);
 			if (row.file !== normalized) {
 				row.file = normalized;
-				this.claimAutomation(row, row.automationId);
+				this.claimOwner(row, row.ownership);
 				this.noteSessions(row.file, "changed");
 				// 新建的会话在 attach 时还没有文件路径，拿到真路径的那一刻才补进记录
 				this.recordBridge.noteIdentity(row, {

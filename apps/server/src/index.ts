@@ -7,7 +7,13 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { AcpAgentRuntime, listSessionFiles, PiAgentFactory, sameStringSet } from "@facet/agent";
-import { automationsChannelFor, isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
+import {
+	automationsChannelFor,
+	isAcpLocator,
+	makeChannel,
+	modelsChannelFor,
+	sessionsChannelFor,
+} from "@facet/protocol";
 import { createAutomationLauncher } from "./automation-launch.ts";
 import { AutomationService } from "./automation-service.ts";
 import { AutomationStore } from "./automation-store.ts";
@@ -21,6 +27,7 @@ import { GitRefreshService } from "./git-refresh.ts";
 import { type HostIdentity, loadOrCreateHostId } from "./host-identity.ts";
 import { debugLog, errorLog, infoLog, setDebugLog, warnLog } from "./log.ts";
 import { ModelsChannel } from "./models-channel.ts";
+import { PluginHost } from "./plugin-host.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
 import { RemoteAccessStore } from "./remote-access.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
@@ -29,7 +36,7 @@ import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
 import { normalizeFile } from "./session-hub/types.ts";
 import { SessionHub } from "./session-hub.ts";
 import { SessionIndex } from "./session-index.ts";
-import { SessionStore } from "./session-store.ts";
+import { pluginOwnerOf, SessionStore, toSessionSummary } from "./session-store.ts";
 import { retentionMsOf, SessionSweep } from "./session-sweep.ts";
 import { SessionTiers } from "./session-tier.ts";
 import { SessionWatch } from "./session-watch.ts";
@@ -62,6 +69,8 @@ export interface ServerHandle extends EndpointHandle {
 	/** 自动化调度服务与它的运行历史存储 */
 	readonly automationService: AutomationService;
 	readonly automationStore: AutomationStore;
+	/** 宿主插件管理器 */
+	readonly pluginHost: PluginHost;
 	/** 终端登记与终端通道 */
 	readonly terminals: TerminalService;
 	/** 关闭端点并释放全部会话与运行时 */
@@ -160,7 +169,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			}
 		},
 		nameOf: (file) => sessionStore.findByPath(file)?.name,
-		skip: (file) => sessionStore.findByPath(file)?.automationId !== undefined,
+		skip: (file) => sessionStore.findByPath(file)?.hidden === true,
 		rename: async (file, name) => {
 			await hub.renameSession(file, name);
 		},
@@ -172,7 +181,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		uri: sessionsChannelFor(hostId),
 		tierOf: (file) => tiers.of(file),
 		pinnedOf: (file) => sessionStore.findByPath(file)?.pinnedAt !== undefined,
-		hiddenOf: (file) => sessionStore.findByPath(file)?.automationId !== undefined,
+		hiddenOf: (file) => sessionStore.findByPath(file)?.hidden === true,
 		source: {
 			// 会话文件变化或首次打开时读一次那份摘要，顺手把记录校正过来：侧栏的列表读记录表，
 			// 这一笔写下去之后下一次冷启动就不用再碰这个文件
@@ -301,6 +310,26 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 	});
 	await remoteAccessStore.load();
 
+	/** 删除一组会话文件；文件已不存在时清理孤儿记录并通知清单移除。 */
+	const deleteSessionFiles = async (files: readonly string[]): Promise<number> => {
+		let removed = 0;
+		for (const file of files) {
+			try {
+				await hub.deleteSession(file);
+				removed += 1;
+			} catch {
+				const normalized = normalizeFile(file);
+				const record = sessionStore.findByPath(normalized);
+				if (record !== undefined) {
+					sessionStore.remove(record.id);
+					removed += 1;
+				}
+				sessionIndex?.note(normalized, "removed");
+			}
+		}
+		return removed;
+	};
+
 	const automationService = new AutomationService({
 		store: automationStore,
 		launcher: createAutomationLauncher({
@@ -315,18 +344,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		channel: automationsLog,
 		channelUri: automationsChannelFor(hostId),
 		deleteAutomationSessions: async (automationId) => {
-			for (const file of sessionStore.automationSessionFiles(automationId)) {
-				try {
-					await hub.deleteSession(file);
-				} catch {
-					// 文件已经不在了：把会话记录清掉并通知清单移除，别留下带归属的孤儿行
-					const record = sessionStore.findByPath(normalizeFile(file));
-					if (record !== undefined) {
-						sessionStore.remove(record.id);
-					}
-					sessionIndex?.note(normalizeFile(file), "removed");
-				}
-			}
+			await deleteSessionFiles(sessionStore.automationSessionFiles(automationId));
 		},
 	});
 
@@ -345,6 +363,116 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		defaultExposure: "direct",
 	});
 
+	const pluginHost = new PluginHost({
+		pluginsDir: config.pluginsDir ?? join(config.dataDir, "..", "plugins"),
+		onChanged: () => {
+			sessions.publish(sessionsChannelFor(hostId), { type: "plugins/changed" });
+		},
+		sessionsFactory: (pluginId) => ({
+			listSessions: () =>
+				sessionStore
+					.list("workspace")
+					.filter((record) => !record.hidden)
+					.map((record) => ({
+						summary: toSessionSummary(record),
+						status: hub.statusOf(record.path),
+						tier: tiers.of(record.path),
+						pinned: record.pinnedAt !== undefined,
+					})),
+			listOwnedSessions: (scope) =>
+				sessionStore
+					.listByOwner(pluginOwnerOf(pluginId, scope), { prefix: scope === undefined })
+					.map((record) => ({
+						summary: toSessionSummary(record),
+						status: hub.statusOf(record.path),
+						tier: tiers.of(record.path),
+						pinned: record.pinnedAt !== undefined,
+					})),
+			createSession: async (opts) => {
+				const { scope, hidden = true, ...launch } = opts ?? {};
+				return await hub.createSession({
+					...launch,
+					ownership: { owner: pluginOwnerOf(pluginId, scope), hidden },
+				});
+			},
+			openSession: async (sessionFile, opts) => {
+				const hasOwnershipPatch = opts?.scope !== undefined || opts?.hidden !== undefined;
+				return await hub.openSession(
+					sessionFile,
+					opts?.cwd,
+					hasOwnershipPatch
+						? {
+								ownership: {
+									owner: pluginOwnerOf(pluginId, opts?.scope),
+									hidden: opts?.hidden !== false,
+								},
+							}
+						: {},
+				);
+			},
+			sendMessage: async (sessionId, text, opts) => {
+				const ticket = hub.turnTicket(sessionId);
+				await hub.withSession(sessionId, async (agent) => {
+					if (ticket.cancelled()) {
+						return;
+					}
+					await agent.prompt(text, {
+						...(opts?.streamingBehavior === undefined ? {} : { streamingBehavior: opts.streamingBehavior }),
+					});
+				});
+			},
+			abortSession: async (sessionId) => {
+				hub.cancelPendingTurns(sessionId);
+				const lease = hub.hold(sessionId);
+				try {
+					await hub.agent(sessionId).abort();
+				} finally {
+					lease.release();
+				}
+			},
+			subscribeSession: async (sessionId, listener) => {
+				const chatChannel = makeChannel("chat", sessionId);
+				const sessionChannel = makeChannel("session", sessionId);
+				const sink = { id: `plugin:${pluginId}`, send: listener };
+				await hub.subscribe(chatChannel, undefined, sink);
+				try {
+					await hub.subscribe(sessionChannel, undefined, sink);
+				} catch (error) {
+					hub.unsubscribe(chatChannel, sink);
+					throw error;
+				}
+				let disposed = false;
+				return () => {
+					if (disposed) return;
+					disposed = true;
+					hub.unsubscribe(chatChannel, sink);
+					hub.unsubscribe(sessionChannel, sink);
+				};
+			},
+			holdSession: (sessionId) => {
+				const lease = hub.hold(sessionId);
+				return () => lease.release();
+			},
+			listModels: () => factory.availableModels(),
+			setModel: async (sessionId, model) => {
+				await hub.withSession(sessionId, async (agent) => {
+					await agent.setModel(model);
+				});
+			},
+			setThinkingLevel: async (sessionId, level) => {
+				await hub.withSession(sessionId, async (agent) => {
+					await agent.setThinkingLevel(level);
+				});
+			},
+			deleteOwnedSessions: async (scope) => {
+				const files = sessionStore.ownedSessionFiles(pluginOwnerOf(pluginId, scope), {
+					prefix: scope === undefined,
+				});
+				return await deleteSessionFiles(files);
+			},
+		}),
+	});
+	await pluginHost.start();
 	const endpoint = await startEndpoint({
 		config,
 		factory,
@@ -360,6 +488,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		sessions,
 		modelLog,
 		automations: { channel: automationsLog, service: automationService },
+		plugins: pluginHost,
 		terminals,
 		workspaces,
 		gitRefresh,
@@ -386,10 +515,12 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		modelLog,
 		automationService,
 		automationStore,
+		pluginHost,
 		terminals,
 		close: async () => {
 			clearInterval(evictionTimer);
 			automationService.stop();
+			await pluginHost.close();
 			// 先让补行在当前批结束后收手，再关库：否则它会把下一批写到已经关掉的连接上
 			backfill.stop();
 			await backfillTask;

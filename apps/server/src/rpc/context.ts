@@ -28,6 +28,7 @@ import type { GitRefreshService } from "../git-refresh.ts";
 import { WorktreeDirtyError } from "../git-worktree.ts";
 import type { HostSource } from "../host-identity.ts";
 import type { ModelsChannel } from "../models-channel.ts";
+import type { PluginHost } from "../plugin-host.ts";
 import { RevealFailedError } from "../reveal.ts";
 import {
 	type ActionSink,
@@ -138,6 +139,8 @@ export interface RpcContext {
 	automations?: AutomationService;
 	/** 自动化通道；与 `automations` 成对出现 */
 	automationsLog?: AutomationsChannel;
+	/** 宿主插件管理器；未接入插件的主机缺省 */
+	plugins?: PluginHost;
 }
 
 /** 请求被拒绝时带出的错误。未捕获的其他错误统一归类为内部错误。 */

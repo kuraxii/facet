@@ -23,7 +23,9 @@ import { DatabaseSync } from "node:sqlite";
 import { isAcpLocator, type ProjectRecord, type WorktreeRecord } from "@facet/protocol";
 import { warnLog } from "./log.ts";
 import {
+	AUTOMATION_OWNER_PREFIX,
 	type AutomationSessionOwner,
+	automationOwnerOf,
 	BUSY_TIMEOUT_MS,
 	COALESCE_MS,
 	EVENT_COLUMNS,
@@ -32,6 +34,7 @@ import {
 	isScratchDirectoryPath,
 	normalizeProjectName,
 	numberOrUndefined,
+	parseAutomationOwner,
 	type Row,
 	SCHEMA,
 	SCHEMA_VERSION,
@@ -39,6 +42,7 @@ import {
 	type SessionEventFields,
 	type SessionEventPatch,
 	type SessionIntentPatch,
+	type SessionOwnership,
 	type SessionRecord,
 	type SessionRecordSink,
 	type SessionStoreOptions,
@@ -56,14 +60,20 @@ export type {
 	SessionEventFields,
 	SessionEventPatch,
 	SessionIntentPatch,
+	SessionOwnership,
 	SessionRecord,
 	SessionRecordSink,
 	SessionStoreOptions,
 } from "./session-record.ts";
 export {
+	AUTOMATION_OWNER_PREFIX,
+	automationOwnerOf,
 	hasUserIntent,
 	isScratchDirectoryPath,
 	normalizeProjectName,
+	PLUGIN_OWNER_PREFIX,
+	parseAutomationOwner,
+	pluginOwnerOf,
 	toProjectRecord,
 	toSessionSummary,
 } from "./session-record.ts";
@@ -118,6 +128,7 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 				}
 				if (current >= 1) {
 					SessionStore.ensureSessionAutomationColumn(db);
+					SessionStore.ensureSessionOwnerColumns(db);
 				}
 				db.exec(SCHEMA);
 				// v1 升级到 v2：一次性把既有非归档会话的目录回填进 `project` 表，之后不再由扫描写回
@@ -128,6 +139,7 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 					SessionStore.migrateV2SessionProjects(db);
 				}
 				SessionStore.migrateLegacyAutomationOwners(db);
+				SessionStore.migrateV4AutomationToOwner(db);
 				if (current !== SCHEMA_VERSION) {
 					db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
 				}
@@ -186,6 +198,27 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 		if (!hasColumn) {
 			db.exec("ALTER TABLE session ADD COLUMN automation_id TEXT");
 		}
+	}
+
+	/** 升级到 v5：补齐通用 `owner` 与 `hidden` 列。 */
+	private static ensureSessionOwnerColumns(db: DatabaseSync): void {
+		const columns = db.prepare("PRAGMA table_info(session)").all() as Row[];
+		const names = new Set(columns.map((column) => stringOrUndefined(column.name)));
+		if (!names.has("owner")) {
+			db.exec("ALTER TABLE session ADD COLUMN owner TEXT");
+		}
+		if (!names.has("hidden")) {
+			db.exec("ALTER TABLE session ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0");
+		}
+	}
+
+	/** 升级到 v5：将既有 `automation_id` 行一次性回填为 `owner = 'automation:<id>', hidden = 1`。 */
+	private static migrateV4AutomationToOwner(db: DatabaseSync): void {
+		db.prepare(
+			`UPDATE session
+			 SET owner = ? || automation_id, hidden = 1
+			 WHERE automation_id IS NOT NULL AND (owner IS NULL OR owner = '')`,
+		).run(AUTOMATION_OWNER_PREFIX);
 	}
 
 	/** 早期独立归属表 `automation_session` 若还在，搬进会话行的 `automation_id` 列后删表。 */
@@ -494,7 +527,7 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 				if (record.archivedAt === undefined && hasUserIntent(record)) {
 					this.db
 						.prepare(
-							"UPDATE session SET path = '', size = NULL, mtime_ms = NULL, automation_id = NULL WHERE id = ?",
+							"UPDATE session SET path = '', size = NULL, mtime_ms = NULL, automation_id = NULL, owner = NULL, hidden = 0 WHERE id = ?",
 						)
 						.run(record.id);
 					orphaned += 1;
@@ -546,33 +579,71 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 	}
 
 	/**
-	 * 把会话登记到自动化任务名下。
+	 * 把会话登记到通用归属命名空间并记录侧栏可见性。
 	 *
-	 * 行还不存在时（自动化 ACP 会话没有事件行、新建 Pi 会话还没落事件）先建一行只带
-	 * id/path/归属的记录，事件组随后补；重复登记以最后一次任务为准。
+	 * 行还不存在时（ACP 会话无事件行、新建 Pi 会话尚未落事件）先建一行只带 id/path/归属/hidden
+	 * 的记录，事件组随后补齐；若归属属于自动化命名空间则同步写 `automation_id` 兼容旧查询。
 	 */
-	claimAutomationSession(recordId: string, path: string, automationId: string): void {
-		if (recordId.length === 0 || path.length === 0) {
+	claimSessionOwner(recordId: string, path: string, ownership: SessionOwnership): void {
+		if (recordId.length === 0 || path.length === 0 || ownership.owner.length === 0) {
 			return;
 		}
+		const automationId = parseAutomationOwner(ownership.owner) ?? null;
+		const hiddenInt = ownership.hidden ? 1 : 0;
 		this.db
 			.prepare(
-				`INSERT INTO session (id, path, automation_id) VALUES (?, ?, ?)
+				`INSERT INTO session (id, path, owner, hidden, automation_id) VALUES (?, ?, ?, ?, ?)
 				 ON CONFLICT(id) DO UPDATE SET
 					path = CASE WHEN session.path = '' THEN excluded.path ELSE session.path END,
+					owner = excluded.owner,
+					hidden = excluded.hidden,
 					automation_id = excluded.automation_id`,
 			)
-			.run(recordId, path, automationId);
+			.run(recordId, path, ownership.owner, hiddenInt, automationId);
+	}
+
+	/** 某个归属命名空间（可选含 `:<scope>` 子归属）名下的全部会话文件。 */
+	ownedSessionFiles(owner: string, options: { prefix?: boolean } = {}): string[] {
+		const rows = options.prefix
+			? (this.db
+					.prepare("SELECT path FROM session WHERE owner = ? OR owner LIKE ?")
+					.all(owner, `${owner}:%`) as Row[])
+			: (this.db.prepare("SELECT path FROM session WHERE owner = ?").all(owner) as Row[]);
+		return rows
+			.map((row) => stringOrUndefined(row.path))
+			.filter((path): path is string => path !== undefined && path.length > 0);
+	}
+
+	/** 按归属命名空间列出未归档的会话记录，按最近活动倒序。 */
+	listByOwner(owner: string, options: { prefix?: boolean } = {}): SessionRecord[] {
+		const rows = options.prefix
+			? (this.db
+					.prepare(
+						`SELECT * FROM session
+						 WHERE archived_at IS NULL AND (owner = ? OR owner LIKE ?)
+						 ORDER BY COALESCE(last_activity_at, created) DESC`,
+					)
+					.all(owner, `${owner}:%`) as Row[])
+			: (this.db
+					.prepare(
+						`SELECT * FROM session
+						 WHERE archived_at IS NULL AND owner = ?
+						 ORDER BY COALESCE(last_activity_at, created) DESC`,
+					)
+					.all(owner) as Row[]);
+		return rows.map(toRecord);
+	}
+
+	/**
+	 * 把会话登记到自动化任务名下（通用归属的便捷封装：默认 `hidden: true`）。
+	 */
+	claimAutomationSession(recordId: string, path: string, automationId: string): void {
+		this.claimSessionOwner(recordId, path, { owner: automationOwnerOf(automationId), hidden: true });
 	}
 
 	/** 某个自动化任务名下的全部会话文件；删任务时据此删除这些会话。 */
 	automationSessionFiles(automationId: string): string[] {
-		const rows = this.db
-			.prepare("SELECT path FROM session WHERE automation_id = ?")
-			.all(automationId) as Row[];
-		return rows
-			.map((row) => stringOrUndefined(row.path))
-			.filter((path): path is string => path !== undefined && path.length > 0);
+		return this.ownedSessionFiles(automationOwnerOf(automationId));
 	}
 
 	/** 用自动化运行历史回填缺失的会话归属：只补还没有归属的行，已有归属原样保留。 */
@@ -580,22 +651,25 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 		this.db.exec("BEGIN");
 		try {
 			const update = this.db.prepare(
-				"UPDATE session SET automation_id = ? WHERE path = ? AND automation_id IS NULL",
+				"UPDATE session SET automation_id = ?, owner = ?, hidden = 1 WHERE path = ? AND owner IS NULL AND automation_id IS NULL",
 			);
 			const insertLocator = this.db.prepare(
-				`INSERT INTO session (id, path, automation_id) VALUES (?, ?, ?)
+				`INSERT INTO session (id, path, automation_id, owner, hidden) VALUES (?, ?, ?, ?, 1)
 				 ON CONFLICT(id) DO UPDATE SET
 					path = CASE WHEN session.path = '' THEN excluded.path ELSE session.path END,
-					automation_id = COALESCE(session.automation_id, excluded.automation_id)`,
+					automation_id = COALESCE(session.automation_id, excluded.automation_id),
+					owner = COALESCE(session.owner, excluded.owner),
+					hidden = CASE WHEN session.owner IS NULL THEN 1 ELSE session.hidden END`,
 			);
 			for (const owner of owners) {
 				if (owner.path.length === 0) {
 					continue;
 				}
+				const ownerKey = automationOwnerOf(owner.automationId);
 				if (isAcpLocator(owner.path)) {
-					insertLocator.run(owner.path, owner.path, owner.automationId);
+					insertLocator.run(owner.path, owner.path, owner.automationId, ownerKey);
 				} else {
-					update.run(owner.automationId, owner.path);
+					update.run(owner.automationId, ownerKey, owner.path);
 				}
 			}
 			this.db.exec("COMMIT");

@@ -145,8 +145,8 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 						.list(scope)
 						// ACP 的意图行也在这张表里（只有用户组），摘要得由它自己的索引给，这里跳过
 						.filter((record) => record.path.length > 0 && !isAcpLocator(record.path))
-						// 自动化任务名下的会话只从运行历史打开，不进侧栏会话清单
-						.filter((record) => record.automationId === undefined)
+						// 标记为隐藏的会话（自动化任务、插件隐藏会话等）不进侧栏会话清单
+						.filter((record) => !record.hidden)
 						.filter((record) => wantCwd === undefined || record.cwd === wantCwd)
 						.map((record) => {
 							const derivedProject = record.projectPath ?? resolveProjectPathForCwd(context, record.cwd);
@@ -171,7 +171,7 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 			agentFilter === undefined || agentFilter !== PI_AGENT_ID
 				? (context.acpRuntime?.index.list(params.cwd, agentFilter) ?? []).flatMap((summary) => {
 						const record = context.sessionStore.findByPath(summary.path);
-						if (record?.automationId !== undefined) {
+						if (record?.hidden === true) {
 							return [];
 						}
 						const tier = deriveTier({

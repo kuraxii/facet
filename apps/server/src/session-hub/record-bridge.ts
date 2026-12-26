@@ -11,7 +11,12 @@
  * 而登记行里两个值都各有出处。所以取键只有 `recordIdOf` 一处，三个入口都必须经过它。
  */
 import { isAcpLocator, type Message, type SessionEvent } from "@facet/protocol";
-import type { SeenWatermarkStore, SessionEventPatch, SessionRecordSink } from "../session-store.ts";
+import type {
+	SeenWatermarkStore,
+	SessionEventPatch,
+	SessionOwnership,
+	SessionRecordSink,
+} from "../session-store.ts";
 import { SessionArchivedError } from "./errors.ts";
 import { type HubAgent, normalizeFile, type SessionState } from "./types.ts";
 
@@ -59,6 +64,14 @@ export class SessionRecordBridge {
 	/** 会话行被删掉时清掉它记录库里的那一行。 */
 	forget(recordId: string): void {
 		this.records?.remove(recordId);
+	}
+
+	/** 记下通用归属命名空间与侧栏隐藏策略；还没有文件路径的内存会话等路径就位再记。 */
+	claimOwner(recordId: string, file: string | undefined, ownership: SessionOwnership): void {
+		if (file === undefined || file.length === 0) {
+			return;
+		}
+		this.records?.claimSessionOwner(recordId, normalizeFile(file), ownership);
 	}
 
 	/** 记下自动化任务对会话的归属；还没有文件路径的内存会话等路径就位再记。 */

@@ -48,6 +48,8 @@ export interface ServerConfig {
 	scratchDir: string;
 	/** Git worktree 托管目录，缺省为 `<FACET_HOME>/worktrees` */
 	worktreeDir: string;
+	/** 宿主插件托管目录与注册表根目录，缺省为 `<FACET_HOME>/plugins` */
+	pluginsDir?: string;
 	/**
 	 * 远程连接的权限上限。
 	 *
@@ -160,6 +162,7 @@ export function loadServerConfig(
 	const acpDir = env.FACET_ACP_DIR?.trim() || join(facetHome, "acp");
 	const scratchDir = env.FACET_SCRATCH_DIR?.trim() || join(facetHome, "scratch");
 	const worktreeDir = env.FACET_WORKTREE_DIR?.trim() || join(facetHome, "worktrees");
+	const pluginsDir = env.FACET_PLUGINS_DIR?.trim() || join(facetHome, "plugins");
 	// 显式给了监听地址或端口就按 TCP 走；其余情况本机只开本地 socket，不占任何端口
 	const wantsTcp = (env.FACET_HOST?.trim() ?? "") !== "" || (env.FACET_PORT?.trim() ?? "") !== "";
 	return {
@@ -172,6 +175,7 @@ export function loadServerConfig(
 		acpDir,
 		scratchDir,
 		worktreeDir,
+		pluginsDir,
 		socketPath:
 			env.FACET_SOCKET?.trim() ||
 			(wantsTcp ? undefined : defaultSocketPath(env, facetHome, dataDir, platform)),

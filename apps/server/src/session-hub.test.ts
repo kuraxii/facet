@@ -368,25 +368,44 @@ describe("会话记录", () => {
 		const patches: Record<string, Record<string, unknown>> = {};
 		const removed: string[] = [];
 		const revived: string[] = [];
-		const claimed: { path: string; automationId: string }[] = [];
+		const claimed: { path: string; owner: string; hidden: boolean }[] = [];
 		const records = {
 			noteEvent: (patch: { id: string } & Record<string, unknown>) => {
 				patches[patch.id] = { ...(patches[patch.id] ?? {}), ...patch };
 			},
 			remove: (id: string) => void removed.push(id),
 			revive: (id: string) => void revived.push(id),
+			claimSessionOwner: (_recordId: string, path: string, ownership: { owner: string; hidden: boolean }) =>
+				void claimed.push({ path, owner: ownership.owner, hidden: ownership.hidden }),
 			claimAutomationSession: (_recordId: string, path: string, automationId: string) =>
-				void claimed.push({ path, automationId }),
+				void claimed.push({ path, owner: `automation:${automationId}`, hidden: true }),
 		};
 		return { records, patches, removed, revived, claimed };
 	}
 
-	it("自动化新建会话把归属写进记录，普通会话不写", async () => {
+	it("自动化新建会话把归属写进记录，普通会话不写；通用 ownership 可独立于自动化工具隔离", async () => {
 		const { records, claimed } = recordsWith();
 		const local = new SessionHub<FakeAgent>({ factory, replayLimit: 8, idleCloseMs: IDLE_MS, records });
 		const created = await local.createSession({ automation: true, automationId: "auto-1" });
-		expect(claimed).toContainEqual({ path: created.file, automationId: "auto-1" });
+		expect(claimed).toContainEqual({ path: created.file, owner: "automation:auto-1", hidden: true });
 		local.dispose();
+
+		const pluginRecords = recordsWith();
+		const pluginHub = new SessionHub<FakeAgent>({
+			factory,
+			replayLimit: 8,
+			idleCloseMs: IDLE_MS,
+			records: pluginRecords.records,
+		});
+		const pluginSession = await pluginHub.createSession({
+			ownership: { owner: "plugin:facet-im:bot-1", hidden: true },
+		});
+		expect(pluginRecords.claimed).toContainEqual({
+			path: pluginSession.file,
+			owner: "plugin:facet-im:bot-1",
+			hidden: true,
+		});
+		pluginHub.dispose();
 
 		const plain = recordsWith();
 		const other = new SessionHub<FakeAgent>({

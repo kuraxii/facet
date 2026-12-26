@@ -25,7 +25,7 @@ import type {
 import { isAcpLocator } from "@facet/protocol";
 import type { ActionProjector } from "../action-projector.ts";
 import type { EventLog } from "../event-log.ts";
-import type { SeenWatermarkStore, SessionRecordSink } from "../session-store.ts";
+import type { SeenWatermarkStore, SessionOwnership, SessionRecordSink } from "../session-store.ts";
 
 /** 会话登记表用到的 agent 能力,收窄成结构类型以便测试注入假实现。 */
 export type HubAgent = Pick<
@@ -122,10 +122,14 @@ export interface SessionState<A extends HubAgent> {
 	 */
 	automation: boolean;
 	/**
-	 * 拥有这一行的自动化任务标识。
+	 * 通用会话归属与侧栏可见性策略。
 	 *
-	 * 会话文件路径就位（新建的 Pi 会话等到 initialized）时写进会话库的自动化归属表，
-	 * 侧栏清单与推送据此隐藏；交互方式打开已存在的自动化会话不改归属，删任务才释放。
+	 * 会话文件路径就位（新建 Pi 会话等到 initialized）时写进会话库，与 `automation`
+	 * 运行期工具隔离解耦；普通用户会话为 undefined。
+	 */
+	ownership: SessionOwnership | undefined;
+	/**
+	 * 拥有这一行的自动化任务标识（与 `ownership` 同步，兼容旧读写路径）。
 	 */
 	automationId: string | undefined;
 	agent: A | undefined;

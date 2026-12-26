@@ -55,6 +55,8 @@ describe("会话记录", () => {
 			archivedAt: undefined,
 			seenAt: 0,
 			automationId: undefined,
+			owner: undefined,
+			hidden: false,
 		});
 	});
 
@@ -388,6 +390,7 @@ describe("项目管理表与 v1 迁移", () => {
 		`);
 		db.close();
 
+		await store.close();
 		store = await SessionStore.open({ file: v2File });
 		expect(store.get("s1")?.projectPath).toBe("/work/repo");
 
@@ -475,5 +478,74 @@ describe("自动化会话归属", () => {
 		store.claimAutomationSession("s1", "/tmp/sessions/s1.jsonl", "a1");
 		store.remove("s1");
 		expect(store.findByPath("/tmp/sessions/s1.jsonl")?.automationId).toBeUndefined();
+	});
+
+	it("支持通用 owner + hidden 归属、子 scope 前缀查询与 listByOwner", () => {
+		store.upsertEvent(event({ id: "p1", path: "/tmp/sessions/p1.jsonl", lastActivityAt: 100 }));
+		store.upsertEvent(event({ id: "p2", path: "/tmp/sessions/p2.jsonl", lastActivityAt: 200 }));
+		store.upsertEvent(event({ id: "p3", path: "/tmp/sessions/p3.jsonl", lastActivityAt: 300 }));
+		store.claimSessionOwner("p1", "/tmp/sessions/p1.jsonl", { owner: "plugin:facet-im", hidden: true });
+		store.claimSessionOwner("p2", "/tmp/sessions/p2.jsonl", {
+			owner: "plugin:facet-im:bot-1",
+			hidden: true,
+		});
+		store.claimSessionOwner("p3", "/tmp/sessions/p3.jsonl", {
+			owner: "plugin:facet-im:bot-2",
+			hidden: false,
+		});
+
+		expect(store.findByPath("/tmp/sessions/p1.jsonl")?.hidden).toBe(true);
+		expect(store.findByPath("/tmp/sessions/p3.jsonl")?.hidden).toBe(false);
+		expect(store.findByPath("/tmp/sessions/p1.jsonl")?.automationId).toBeUndefined();
+		expect(store.ownedSessionFiles("plugin:facet-im")).toEqual(["/tmp/sessions/p1.jsonl"]);
+		expect(store.ownedSessionFiles("plugin:facet-im", { prefix: true }).sort()).toEqual([
+			"/tmp/sessions/p1.jsonl",
+			"/tmp/sessions/p2.jsonl",
+			"/tmp/sessions/p3.jsonl",
+		]);
+		expect(store.listByOwner("plugin:facet-im", { prefix: true }).map((r) => r.id)).toEqual([
+			"p3",
+			"p2",
+			"p1",
+		]);
+	});
+
+	it("v4 升级到 v5 时自动把 automation_id 回填为 owner + hidden", async () => {
+		const { DatabaseSync } = await import("node:sqlite");
+		const v4File = join(dir, "v4.db");
+		const raw = new DatabaseSync(v4File);
+		raw.exec(`
+			CREATE TABLE session (
+				id TEXT PRIMARY KEY,
+				path TEXT NOT NULL DEFAULT '',
+				cwd TEXT NOT NULL DEFAULT '',
+				project_path TEXT,
+				created INTEGER NOT NULL DEFAULT 0,
+				name TEXT,
+				first_message TEXT NOT NULL DEFAULT '',
+				last_activity_at INTEGER,
+				parent_session_path TEXT,
+				size INTEGER,
+				mtime_ms INTEGER,
+				pinned_at INTEGER,
+				settled_override TEXT,
+				settled_at INTEGER,
+				archived_at INTEGER,
+				seen_at INTEGER NOT NULL DEFAULT 0,
+				automation_id TEXT
+			);
+			INSERT INTO session (id, path, cwd, automation_id) VALUES ('a1-s1', '/s/a1.jsonl', '/work', 'a1');
+			INSERT INTO session (id, path, cwd, automation_id) VALUES ('u-s1', '/s/u1.jsonl', '/work', NULL);
+			PRAGMA user_version = 4;
+		`);
+		raw.close();
+
+		const migrated = await SessionStore.open({ file: v4File });
+		expect(migrated.get("a1-s1")?.owner).toBe("automation:a1");
+		expect(migrated.get("a1-s1")?.hidden).toBe(true);
+		expect(migrated.get("a1-s1")?.automationId).toBe("a1");
+		expect(migrated.get("u-s1")?.owner).toBeUndefined();
+		expect(migrated.get("u-s1")?.hidden).toBe(false);
+		await migrated.close();
 	});
 });

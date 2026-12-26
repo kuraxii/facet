@@ -25,6 +25,8 @@ function record(overrides: Partial<SessionRecord> = {}): SessionRecord {
 		archivedAt: undefined,
 		seenAt: 0,
 		automationId: undefined,
+		owner: undefined,
+		hidden: false,
 		...overrides,
 	};
 }

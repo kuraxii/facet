@@ -39,6 +39,7 @@ import type { HostSource } from "./host-identity.ts";
 import { serveWebRequest } from "./http/static.ts";
 import { errorLog, infoLog, warnLog } from "./log.ts";
 import type { ModelsChannel } from "./models-channel.ts";
+import type { PluginHost } from "./plugin-host.ts";
 import { DisabledPtyBackend } from "./pty-server.ts";
 import type { RemoteAccessStore } from "./remote-access.ts";
 import { RemoteAccessManager } from "./remote-access-listener.ts";
@@ -362,6 +363,8 @@ export async function startEndpoint(options: {
 	modelLog: ModelsChannel;
 	/** 自动化通道与调度服务；未接入自动化的嵌入方可不传 */
 	automations?: { channel: AutomationsChannel; service: AutomationService };
+	/** 宿主插件管理器；未接入插件的嵌入方可不传 */
+	plugins?: PluginHost;
 	/** 终端登记与终端通道 */
 	terminals?: TerminalService;
 	/** 工作树通道：按项目目录盯住工作树 */
@@ -399,6 +402,7 @@ export async function startEndpoint(options: {
 		modelLog: options.modelLog,
 		automations: options.automations?.service,
 		automationsLog: options.automations?.channel,
+		plugins: options.plugins,
 		terminals:
 			options.terminals ??
 			new TerminalService({ backend: new DisabledPtyBackend("This host has no terminal backend") }),

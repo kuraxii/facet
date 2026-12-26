@@ -957,6 +957,9 @@ export const en = {
 		loading: "Loading…",
 		confirm: "Confirm",
 		invalidView: "Invalid plugin view document",
+		update: "Update",
+		updateAll: "Update all",
+		updateAvailable: "Update available",
 	},
 } as const;
 
@@ -1899,6 +1902,9 @@ export const zhCN = {
 		loading: "加载中…",
 		confirm: "确认",
 		invalidView: "插件视图描述格式无效",
+		update: "更新",
+		updateAll: "全部更新",
+		updateAvailable: "可更新",
 	},
 } as const;
 

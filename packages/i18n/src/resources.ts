@@ -956,6 +956,7 @@ export const en = {
 		reload: "Reload",
 		loading: "Loading…",
 		confirm: "Confirm",
+		invalidView: "Invalid plugin view document",
 	},
 } as const;
 
@@ -1897,6 +1898,7 @@ export const zhCN = {
 		reload: "重新加载",
 		loading: "加载中…",
 		confirm: "确认",
+		invalidView: "插件视图描述格式无效",
 	},
 } as const;
 

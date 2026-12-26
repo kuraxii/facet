@@ -865,4 +865,17 @@ describe("工作树通道", () => {
 		expect(store.chatView(chatChannel)?.items).toHaveLength(1);
 		expect(gaps).toEqual([]);
 	});
+
+	it("sessions 通道上的 plugins/changed 推进 pluginRevisionCount", () => {
+		const store = new SessionStore();
+		const before = store.pluginRevisionCount;
+		store.apply({
+			type: "action",
+			channel: "sessions:/host-1",
+			serverSeq: 1,
+			origin: undefined,
+			action: { type: "plugins/changed" },
+		});
+		expect(store.pluginRevisionCount).toBe(before + 1);
+	});
 });

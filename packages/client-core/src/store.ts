@@ -151,6 +151,8 @@ export class SessionStore {
 	private automationLogSeq = 0;
 	/** 自动化变化版本号，界面据此重取任务与运行历史 */
 	private automationRevision = 0;
+	/** 宿主插件变化版本号，界面据此重取插件列表与详情 */
+	private pluginRevision = 0;
 	/** 清单通道已应用的序号 */
 	private sessionIndexSeq = 0;
 	/** 工作树通道：按目录记下变化次数与已应用到的序号 */
@@ -337,6 +339,17 @@ export class SessionStore {
 	/** 记一次自动化变化。 */
 	bumpAutomations(): void {
 		this.automationRevision += 1;
+		this.markChanged();
+	}
+
+	/** 宿主插件变化的版本号：`plugins/changed` 与清单重同步时递增。 */
+	get pluginRevisionCount(): number {
+		return this.pluginRevision;
+	}
+
+	/** 记一次宿主插件变化。 */
+	bumpPlugins(): void {
+		this.pluginRevision += 1;
 		this.markChanged();
 	}
 
@@ -632,6 +645,10 @@ export class SessionStore {
 		}
 		if (action.type === "sessions/worktreesChanged") {
 			this.replaceWorktrees(action.worktrees);
+			return;
+		}
+		if (action.type === "plugins/changed") {
+			this.bumpPlugins();
 		}
 	}
 
@@ -782,6 +799,7 @@ export class SessionStore {
 		this.modelLogSeq = 0;
 		this.automationLogSeq = 0;
 		this.automationRevision += 1;
+		this.pluginRevision += 1;
 		if (had) {
 			this.markChanged();
 		}

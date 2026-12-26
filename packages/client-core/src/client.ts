@@ -48,6 +48,9 @@ import type {
 	ModelInfo,
 	ModelRef,
 	PackageListResult,
+	PluginDetail,
+	PluginPageDocument,
+	PluginSummary,
 	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginType,
@@ -488,6 +491,9 @@ export class SessionClient {
 		if (result.resync || !this.state.hasLoadedWorktrees()) {
 			await this.refreshWorktrees().catch(() => undefined);
 		}
+		if (result.resync) {
+			this.state.bumpPlugins();
+		}
 	}
 
 	/**
@@ -640,6 +646,59 @@ export class SessionClient {
 	async cancelAutomationRun(runId: string): Promise<boolean> {
 		const result = await this.transport.request("cancelAutomationRun", { runId });
 		return result.cancelled;
+	}
+
+	/** 列出本机全部已安装宿主插件摘要。 */
+	async listPlugins(): Promise<PluginSummary[]> {
+		const result = await this.transport.request("listPlugins", {});
+		return result.plugins;
+	}
+
+	/** 获取单个宿主插件详情（含 README 与权限声明）。 */
+	async getPluginDetail(pluginId: string): Promise<PluginDetail> {
+		return await this.transport.request("getPluginDetail", { pluginId });
+	}
+
+	/** 安装宿主插件（本地路径或 Git 地址）。 */
+	async installPlugin(source: string): Promise<{ plugin: PluginSummary; plugins: PluginSummary[] }> {
+		return await this.transport.request("installPlugin", { source });
+	}
+
+	/** 卸载宿主插件并返回最新列表。 */
+	async removePlugin(pluginId: string): Promise<PluginSummary[]> {
+		const result = await this.transport.request("removePlugin", { pluginId });
+		return result.plugins;
+	}
+
+	/** 启用或停用宿主插件。 */
+	async setPluginEnabled(
+		pluginId: string,
+		enabled: boolean,
+	): Promise<{ plugin: PluginSummary; plugins: PluginSummary[] }> {
+		return await this.transport.request("setPluginEnabled", { pluginId, enabled });
+	}
+
+	/** 固定或取消固定宿主插件到侧栏。 */
+	async setPluginPinned(
+		pluginId: string,
+		pinned: boolean,
+	): Promise<{ plugin: PluginSummary; plugins: PluginSummary[] }> {
+		return await this.transport.request("setPluginPinned", { pluginId, pinned });
+	}
+
+	/** 获取安全内联后的插件页面 HTML 文档。 */
+	async getPluginPageHtml(pluginId: string, pageId: string): Promise<PluginPageDocument> {
+		return await this.transport.request("getPluginPageHtml", { pluginId, pageId });
+	}
+
+	/** 调用已启用插件注册的后端 RPC 方法。 */
+	async invokePluginRpc(pluginId: string, method: string, params?: unknown): Promise<unknown> {
+		const result = await this.transport.request("invokePluginRpc", {
+			pluginId,
+			method,
+			...(params === undefined ? {} : { params }),
+		});
+		return result.data;
 	}
 
 	/** 列出会话。指定 cwd / agentId 时仅取匹配子集，scope 缺省是侧栏那一份（不含归档）。 */

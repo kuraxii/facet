@@ -82,8 +82,14 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
    - `removePlugin(id)`：先停用并清理注册的 RPC，再移除注册表项；托管目录一并删除；
 4. **插件安装（`installPlugin(source)`）**：
    - 本地路径（存在 `facet-plugin.json`）：按 `local:<resolvedPath>` 登记并立即激活；
-   - Git 地址（`git:`、`https://...` 或 `.git`）：经统一出口 `apps/server/src/shell-exec.ts` 执行 `git clone --depth 1` 到临时目录，校验清单后移入 `pluginsDir/<id>`；
-5. **后端运行时上下文（`FacetPluginRuntimeContext`）**：
+   - Git 地址（`git:`、`https://...` 或 `.git`）：经统一出口 `apps/server/src/git-exec.ts` 执行 `git clone --depth 1` 到临时目录，校验清单后移入 `pluginsDir/<id>`，并记录当前 `commit` SHA；
+5. **插件更新检测与更新/热重载（`checkPluginUpdates()` / `updatePlugin(pluginId?)`）**：
+   - `checkPluginUpdates()`：并发对全部 `git:` 插件执行 `git ls-remote <url> HEAD`（8s 超时，单条失败安静跳过），对比本地 `commit` 标记 `updateAvailable` 与 `latestCommit`；
+   - `updatePlugin(pluginId)`：
+     - `git:` 托管插件：浅克隆至临时目录并校验 `manifest.id === pluginId` → 停用旧实例 → 备份旧目录并原子替换 → 保留 `enabled`、`pinned`、`.data`、`.secrets` 与隐藏会话 → 破 ESM 缓存加载新版本；若新版本激活失败则自动回滚旧目录并抛出错误；
+     - `local:` / `dir:` 插件：不修改用户目录，停用旧实例并重新读取清单与模块热重载；
+   - `updatePlugin()`（省略 `pluginId`）：先执行更新检测，再依次更新全部存在新提交的 `git:` 插件；
+6. **后端运行时上下文（`FacetPluginRuntimeContext`）**：
    - `pluginId`：插件标识；
    - `dataDir`：插件私有数据目录；
    - `secrets`：`get(key)` / `set(key, value)` / `delete(key)`，`0600` 持久化；
@@ -102,7 +108,7 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
      - `holdSession(sessionId)`：持有租约防止长对话期间空闲回收，停用/卸载时自动兜底释放；
      - `listModels()` / `setModel(sessionId, model)` / `setThinkingLevel(sessionId, level)`：查询与切换模型/思考档位；
      - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）。
-6. **页面文档内联（`inlinePluginPageHtml`）**：读取入口 HTML，将插件目录内相对路径的 `<link rel="stylesheet" href="./...">` 与 `<script src="./...">` 安全内联（跳过 `http(s):` 外链，总上限 `2 MiB`）。产物可直接通过 RPC 跨本机 socket、SSH 隧道、远程直连与 Web 端传输，无需额外 HTTP 静态端口。
+7. **页面文档内联（`inlinePluginPageHtml`）**：读取入口 HTML，将插件目录内相对路径的 `<link rel="stylesheet" href="./...">` 与 `<script src="./...">` 安全内联（跳过 `http(s):` 外链，总上限 `2 MiB`）。产物可直接通过 RPC 跨本机 socket、SSH 隧道、远程直连与 Web 端传输，无需额外 HTTP 静态端口。
 
 ## 5. 协议契约（兼容 v3）
 
@@ -115,6 +121,8 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
 | `listPlugins` | public | 列出本机全部已安装插件摘要 |
 | `getPluginDetail` | public | 读取插件详情、`README.md` 与权限声明 |
 | `installPlugin` | admin | 从本地目录或 Git 地址安装插件 |
+| `checkPluginUpdates` | public | 并发检测全部 Git 托管插件是否存在远端新提交 |
+| `updatePlugin` | admin | 更新指定/全部可更新插件，或热重载本地直挂插件 |
 | `removePlugin` | admin | 停用并卸载插件 |
 | `setPluginEnabled` | admin | 启用或停用插件 |
 | `setPluginPinned` | write | 固定或取消固定插件入口到侧栏 |
@@ -151,8 +159,8 @@ type ShellMainView =
 
 ### 6.3 插件中心页（`PluginsPage`）
 
-- **列表视图**：页头含标题、`刷新`、`+ 添加插件`（支持填写本地路径 / Git 地址或直接选择本地目录）；列表行展示图标、名称、版本徽标、描述、错误状态点、`打开` 入口与启停 `Switch`。
-- **详情视图**：顶部 `< 插件` 返回，操作行集中提供 `打开 <页面名>`、`固定到侧栏` / `取消固定`、`卸载`（走 `ConfirmDialog`）、启停开关；展示版本、来源路径、权限标签与错误事实；正文复用 `<Markdown>` 原生渲染插件自带的 `README.md`。
+- **列表视图**：页头含标题、`刷新`（同时检测远端更新）、存在可更新项时的 `全部更新`、`+ 添加插件`（支持填写本地路径 / Git 地址或直接选择本地目录）；列表行展示图标、名称、版本徽标、`可更新` 徽标、描述、错误状态点、`打开` 入口与启停 `Switch`。
+- **详情视图**：顶部 `< 插件` 返回，操作行集中提供 `打开 <页面名>`、`更新`（Git 来源）/ `重新加载`（本地来源）、`固定到侧栏` / `取消固定`、`卸载`（走 `ConfirmDialog`）、启停开关；展示版本、来源路径、权限标签与错误事实（附重试热重载入口）；正文复用 `<Markdown>` 原生渲染插件自带的 `README.md`。
 
 ### 6.4 双轨页面容器（`PluginPageView`）：声明式原生为主、沙箱 Webview 为逃生舱
 

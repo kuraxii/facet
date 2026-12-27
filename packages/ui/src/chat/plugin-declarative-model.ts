@@ -4,7 +4,7 @@
  * 包含 SVG 安全 data URL 转换、模型选项构造（与 `AutomationEditor` 同格式）以及 RPC 返回值
  * 反馈提取；不依赖 React 与 DOM，供组件与单测共用。
  */
-import type { ModelInfo, PluginViewModelRef } from "@facet/protocol";
+import { isSafeExternalUrl, type ModelInfo, type PluginViewModelRef } from "@facet/protocol";
 import type { SelectOption } from "../common/select.tsx";
 
 /** 从模型引用构造 `Select` 的稳定字符串键。 */
@@ -77,13 +77,15 @@ export interface RpcActionFeedback {
 	};
 	/** 若包含 `{ openSessionFile: "..." }` 则切换主栏打开该会话 */
 	openSessionFile?: string;
+	/** 若包含安全的 HTTP(S) `{ openUrl: "..." }` 则在浏览器打开 */
+	openUrl?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** 解析插件 RPC 返回值里可选的轻提示与打开会话指令。 */
+/** 解析插件 RPC 返回值里可选的轻提示、打开会话与打开外链指令。 */
 export function extractRpcActionFeedback(result: unknown): RpcActionFeedback {
 	if (!isRecord(result)) return {};
 	const feedback: RpcActionFeedback = {};
@@ -102,6 +104,9 @@ export function extractRpcActionFeedback(result: unknown): RpcActionFeedback {
 	}
 	if (typeof result.openSessionFile === "string" && result.openSessionFile.trim().length > 0) {
 		feedback.openSessionFile = result.openSessionFile.trim();
+	}
+	if (typeof result.openUrl === "string" && isSafeExternalUrl(result.openUrl)) {
+		feedback.openUrl = result.openUrl.trim();
 	}
 	return feedback;
 }

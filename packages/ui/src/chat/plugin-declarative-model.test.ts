@@ -59,16 +59,19 @@ describe("buildDeclarativeModelOptions", () => {
 });
 
 describe("extractRpcActionFeedback", () => {
-	it("提取轻提示与打开会话指令并忽略非法字段", () => {
+	it("提取轻提示、打开会话与安全外链指令并忽略非法字段", () => {
 		expect(
 			extractRpcActionFeedback({
 				toast: { message: "已保存", tone: "ok" },
 				openSessionFile: "/tmp/s.jsonl",
+				openUrl: "https://accounts.google.com/o/oauth2/auth",
 			}),
 		).toEqual({
 			toast: { message: "已保存", tone: "ok" },
 			openSessionFile: "/tmp/s.jsonl",
+			openUrl: "https://accounts.google.com/o/oauth2/auth",
 		});
+		expect(extractRpcActionFeedback({ openUrl: "javascript:alert(1)" })).toEqual({});
 		expect(extractRpcActionFeedback({ toast: { message: " " } })).toEqual({});
 		expect(extractRpcActionFeedback(null)).toEqual({});
 	});

@@ -14,7 +14,6 @@ const SECTIONS: readonly SettingsSection[] = [
 	"remoteServers",
 	"about",
 	"models",
-	"agents",
 	"mcp",
 	"skills",
 	"prompt",

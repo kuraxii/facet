@@ -4,7 +4,6 @@
  * 由宿主接到主机上；界面不关心这些调用背后是本地还是远端。
  */
 import type {
-	AcpAgentProfile,
 	AgentAvailability,
 	AgentDefaults,
 	AutomationDefinition,
@@ -111,16 +110,6 @@ export interface SettingsDataSource {
 	diagnostics: () => Promise<string>;
 	/** 保存一段文本到用户选定的文件，取消时返回 false */
 	saveText: (suggestedName: string, text: string) => Promise<boolean>;
-	/** 读取 Agent 可用性与内置配置 */
-	loadAgents?: () => Promise<{ agents: AgentAvailability[]; profiles: AcpAgentProfile[] }>;
-	/** 探测指定 Agent */
-	probeAgent?: (agentId: string) => Promise<AgentAvailability>;
-	/** 启动 ACP 交互式登录流程 */
-	acpLoginStart?: (agentId: string) => Promise<{ loginId: string; authUrl?: string }>;
-	/** 提交授权码完成 ACP 登录 */
-	acpLoginSubmit?: (loginId: string, code: string) => Promise<AgentAvailability>;
-	/** 取消 ACP 登录流程 */
-	acpLoginCancel?: (loginId: string) => Promise<void>;
 	/** 读取主机（及可选项目目录）下的 MCP 配置状态 */
 	loadMcpConfig?: (cwd?: string) => Promise<McpConfigState>;
 	/** 新增、修改或重命名 MCP 服务器 */

@@ -8,7 +8,6 @@
 import {
 	Archive,
 	Blocks,
-	Bot,
 	Cable,
 	Cpu,
 	Info,
@@ -45,7 +44,6 @@ export type SettingsSection =
 	| "remoteServers"
 	| "about"
 	| "models"
-	| "agents"
 	| "mcp"
 	| "skills"
 	| "prompt"
@@ -64,7 +62,6 @@ interface SectionEntry {
 		| "settings.remoteServers"
 		| "settings.about"
 		| "settings.models"
-		| "settings.agents"
 		| "settings.mcp"
 		| "settings.skills"
 		| "settings.prompt"
@@ -87,7 +84,6 @@ const REMOTE_HOST_SECTIONS: readonly SectionEntry[] = [
 
 const HOST_SECTIONS: readonly SectionEntry[] = [
 	{ key: "models", labelKey: "settings.models", icon: Cpu },
-	{ key: "agents", labelKey: "settings.agents", icon: Bot },
 	{ key: "mcp", labelKey: "settings.mcp", icon: Blocks },
 	{ key: "skills", labelKey: "settings.skills", icon: Sparkles },
 	{ key: "prompt", labelKey: "settings.prompt", icon: ScrollText },

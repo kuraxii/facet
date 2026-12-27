@@ -198,13 +198,6 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		keywords: ["provider", "api key", "oauth", "baseUrl", "提供方", "提供商", "密钥"],
 	},
 	{
-		id: "agents.available",
-		section: "agents",
-		sectionLabelKey: "settings.agents",
-		labelKey: "settings.agentsPage.available",
-		keywords: ["agent", "acp", "claude", "codex", "antigravity", "login", "认证"],
-	},
-	{
 		id: "prompt.append",
 		section: "prompt",
 		sectionLabelKey: "settings.prompt",

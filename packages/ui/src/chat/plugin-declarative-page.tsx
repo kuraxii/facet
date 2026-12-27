@@ -169,6 +169,9 @@ export function PluginDeclarativePage({
 				if (feedback.openSessionFile !== undefined) {
 					onOpenSession?.(feedback.openSessionFile);
 				}
+				if (feedback.openUrl !== undefined) {
+					window.open(feedback.openUrl, "_blank", "noopener");
+				}
 				await loadView();
 				return true;
 			} catch (error) {
@@ -186,6 +189,15 @@ export function PluginDeclarativePage({
 	const handleAction = (action: PluginViewAction): void => {
 		if (action.openSessionFile !== undefined) {
 			onOpenSession?.(action.openSessionFile);
+			return;
+		}
+		if (action.openUrl !== undefined) {
+			window.open(action.openUrl, "_blank", "noopener");
+			return;
+		}
+		if (action.copyText !== undefined) {
+			void navigator.clipboard?.writeText(action.copyText);
+			data.showToast?.(t("common.copy"), "ok");
 			return;
 		}
 		if (action.openModal !== undefined) {

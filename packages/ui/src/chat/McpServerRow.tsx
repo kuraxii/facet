@@ -205,11 +205,11 @@ export function McpServerRow({
 									variant="secondary"
 									onClick={() => window.open(oauthState.authUrl, "_blank", "noopener")}
 								>
-									{t("settings.agentsPage.openBrowser")}
+									{t("settings.mcpPage.openBrowser")}
 								</Button>
 								<IconButton
 									size="sm"
-									aria-label={t("settings.agentsPage.copy")}
+									aria-label={t("common.copy")}
 									onClick={() => void navigator.clipboard?.writeText(oauthState.authUrl ?? "")}
 								>
 									<Copy size={ICON_SIZE.sm} />

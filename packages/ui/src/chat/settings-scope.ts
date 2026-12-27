@@ -60,7 +60,6 @@ const RULES: Readonly<Record<SettingsSection, SectionScopeRule>> = {
 	remoteServers: { hostScoped: false, needsHostSettings: false },
 	about: { hostScoped: false, needsHostSettings: false },
 	models: { hostScoped: true, needsHostSettings: true },
-	agents: { hostScoped: true, needsHostSettings: false },
 	mcp: { hostScoped: true, needsHostSettings: false },
 	skills: { hostScoped: true, needsHostSettings: true },
 	prompt: { hostScoped: true, needsHostSettings: false },

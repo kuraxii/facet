@@ -23,7 +23,6 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ModelsSection } from "./ModelsSection.tsx";
 import { type McpProjectChoice, SettingsMcpSection } from "./SettingsMcpSection.tsx";
 import { AboutSection } from "./settings-about-section.tsx";
-import { SettingsAgentsSection } from "./settings-agents-section.tsx";
 import { AppearanceSection } from "./settings-appearance-section.tsx";
 import { ArchivedSection, type ArchivedSessionRow } from "./settings-archived-section.tsx";
 import type { AutomationSettingsSource, SettingsDataSource } from "./settings-data-source.ts";
@@ -462,14 +461,6 @@ export function SettingsPage({
 									{`${t("host.connect")} · ${activeTargetHost.label}`}
 								</Button>
 							</div>
-						) : null}
-
-						{section === "agents" && targetHostOnline ? (
-							<fieldset className="set-lock" disabled={!canEdit}>
-								<section className="set-section">
-									<SettingsAgentsSection data={data} />
-								</section>
-							</fieldset>
 						) : null}
 
 						{section === "mcp" && targetHostOnline ? (

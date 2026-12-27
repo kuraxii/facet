@@ -726,7 +726,7 @@ export const en = {
 			openBrowser: "Open browser",
 			copy: "Copy",
 			cancel: "Cancel",
-			codeLabel: "Code from the Antigravity page",
+			codeLabel: "Authorization code",
 			connect: "Connect",
 		},
 		appearancePage: {
@@ -1675,7 +1675,7 @@ export const zhCN = {
 			openBrowser: "打开浏览器",
 			copy: "复制",
 			cancel: "取消",
-			codeLabel: "Antigravity 页面授权码",
+			codeLabel: "授权码",
 			connect: "连接",
 		},
 		appearancePage: {

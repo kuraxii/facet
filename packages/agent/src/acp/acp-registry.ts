@@ -6,8 +6,9 @@
  */
 import { accessSync, constants, existsSync, readFileSync, statSync } from "node:fs";
 import { join, posix, resolve, win32 } from "node:path";
-import { type AcpAgentProfile, type AgentAvailability, PI_AGENT_ID } from "@facet/protocol";
+import { type AcpAgentProfile, type AgentAvailability, isValidAgentIcon, PI_AGENT_ID } from "@facet/protocol";
 import { writeFileAtomic } from "../atomic-write.ts";
+import type { AcpAgentAdapter } from "./acp-events.ts";
 
 /** 注册表文件格式版本。 */
 const REGISTRY_SCHEMA_VERSION = 1;
@@ -18,18 +19,8 @@ export const ACP_REGISTRY_FILENAME = "acp-agents.json";
 /** 环境变量覆盖注册表路径（便于独立插件或测试定位）。 */
 export const ACP_REGISTRY_ENV = "FACET_ACP_AGENTS_PATH";
 
-/** 内置 ACP 预设清单（不可彻底删除，仅允许禁用或覆盖参数）。 */
-export const BUILTIN_ACP_PROFILES: readonly AcpAgentProfile[] = [
-	{
-		id: "antigravity",
-		name: "Antigravity",
-		command: "agy",
-		args: ["acp"],
-		enabled: true,
-		builtIn: true,
-		loginHint: "agy acp --login",
-	},
-];
+/** 内置 ACP 预设清单（核心不内置任何具体厂商，全部由宿主插件动态注册）。 */
+export const BUILTIN_ACP_PROFILES: readonly AcpAgentProfile[] = [];
 
 /** 探测命令存在性所需的最小环境接口，便于单元测试注入。 */
 export interface CommandProbeEnv {
@@ -38,6 +29,12 @@ export interface CommandProbeEnv {
 	readonly platform?: NodeJS.Platform;
 	readonly isExecutable?: (candidate: string) => boolean;
 }
+
+/** PATH 未命中时的可执行文件回退探测函数。 */
+export type CommandPathFallback = (
+	command: string,
+	isExecutable: (candidate: string) => boolean,
+) => string | undefined;
 
 /** 自定义探测回调：用于 `probeAgent` 时尝试握手或检错。 */
 export type AgentHandshakeProbe = (
@@ -73,39 +70,12 @@ function defaultIsExecutable(candidate: string): boolean {
 	}
 }
 
-/** Windows 上 Antigravity CLI（`agy.exe`）未加入 PATH 时的常见托管安装位置。 */
-function findWindowsAgyFallback(check: (candidate: string) => boolean): string | undefined {
-	const localAppData = process.env.LOCALAPPDATA?.trim();
-	if (localAppData) {
-		const standalone = join(localAppData, "agy", "bin", "agy.exe");
-		if (check(standalone)) {
-			return standalone;
-		}
-	}
-	const userProfile = process.env.USERPROFILE?.trim();
-	if (userProfile) {
-		const archDir = process.arch === "arm64" ? "win32-arm64" : "win32-x64";
-		const t3Root = join(userProfile, ".t3", "tools", "antigravity-acp", archDir);
-		const activeFile = join(t3Root, "active.json");
-		if (existsSync(activeFile)) {
-			try {
-				const parsed = JSON.parse(readFileSync(activeFile, "utf8")) as { releaseId?: unknown };
-				if (typeof parsed.releaseId === "string" && /^[a-f0-9]{64}$/u.test(parsed.releaseId)) {
-					const managed = join(t3Root, "versions", parsed.releaseId, "agy.exe");
-					if (check(managed)) {
-						return managed;
-					}
-				}
-			} catch {
-				// 忽略损坏的外部索引
-			}
-		}
-	}
-	return undefined;
-}
-
-/** 在 PATH 或指定绝对/相对路径中解析可执行文件位置。 */
-export function resolveCommandPath(command: string, env: CommandProbeEnv = {}): string | undefined {
+/** 在 PATH 或指定绝对/相对路径中解析可执行文件位置；未命中时允许调用适配器回退查找。 */
+export function resolveCommandPath(
+	command: string,
+	env: CommandProbeEnv = {},
+	fallback?: CommandPathFallback,
+): string | undefined {
 	const trimmed = command.trim();
 	if (trimmed.length === 0) {
 		return undefined;
@@ -131,13 +101,8 @@ export function resolveCommandPath(command: string, env: CommandProbeEnv = {}): 
 			}
 		}
 	}
-	if (
-		platform === "win32" &&
-		trimmed === "agy" &&
-		env.pathEnv === undefined &&
-		env.isExecutable === undefined
-	) {
-		return findWindowsAgyFallback(check);
+	if (env.pathEnv === undefined && env.isExecutable === undefined && fallback !== undefined) {
+		return fallback(trimmed, check);
 	}
 	return undefined;
 }
@@ -157,6 +122,8 @@ export function normalizeAcpProfile(
 	if (id.length === 0 || id === PI_AGENT_ID || name.length === 0 || command.length === 0) {
 		return undefined;
 	}
+	const icon =
+		typeof record.icon === "string" && isValidAgentIcon(record.icon) ? record.icon.trim() : undefined;
 	const args = Array.isArray(record.args)
 		? record.args.filter((item): item is string => typeof item === "string")
 		: [];
@@ -179,6 +146,7 @@ export function normalizeAcpProfile(
 	return {
 		id,
 		name,
+		...(icon === undefined ? {} : { icon }),
 		command,
 		args,
 		...(env === undefined ? {} : { env }),
@@ -188,22 +156,29 @@ export function normalizeAcpProfile(
 	};
 }
 
-/** 合并内置预设与磁盘存储配置：内置项始终保留，同 id 用户覆盖优先。 */
+/** 合并基础/插件预设与磁盘存储配置：同 id 用户覆盖优先，并继承缺失的 icon 与 loginHint。 */
 export function mergeAcpProfiles(
 	stored: readonly AcpAgentProfile[],
 	builtIns: readonly AcpAgentProfile[] = BUILTIN_ACP_PROFILES,
 ): AcpAgentProfile[] {
 	const byId = new Map<string, AcpAgentProfile>();
 	for (const item of builtIns) {
-		byId.set(item.id, { ...item, args: [...item.args], builtIn: true });
+		byId.set(item.id, {
+			...item,
+			args: [...item.args],
+			...(item.builtIn === true ? { builtIn: true } : {}),
+		});
 	}
 	for (const item of stored) {
 		const existing = byId.get(item.id);
 		if (existing !== undefined) {
+			const icon = item.icon ?? existing.icon;
+			const builtIn = existing.builtIn === true || item.builtIn === true;
 			byId.set(item.id, {
 				...item,
 				args: [...item.args],
-				builtIn: true,
+				...(icon === undefined ? {} : { icon }),
+				...(builtIn ? { builtIn: true } : {}),
 				loginHint: item.loginHint ?? existing.loginHint,
 			});
 		} else {
@@ -217,24 +192,28 @@ export function mergeAcpProfiles(
 export function inspectAcpAvailability(
 	profile: AcpAgentProfile,
 	env: CommandProbeEnv = {},
+	fallback?: CommandPathFallback,
 ): AgentAvailability {
+	const iconField = profile.icon === undefined ? {} : { icon: profile.icon };
 	if (!profile.enabled) {
 		return {
 			id: profile.id,
 			kind: "acp",
 			name: profile.name,
+			...iconField,
 			available: false,
 			enabled: false,
 			...(profile.builtIn ? { builtIn: true } : {}),
 			...(profile.loginHint === undefined ? {} : { loginHint: profile.loginHint }),
 		};
 	}
-	const binaryPath = resolveCommandPath(profile.command, env);
+	const binaryPath = resolveCommandPath(profile.command, env, fallback);
 	if (binaryPath === undefined) {
 		return {
 			id: profile.id,
 			kind: "acp",
 			name: profile.name,
+			...iconField,
 			available: false,
 			enabled: true,
 			...(profile.builtIn ? { builtIn: true } : {}),
@@ -246,6 +225,7 @@ export function inspectAcpAvailability(
 		id: profile.id,
 		kind: "acp",
 		name: profile.name,
+		...iconField,
 		available: true,
 		enabled: true,
 		...(profile.builtIn ? { builtIn: true } : {}),
@@ -254,13 +234,22 @@ export function inspectAcpAvailability(
 	};
 }
 
+interface DynamicAgentEntry {
+	profile: AcpAgentProfile;
+	adapter?: AcpAgentAdapter;
+}
+
 /**
  * 外部 ACP 后端配置注册表存储。
+ *
+ * 支持内置预设、磁盘覆盖配置与宿主插件运行期动态注册（多 ACP 插件并行共存）。
  */
 export class AcpRegistryStore {
 	readonly filePath: string;
 	private readonly builtIns: readonly AcpAgentProfile[];
 	private readonly probeEnv: CommandProbeEnv;
+	/** 宿主插件在运行期动态注册的 ACP 后端 */
+	private readonly dynamicAgents = new Map<string, DynamicAgentEntry>();
 	/** 缓存上次通过 probeAgent 拿到的深度预检结果 */
 	private readonly probeCache = new Map<string, { issue?: string; checkedAt: number }>();
 
@@ -278,10 +267,96 @@ export class AcpRegistryStore {
 		this.probeEnv = options.probeEnv ?? {};
 	}
 
-	/** 列出已合并内置预设的完整配置清单。 */
+	/** 动态注册一个由插件提供的 ACP 后端；强制要求携带合法的 `icon`。 */
+	registerDynamic(profile: AcpAgentProfile, adapter?: AcpAgentAdapter): void {
+		const id = profile.id.trim();
+		const name = profile.name.trim();
+		const command = profile.command.trim();
+		if (id.length === 0 || id === PI_AGENT_ID) {
+			throw new Error(`Invalid ACP agent id: ${profile.id}`);
+		}
+		if (name.length === 0 || command.length === 0) {
+			throw new Error(`ACP agent '${id}' requires non-empty name and command`);
+		}
+		if (typeof profile.icon !== "string" || !isValidAgentIcon(profile.icon)) {
+			throw new Error(`ACP agent '${id}' requires a valid 'icon'`);
+		}
+		if (this.dynamicAgents.has(id)) {
+			throw new Error(`ACP agent already registered: ${id}`);
+		}
+		const normalized: AcpAgentProfile = {
+			...profile,
+			id,
+			name,
+			icon: profile.icon.trim(),
+			command,
+			args: [...profile.args],
+			...(profile.env === undefined ? {} : { env: { ...profile.env } }),
+			enabled: profile.enabled,
+		};
+		this.dynamicAgents.set(id, { profile: normalized, adapter });
+		this.probeCache.delete(id);
+	}
+
+	/** 更新已动态注册的 ACP 后端配置或适配器；若传入 `icon` 则必须合法且不可清空。 */
+	updateDynamic(
+		agentId: string,
+		patch: Partial<Omit<AcpAgentProfile, "id">> & { adapter?: AcpAgentAdapter },
+	): AcpAgentProfile {
+		const entry = this.dynamicAgents.get(agentId);
+		if (entry === undefined) {
+			throw new Error(`Dynamic ACP agent not registered: ${agentId}`);
+		}
+		if ("icon" in patch && (typeof patch.icon !== "string" || !isValidAgentIcon(patch.icon))) {
+			throw new Error(`ACP agent '${agentId}' requires a valid 'icon'`);
+		}
+		const nextProfile: AcpAgentProfile = {
+			...entry.profile,
+			...(patch.name === undefined ? {} : { name: patch.name.trim() }),
+			...(patch.icon === undefined ? {} : { icon: patch.icon.trim() }),
+			...(patch.command === undefined ? {} : { command: patch.command.trim() }),
+			...(patch.args === undefined ? {} : { args: [...patch.args] }),
+			...(patch.env === undefined ? {} : { env: { ...patch.env } }),
+			...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
+			...(patch.loginHint === undefined ? {} : { loginHint: patch.loginHint }),
+			id: entry.profile.id,
+		};
+		if (nextProfile.name.length === 0 || nextProfile.command.length === 0) {
+			throw new Error(`ACP agent '${agentId}' requires non-empty name and command`);
+		}
+		const nextAdapter = "adapter" in patch ? patch.adapter : entry.adapter;
+		this.dynamicAgents.set(agentId, { profile: nextProfile, adapter: nextAdapter });
+		this.probeCache.delete(agentId);
+		return nextProfile;
+	}
+
+	/** 注销已动态注册的 ACP 后端并清理预检缓存。 */
+	unregisterDynamic(agentId: string): boolean {
+		const deleted = this.dynamicAgents.delete(agentId);
+		if (deleted) {
+			this.probeCache.delete(agentId);
+		}
+		return deleted;
+	}
+
+	/** 获取动态注册后端的可选适配器。 */
+	getAdapter(agentId: string): AcpAgentAdapter | undefined {
+		return this.dynamicAgents.get(agentId)?.adapter;
+	}
+
+	/** 判断指定后端当前是否已在注册表中（含内置、动态与磁盘配置）。 */
+	hasAgent(agentId: string): boolean {
+		return this.getProfile(agentId) !== undefined;
+	}
+
+	/** 列出已合并内置预设、插件动态项与磁盘覆盖的完整配置清单。 */
 	listProfiles(): AcpAgentProfile[] {
 		const stored = this.readStored();
-		return mergeAcpProfiles(stored, this.builtIns);
+		const baseProfiles = [
+			...this.builtIns,
+			...Array.from(this.dynamicAgents.values(), (entry) => entry.profile),
+		];
+		return mergeAcpProfiles(stored, baseProfiles);
 	}
 
 	/** 按 id 获取单条配置。 */
@@ -300,7 +375,11 @@ export class AcpRegistryStore {
 			builtIn: true,
 		};
 		const acpItems = this.listProfiles().map((profile) => {
-			const base = inspectAcpAvailability(profile, this.probeEnv);
+			const base = inspectAcpAvailability(
+				profile,
+				this.probeEnv,
+				this.getAdapter(profile.id)?.resolveCommand,
+			);
 			const cached = this.probeCache.get(profile.id);
 			if (base.available && cached?.issue !== undefined) {
 				return { ...base, available: false, issue: cached.issue };
@@ -352,7 +431,7 @@ export class AcpRegistryStore {
 		if (profile === undefined) {
 			throw new Error(`Unknown agent: ${agentId}`);
 		}
-		const base = inspectAcpAvailability(profile, this.probeEnv);
+		const base = inspectAcpAvailability(profile, this.probeEnv, this.getAdapter(profile.id)?.resolveCommand);
 		if (!base.available || base.binaryPath === undefined || handshakeProbe === undefined) {
 			this.probeCache.delete(agentId);
 			return base;

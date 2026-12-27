@@ -2,16 +2,27 @@ import { agent, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import type { AcpAgentProfile, SessionEvent } from "@facet/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { AcpAgent } from "./acp-agent.ts";
-import { ANTIGRAVITY_ACP_ADAPTER } from "./antigravity-adapter.ts";
+import type { AcpAgentAdapter } from "./acp-events.ts";
+
+const TEST_ADAPTER: AcpAgentAdapter = {
+	fullAccess: {
+		label: "Full access",
+		description: "Auto-approve all tool permission requests.",
+		wireModeId: "default",
+		autoApproveRequests: true,
+	},
+	isInteractiveRequest: (request) => request.toolCall.toolCallId.startsWith("interaction_"),
+	auth: { methodId: "oauth-personal" },
+};
 
 const TEST_PROFILE: AcpAgentProfile = {
-	id: "antigravity",
-	name: "Antigravity",
-	command: "agy",
+	id: "sample-acp",
+	name: "Sample ACP",
+	icon: "sparkles",
+	command: "sample-acp",
 	args: ["acp"],
 	enabled: true,
-	builtIn: true,
-	loginHint: "agy acp --login",
+	loginHint: "sample-acp login",
 };
 
 describe("AcpAgent 进程内契约验证", () => {
@@ -297,7 +308,7 @@ describe("AcpAgent 进程内契约验证", () => {
 		acpAgent.dispose();
 	});
 
-	it("Antigravity 切换到 full-access 后不被 default 冲回、自动放行权限且不误批准 interaction 提问", async () => {
+	it("适配器启用 full-access 后不被 default 冲回、自动放行权限且不误批准 interaction 提问", async () => {
 		let currentWireMode = "default";
 		let currentModel = "gemini-4-neon";
 		let currentThought = "high";
@@ -396,7 +407,7 @@ describe("AcpAgent 进程内契约验证", () => {
 			id: "local-fa",
 			profile: TEST_PROFILE,
 			cwd: "/work/demo",
-			adapter: ANTIGRAVITY_ACP_ADAPTER,
+			adapter: TEST_ADAPTER,
 			transport: { kind: "in_process", app, profile: TEST_PROFILE, cwd: "/work/demo" },
 		});
 		await acpAgent.initialize();

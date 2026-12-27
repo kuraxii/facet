@@ -10,12 +10,12 @@ import { Readable, Writable } from "node:stream";
 import { client, type McpServer, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability } from "@facet/protocol";
 import { AcpAgent, formatAcpInitFailure } from "./acp-agent.ts";
+import type { AcpAgentAdapter } from "./acp-events.ts";
 import { AcpLoginManager } from "./acp-login.ts";
 import { AcpProbeSessionStore, probeAcpDraftConfig } from "./acp-probe-session.ts";
 import { AcpRegistryStore, type CommandProbeEnv, resolveCommandPath } from "./acp-registry.ts";
 import { AcpSessionIndex } from "./acp-session-index.ts";
 import { spawnAcpProcess, terminateAcpProcess } from "./acp-spawn.ts";
-import { getAcpAgentAdapter } from "./antigravity-adapter.ts";
 
 /** 构造 `AcpAgentRuntime` 的参数。 */
 export interface AcpAgentRuntimeOptions {
@@ -63,7 +63,7 @@ export class AcpAgentRuntime {
 			profile,
 			cwd,
 			name: options.name,
-			adapter: getAcpAgentAdapter(profile.id),
+			adapter: this.registry.getAdapter(profile.id),
 			resolveMcpServers:
 				this.resolveMcpServers === undefined
 					? undefined
@@ -94,7 +94,7 @@ export class AcpAgentRuntime {
 			cwd,
 			externalSessionId: record.externalSessionId,
 			name: record.name,
-			adapter: getAcpAgentAdapter(profile.id),
+			adapter: this.registry.getAdapter(profile.id),
 			resolveMcpServers:
 				this.resolveMcpServers === undefined
 					? undefined
@@ -111,10 +111,42 @@ export class AcpAgentRuntime {
 		});
 	}
 
+	/** 动态注册一个由插件提供的 ACP 后端（强制要求携带合法 `icon`），返回注销函数。 */
+	registerAgent(input: { profile: AcpAgentProfile; adapter?: AcpAgentAdapter }): () => void {
+		this.registry.registerDynamic(input.profile, input.adapter);
+		const id = input.profile.id.trim();
+		return () => {
+			this.registry.unregisterDynamic(id);
+		};
+	}
+
+	/** 更新已动态注册的 ACP 后端配置或适配器。 */
+	updateAgent(
+		agentId: string,
+		patch: Partial<Omit<AcpAgentProfile, "id">> & { adapter?: AcpAgentAdapter },
+	): AcpAgentProfile {
+		return this.registry.updateDynamic(agentId, patch);
+	}
+
+	/** 注销已动态注册的 ACP 后端。 */
+	unregisterAgent(agentId: string): boolean {
+		return this.registry.unregisterDynamic(agentId);
+	}
+
+	/** 判断指定 ACP 后端当前是否已注册。 */
+	hasAgent(agentId: string): boolean {
+		return this.registry.hasAgent(agentId);
+	}
+
+	/** 获取单个后端当前的可用性摘要。 */
+	getAvailability(agentId: string): AgentAvailability | undefined {
+		return this.registry.listAvailability().find((item) => item.id === agentId);
+	}
+
 	/** 启动一次短生命探测子进程，验证目标 ACP CLI 能否完成 initialize 与认证握手。 */
 	async probeAgent(agentId: string): Promise<AgentAvailability> {
 		return await this.registry.probe(agentId, async (profile) => {
-			return await runAcpHandshakeProbe(profile);
+			return await runAcpHandshakeProbe(profile, this.registry.getAdapter(profile.id));
 		});
 	}
 
@@ -129,17 +161,17 @@ export class AcpAgentRuntime {
 		return await probeAcpDraftConfig({
 			profile,
 			cwd: options.cwd ?? process.cwd(),
-			adapter: getAcpAgentAdapter(profile.id),
+			adapter: this.registry.getAdapter(profile.id),
 			probeStore: this.probeStore,
 			configId: options.configId,
 			configValue: options.configValue,
 		});
 	}
 
-	/** 启动指定 ACP 后端的交互式登录流程（如 `agy acp --login`）。 */
+	/** 启动指定 ACP 后端的交互式登录流程。 */
 	async loginStart(agentId: string): Promise<{ loginId: string; authUrl?: string }> {
 		const profile = this.requireEnabledProfile(agentId);
-		return await this.loginManager.start(profile);
+		return await this.loginManager.start(profile, this.registry.getAdapter(profile.id));
 	}
 
 	/** 提交授权码完成 ACP 登录并刷新后端可用状态。 */
@@ -165,19 +197,21 @@ export class AcpAgentRuntime {
 	}
 }
 
-async function runAcpHandshakeProbe(profile: AcpAgentProfile): Promise<{ ok: boolean; issue?: string }> {
+async function runAcpHandshakeProbe(
+	profile: AcpAgentProfile,
+	adapter?: AcpAgentAdapter,
+): Promise<{ ok: boolean; issue?: string }> {
 	const stderr: string[] = [];
 	let failFast: ((error: Error) => void) | undefined;
 	const earlyFailure = new Promise<never>((_resolve, reject) => {
 		failFast = reject;
 	});
-	const adapter = getAcpAgentAdapter(profile.id);
 	const child = spawnAcpProcess({
 		command: profile.command,
 		args: profile.args,
 		profileEnv: profile.env,
 		prepareEnv: adapter?.auth?.prepareEnv,
-		resolveCommand: (cmd) => resolveCommandPath(cmd),
+		resolveCommand: (cmd) => resolveCommandPath(cmd, {}, adapter?.resolveCommand),
 		onStderrLine: (line) => stderr.push(line),
 		onSpawnError: (error) => failFast?.(error),
 	});

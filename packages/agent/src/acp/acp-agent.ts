@@ -374,7 +374,7 @@ export class AcpAgent implements ManagedAgent {
 				cwd,
 				profileEnv: profile.env,
 				prepareEnv: this.adapter?.auth?.prepareEnv,
-				resolveCommand: (cmd) => resolveCommandPath(cmd),
+				resolveCommand: (cmd) => resolveCommandPath(cmd, {}, this.adapter?.resolveCommand),
 				onStderrLine: (line) => {
 					this.stderrLines.push(line);
 					if (this.stderrLines.length > MAX_STDERR_LINES) {

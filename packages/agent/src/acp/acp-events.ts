@@ -54,7 +54,7 @@ export interface AcpFullAccessConfig {
 	readonly label: string;
 	/** 模式说明（可选） */
 	readonly description?: string;
-	/** 发往后端线协议的 mode 值（如 Antigravity 的 `"default"`） */
+	/** 发往后端线协议的 mode 值（如 `"default"`） */
 	readonly wireModeId: string;
 	/** 客户端收到非提问类的 `session/request_permission` 时是否自动回复 `allow_once` */
 	readonly autoApproveRequests?: boolean;
@@ -72,8 +72,10 @@ export interface AcpToolUpdateNormalization {
 
 /** 具体 ACP 后端的认证配置（由适配器声明，通用层按需触发 `authenticate` 与链接捕获）。 */
 export interface AcpAuthConfig {
-	/** `authenticate` 请求使用的 `methodId`（如 Antigravity 的 `"oauth-personal"`） */
+	/** `authenticate` 请求使用的 `methodId`（如 `"oauth-personal"`） */
 	readonly methodId: string;
+	/** 发起交互式登录的子命令参数，缺省为 `[...profile.args, "--login"]` */
+	readonly loginArgs?: readonly string[];
 	/** 准备子进程环境变量（例如清理干扰变量、禁用后台自动更新） */
 	readonly prepareEnv?: (baseEnv: NodeJS.ProcessEnv) => NodeJS.ProcessEnv;
 	/** 从子进程输出行中提取 OAuth 授权链接 */
@@ -84,7 +86,7 @@ export interface AcpAuthConfig {
  * 具体 ACP 后端适配器契约。
  *
  * 原生模式原样透传、权限边界交还给后端；适配器只在必要处提供全放行策略、提问识别、
- * 高危安全提示提取、命令过滤、工具字段归一化与认证配置。
+ * 高危安全提示提取、命令过滤、工具字段归一化、命令查找回退与认证配置。
  */
 export interface AcpAgentAdapter {
 	/** 可选的全放行模式配置（后端原生未提供 full-access mode 时使用） */
@@ -101,6 +103,11 @@ export interface AcpAgentAdapter {
 		rawInput?: unknown;
 		rawOutput?: unknown;
 	}) => AcpToolUpdateNormalization;
+	/** PATH 未命中时的自定义可执行文件查找回退 */
+	readonly resolveCommand?: (
+		command: string,
+		isExecutable: (candidate: string) => boolean,
+	) => string | undefined;
 	/** 可选的认证配置 */
 	readonly auth?: AcpAuthConfig;
 }
@@ -117,7 +124,7 @@ export function resolveAcpWireModeId(modeId: string, adapter?: Pick<AcpAgentAdap
  * 合并来自 ACP 后端的模式状态更新，保留客户端叠加的 `full-access` 模式。
  *
  * 当当前处于 `full-access` 且后端回报的模式正好等于 `fullAccess.wireModeId`
- * （如 Antigravity 回报 `default`）时，保持 `full-access` 不被冲回；
+ * （如后端回报 `default`）时，保持 `full-access` 不被冲回；
  * 若后端切到了其他模式（如 `plan` / `accept-edits` / `auto`），则正常采纳后端状态。
  */
 export function mergeAcpModeUpdate(

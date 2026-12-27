@@ -1,15 +1,15 @@
 /**
- * 外部 ACP 后端交互式登录会话管理器（对齐 t3code 的 `agy acp --login` 流程）。
+ * 外部 ACP 后端交互式登录会话管理器。
  *
- * 负责拉起 `<command> acp --login` 子进程、提取 Google OAuth 授权链接、
- * 接收用户回填的授权码并等待进程落盘凭据。
+ * 按后端适配器声明的 `loginArgs`、`prepareEnv` 与 `extractAuthUrl` 拉起登录子进程、
+ * 提取授权链接、接收用户回填的授权码并等待进程落盘凭据。
  */
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import type { AcpAgentProfile } from "@facet/protocol";
+import type { AcpAgentAdapter } from "./acp-events.ts";
 import { resolveCommandPath } from "./acp-registry.ts";
 import { spawnAcpProcess, terminateAcpProcess } from "./acp-spawn.ts";
-import { extractAntigravityAuthUrl, prepareAntigravityAuthEnv } from "./antigravity-auth.ts";
 
 const LOGIN_START_TIMEOUT_MS = 20_000;
 const LOGIN_SUBMIT_TIMEOUT_MS = 30_000;
@@ -22,20 +22,25 @@ interface ActiveLoginSession {
 	readonly exitPromise: Promise<number | null>;
 }
 
-/** 管理设置页发起的 ACP 登录会话。 */
+/** 管理设置页与插件管理页发起的 ACP 登录会话。 */
 export class AcpLoginManager {
 	private readonly sessions = new Map<string, ActiveLoginSession>();
 
 	/** 启动登录子进程并等待授权链接输出。 */
-	async start(profile: AcpAgentProfile): Promise<{ loginId: string; authUrl?: string }> {
+	async start(
+		profile: AcpAgentProfile,
+		adapter?: AcpAgentAdapter,
+	): Promise<{ loginId: string; authUrl?: string }> {
 		const loginId = randomUUID();
 		const stderr: string[] = [];
+		const loginArgs = adapter?.auth?.loginArgs ? [...adapter.auth.loginArgs] : [...profile.args, "--login"];
+		const extractAuthUrl = adapter?.auth?.extractAuthUrl;
 		const child = spawnAcpProcess({
 			command: profile.command,
-			args: [...profile.args, "--login"],
+			args: loginArgs,
 			profileEnv: profile.env,
-			prepareEnv: prepareAntigravityAuthEnv,
-			resolveCommand: (cmd) => resolveCommandPath(cmd),
+			prepareEnv: adapter?.auth?.prepareEnv,
+			resolveCommand: (cmd) => resolveCommandPath(cmd, {}, adapter?.resolveCommand),
 			onStderrLine: (line) => stderr.push(line),
 		});
 
@@ -63,8 +68,8 @@ export class AcpLoginManager {
 				}, LOGIN_START_TIMEOUT_MS);
 
 				const handleLine = (raw: string): void => {
-					if (settled) return;
-					const url = extractAntigravityAuthUrl(raw);
+					if (settled || extractAuthUrl === undefined) return;
+					const url = extractAuthUrl(raw);
 					if (url !== undefined) {
 						settled = true;
 						clearTimeout(timer);
@@ -78,7 +83,7 @@ export class AcpLoginManager {
 					const lines = stdoutBuf.split(/\r?\n/);
 					stdoutBuf = lines.pop() ?? "";
 					for (const line of lines) handleLine(line);
-					if (stdoutBuf.startsWith("https://accounts.google.com/")) {
+					if (stdoutBuf.includes("https://") || stdoutBuf.includes("http://")) {
 						handleLine(stdoutBuf);
 					}
 				});

@@ -133,7 +133,7 @@ export async function probeAcpDraftConfig(input: ProbeDraftConfigInput): Promise
 		args: profile.args,
 		profileEnv: profile.env,
 		prepareEnv: adapter?.auth?.prepareEnv,
-		resolveCommand: (cmd) => resolveCommandPath(cmd),
+		resolveCommand: (cmd) => resolveCommandPath(cmd, {}, adapter?.resolveCommand),
 		onStderrLine: (line) => stderr.push(line),
 		onSpawnError: (error) => failFast?.(error),
 	});

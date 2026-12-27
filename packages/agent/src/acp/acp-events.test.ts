@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	ACP_FULL_ACCESS_MODE_ID,
+	type AcpAgentAdapter,
 	AcpStreamBuilder,
 	extractAcpPromptUsage,
 	mergeAcpModeUpdate,
@@ -9,12 +10,60 @@ import {
 	resolveAcpWireModeId,
 	toAcpConfigOptions,
 } from "./acp-events.ts";
-import {
-	ANTIGRAVITY_ACP_ADAPTER,
-	extractAntigravityPermissionWarning,
-	isAntigravityInteractiveRequest,
-	normalizeAntigravityToolUpdate,
-} from "./antigravity-adapter.ts";
+
+const TEST_ADAPTER: AcpAgentAdapter = {
+	fullAccess: {
+		label: "Full access",
+		description: "Auto-approve all tool permission requests.",
+		wireModeId: "default",
+		autoApproveRequests: true,
+	},
+	isInteractiveRequest: (request) => request.toolCall.toolCallId.startsWith("interaction_"),
+	extractPermissionWarning: (request) => {
+		for (const option of request.options) {
+			const warning = (option._meta as Record<string, { message?: string }> | undefined)?.[
+				"vendor.security.warning"
+			];
+			if (typeof warning?.message === "string" && warning.message.trim().length > 0) {
+				return warning.message.trim();
+			}
+		}
+		return undefined;
+	},
+	withheldCommands: new Set(["logout"]),
+	normalizeToolUpdate: (input) => {
+		const raw = input.rawInput as Record<string, unknown> | undefined;
+		if (input.kind === "execute" && typeof raw?.CommandLine === "string") {
+			return {
+				toolName: "execute",
+				rawInput: {
+					command: raw.CommandLine,
+					...(typeof raw.Cwd === "string" ? { cwd: raw.Cwd } : {}),
+				},
+				...(input.rawOutput && typeof input.rawOutput === "object"
+					? {
+							rawOutput: {
+								stdout: (input.rawOutput as Record<string, unknown>).combinedOutput,
+								exitCode: (input.rawOutput as Record<string, unknown>).exitCode,
+							},
+						}
+					: {}),
+			};
+		}
+		if (input.kind === "edit" && typeof raw?.Path === "string" && Array.isArray(raw.Edits)) {
+			return {
+				rawInput: {
+					file_path: raw.Path,
+					edits: raw.Edits.map((entry) => {
+						const item = entry as Record<string, unknown>;
+						return { old_string: item.Target, new_string: item.Replacement };
+					}),
+				},
+			};
+		}
+		return {};
+	},
+};
 
 describe("ACP 纯函数事件与配置转换", () => {
 	it("session/load 重放时累积 Entry 而不输出实时事件", () => {
@@ -174,7 +223,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 					options: [{ value: "default", name: "Default" }],
 				},
 			],
-			ANTIGRAVITY_ACP_ADAPTER,
+			TEST_ADAPTER,
 		);
 		expect(normalized.modeConfigId).toBe("mode-opt");
 		expect(normalized.configOptions.map((item) => item.id)).toEqual(["model"]);
@@ -206,7 +255,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 					options: [{ value: "accept-edits", name: "Accept edits" }],
 				},
 			],
-			ANTIGRAVITY_ACP_ADAPTER,
+			TEST_ADAPTER,
 		);
 		expect(fromConfigOnly.mode).toEqual({
 			currentModeId: "accept-edits",
@@ -222,11 +271,11 @@ describe("ACP 纯函数事件与配置转换", () => {
 		expect(fromConfigOnly.configOptions).toEqual([]);
 	});
 
-	it("Antigravity 适配器：线协议模式解析、提问隔离、安全提示提取与工具字段归一化", () => {
-		expect(resolveAcpWireModeId("full-access", ANTIGRAVITY_ACP_ADAPTER)).toBe("default");
-		expect(resolveAcpWireModeId("accept-edits", ANTIGRAVITY_ACP_ADAPTER)).toBe("accept-edits");
-		expect(resolveAcpWireModeId("plan", ANTIGRAVITY_ACP_ADAPTER)).toBe("plan");
-		expect(ANTIGRAVITY_ACP_ADAPTER.fullAccess?.autoApproveRequests).toBe(true);
+	it("后端适配器：线协议模式解析、提问隔离、安全提示提取与工具字段归一化", () => {
+		expect(resolveAcpWireModeId("full-access", TEST_ADAPTER)).toBe("default");
+		expect(resolveAcpWireModeId("accept-edits", TEST_ADAPTER)).toBe("accept-edits");
+		expect(resolveAcpWireModeId("plan", TEST_ADAPTER)).toBe("plan");
+		expect(TEST_ADAPTER.fullAccess?.autoApproveRequests).toBe(true);
 
 		const questionReq = {
 			sessionId: "s1",
@@ -241,19 +290,19 @@ describe("ACP 纯函数事件与配置转换", () => {
 					optionId: "allow_always",
 					name: "Always allow",
 					kind: "allow_always" as const,
-					_meta: { "agy.security.warning": { message: "Allows arbitrary shell execution" } },
+					_meta: { "vendor.security.warning": { message: "Allows arbitrary shell execution" } },
 				},
 			],
 		};
-		expect(isAntigravityInteractiveRequest(questionReq)).toBe(true);
-		expect(isAntigravityInteractiveRequest(execReq)).toBe(false);
-		expect(extractAntigravityPermissionWarning(execReq)).toBe("Allows arbitrary shell execution");
+		expect(TEST_ADAPTER.isInteractiveRequest?.(questionReq)).toBe(true);
+		expect(TEST_ADAPTER.isInteractiveRequest?.(execReq)).toBe(false);
+		expect(TEST_ADAPTER.extractPermissionWarning?.(execReq)).toBe("Allows arbitrary shell execution");
 		expect(permissionPromptFromAcp("r1", execReq, "Allows arbitrary shell execution").prompt.title).toContain(
 			"Allows arbitrary shell execution",
 		);
 
 		expect(
-			normalizeAntigravityToolUpdate({
+			TEST_ADAPTER.normalizeToolUpdate?.({
 				kind: "execute",
 				rawInput: { CommandLine: "ls -la", Cwd: "/tmp" },
 				rawOutput: { combinedOutput: "ok", exitCode: 0 },
@@ -265,7 +314,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 		});
 
 		expect(
-			normalizeAntigravityToolUpdate({
+			TEST_ADAPTER.normalizeToolUpdate?.({
 				kind: "edit",
 				rawInput: {
 					Path: "/a.ts",
@@ -292,21 +341,18 @@ describe("ACP 纯函数事件与配置转换", () => {
 
 		// full-access 底层发 default，后端随后回报 default，应保持 full-access
 		expect(
-			mergeAcpModeUpdate(current, { currentModeId: "default", availableModes: [] }, ANTIGRAVITY_ACP_ADAPTER),
+			mergeAcpModeUpdate(current, { currentModeId: "default", availableModes: [] }, TEST_ADAPTER),
 		).toEqual(current);
 
 		// 后端实际切换到其他模式（如 accept-edits）时应正常采纳
 		expect(
-			mergeAcpModeUpdate(
-				current,
-				{ currentModeId: "accept-edits", availableModes: [] },
-				ANTIGRAVITY_ACP_ADAPTER,
-			).currentModeId,
+			mergeAcpModeUpdate(current, { currentModeId: "accept-edits", availableModes: [] }, TEST_ADAPTER)
+				.currentModeId,
 		).toBe("accept-edits");
 	});
 
 	it("AcpStreamBuilder 过滤屏蔽命令并记录 usage_update 上下文用量", () => {
-		const builder = new AcpStreamBuilder("antigravity", ANTIGRAVITY_ACP_ADAPTER);
+		const builder = new AcpStreamBuilder("sample-acp", TEST_ADAPTER);
 		builder.applyUpdate(
 			{
 				sessionUpdate: "available_commands_update",
@@ -366,7 +412,7 @@ describe("ACP 纯函数事件与配置转换", () => {
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
 		});
 
-		const builder = new AcpStreamBuilder("antigravity", ANTIGRAVITY_ACP_ADAPTER);
+		const builder = new AcpStreamBuilder("sample-acp", TEST_ADAPTER);
 		builder.applyUpdate(
 			{
 				sessionUpdate: "tool_call",

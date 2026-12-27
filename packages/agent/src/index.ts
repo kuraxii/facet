@@ -5,7 +5,13 @@
  */
 export type { AcpAgentOptions, AcpTransportTarget } from "./acp/acp-agent.ts";
 export { AcpAgent, formatAcpInitFailure } from "./acp/acp-agent.ts";
-export type { AgentHandshakeProbe, CommandProbeEnv } from "./acp/acp-registry.ts";
+export type {
+	AcpAgentAdapter,
+	AcpAuthConfig,
+	AcpFullAccessConfig,
+	AcpToolUpdateNormalization,
+} from "./acp/acp-events.ts";
+export type { AgentHandshakeProbe, CommandPathFallback, CommandProbeEnv } from "./acp/acp-registry.ts";
 export {
 	ACP_REGISTRY_ENV,
 	ACP_REGISTRY_FILENAME,

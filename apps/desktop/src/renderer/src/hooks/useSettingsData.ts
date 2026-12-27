@@ -7,11 +7,7 @@ import { bridge } from "../bridge.ts";
 import type { HostRuntime } from "../host-runtime.ts";
 
 /** 为指定主机运行时生成设置页数据源。 */
-export function useSettingsData(
-	runtime: HostRuntime,
-	onAgentsChanged: () => void,
-	onDefaultsChanged?: () => void,
-): SettingsDataSource {
+export function useSettingsData(runtime: HostRuntime, onDefaultsChanged?: () => void): SettingsDataSource {
 	const client = runtime.client;
 	return useMemo<SettingsDataSource>(() => {
 		const activeLogins = new Set<string>();
@@ -89,19 +85,6 @@ export function useSettingsData(
 				}),
 			diagnostics: () => client.diagnostics(),
 			saveText: (suggestedName, text) => bridge.saveText(suggestedName, text),
-			loadAgents: () => client.listAgents(),
-			probeAgent: (agentId) =>
-				client.probeAgent(agentId).then((agent) => {
-					onAgentsChanged();
-					return agent;
-				}),
-			acpLoginStart: (agentId) => client.acpLoginStart(agentId),
-			acpLoginSubmit: (loginId, code) =>
-				client.acpLoginSubmit(loginId, code).then((agent) => {
-					onAgentsChanged();
-					return agent;
-				}),
-			acpLoginCancel: (loginId) => client.acpLoginCancel(loginId),
 			loadMcpConfig: (cwd) => client.getMcpConfig(cwd),
 			saveMcpServer: (input) => client.saveMcpServer(input),
 			setMcpProjectOverride: (cwd, name, patch) => client.setMcpProjectOverride(cwd, name, patch),
@@ -114,5 +97,5 @@ export function useSettingsData(
 			mcpOAuthCancel: (loginId) => client.mcpOAuthCancel(loginId),
 			mcpOAuthLogout: (name, cwd) => client.mcpOAuthLogout(name, cwd),
 		};
-	}, [client, onAgentsChanged, onDefaultsChanged, runtime]);
+	}, [client, onDefaultsChanged, runtime]);
 }

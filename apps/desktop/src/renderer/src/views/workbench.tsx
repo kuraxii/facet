@@ -359,13 +359,10 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	 */
 	const settingsRuntime = hosts.getRuntime(settingsEndpoint);
 	const [defaultsRevision, setDefaultsRevision] = useState(0);
-	const refreshAgentsCallback = useCallback(() => {
-		void session.refreshAgents();
-	}, [session.refreshAgents]);
 	const refreshDefaultsCallback = useCallback(() => {
 		setDefaultsRevision((version) => version + 1);
 	}, []);
-	const settingsData = useSettingsData(settingsRuntime, refreshAgentsCallback, refreshDefaultsCallback);
+	const settingsData = useSettingsData(settingsRuntime, refreshDefaultsCallback);
 	// 自动化只管理本机：数据源固定接本机运行时，不随设置页主机下拉切换
 	const automationsData = useAutomationsData(hosts.localRuntime);
 	// 宿主插件同样固定接本机运行时

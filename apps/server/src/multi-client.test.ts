@@ -35,11 +35,17 @@ const CHAT = makeChannel("chat", "s1");
 /** 只够端点与登记表用的会话。prompt 只改运行标记，不产生真实输出。 */
 class FakeAgent implements HubAgent {
 	readonly id = "s1";
-	readonly file = "/tmp/s1.jsonl";
+	readonly file: string;
+	readonly cwd: string;
 	busy = false;
 	streaming = false;
 	readonly prompts: string[] = [];
 	private readonly listeners = new Set<SessionEventListener>();
+
+	constructor(cwd: string = tmpdir(), file: string = join(cwd, "s1.jsonl")) {
+		this.cwd = cwd;
+		this.file = file;
+	}
 
 	async initialize(): Promise<void> {}
 	respondUi(): boolean {
@@ -136,7 +142,7 @@ class FakeAgent implements HubAgent {
 		return {
 			id: this.id,
 			file: this.file,
-			cwd: "/tmp",
+			cwd: this.cwd,
 			name: "会话一",
 			phase: this.busy ? "running" : "idle",
 			maintenance: undefined,
@@ -304,8 +310,8 @@ function fakeFactory(dataDir: string) {
 		listSessions: async () => [
 			{
 				id: "s1",
-				path: "/tmp/s1.jsonl",
-				cwd: "/tmp",
+				path: agent.file,
+				cwd: agent.cwd,
 				name: "会话一",
 				parentSessionPath: undefined,
 				created: 1,
@@ -335,7 +341,7 @@ function fakeHub(): SessionHub<FakeAgent> {
 /** 用测试目录建一个端点，用例里改令牌或监听方式时用。 */
 async function startTestEndpoint(overrides: Partial<ServerConfig> = {}) {
 	const hub = fakeHub();
-	await hub.openSession("/tmp/s1.jsonl");
+	await hub.openSession(agent.file);
 	return await startEndpoint({
 		config: config(dir, overrides),
 		factory: fakeFactory(dir),
@@ -354,7 +360,7 @@ async function startTestEndpoint(overrides: Partial<ServerConfig> = {}) {
 
 beforeEach(async () => {
 	dir = await mkdtemp(join(tmpdir(), "facet-multi-"));
-	agent = new FakeAgent();
+	agent = new FakeAgent(dir, join(dir, "s1.jsonl"));
 	endpoint = await startTestEndpoint();
 });
 

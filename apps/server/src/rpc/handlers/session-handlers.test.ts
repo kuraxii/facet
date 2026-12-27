@@ -38,7 +38,7 @@ function context(isRunning: boolean): RpcContext {
 	} as unknown as RpcContext;
 }
 
-const FILE = "/work/a/s1.jsonl";
+const FILE = normalizeFile("/work/a/s1.jsonl");
 
 /** 归档这类命令不看连接，但要占住处理器签名里的那一位。 */
 function connection() {
@@ -246,7 +246,7 @@ describe("ACP 会话的生命周期", () => {
 	it("workspace 里 ACP 会话照常出现，且不带意图行", async () => {
 		store.noteIntent({ id: "s1" });
 		const workspace = await sessionHandlers.listSessions({}, contextWithAcp(), connection());
-		expect(workspace.sessions.map((item) => item.summary.path).sort()).toEqual([FILE, ACP]);
+		expect(workspace.sessions.map((item) => item.summary.path).sort()).toEqual([FILE, ACP].sort());
 	});
 
 	it("收起与归档 ACP 会话：懒建意图行，命令与 Pi 会话一致", async () => {

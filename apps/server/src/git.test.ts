@@ -4,6 +4,7 @@
  * 每个用例现建一个临时仓库，覆盖未跟踪、已修改、已删除、重命名、二进制与非仓库这几种情况。
  */
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -228,7 +229,9 @@ describe("gitStatus 的截断", () => {
 
 	it("默认上限 5000：超过就停在那里，不逐文件读行数", async () => {
 		const root = await createRepo();
-		execFileSync("bash", ["-c", 'for i in $(seq 1 5001); do echo x > "u$i.txt"; done'], { cwd: root });
+		for (let i = 1; i <= 5001; i += 1) {
+			writeFileSync(join(root, `u${String(i)}.txt`), "x\n", "utf8");
+		}
 
 		const started = Date.now();
 		const status = await gitStatus(root);

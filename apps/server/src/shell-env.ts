@@ -429,7 +429,7 @@ export async function hydrateShellEnv(
 		const startedAt = Date.now();
 		const outcome = await runProbe(spec, targetEnv, remainingMs);
 		if (outcome.status === "captured") {
-			const merged = mergeShellEnv(targetEnv, outcome.env);
+			const merged = mergeShellEnv(targetEnv, outcome.env, ":");
 			if (merged.env.PATH !== undefined) {
 				targetEnv.PATH = merged.env.PATH;
 			}

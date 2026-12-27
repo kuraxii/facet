@@ -194,6 +194,9 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 					if (acpSummary === undefined) {
 						return undefined;
 					}
+					if (acpSummary.agentId !== undefined && !acpRuntime.hasAgent(acpSummary.agentId)) {
+						return undefined;
+					}
 					const projectPath = acpSummary.projectPath ?? recordProjectOf(file, acpSummary.cwd);
 					return projectPath === undefined ? acpSummary : { ...acpSummary, projectPath };
 				}
@@ -365,6 +368,10 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 
 	const pluginHost = new PluginHost({
 		pluginsDir: config.pluginsDir ?? join(config.dataDir, "..", "plugins"),
+		acpRuntime,
+		onAgentUnregistered: (agentId) => {
+			hub.disposeSessionsForAgent(agentId);
+		},
 		onChanged: () => {
 			sessions.publish(sessionsChannelFor(hostId), { type: "plugins/changed" });
 		},

@@ -9,11 +9,16 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import type { AcpAgentAdapter, AcpAgentRuntime } from "@facet/agent";
 import {
+	type AcpAgentProfile,
 	type ActionFrame,
+	type AgentAvailability,
+	isValidAgentIcon,
 	isValidPluginId,
 	type ModelInfo,
 	type ModelRef,
+	PI_AGENT_ID,
 	type PluginBadge,
 	type PluginDetail,
 	type PluginPageDocument,
@@ -156,6 +161,46 @@ export interface PluginSessionsFacade {
 	deleteOwnedSessions(scope?: string): Promise<number>;
 }
 
+/** 插件向宿主动态注册的外部 ACP 后端描述；`icon` 必填且需通过安全校验。 */
+export interface PluginAcpAgentRegistration {
+	/** 代理稳定标识（全局唯一，禁止占用 `pi`） */
+	readonly id: string;
+	/** 展示名称 */
+	readonly name: string;
+	/** 必填图标（安全图片 data URL 或内置线性图标 slug） */
+	readonly icon: string;
+	/** 可执行命令名或绝对路径 */
+	readonly command: string;
+	/** 启动参数 */
+	readonly args: readonly string[];
+	/** 附加环境变量 */
+	readonly env?: Readonly<Record<string, string>>;
+	/** 初始启用态，缺省 `true` */
+	readonly enabled?: boolean;
+	/** 未安装或未登录时的终端指引 */
+	readonly loginHint?: string;
+	/** 可选的后端行为适配器（全放行策略、参数归一化、命令查找回退与登录流程） */
+	readonly adapter?: AcpAgentAdapter;
+}
+
+/** 插件后端可调用的 ACP 注册与运维门面。 */
+export interface PluginAcpFacade {
+	/** 动态注册一个 ACP 后端（强制要求 `icon`），返回注销函数 */
+	registerAgent(registration: PluginAcpAgentRegistration): () => void;
+	/** 更新当前插件已注册的 ACP 后端配置或适配器 */
+	updateAgent(agentId: string, patch: Partial<Omit<PluginAcpAgentRegistration, "id">>): void;
+	/** 查询当前插件已注册的后端可用性 */
+	getAvailability(agentId: string): AgentAvailability | undefined;
+	/** 探测当前插件已注册的后端握手与认证状态 */
+	probeAgent(agentId: string): Promise<AgentAvailability>;
+	/** 启动当前插件已注册后端的交互式登录流程 */
+	loginStart(agentId: string): Promise<{ loginId: string; authUrl?: string }>;
+	/** 提交授权码完成登录 */
+	loginSubmit(loginId: string, code: string): Promise<AgentAvailability>;
+	/** 取消正在进行的登录会话 */
+	loginCancel(loginId: string): void;
+}
+
 /** 插件后端 `activate(ctx)` 接收的运行时上下文。 */
 export interface FacetPluginRuntimeContext {
 	/** 插件标识 */
@@ -178,6 +223,8 @@ export interface FacetPluginRuntimeContext {
 	};
 	/** 受控会话门面 */
 	readonly sessions: PluginSessionsFacade;
+	/** 外部 ACP 后端注册与运维门面 */
+	readonly acp: PluginAcpFacade;
 }
 
 /** 插件后端 ESM 模块应满足的导出形状。 */
@@ -216,6 +263,10 @@ export interface PluginHostOptions {
 	sessionsFactory?: (pluginId: string) => PluginSessionsFacade;
 	/** 单测用的共享会话门面兜底 */
 	sessions?: PluginSessionsFacade;
+	/** 宿主共享的通用 ACP 运行时（供多 ACP 插件动态注册） */
+	acpRuntime?: AcpAgentRuntime;
+	/** 某个 ACP 后端注销前的回调（用于在内存中释放活跃会话，保留历史记录） */
+	onAgentUnregistered?: (agentId: string) => void;
 	/** 可选自定义 `fetch`（用于单测注入 mock，不访问外网） */
 	fetchImpl?: typeof fetch;
 }
@@ -391,6 +442,10 @@ export class PluginHost {
 	private readonly sessionsFactory: (pluginId: string) => PluginSessionsFacade;
 	private readonly plugins = new Map<string, LoadedPlugin>();
 	private readonly fetchImpl: typeof fetch;
+	private readonly acpRuntime: AcpAgentRuntime | undefined;
+	private readonly onAgentUnregistered: ((agentId: string) => void) | undefined;
+	/** 已动态注册的 ACP 后端归属表：`agentId -> pluginId` */
+	private readonly agentOwners = new Map<string, string>();
 	private started = false;
 	private loadSeq = 0;
 
@@ -399,6 +454,8 @@ export class PluginHost {
 		this.registryFile = join(this.pluginsDir, REGISTRY_FILENAME);
 		this.onChanged = options.onChanged;
 		this.sessionsFactory = options.sessionsFactory ?? (() => options.sessions ?? NOOP_SESSIONS);
+		this.acpRuntime = options.acpRuntime;
+		this.onAgentUnregistered = options.onAgentUnregistered;
 		this.fetchImpl = options.fetchImpl ?? fetch;
 	}
 
@@ -1040,6 +1097,7 @@ export class PluginHost {
 					error: (message, error) => errorLog(`plugin:${id}`, message, error),
 				},
 				sessions: trackedSessions,
+				acp: this.createAcpFacade(id, state),
 			};
 			// 追加时间戳与单调序号查询串，保证同毫秒内多次热重载也绕过 Node ESM 模块缓存
 			const moduleUrl = `${pathToFileURL(entryPath).href}?v=${String(Date.now())}-${String(++this.loadSeq)}`;
@@ -1052,9 +1110,114 @@ export class PluginHost {
 		} catch (error) {
 			state.active = false;
 			state.rpcHandlers.clear();
+			this.runCleanups(id, state);
 			state.error = errorText(error);
 			errorLog("plugins", `Failed to load plugin '${id}'`, error);
 		}
+	}
+
+	private createAcpFacade(pluginId: string, state: LoadedPlugin): PluginAcpFacade {
+		const requireRuntime = (): AcpAgentRuntime => {
+			if (this.acpRuntime === undefined) {
+				throw new PluginHostError("ACP runtime is not configured on this host");
+			}
+			return this.acpRuntime;
+		};
+		const assertOwned = (agentId: string): AcpAgentRuntime => {
+			const runtime = requireRuntime();
+			if (this.agentOwners.get(agentId) !== pluginId) {
+				throw new PluginHostError(`ACP agent '${agentId}' is not registered by plugin '${pluginId}'`);
+			}
+			return runtime;
+		};
+		return {
+			registerAgent: (reg) => {
+				const runtime = requireRuntime();
+				const agentId = typeof reg.id === "string" ? reg.id.trim() : "";
+				if (agentId.length === 0 || agentId === PI_AGENT_ID) {
+					throw new PluginHostError(`Invalid ACP agent id: ${String(reg.id)}`);
+				}
+				if (typeof reg.icon !== "string" || !isValidAgentIcon(reg.icon)) {
+					throw new PluginHostError(`ACP agent '${agentId}' requires a valid 'icon'`);
+				}
+				const existingOwner = this.agentOwners.get(agentId);
+				if (existingOwner !== undefined && existingOwner !== pluginId) {
+					throw new PluginHostError(
+						`ACP agent '${agentId}' is already registered by plugin '${existingOwner}'`,
+					);
+				}
+				const profile: AcpAgentProfile = {
+					id: agentId,
+					name: reg.name,
+					icon: reg.icon.trim(),
+					command: reg.command,
+					args: [...reg.args],
+					...(reg.env === undefined ? {} : { env: { ...reg.env } }),
+					enabled: reg.enabled ?? true,
+					...(reg.loginHint === undefined ? {} : { loginHint: reg.loginHint }),
+				};
+				let unregister: (() => void) | undefined;
+				try {
+					unregister = runtime.registerAgent({ profile, adapter: reg.adapter });
+				} catch (error) {
+					throw new PluginHostError(errorText(error));
+				}
+				this.agentOwners.set(agentId, pluginId);
+				let disposed = false;
+				const dispose = (): void => {
+					if (disposed) return;
+					disposed = true;
+					state.cleanups.delete(dispose);
+					if (this.agentOwners.get(agentId) === pluginId) {
+						this.agentOwners.delete(agentId);
+					}
+					try {
+						this.onAgentUnregistered?.(agentId);
+					} catch (error) {
+						warnLog("plugins", `onAgentUnregistered failed for '${agentId}'`, { error });
+					}
+					unregister?.();
+					this.onChanged();
+				};
+				state.cleanups.add(dispose);
+				this.onChanged();
+				return dispose;
+			},
+			updateAgent: (agentId, patch) => {
+				const runtime = assertOwned(agentId);
+				if ("icon" in patch && (typeof patch.icon !== "string" || !isValidAgentIcon(patch.icon))) {
+					throw new PluginHostError(`ACP agent '${agentId}' requires a valid 'icon'`);
+				}
+				runtime.updateAgent(agentId, {
+					...(patch.name === undefined ? {} : { name: patch.name }),
+					...(patch.icon === undefined ? {} : { icon: patch.icon.trim() }),
+					...(patch.command === undefined ? {} : { command: patch.command }),
+					...(patch.args === undefined ? {} : { args: [...patch.args] }),
+					...(patch.env === undefined ? {} : { env: { ...patch.env } }),
+					...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
+					...(patch.loginHint === undefined ? {} : { loginHint: patch.loginHint }),
+					...("adapter" in patch ? { adapter: patch.adapter } : {}),
+				});
+				this.onChanged();
+			},
+			getAvailability: (agentId) => assertOwned(agentId).getAvailability(agentId),
+			probeAgent: (agentId) => assertOwned(agentId).probeAgent(agentId),
+			loginStart: (agentId) => assertOwned(agentId).loginStart(agentId),
+			loginSubmit: (loginId, code) => requireRuntime().loginSubmit(loginId, code),
+			loginCancel: (loginId) => requireRuntime().loginCancel(loginId),
+		};
+	}
+
+	private runCleanups(id: string, state: LoadedPlugin): void {
+		// 兜底释放插件未主动归还的订阅、会话租约与动态注册的 ACP 后端
+		for (const cleanup of [...state.cleanups]) {
+			try {
+				cleanup();
+			} catch (error) {
+				warnLog("plugins", `Plugin '${id}' resource cleanup threw`, { error });
+			}
+		}
+		state.cleanups.clear();
 	}
 
 	private async deactivateState(id: string, state: LoadedPlugin): Promise<void> {
@@ -1069,15 +1232,7 @@ export class PluginHost {
 				warnLog("plugins", `Plugin '${id}' deactivate threw`, { error });
 			}
 		}
-		// 兜底释放插件未主动归还的订阅与会话租约
-		for (const cleanup of [...state.cleanups]) {
-			try {
-				cleanup();
-			} catch (error) {
-				warnLog("plugins", `Plugin '${id}' resource cleanup threw`, { error });
-			}
-		}
-		state.cleanups.clear();
+		this.runCleanups(id, state);
 	}
 
 	private async loadRegistry(): Promise<RegistryFile> {

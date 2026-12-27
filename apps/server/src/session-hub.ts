@@ -777,6 +777,32 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 	}
 
 	/**
+	 * 释放指定代理后端当前在内存中打开的全部会话（不删除索引与历史记录）。
+	 *
+	 * 用于 ACP 插件停用、卸载或热重载时回收子进程与会话槽位，重新启用后仍可从索引恢复。
+	 */
+	disposeSessionsForAgent(agentId: string): number {
+		let count = 0;
+		for (const row of [...this.table.values()]) {
+			const agentIdOfRow =
+				row.agent !== undefined && "agentId" in row.agent && typeof row.agent.agentId === "string"
+					? row.agent.agentId
+					: undefined;
+			const matchesAgent = agentIdOfRow === agentId;
+			const matchesLocator =
+				row.file !== undefined && isAcpLocator(row.file) && parseAcpLocator(row.file)?.agentId === agentId;
+			if (!matchesAgent && !matchesLocator) {
+				continue;
+			}
+			row.pendingRelease = false;
+			this.drop(row);
+			this.releaseSideForParent(row.sessionId, true);
+			count += 1;
+		}
+		return count;
+	}
+
+	/**
 	 * 回退到某条用户消息之前。
 	 *
 	 * 会话文件不动，只挪分支指针；挪完广播一条 chat/branchMoved，客户端据此重新装载历史。

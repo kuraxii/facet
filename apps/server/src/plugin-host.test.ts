@@ -4,6 +4,7 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AcpAgentRuntime } from "@facet/agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gitExec } from "./git-exec.ts";
 import { buildTestTarGz } from "./plugin-archive-fixture.ts";
@@ -412,5 +413,104 @@ describe("PluginHost", () => {
 		expect(host.listPlugins()[0]?.version).toBe("0.2.0");
 		expect(await host.invokePluginRpc("gh-demo", "ver", {})).toEqual({ v: "0.2.0" });
 		await host.close();
+	});
+
+	it("多 ACP 插件并行注册强制校验 icon、拦截冲突并在停用时自动注销回调", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-acp-");
+		const acpDataDir = await makeTempDir("facet-acp-runtime-");
+		const noIconDir = await makeTempDir("facet-acp-no-icon-");
+		const acpAlphaDir = await makeTempDir("facet-acp-alpha-");
+		const acpBetaDir = await makeTempDir("facet-acp-beta-");
+		const conflictDir = await makeTempDir("facet-acp-conflict-");
+
+		const unregistered: string[] = [];
+		const acpRuntime = new AcpAgentRuntime({
+			agentDir: acpDataDir,
+			probeEnv: { pathEnv: "/bin", platform: "linux", isExecutable: () => true },
+		});
+		const host = new PluginHost({
+			pluginsDir,
+			acpRuntime,
+			onAgentUnregistered: (agentId) => unregistered.push(agentId),
+			onChanged: () => {},
+		});
+		await host.start();
+
+		// 缺少 icon 的 ACP 插件应激活失败并标 error
+		await writeFile(
+			join(noIconDir, "facet-plugin.json"),
+			JSON.stringify({ id: "acp-no-icon", name: "No Icon", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(noIconDir, "server.mjs"),
+			`export function activate(ctx) { ctx.acp.registerAgent({ id: "bad", name: "Bad", command: "bad", args: [] }); }`,
+			"utf8",
+		);
+		const badRes = await host.installPlugin(noIconDir);
+		expect(badRes.plugin.status).toBe("error");
+		expect(badRes.plugin.error).toMatch(/icon/i);
+
+		// 两个独立 ACP 插件并行注册不同后端与图标
+		await writeFile(
+			join(acpAlphaDir, "facet-plugin.json"),
+			JSON.stringify({ id: "acp-alpha", name: "Alpha", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(acpAlphaDir, "server.mjs"),
+			`export function activate(ctx) {
+				ctx.acp.registerAgent({ id: "alpha", name: "Alpha", icon: "sparkles", command: "alpha", args: ["acp"] });
+			}`,
+			"utf8",
+		);
+		await writeFile(
+			join(acpBetaDir, "facet-plugin.json"),
+			JSON.stringify({ id: "acp-beta", name: "Beta", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(acpBetaDir, "server.mjs"),
+			`export function activate(ctx) {
+				ctx.acp.registerAgent({ id: "beta", name: "Beta", icon: "data:image/png;base64,iVBORw0KGgo=", command: "beta", args: ["acp"] });
+			}`,
+			"utf8",
+		);
+		await host.installPlugin(acpAlphaDir);
+		await host.installPlugin(acpBetaDir);
+		expect(acpRuntime.registry.listAvailability().map((a) => [a.id, a.icon])).toEqual([
+			["pi", undefined],
+			["alpha", "sparkles"],
+			["beta", "data:image/png;base64,iVBORw0KGgo="],
+		]);
+
+		// 冲突插件不得覆盖已有 agentId
+		await writeFile(
+			join(conflictDir, "facet-plugin.json"),
+			JSON.stringify({ id: "acp-conflict", name: "Conflict", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(conflictDir, "server.mjs"),
+			`export function activate(ctx) {
+				ctx.acp.registerAgent({ id: "alpha", name: "Dup", icon: "bot", command: "dup", args: [] });
+			}`,
+			"utf8",
+		);
+		const conflictRes = await host.installPlugin(conflictDir);
+		expect(conflictRes.plugin.status).toBe("error");
+		expect(conflictRes.plugin.error).toMatch(/already registered/i);
+
+		// 停用 acp-alpha 应自动注销并触发 onAgentUnregistered("alpha")
+		await host.setPluginEnabled("acp-alpha", false);
+		expect(unregistered).toEqual(["alpha"]);
+		expect(acpRuntime.registry.listAvailability().map((a) => a.id)).toEqual(["pi", "beta"]);
+
+		// 重新启用后自动恢复
+		await host.setPluginEnabled("acp-alpha", true);
+		expect(acpRuntime.registry.listAvailability().map((a) => a.id)).toEqual(["pi", "beta", "alpha"]);
+
+		await host.close();
+		expect(unregistered).toEqual(["alpha", "alpha", "beta"]);
 	});
 });

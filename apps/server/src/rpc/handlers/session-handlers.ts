@@ -170,6 +170,13 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		const acpItems =
 			agentFilter === undefined || agentFilter !== PI_AGENT_ID
 				? (context.acpRuntime?.index.list(params.cwd, agentFilter) ?? []).flatMap((summary) => {
+						// 插件停用/卸载时在工作区侧栏隐藏对应历史会话，重新启用后自动恢复可见（不删记录）
+						if (scope === "workspace" && summary.agentId !== undefined) {
+							const hasAgentFn = context.acpRuntime?.hasAgent;
+							if (typeof hasAgentFn === "function" && !hasAgentFn.call(context.acpRuntime, summary.agentId)) {
+								return [];
+							}
+						}
 						const record = context.sessionStore.findByPath(summary.path);
 						if (record?.hidden === true) {
 							return [];

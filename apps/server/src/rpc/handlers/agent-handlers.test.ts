@@ -40,7 +40,17 @@ describe("ACP 后端管理 RPC", () => {
 			probeEnv: {
 				pathEnv: "/bin",
 				platform: "linux",
-				isExecutable: (candidate) => candidate === "/bin/agy",
+				isExecutable: (candidate) => candidate === "/bin/sample-acp",
+			},
+		});
+		acpRuntime.registerAgent({
+			profile: {
+				id: "sample-acp",
+				name: "Sample ACP",
+				icon: "sparkles",
+				command: "sample-acp",
+				args: ["acp"],
+				enabled: true,
 			},
 		});
 		const context = {
@@ -50,17 +60,17 @@ describe("ACP 后端管理 RPC", () => {
 		} as unknown as RpcContext;
 
 		const listed = (await handleRequest(context, makeConnection("operator"), "listAgents", {})) as {
-			agents: Array<{ id: string; available: boolean }>;
+			agents: Array<{ id: string; available: boolean; icon?: string }>;
 		};
-		expect(listed.agents.map((b) => [b.id, b.available])).toEqual([
-			["pi", true],
-			["antigravity", true],
+		expect(listed.agents.map((b) => [b.id, b.available, b.icon])).toEqual([
+			["pi", true, undefined],
+			["sample-acp", true, "sparkles"],
 		]);
 
 		// 非管理员无法发起 ACP 登录
 		await expect(
 			handleRequest(context, makeConnection("operator", "web"), "acpLoginStart", {
-				agentId: "antigravity",
+				agentId: "sample-acp",
 			}),
 		).rejects.toMatchObject({ code: "rejected" });
 	});

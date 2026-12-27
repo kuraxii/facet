@@ -73,6 +73,11 @@ const ICON_MAP: Readonly<Record<string, LucideIcon>> = {
 	headphones: Headphones,
 };
 
+/** 判断给定图标名是否存在于内置线性图标映射表中。 */
+export function hasPluginIcon(name: string | undefined): boolean {
+	return name !== undefined && ICON_MAP[name.toLowerCase()] !== undefined;
+}
+
 /** 渲染单个插件的线性图标。 */
 export function PluginIcon({
 	name,

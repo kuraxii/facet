@@ -1,8 +1,8 @@
 /**
  * Agent 与 ACP 账号认证设置页（极简风格）。
  *
- * 展示外部 ACP 后端（如 Antigravity），支持探测可用性与页面内发起 OAuth 登录，
- * 不提供自定义添加 ACP 的表单（ACP 均由代码内置维护）；内置 Pi 后端不在此页列出。
+ * 展示已注册的外部 ACP 后端，支持探测可用性与页面内发起 OAuth 登录，
+ * 不提供自定义添加表单（各 ACP 后端由对应插件提供与配置）；内置 Pi 后端不在此页列出。
  */
 import type { AgentAvailability } from "@facet/protocol";
 import { Copy } from "lucide-react";
@@ -145,7 +145,7 @@ export function SettingsAgentsSection({ data }: SettingsAgentsSectionProps): Rea
 						return (
 							<SettingsRow
 								key={agent.id}
-								leading={<BackendIcon agentId={agent.id} size={ICON_SIZE.md} />}
+								leading={<BackendIcon agentId={agent.id} icon={agent.icon} size={ICON_SIZE.md} />}
 								title={agent.name}
 								isStacked={isLoggingIn || Boolean(agent.issue)}
 							>

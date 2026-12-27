@@ -77,6 +77,8 @@ export interface SessionSidebarProps {
 	isPluginsOpen?: boolean;
 	/** 已安装宿主插件列表（用于侧栏固定入口与更多菜单） */
 	plugins?: readonly PluginSummary[];
+	/** 代理后端声明的图标映射（`agentId -> icon`） */
+	agentIcons?: ReadonlyMap<string, string>;
 	/** 当前正在展示的插件页面 */
 	activePluginPage?: ActivePluginPageRef;
 	/** 打开指定插件页面 */
@@ -110,6 +112,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onOpenPlugins,
 	isPluginsOpen = false,
 	plugins,
+	agentIcons,
 	activePluginPage,
 	onOpenPluginPage,
 	settledHeight,
@@ -259,6 +262,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 								>
 									<InboxCard
 										card={card}
+										agentIcon={agentIcons?.get(card.agentId)}
 										isActive={card.key === activeKey}
 										onSelect={openCard}
 										onSettle={onSettle}

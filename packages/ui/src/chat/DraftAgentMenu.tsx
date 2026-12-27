@@ -50,7 +50,7 @@ export function DraftAgentMenu({
 				aria-expanded={isOpen}
 				onClick={onToggle}
 			>
-				<BackendIcon agentId={selectedAgentId} size={ICON_SIZE.sm} />
+				<BackendIcon agentId={selectedAgentId} icon={activeAgent?.icon} size={ICON_SIZE.sm} />
 				<span className="ell">{activeAgent?.name ?? selectedAgentId}</span>
 				<ChevronIcon isOpen={isOpen} />
 			</button>
@@ -74,7 +74,7 @@ export function DraftAgentMenu({
 								onClose();
 							}}
 						>
-							<BackendIcon agentId={agent.id} size={ICON_SIZE.sm} />
+							<BackendIcon agentId={agent.id} icon={agent.icon} size={ICON_SIZE.sm} />
 							<span className="ell">{agent.name}</span>
 						</button>
 					))}

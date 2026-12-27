@@ -57,7 +57,7 @@ export function AgentsSwitcher({ agents, selectedAgentId, onSelect }: AgentsSwit
 				{...tip.handlers(t("sidebar.agentSwitch"))}
 				onClick={() => setIsOpen((open) => !open)}
 			>
-				<BackendIcon agentId={selectedAgentId} size={ICON_SIZE.md} />
+				<BackendIcon agentId={selectedAgentId} icon={active?.icon} size={ICON_SIZE.md} />
 				<span className="ell">{activeLabel}</span>
 			</Button>
 			{isOpen ? (

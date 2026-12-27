@@ -18,6 +18,8 @@ import { SessionStatusMark } from "./session-status-mark.tsx";
 export interface InboxCardProps {
 	/** 任务卡片数据 */
 	card: SidebarTaskCard;
+	/** 代理后端声明的图标（来自插件注册） */
+	agentIcon?: string;
 	/** 是否为当前正在查看的任务 */
 	isActive: boolean;
 	/** 点击打开任务 */
@@ -30,6 +32,7 @@ export interface InboxCardProps {
 
 export const InboxCard = memo(function InboxCard({
 	card,
+	agentIcon,
 	isActive,
 	onSelect,
 	onSettle,
@@ -120,7 +123,7 @@ export const InboxCard = memo(function InboxCard({
 					<span className="ell">{card.hostLabel}</span>
 				</span>
 				<span className="inbox-card-agent" title={card.agentId}>
-					<BackendIcon agentId={card.agentId} size={ICON_SIZE.sm} />
+					<BackendIcon agentId={card.agentId} icon={agentIcon} size={ICON_SIZE.sm} />
 				</span>
 			</div>
 		</div>

@@ -370,6 +370,28 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const automationsData = useAutomationsData(hosts.localRuntime);
 	// 宿主插件同样固定接本机运行时
 	const { data: pluginsData, plugins: hostPlugins } = usePluginsData(hosts.localRuntime, toast);
+	// 插件变更（如安装/启停 ACP 后端插件）后同步刷新 Agent 列表与侧栏可见会话
+	const agentIcons = useMemo<ReadonlyMap<string, string>>(() => {
+		const map = new Map<string, string>();
+		for (const agent of session.agents) {
+			if (agent.icon !== undefined) {
+				map.set(agent.id, agent.icon);
+			}
+		}
+		return map;
+	}, [session.agents]);
+	useEffect(() => {
+		const store = hosts.localRuntime.client.store;
+		let revision = store.pluginRevisionCount;
+		return store.subscribe(() => {
+			if (store.pluginRevisionCount === revision) {
+				return;
+			}
+			revision = store.pluginRevisionCount;
+			void session.refreshAgents();
+			void session.refreshSessions();
+		});
+	}, [hosts.localRuntime, session.refreshAgents, session.refreshSessions]);
 	const settingsProjects = useRuntimeProjects(settingsRuntime);
 	const mcpProjects = useMemo<readonly McpProjectChoice[]>(
 		() =>
@@ -1060,7 +1082,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				activePluginPage={chromeView.activePluginPage}
 				automationsData={automationsData}
 				pluginsData={pluginsData}
-				canManage={settingsRuntime.getSnapshot().handshake?.canManage === true}
+				canManage={hosts.localRuntime.getSnapshot().handshake?.canManage === true}
 				onOpenPluginPage={shell.openPluginPage}
 				onOpenSession={(file: string) => {
 					shell.closeMainView();
@@ -1352,6 +1374,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onOpenPlugins={shell.openPlugins}
 						isPluginsOpen={chromeView.page === "plugins"}
 						plugins={hostPlugins}
+						agentIcons={agentIcons}
 						activePluginPage={chromeView.activePluginPage}
 						onOpenPluginPage={shell.openPluginPage}
 					/>

@@ -31,7 +31,7 @@ afterEach(async () => {
 	} else {
 		process.env.PI_CODING_AGENT_DIR = previousAgentDir;
 	}
-	await rm(root, { recursive: true, force: true });
+	await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 /** 目录里放一份项目级扩展，用来验证项目级资源会被加载。 */

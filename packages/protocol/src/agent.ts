@@ -11,6 +11,79 @@ export type AgentKind = "pi" | "acp";
 /** 原生 Pi 代理固定标识。 */
 export const PI_AGENT_ID = "pi";
 
+/** 代理图标字符串长度上限（128 KiB）。 */
+export const MAX_AGENT_ICON_LENGTH = 128 * 1024;
+
+const SAFE_ICON_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,31}$/;
+const SAFE_RASTER_DATA_URI_PATTERN = /^data:image\/(png|webp|jpeg|gif);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_SVG_BASE64_PREFIX = "data:image/svg+xml;base64,";
+const SAFE_SVG_PLAIN_PREFIX = "data:image/svg+xml,";
+const SAFE_SVG_UTF8_PREFIX = "data:image/svg+xml;charset=utf-8,";
+const UNSAFE_SVG_CONTENT_PATTERN = /<script\b|<foreignobject\b|javascript:|\son[a-z]+\s*=/i;
+
+/** 解码 SVG data URL 的文本正文；格式非法返回 undefined。 */
+function decodeSvgDataUrlBody(trimmed: string): string | undefined {
+	const lower = trimmed.toLowerCase();
+	if (lower.startsWith(SAFE_SVG_BASE64_PREFIX)) {
+		const b64 = trimmed.slice(SAFE_SVG_BASE64_PREFIX.length);
+		if (!/^[A-Za-z0-9+/=]+$/.test(b64) || typeof globalThis.atob !== "function") {
+			return undefined;
+		}
+		try {
+			return globalThis.atob(b64);
+		} catch {
+			return undefined;
+		}
+	}
+	if (lower.startsWith(SAFE_SVG_UTF8_PREFIX)) {
+		try {
+			return decodeURIComponent(trimmed.slice(SAFE_SVG_UTF8_PREFIX.length));
+		} catch {
+			return undefined;
+		}
+	}
+	if (lower.startsWith(SAFE_SVG_PLAIN_PREFIX)) {
+		try {
+			return decodeURIComponent(trimmed.slice(SAFE_SVG_PLAIN_PREFIX.length));
+		} catch {
+			return undefined;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * 校验代理图标字符串是否合法且安全。
+ *
+ * 允许安全的图片 data URL（`png`/`webp`/`jpeg`/`gif` base64 或不含脚本与内联事件的 `svg+xml`）
+ * 或内置线性图标 slug（小写字母、数字与连字符，最长 32 字符）。
+ */
+export function isValidAgentIcon(icon: string): boolean {
+	const trimmed = icon.trim();
+	if (trimmed.length === 0 || trimmed.length > MAX_AGENT_ICON_LENGTH) {
+		return false;
+	}
+	if (SAFE_ICON_SLUG_PATTERN.test(trimmed)) {
+		return true;
+	}
+	if (SAFE_RASTER_DATA_URI_PATTERN.test(trimmed)) {
+		return true;
+	}
+	if (trimmed.toLowerCase().startsWith("data:image/svg+xml")) {
+		const body = decodeSvgDataUrlBody(trimmed);
+		if (body === undefined) {
+			return false;
+		}
+		return body.toLowerCase().includes("<svg") && !UNSAFE_SVG_CONTENT_PATTERN.test(body);
+	}
+	return false;
+}
+
+/** 判断代理图标是否为通过安全校验的图片 data URL。 */
+export function isAgentImageDataUrl(icon: string | undefined): icon is string {
+	return icon?.trim().toLowerCase().startsWith("data:image/") === true && isValidAgentIcon(icon);
+}
+
 /** 外部 ACP 会话定位符前缀，用于与本地 .jsonl 文件路径区分。 */
 export const ACP_LOCATOR_PREFIX = "acp://";
 
@@ -148,11 +221,13 @@ export interface AcpConfigOption {
 
 /** 一份外部 ACP Agent 的注册配置（主机与独立插件共用这一结构）。 */
 export interface AcpAgentProfile {
-	/** 代理稳定标识（如 "antigravity" 或自定义 slug） */
+	/** 代理稳定标识（如 "claude-code" 或自定义 slug） */
 	id: string;
 	/** 展示名称 */
 	name: string;
-	/** 可执行命令名或绝对路径（如 "agy"） */
+	/** 代理展示图标（安全图片 data URL 或内置图标名；ACP 插件注册时必填） */
+	icon?: string;
+	/** 可执行命令名或绝对路径（如 "claude"） */
 	command: string;
 	/** 启动参数（如 ["acp"]） */
 	args: string[];
@@ -162,7 +237,7 @@ export interface AcpAgentProfile {
 	enabled: boolean;
 	/** 是否为内置预设（内置预设不可彻底删除，只能禁用或改参数） */
 	builtIn?: boolean;
-	/** 未安装或未登录时给用户的终端指引（如 "agy acp --login"） */
+	/** 未安装或未登录时给用户的终端指引（如 "claude login"） */
 	loginHint?: string;
 }
 
@@ -174,6 +249,8 @@ export interface AgentAvailability {
 	kind: AgentKind;
 	/** 展示名称 */
 	name: string;
+	/** 代理展示图标（安全图片 data URL 或内置图标名；ACP 插件注册时必填） */
+	icon?: string;
 	/** 命令是否已探测到且启用 */
 	available: boolean;
 	/** 是否处于启用状态 */

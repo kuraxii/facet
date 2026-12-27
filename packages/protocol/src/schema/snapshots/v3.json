@@ -7526,6 +7526,12 @@
 										"kind": "boolean"
 									}
 								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
+									}
+								},
 								"id": {
 									"optional": false,
 									"type": {
@@ -18371,6 +18377,12 @@
 											"kind": "boolean"
 										}
 									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
+										}
+									},
 									"id": {
 										"optional": false,
 										"type": {
@@ -18457,6 +18469,12 @@
 											"stringIndex": {
 												"kind": "string"
 											}
+										}
+									},
+									"icon": {
+										"optional": true,
+										"type": {
+											"kind": "string"
 										}
 									},
 									"id": {
@@ -22176,6 +22194,12 @@
 									"optional": false,
 									"type": {
 										"kind": "boolean"
+									}
+								},
+								"icon": {
+									"optional": true,
+									"type": {
+										"kind": "string"
 									}
 								},
 								"id": {

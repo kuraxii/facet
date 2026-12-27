@@ -109,7 +109,12 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
      - `subscribeSession(sessionId, listener)`：同时订阅 `chat:/<id>` 与 `session:/<id>` 通道（含 `chat/delta`、`chat/messageUpdated`、`chat/turnFinished` 等流式动作），插件停用/卸载时自动兜底退订；
      - `holdSession(sessionId)`：持有租约防止长对话期间空闲回收，停用/卸载时自动兜底释放；
      - `listModels()` / `setModel(sessionId, model)` / `setThinkingLevel(sessionId, level)`：查询与切换模型/思考档位；
-     - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）。
+     - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）；
+   - `acp`：外部 ACP 代理后端动态注册与运维门面（通用 ACP 协议引擎留在宿主，具体 CLI 客户端各自做成独立轻量插件，保持单 Desktop 本机管理）：
+     - `registerAgent({ id, name, icon, command, args, env?, enabled?, loginHint?, adapter? })`：动态注册一个 ACP 后端并返回注销函数。**`icon` 为必填项**（支持 `png`/`webp`/`jpeg`/`gif` base64、不含脚本与内联事件的 `svg+xml` data URL，或内置线性图标 slug），`id` 禁止占用 `pi` 或与其他已启用插件冲突；停用、卸载或热重载插件时自动注销后端并在内存中释放对应活跃会话，但**保留 `acp-sessions.json` 与 `session.db` 历史记录**（未启用期间在工作区侧栏隐藏，重新启用后自动恢复）；
+     - `updateAgent(agentId, patch)`：更新当前插件已注册的后端配置或适配器（传入 `icon` 时同样必须合法）；
+     - `getAvailability(agentId)` / `probeAgent(agentId)`：探测当前插件已注册后端的可执行性与握手状态；
+     - `loginStart(agentId)` / `loginSubmit(loginId, code)` / `loginCancel(loginId)`：代理适配器声明的交互式登录流程。
 7. **页面文档内联（`inlinePluginPageHtml`）**：读取入口 HTML，将插件目录内相对路径的 `<link rel="stylesheet" href="./...">` 与 `<script src="./...">` 安全内联（跳过 `http(s):` 外链，总上限 `2 MiB`）。产物可直接通过 RPC 跨本机 socket、SSH 隧道、远程直连与 Web 端传输，无需额外 HTTP 静态端口。
 
 ## 5. 协议契约（兼容 v3）

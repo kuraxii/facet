@@ -92,6 +92,57 @@ describe("parsePluginViewDocument", () => {
 		expect(doc?.pollIntervalMs).toBe(2000);
 	});
 
+	it("解析 openUrl 与 copyText 并拒绝不安全的外部链接协议", () => {
+		const valid = parsePluginViewDocument({
+			title: "OAuth",
+			blocks: [
+				{
+					type: "card",
+					id: "c1",
+					footer: {
+						trailing: [
+							{ id: "open", label: "打开浏览器", openUrl: "https://accounts.google.com/o/oauth2/auth" },
+							{ id: "copy", label: "复制链接", copyText: "https://accounts.google.com/o/oauth2/auth" },
+						],
+					},
+				},
+			],
+		});
+		expect(valid?.blocks[0]).toMatchObject({
+			footer: {
+				trailing: [
+					{ id: "open", openUrl: "https://accounts.google.com/o/oauth2/auth" },
+					{ id: "copy", copyText: "https://accounts.google.com/o/oauth2/auth" },
+				],
+			},
+		});
+
+		expect(
+			parsePluginViewDocument({
+				title: "OAuth",
+				blocks: [
+					{
+						type: "card",
+						id: "c1",
+						footer: { trailing: [{ id: "bad", label: "坏链接", openUrl: "javascript:alert(1)" }] },
+					},
+				],
+			}),
+		).toBeUndefined();
+		expect(
+			parsePluginViewDocument({
+				title: "OAuth",
+				blocks: [
+					{
+						type: "card",
+						id: "c1",
+						footer: { trailing: [{ id: "bad", label: "坏文件", openUrl: "file:///etc/passwd" }] },
+					},
+				],
+			}),
+		).toBeUndefined();
+	});
+
 	it("拒绝缺少标题、非法区块类型或畸形字段的载荷", () => {
 		expect(parsePluginViewDocument(null)).toBeUndefined();
 		expect(parsePluginViewDocument({ blocks: [] })).toBeUndefined();

@@ -80,6 +80,23 @@ export interface PluginViewModalSpec {
 	rpc: PluginViewRpcCall;
 }
 
+/** 声明式外链 URL 长度上限（16 KiB）。 */
+const MAX_EXTERNAL_URL_LENGTH = 16_384;
+
+/** 校验声明式插件动作或反馈里的外部链接是否安全（仅允许无空白的 `http:` / `https:`）。 */
+export function isSafeExternalUrl(raw: string): boolean {
+	const trimmed = raw.trim();
+	if (trimmed.length === 0 || trimmed.length > MAX_EXTERNAL_URL_LENGTH || /\s/.test(trimmed)) {
+		return false;
+	}
+	try {
+		const parsed = new URL(trimmed);
+		return parsed.protocol === "https:" || parsed.protocol === "http:";
+	} catch {
+		return false;
+	}
+}
+
 /** 页面操作按钮描述符。 */
 export interface PluginViewAction {
 	/** 动作唯一标识 */
@@ -100,6 +117,10 @@ export interface PluginViewAction {
 	openModal?: PluginViewModalSpec;
 	/** 打开指定会话文件并切回主栏对话 */
 	openSessionFile?: string;
+	/** 点击用浏览器打开外部 HTTP(S) 链接 */
+	openUrl?: string;
+	/** 点击复制文本到剪贴板 */
+	copyText?: string;
 	/** 执行 `rpc` 前先拉起宿主原生确认框 */
 	confirm?: PluginViewConfirm;
 }
@@ -457,6 +478,12 @@ function parseAction(raw: unknown): PluginViewAction | undefined {
 	const openModal = raw.openModal === undefined ? undefined : parseModalSpec(raw.openModal);
 	if (raw.openModal !== undefined && openModal === undefined) return undefined;
 	const openSessionFile = asNonEmptyString(raw.openSessionFile);
+	if (raw.openUrl !== undefined && (typeof raw.openUrl !== "string" || !isSafeExternalUrl(raw.openUrl))) {
+		return undefined;
+	}
+	const openUrl = typeof raw.openUrl === "string" ? raw.openUrl.trim() : undefined;
+	const copyText = raw.copyText === undefined ? undefined : asNonEmptyString(raw.copyText);
+	if (raw.copyText !== undefined && copyText === undefined) return undefined;
 	const confirm = raw.confirm === undefined ? undefined : parseConfirm(raw.confirm);
 	if (raw.confirm !== undefined && confirm === undefined) return undefined;
 	return {
@@ -469,6 +496,8 @@ function parseAction(raw: unknown): PluginViewAction | undefined {
 		...(rpc === undefined ? {} : { rpc }),
 		...(openModal === undefined ? {} : { openModal }),
 		...(openSessionFile === undefined ? {} : { openSessionFile }),
+		...(openUrl === undefined ? {} : { openUrl }),
+		...(copyText === undefined ? {} : { copyText }),
 		...(confirm === undefined ? {} : { confirm }),
 	};
 }

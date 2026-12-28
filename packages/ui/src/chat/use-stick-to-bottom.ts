@@ -2,11 +2,11 @@
  * 滚动跟随。
  *
  * 贴底时内容变化自动跟到底部；用户向上滚动后脱离跟随，由界面给出回底入口。
+ * 所有回底均为瞬时定位，避免与流式内容增长竞态打断。
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
-import { markScrollSettling, onScrollJumpAway } from "../transcript/scroll-settle.ts";
+import { onScrollJumpAway } from "../transcript/scroll-settle.ts";
 
 /** 距底部多少像素以内仍算贴底。 */
 const PIN_THRESHOLD = 24;
@@ -19,9 +19,6 @@ const SCROLL_UP_EPSILON = 0.5;
 
 /** 触摸手指向下划动（驱动页面上滚）的最小位移阈值，像素。 */
 const TOUCH_SLOP_PX = 2;
-
-/** 平滑回底的最长飞行时长，毫秒；动画按距离插值，超过它也强制收尾。 */
-const SMOOTH_SETTLE_MS = 1200;
 
 /**
  * 尺寸变化停下来多久之后才重新读一次几何，毫秒。
@@ -72,24 +69,6 @@ function bottomTop(element: HTMLElement): number {
 }
 
 /**
- * 平滑回底的时长：短距离快些、长距离慢些，上限 700ms。
- *
- * 动画由本 hook 自己按帧推进，不再每次内容长高都重新调用 `scrollTo`：
- * 反复重启浏览器原生平滑滚动会不断打断缓动，看起来中途卡顿。
- */
-function smoothDuration(distance: number): number {
-	if (distance <= 0) {
-		return 0;
-	}
-	return Math.min(700, 160 + Math.sqrt(distance) * 9);
-}
-
-/** 缓入缓出的二次曲线，起止速度都为零。 */
-function easeInOutQuad(progress: number): number {
-	return progress < 0.5 ? 2 * progress * progress : 1 - (-2 * progress + 2) ** 2 / 2;
-}
-
-/**
  * 判断事件命中节点到主滚动容器之间是否存在当前还能往上滚的内层可滚区域。
  *
  * 若内层代码框/思考块自身还没滚到顶，向上滚轮应先由内层消费，不误脱离主栏粘底；
@@ -125,11 +104,6 @@ export function useStickToBottom(
 	const restoreRef = useRef(options.restore);
 	restoreRef.current = options.restore;
 	const pinnedRef = useRef(true);
-	const animatingRef = useRef(false);
-	/** 当前平滑回底瞄准的文档高度，用于飞行途中内容继续增高时顺延终点 */
-	const smoothTargetRef = useRef(0);
-	const cancelSmoothRef = useRef<(() => void) | null>(null);
-	const scheduleReadRef = useRef<(() => void) | null>(null);
 	/** 最近一次 `onScroll` 或程序写入记录的 `scrollTop`，用于在帧回调前捕捉同步上滚 */
 	const lastScrollTopRef = useRef(0);
 	/** 上一次 `readGeometry` 或程序写入后的 `scrollTop`，用于判断阈值缓冲带内的滚动方向 */
@@ -138,6 +112,7 @@ export function useStickToBottom(
 	/** 边缘状态：只在真的翻面时 setState，滚动过程中不产生无谓渲染 */
 	const edgesRef = useRef<ScrollEdges>({ top: false, bottom: false });
 	const [edges, setEdges] = useState<ScrollEdges>(edgesRef.current);
+
 	const applyEdges = useCallback((next: ScrollEdges) => {
 		if (edgesRef.current.top === next.top && edgesRef.current.bottom === next.bottom) {
 			return;
@@ -163,147 +138,61 @@ export function useStickToBottom(
 		geoScrollTopRef.current = top;
 	}, []);
 
-	const cancelSmooth = useCallback(() => {
-		cancelSmoothRef.current?.();
-		cancelSmoothRef.current = null;
-		animatingRef.current = false;
-		smoothTargetRef.current = 0;
-	}, []);
-
-	/** 立即解除自动粘底并打断平滑回底锁，防止下一帧流式提交把视口拽回底部。 */
+	/** 立即解除自动粘底，防止下一帧流式提交把视口拽回底部。 */
 	const breakFollow = useCallback(() => {
-		cancelSmooth();
 		applyPinned(false);
-	}, [cancelSmooth, applyPinned]);
+	}, [applyPinned]);
 
 	const jumpToBottom = useCallback(() => {
 		if (!element) {
 			return;
 		}
-		cancelSmooth();
-		element.scrollTop = element.scrollHeight;
-		syncScrollTop(element.scrollTop);
-	}, [element, cancelSmooth, syncScrollTop]);
+		const maxTop = bottomTop(element);
+		element.scrollTop = maxTop;
+		syncScrollTop(maxTop);
+	}, [element, syncScrollTop]);
 
 	/**
-	 * 在 `useLayoutEffect` / `ResizeObserver` 强行拉回底部前兜底核验一次 `scrollTop`。
-	 *
-	 * 当用户在 `onScroll` 尚未派发前已完成上滚（如键盘、触摸或合成器先提交位移）时立刻脱离跟随；
-	 * 若只是底部内容变矮导致浏览器夹小 `scrollTop`（`distance <= BOTTOM_EPSILON`），则保持贴底。
+	 * 合并核验与贴底跟随为单次几何读取（`scrollTop` / `scrollHeight` / `clientHeight`）：
+	 * - 用户在 `onScroll` 尚未派发前已完成上滚时立即脱离跟随；
+	 * - 若只是底部内容变矮导致浏览器夹小 `scrollTop`（`distance <= BOTTOM_EPSILON`），则保持贴底；
+	 * - 仍处于贴底态且未紧贴底部时直接写 `scrollTop = maxTop`，不额外回读 DOM。
 	 */
-	const hasScrolledUpSinceSync = useCallback((): boolean => {
+	const followBottomIfPinned = useCallback((): void => {
 		if (!element || !pinnedRef.current) {
-			return false;
+			return;
 		}
 		const top = element.scrollTop;
-		if (top >= lastScrollTopRef.current - SCROLL_UP_EPSILON) {
-			return false;
+		const maxTop = Math.max(0, element.scrollHeight - element.clientHeight);
+		const distance = maxTop - top;
+		if (top < lastScrollTopRef.current - SCROLL_UP_EPSILON && distance > BOTTOM_EPSILON) {
+			breakFollow();
+			syncScrollTop(top);
+			return;
 		}
-		if (distanceFromBottom(element) <= BOTTOM_EPSILON) {
-			return false;
+		if (Math.abs(distance) > SCROLL_UP_EPSILON) {
+			element.scrollTop = maxTop;
+			syncScrollTop(maxTop);
 		}
-		breakFollow();
-		syncScrollTop(top);
-		return true;
 	}, [element, breakFollow, syncScrollTop]);
-
-	/** 启动一次平滑回底；目标按帧读取当前底部，内容长高时同一条缓动直接追上去。 */
-	const launchSmoothScroll = useCallback(
-		(targetTop: number) => {
-			if (!element) {
-				return;
-			}
-			cancelSmooth();
-			smoothTargetRef.current = targetTop;
-			animatingRef.current = true;
-			markScrollSettling(element, SMOOTH_SETTLE_MS);
-			const startTop = element.scrollTop;
-			const duration = smoothDuration(Math.max(0, bottomTop(element) - startTop));
-			let startedAt: number | null = null;
-			let frame = 0;
-			const finish = (): void => {
-				frame = 0;
-				cancelSmoothRef.current = null;
-				animatingRef.current = false;
-				smoothTargetRef.current = 0;
-				if (pinnedRef.current && !hasScrolledUpSinceSync()) {
-					element.scrollTop = element.scrollHeight;
-					syncScrollTop(element.scrollTop);
-				}
-				scheduleReadRef.current?.();
-			};
-			const step = (now: number): void => {
-				if (!animatingRef.current) {
-					return;
-				}
-				if (startedAt === null) {
-					startedAt = now;
-				}
-				const target = bottomTop(element);
-				smoothTargetRef.current = target;
-				const progress = duration <= 0 ? 1 : Math.min(1, (now - startedAt) / duration);
-				if (progress >= 1) {
-					finish();
-					return;
-				}
-				element.scrollTop = startTop + (target - startTop) * easeInOutQuad(progress);
-				syncScrollTop(element.scrollTop);
-				frame = requestAnimationFrame(step);
-			};
-			frame = requestAnimationFrame(step);
-			cancelSmoothRef.current = () => {
-				if (frame !== 0) {
-					cancelAnimationFrame(frame);
-				}
-				frame = 0;
-				animatingRef.current = false;
-				smoothTargetRef.current = 0;
-			};
-		},
-		[element, cancelSmooth, hasScrolledUpSinceSync, syncScrollTop],
-	);
-
-	/** 平滑回底飞行途中内容继续增高时顺延目标并续上静默回收的避让窗口，动画本身不重启。 */
-	const extendSmoothIfGrowing = useCallback(() => {
-		if (!element || !animatingRef.current) {
-			return;
-		}
-		const nextTop = bottomTop(element);
-		if (nextTop <= smoothTargetRef.current + BOTTOM_EPSILON) {
-			return;
-		}
-		smoothTargetRef.current = nextTop;
-		markScrollSettling(element, SMOOTH_SETTLE_MS);
-	}, [element]);
 
 	const scrollToBottom = useCallback(
 		(behavior: ScrollBehavior = "auto") => {
 			if (!element) {
 				return;
 			}
-			const effectiveBehavior = prefersReducedMotion() ? "auto" : behavior;
-			if (effectiveBehavior === "smooth") {
-				// 起跳前把离屏脏行量准，避免 content-visibility 估算高度导致平滑终点落在半路
-				measureStaleRows(element);
-			} else if (behavior === "smooth") {
+			if (behavior === "smooth") {
+				// 起跳前把离屏脏行量准，避免 content-visibility 估算高度导致落点偏离底部
 				measureStaleRows(element);
 			}
-			if (effectiveBehavior !== "smooth" || distanceFromBottom(element) <= BOTTOM_EPSILON) {
-				applyPinned(true);
-				jumpToBottom();
-				return;
-			}
-			cancelSmooth();
 			applyPinned(true);
-			syncScrollTop(element.scrollTop);
-			launchSmoothScroll(bottomTop(element));
+			jumpToBottom();
 		},
-		[element, applyPinned, cancelSmooth, jumpToBottom, launchSmoothScroll, syncScrollTop],
+		[element, applyPinned, jumpToBottom],
 	);
 
 	// 切换会话时恢复保存的位置；没有记录或原来贴底时回到贴底
 	useLayoutEffect(() => {
-		cancelSmooth();
 		const saved = restoreRef.current?.(resetKey);
 		if (saved !== undefined && !saved.atBottom && element !== null) {
 			applyPinned(false);
@@ -313,21 +202,14 @@ export function useStickToBottom(
 		}
 		applyPinned(true);
 		jumpToBottom();
-	}, [resetKey, element, applyPinned, cancelSmooth, jumpToBottom, syncScrollTop]);
+	}, [resetKey, element, applyPinned, jumpToBottom, syncScrollTop]);
 
 	// 内容变化时跟随。写在这里而不是帧回调里：提交已改完 DOM，此刻读高度、写 scrollTop
 	// 与这次内容变化处在同一帧，绘制时新文字已经在正确位置；排到下一帧会多出一帧错位。
 	// biome-ignore lint/correctness/useExhaustiveDependencies: 内容标识只作跟随信号，不参与计算
 	useLayoutEffect(() => {
-		if (!pinnedRef.current || hasScrolledUpSinceSync()) {
-			return;
-		}
-		if (animatingRef.current) {
-			extendSmoothIfGrowing();
-			return;
-		}
-		jumpToBottom();
-	}, [contentKey, extendSmoothIfGrowing, jumpToBottom, hasScrolledUpSinceSync]);
+		followBottomIfPinned();
+	}, [contentKey, followBottomIfPinned]);
 
 	useEffect(() => {
 		if (!element) {
@@ -335,25 +217,14 @@ export function useStickToBottom(
 		}
 		/** 排着的几何帧：同一帧里的多次滚动事件只读一次 */
 		let frame = 0;
-		/**
-		 * 一帧只读一次几何。
-		 *
-		 * `scroll` 事件与内容尺寸回填常常落在同一帧：在事件里直接读
-		 * `scrollTop / scrollHeight / clientHeight`，每次读都可能撞上尚未结算的布局，一帧里多 flush
-		 * 好几次。排进 rAF 后，同一帧的多次滚动合并成一次读。
-		 */
 		const readGeometry = (): void => {
 			frame = 0;
 			const top = element.scrollTop;
 			const distance = element.scrollHeight - top - element.clientHeight;
-			// 边缘状态与跟随状态无关：平滑回底期间也要更新，否则渐隐会停在上一态
 			applyEdges({ top: top > PIN_THRESHOLD, bottom: distance > PIN_THRESHOLD });
 			const geoDelta = top - geoScrollTopRef.current;
 			geoScrollTopRef.current = top;
 			lastScrollTopRef.current = top;
-			if (animatingRef.current) {
-				return;
-			}
 			if (distance <= BOTTOM_EPSILON) {
 				applyPinned(true);
 				return;
@@ -374,17 +245,12 @@ export function useStickToBottom(
 				frame = requestAnimationFrame(readGeometry);
 			}
 		};
-		scheduleReadRef.current = scheduleRead;
 		const onScroll = (): void => {
 			const top = element.scrollTop;
 			const movedUp = top < lastScrollTopRef.current - SCROLL_UP_EPSILON;
 			lastScrollTopRef.current = top;
-			// 仅在贴底或平滑回底期间检测到向上位移才同步读距底距离，其余滚动不额外触发布局
-			if (
-				movedUp &&
-				(pinnedRef.current || animatingRef.current) &&
-				distanceFromBottom(element) > BOTTOM_EPSILON
-			) {
+			// 仅在贴底期间检测到向上位移才同步读距底距离，其余滚动不额外触发布局
+			if (movedUp && pinnedRef.current && distanceFromBottom(element) > BOTTOM_EPSILON) {
 				breakFollow();
 			}
 			scheduleRead();
@@ -419,24 +285,13 @@ export function useStickToBottom(
 		element.addEventListener("touchmove", onTouchMove, { passive: true });
 		const stopJumpWatch = onScrollJumpAway(element, breakFollow);
 		const content = element.firstElementChild;
-		/*
-		 * 尺寸变化（拖窗口、拉分隔条、换布局）不立即读几何：那次读会连上尚未结算的布局，而拖拽
-		 * 时尺寸每帧都在变——等于每帧多一次样式重算 + 布局。贴底时补一次写就够了，其余等尺寸
-		 * 稳定下来再读一次。
-		 */
 		let settleTimer = 0;
 		const scheduleSettledRead = (): void => {
 			window.clearTimeout(settleTimer);
 			settleTimer = window.setTimeout(readGeometry, RESIZE_SETTLE_MS);
 		};
 		const observer = new ResizeObserver(() => {
-			if (pinnedRef.current && !hasScrolledUpSinceSync()) {
-				if (animatingRef.current) {
-					extendSmoothIfGrowing();
-				} else {
-					jumpToBottom();
-				}
-			}
+			followBottomIfPinned();
 			scheduleSettledRead();
 		});
 		if (content) {
@@ -445,13 +300,11 @@ export function useStickToBottom(
 		// 刚挂上时先量一次基线，之后都走帧批处理
 		readGeometry();
 		return () => {
-			scheduleReadRef.current = null;
 			if (frame !== 0) {
 				cancelAnimationFrame(frame);
 				frame = 0;
 			}
 			window.clearTimeout(settleTimer);
-			cancelSmooth();
 			stopJumpWatch();
 			element.removeEventListener("scroll", onScroll);
 			element.removeEventListener("wheel", onWheel);
@@ -459,16 +312,7 @@ export function useStickToBottom(
 			element.removeEventListener("touchmove", onTouchMove);
 			observer.disconnect();
 		};
-	}, [
-		element,
-		applyEdges,
-		applyPinned,
-		breakFollow,
-		cancelSmooth,
-		extendSmoothIfGrowing,
-		hasScrolledUpSinceSync,
-		jumpToBottom,
-	]);
+	}, [element, applyEdges, applyPinned, breakFollow, followBottomIfPinned]);
 
 	return { scrollRef, element, isPinned, edges, scrollToBottom };
 }

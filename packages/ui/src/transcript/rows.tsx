@@ -5,18 +5,18 @@
  * 默认只有过程行与文件改动行收起,其余行展开。每行怎么画在 `row-view.tsx`，过程行的部件在
  * `row-parts.tsx`，外壳与计时在 `row-shell.tsx`，消息里的图片在 `message-images.tsx`。
  */
-import type { MessageImage, TranscriptItem } from "@facet/client-core";
+import type { ChatMutation, MessageImage, TranscriptItem } from "@facet/client-core";
 import type { ContextRef, Maintenance, TextMention } from "@facet/protocol";
 import { ListCollapse } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { type DisplayRow, groupRows, isTurnTimingLive, reuseRows } from "./group.ts";
 import { imagesOf } from "./message-images.tsx";
-import { forgetRowMeasure, measureStaleRows, ROW_MEASURE_SETTLE_MS } from "./row-measure.ts";
 import { isCollapsedByDefault, retryDelayText, Shell, textOf, useNow } from "./row-shell.tsx";
 import { collectUserRowTextAndMentions, RowView } from "./row-view.tsx";
 import { type HistoryReclaimOptions, useHistoryReclaim } from "./use-history-reclaim.ts";
+import { useRowMeasurement } from "./use-row-measurement.ts";
 
 /** 没有附带图片、引用或正文偏移时共用这一份空数组，行复用时不必每帧新建。 */
 const NO_IMAGES: readonly MessageImage[] = [];
@@ -27,6 +27,10 @@ const NO_MENTIONS: readonly TextMention[] = [];
 export interface ChatTranscriptProps {
 	/** 数据侧投影出的渲染单元,顺序即消息顺序 */
 	items: readonly TranscriptItem[];
+	/** 当前会话标识，供测高基线区分换会话 */
+	sessionKey?: string | undefined;
+	/** 上游显式给出的结构变更标记；缺省时由 `useRowMeasurement` 按首行与行数回退判断 */
+	mutation?: ChatMutation | undefined;
 	/** 是否允许分叉,本轮结束前不允许 */
 	canFork: boolean;
 	/** 在某一轮结束处分叉,传入下一轮开始处条目的 id；缺省表示最后一轮 */
@@ -79,30 +83,13 @@ export interface ChatTranscriptProps {
  */
 export type TranscriptReclaimOptions = Omit<HistoryReclaimOptions, "scrollElement" | "rows">;
 
-/** O(1) 命中测试取视口顶部可见的第一行及其顶边，供重测前后锚定阅读位置。 */
-function captureVisibleAnchor(element: HTMLElement): { element: HTMLElement | null; top: number } {
-	if (typeof document.elementsFromPoint !== "function") {
-		return { element: null, top: 0 };
-	}
-	const rect = element.getBoundingClientRect();
-	const x = rect.left + rect.width / 2;
-	// 第一个探测点若正好落在两行之间的 row-gap 空隙里，再往下探一格
-	for (const offsetY of [12, 28]) {
-		for (const hit of document.elementsFromPoint(x, rect.top + offsetY)) {
-			const found = hit.closest<HTMLElement>(".row");
-			if (found !== null && element.contains(found)) {
-				return { element: found, top: found.getBoundingClientRect().top };
-			}
-		}
-	}
-	return { element: null, top: 0 };
-}
-
 /**
  * 对话面板。把渲染单元聚合成分行,并维护每行的收起状态。
  */
 export function ChatTranscript({
 	items,
+	sessionKey,
+	mutation,
 	canFork,
 	onFork,
 	canRevert,
@@ -137,140 +124,7 @@ export function ChatTranscript({
 	const now = useNow(isTicking);
 	// 重试开始的时刻,倒计时以它为准;重试结束或次数变化时重新计时
 	const retryKey = retry === undefined ? undefined : `${retry.attempt}/${retry.maxAttempts}`;
-	/*
-	 * 增量测高（`row-measure.ts`）的第一个入口：结构变化之后、首绘之前。
-	 *
-	 * 新翻上来的一页就是这里唯一的脏行；量完把真实高度写回行内尺寸，再按"测量后高度减去上一帧
-	 * 高度"把视口钉回原来那一行——原来那套 `scrollTop = scrollHeight - 距底距离` 的锚定跑在
-	 * rAF 里，锚定那一刻用的还是 64px 的估算值，翻页后视口会先错一帧。
-	 */
-	/** 视口里第一行与它的顶边：改宽或增行重测前先记下来，写回高度后按差值补齐 scrollTop */
-	const anchor = useRef<{ element: HTMLElement | null; top: number }>({ element: null, top: 0 });
-	const structure = useRef<{ firstId: string; count: number; height: number } | null>(null);
-	useLayoutEffect(() => {
-		if (scrollElement === null) {
-			return;
-		}
-		const firstId = rows[0]?.id ?? "";
-		const previous = structure.current;
-		// 首行换了、但原来那行还在列表里 —— 这是前插（翻页），不是换会话
-		const prepended =
-			previous !== null &&
-			previous.firstId !== "" &&
-			previous.firstId !== firstId &&
-			rows.some((row) => row.id === previous.firstId);
-		// 流式增量仅更新尾部行文本（首行与行数未变）时直接跳过，避免每帧同步读取 scrollHeight 强制布局
-		if (previous !== null && !prepended && previous.count === rows.length) {
-			return;
-		}
-		if (previous === null) {
-			measureStaleRows(scrollElement);
-		} else if (prepended) {
-			const before = anchor.current;
-			measureStaleRows(scrollElement);
-			if (before.element?.isConnected) {
-				const delta = before.element.getBoundingClientRect().top - before.top;
-				if (delta !== 0) {
-					scrollElement.scrollTop += delta;
-				}
-			} else {
-				scrollElement.scrollTop += scrollElement.scrollHeight - previous.height;
-			}
-			anchor.current = captureVisibleAnchor(scrollElement);
-		} else if (previous.count !== rows.length) {
-			// 尾部新增行时若视口上方存在脏行，重测会改变上方总高；非贴底阅读时需把当前锚点行钉回原位，
-			// 贴底时父层 useStickToBottom 的 layout effect 排在后面，会照常拉回底部
-			const before = captureVisibleAnchor(scrollElement);
-			const result = measureStaleRows(scrollElement);
-			if (result.dirty > 0 && before.element !== null && before.element.isConnected) {
-				const delta = before.element.getBoundingClientRect().top - before.top;
-				if (delta !== 0) {
-					scrollElement.scrollTop += delta;
-				}
-			}
-			anchor.current = captureVisibleAnchor(scrollElement);
-		}
-		structure.current = { firstId, count: rows.length, height: scrollElement.scrollHeight };
-	}, [rows, scrollElement]);
-
-	/*
-	 * 第二个入口：宽度停稳之后重测。
-	 *
-	 * 改宽度会让每一行的真实高度都变，写回的值全部作废；仅高度变化（输入框换行/清空、排队条显隐）
-	 * 不影响折行高度，直接忽略。重测前记下视口里第一行的顶边，写回之后按差值把 `scrollTop` 补回去，
-	 * 滚动容器上是 `overflow-anchor: none`，浏览器不会自己再做一次补偿。
-	 */
-	useEffect(() => {
-		if (scrollElement === null) {
-			return;
-		}
-		const element = scrollElement;
-		const remember = (): void => {
-			anchor.current = captureVisibleAnchor(element);
-		};
-		remember();
-		element.addEventListener("scroll", remember, { passive: true });
-		let lastWidth = Math.round(element.clientWidth);
-		let timer = 0;
-		const settle = (): void => {
-			/*
-			 * 流式期间不做全量重测：行还在长，量出来的高度马上又作废；而一次全量在 405 行上要
-			 * 340ms（实测就是流式时那几个长任务的来源）。改成等流完再补，最多晚几帧，不影响落点：
-			 * 正在写的那一行本来就不参与写回（`.is-streaming` 豁免兜底高度）。
-			 */
-			if (element.querySelector(".row.is-streaming") !== null) {
-				window.clearTimeout(timer);
-				timer = window.setTimeout(settle, ROW_MEASURE_SETTLE_MS * 3);
-				return;
-			}
-			const result = measureStaleRows(element);
-			const pinned = anchor.current;
-			if (result.dirty > 0 && pinned.element !== null && pinned.element.isConnected) {
-				element.scrollTop += pinned.element.getBoundingClientRect().top - pinned.top;
-			}
-			remember();
-		};
-		const observer = new ResizeObserver(() => {
-			const nextWidth = Math.round(element.clientWidth);
-			if (nextWidth === lastWidth) {
-				return;
-			}
-			lastWidth = nextWidth;
-			window.clearTimeout(timer);
-			timer = window.setTimeout(settle, ROW_MEASURE_SETTLE_MS);
-		});
-		observer.observe(element);
-		return () => {
-			window.clearTimeout(timer);
-			element.removeEventListener("scroll", remember);
-			observer.disconnect();
-		};
-	}, [scrollElement]);
-
-	/*
-	 * 内容变了就把那行记为脏，等下一次测量重取高度。
-	 *
-	 * 只看 DOM 变动，不看渲染次数：流式期间每帧都在改，但那一行始终在视口里，`auto` 自己会跟住
-	 * 它的尺寸，重测反而白花；视口外没人看，等下次按宽度扫的时候一起量就行。
-	 * 只删记录、不动已经写回的行内尺寸，免得离屏行瞬间缩回 64px 把滚动条抖一截。
-	 */
-	useEffect(() => {
-		if (scrollElement === null) {
-			return;
-		}
-		const observer = new MutationObserver((records) => {
-			for (const record of records) {
-				const target = record.target instanceof Element ? record.target : record.target.parentElement;
-				const row = target?.closest(".row") ?? null;
-				if (row === null || row.classList.contains("is-streaming")) {
-					continue;
-				}
-				forgetRowMeasure(row);
-			}
-		});
-		observer.observe(scrollElement, { childList: true, subtree: true, characterData: true });
-		return () => observer.disconnect();
-	}, [scrollElement]);
+	useRowMeasurement({ scrollElement, sessionKey, mutation, rows });
 
 	const [retryStartedAt, setRetryStartedAt] = useState<number | undefined>(undefined);
 	useEffect(() => {

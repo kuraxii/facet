@@ -318,7 +318,7 @@ describe("useStickToBottom", () => {
 		expect(harness.state.isPinned).toBe(true);
 	});
 
-	it("平滑回底中途用户向上打断会立即取消动画锁，不被后续帧和新内容吸回", () => {
+	it("调用 scrollToBottom 后瞬时回到底部并恢复贴底跟随", () => {
 		const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
 		const element = harness.element;
 
@@ -330,34 +330,16 @@ describe("useStickToBottom", () => {
 		});
 		expect(harness.state.isPinned).toBe(false);
 
-		// 触发平滑回底，先推进一帧到半路
 		act(() => {
 			harness.state.scrollToBottom("smooth");
 		});
 		expect(harness.state.isPinned).toBe(true);
-		act(() => {
-			flushRaf(1000);
-			flushRaf(1100);
-		});
-		expect(harness.metrics.scrollTop).toBeGreaterThan(500);
+		expect(harness.metrics.scrollTop).toBe(1600);
 
-		// 中途用户在 100ms 内反向往上滚
-		act(() => {
-			element.dispatchEvent(new WheelEvent("wheel", { deltaY: -30, bubbles: true }));
-			harness.metrics.scrollTop = 850;
-			element.dispatchEvent(new Event("scroll"));
-			flushRaf(1150);
-		});
-		expect(harness.state.isPinned).toBe(false);
-
-		// 后续帧与流式新内容到来也不应把人拽回底部
-		act(() => {
-			flushRaf(2000);
-		});
+		// 新内容到来继续跟随到底
 		harness.metrics.scrollHeight = 2200;
 		harness.renderWith(2);
-		expect(harness.metrics.scrollTop).toBe(850);
-		expect(harness.state.isPinned).toBe(false);
+		expect(harness.metrics.scrollTop).toBe(1800);
 	});
 
 	it("调用 markScrollJumpAway 后立即脱离粘底，同帧新流式内容不会覆盖跳转", () => {
@@ -367,7 +349,6 @@ describe("useStickToBottom", () => {
 
 		act(() => {
 			markScrollJumpAway(element);
-			// 模拟平滑跳转尚未改变 scrollTop 时下一帧就到达新消息
 		});
 		harness.metrics.scrollHeight = 2100;
 		harness.renderWith(1);
@@ -376,49 +357,25 @@ describe("useStickToBottom", () => {
 		expect(harness.metrics.scrollTop).toBe(1600);
 	});
 
-	it("平滑回底途中新消息到达时同一条缓动继续追到底部，不重启也不瞬移", () => {
+	it("上滚脱离跟随后再有新内容到达也不会把视口拽回底部", () => {
 		const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });
 		const element = harness.element;
 
-		// 用户先滚动到上方脱离粘底
 		act(() => {
-			harness.metrics.scrollTop = 300;
+			element.dispatchEvent(new WheelEvent("wheel", { deltaY: -30, bubbles: true }));
+			harness.metrics.scrollTop = 850;
 			element.dispatchEvent(new Event("scroll"));
 			flushRaf();
 		});
 		expect(harness.state.isPinned).toBe(false);
 
-		// 启动平滑回底，推进两帧走到半路
-		act(() => {
-			harness.state.scrollToBottom("smooth");
-		});
-		act(() => {
-			flushRaf(1000);
-			flushRaf(1100);
-		});
-		const midway = harness.metrics.scrollTop;
-		expect(midway).toBeGreaterThan(300);
-		expect(midway).toBeLessThan(1600);
-
-		// 飞行途中新消息到达使文档高度增至 2300：位置保持连续，不瞬移也不重新起跳
 		harness.metrics.scrollHeight = 2300;
 		harness.renderWith(1);
-		expect(harness.metrics.scrollTop).toBe(midway);
-
-		// 后续帧继续沿同一条缓动越过旧底部，最终贴齐新底部
-		act(() => {
-			flushRaf(1400);
-		});
-		expect(harness.metrics.scrollTop).toBeGreaterThan(1600);
-		expect(harness.metrics.scrollTop).toBeLessThan(1900);
-		act(() => {
-			flushRaf(1700);
-		});
-		expect(harness.metrics.scrollTop).toBe(1900);
-		expect(harness.state.isPinned).toBe(true);
+		expect(harness.metrics.scrollTop).toBe(850);
+		expect(harness.state.isPinned).toBe(false);
 	});
 
-	it("开启减少动画时 smooth 回底直接跳转到底部，不启动飞行动画", () => {
+	it("开启减少动画时 scrollToBottom 同样瞬时跳转到底部", () => {
 		document.documentElement.dataset.reduceMotion = "true";
 		try {
 			const harness = mountScroller({ scrollHeight: 2000, clientHeight: 400 });

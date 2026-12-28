@@ -256,12 +256,13 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 	}
 
 	it("没手动定过宽：右栏只拿「正文阅读上限 + 两侧留白」之后剩下的", () => {
-		// 840（正文阅读上限）+ 52（导航轨留白）× 2
-		expect(MAIN_PREFERRED_WIDTH).toBe(944);
-		// 视口 − 左栏 272 − 基准 944，上限是偏好宽 420
-		expect(widthAt(1600)).toBe(384);
-		expect(widthAt(1416)).toBe(PANEL_MIN);
-		expect(widthAt(1400)).toBe(PANEL_MIN);
+		// 840（正文阅读上限）+ 26（导航轨留白）× 2
+		expect(MAIN_PREFERRED_WIDTH).toBe(892);
+		// 视口 − 左栏 272 − 基准 892，上限是偏好宽 420
+		expect(widthAt(1600)).toBe(PANEL_PREF);
+		expect(widthAt(1500)).toBe(336);
+		expect(widthAt(1400)).toBe(236);
+		expect(widthAt(1364)).toBe(PANEL_MIN);
 		expect(widthAt(1092)).toBe(PANEL_MIN);
 	});
 
@@ -298,7 +299,7 @@ describe("右栏让位：先窄右栏，再窄正文", () => {
 		// 视口读不懂时回落到宽档阈值 1216，那里右栏照样让到下限
 		expect(widthAt(Number.NaN)).toBe(PANEL_MIN);
 		expect(widthAt(1400, { sidebarWidth: Number.NaN, panelPref: Number.NaN })).toBe(PANEL_MIN);
-		expect(widthAt(1400, { panelPrefViewport: Number.NaN })).toBe(PANEL_MIN);
+		expect(widthAt(1400, { panelPrefViewport: Number.NaN })).toBe(236);
 	});
 });
 

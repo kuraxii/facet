@@ -1,14 +1,18 @@
 /**
  * 对话视图的读取状态。
  *
- * 屏幕上的对话由主区域的投影得到；这一层管它周围的东西：提示条、滚动位置、向上补历史
- * 与已读标记。只读会话客户端，不推动任何动作以外的东西。
+ * 屏幕上的对话由主区域的投影得到；这一层管滚动位置、自动双向续载历史窗口、
+ * 轻量大纲索引与已读标记。
  */
 import type { ChatSessionHandle, SessionClient } from "@facet/client-core";
 import { createTranscriptCache, toTranscript } from "@facet/client-core";
+import type { SessionOutlineTurn } from "@facet/protocol";
 import type { ScrollEdges, ScrollRestore } from "@facet/ui";
 import { useStickToBottom } from "@facet/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+/** 距顶部或底部多少像素时自动触发双向续载。 */
+const AUTO_PAGE_THRESHOLD_PX = 120;
 
 export interface TranscriptOptions {
 	/** 会话客户端 */
@@ -24,10 +28,12 @@ export interface TranscriptOptions {
 export interface Transcript {
 	/** 投影后的对话条目 */
 	items: ReturnType<typeof toTranscript>;
+	/** 服务端返回的轻量全量大纲索引 */
+	outlineTurns: readonly SessionOutlineTurn[];
 	/** 滚动容器的引用与元素 */
 	scrollRef: (element: HTMLDivElement | null) => void;
 	scrollElement: HTMLDivElement | null;
-	/** 是否贴着底部 */
+	/** 是否贴着底部（处于历史跳段窗口时恒为 `false`） */
 	isPinned: boolean;
 	/** 两侧是否还有可滚内容：对话视口据此淡入边缘渐隐 */
 	edges: ScrollEdges;
@@ -37,18 +43,25 @@ export interface Transcript {
 	forgetScroll: (file: string) => void;
 	/** 还有没有更早的历史可补 */
 	hasMore: boolean;
+	/** 是否处于历史跳段窗口（底部还有更新的历史未回到实时流） */
+	hasNewer: boolean;
 	/** 是否正在补更早的历史 */
 	isLoadingOlder: boolean;
-	/** 补一页更早的历史（只由竖轨顶端的「…」调用，滚动位置不触发） */
+	/** 是否正在补更新的历史 */
+	isLoadingNewer: boolean;
+	/** 补一页更早的历史 */
 	loadOlderNow: () => void;
+	/** 补一页更新的历史 */
+	loadNewerNow: () => void;
+	/** 跳转到指定条目所在的双向历史窗口 */
+	jumpToEntry: (entryId: string) => Promise<boolean>;
+	/** 退出历史跳段窗口回到实时流 */
+	returnToLive: () => Promise<void>;
 }
 
 export function useTranscript(options: TranscriptOptions): Transcript {
 	const { client, chat, activeFile, openedSessionId } = options;
-	/** 每个会话文件上次的滚动位置，切回标签时恢复 */
 	const scrollPositions = useRef(new Map<string, ScrollRestore>());
-
-	// 投影缓存按条目对象记忆：流式期间每帧只有末尾那条消息换新，其余条目直接沿用
 	const transcriptCache = useRef(createTranscriptCache());
 	const items = useMemo(() => (chat ? toTranscript(chat, transcriptCache.current) : []), [chat]);
 
@@ -60,17 +73,13 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 	const {
 		scrollRef,
 		element: scrollElement,
-		isPinned,
+		isPinned: rawIsPinned,
 		edges,
 		scrollToBottom,
 	} = useStickToBottom(items, activeFile, {
 		restore: restoreScroll,
 	});
 
-	/*
-	 * 回退会挪分支指针并整段重载活动分支历史：被点的消息连同后面几轮一起从末尾消失，
-	 * 原先的滚动位置在新内容里没有对应物。不管之前停在哪里，都回到新历史的末尾。
-	 */
 	const branchEpoch = chat?.branchEpoch ?? 0;
 	const lastBranch = useRef<{ file: string | undefined; epoch: number }>({
 		file: activeFile,
@@ -85,60 +94,172 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		scrollToBottom("auto");
 	}, [activeFile, branchEpoch, scrollToBottom]);
 
-	// 记住每个会话的滚动位置，切回标签时恢复
-	useEffect(() => {
-		const element = scrollElement;
-		if (element === null || activeFile === undefined) return;
-		const save = (): void => {
-			const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-			scrollPositions.current.set(activeFile, {
-				top: element.scrollTop,
-				atBottom: distance <= 24,
-			});
-		};
-		save();
-		element.addEventListener("scroll", save, { passive: true });
-		return () => element.removeEventListener("scroll", save);
-	}, [activeFile, scrollElement]);
-
-	// 补页只由竖轨顶端的「…」触发，滚动位置不参与：滚到顶部本身不加载任何东西
 	const loadingOlder = useRef(false);
-	/** 补页在途：静默回收要避开，不然裁完回来的那一页与游标对不上 */
+	const loadingNewer = useRef(false);
+	const prependAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 	const [isLoadingOlder, setIsLoadingOlder] = useState(false);
-	/** `client.hasMore` 是运行期游标上的取值，补完页不会引起投影变化，所以本地留一份用于重画 */
+	const [isLoadingNewer, setIsLoadingNewer] = useState(false);
 	const [hasMore, setHasMore] = useState(() => client.hasMore);
-	/*
-	 * 游标要到首屏那一页回来之后才有值，补完最后一页又归零。这两种变化都不投影到 chat view，
-	 * 不在这里每次渲染对一下的话，刚打开的会话里「补一页」会一直灰着（值停在挂载那一刻的 false）。
-	 */
+	const [hasNewer, setHasNewer] = useState(() => client.hasNewer === true);
+	const [outlineTurns, setOutlineTurns] = useState<readonly SessionOutlineTurn[]>([]);
+
 	useEffect(() => {
-		if (hasMore !== client.hasMore) {
-			setHasMore(client.hasMore);
+		const nextMore = client.hasMore;
+		const nextNewer = client.hasNewer === true;
+		if (hasMore !== nextMore) {
+			setHasMore(nextMore);
+		}
+		if (hasNewer !== nextNewer) {
+			setHasNewer(nextNewer);
 		}
 	});
-	// 换会话时清掉翻页闸门
+
 	useEffect(() => {
-		if (openedSessionId === undefined) return;
+		if (openedSessionId === undefined) {
+			setOutlineTurns([]);
+			return;
+		}
 		loadingOlder.current = false;
+		loadingNewer.current = false;
+		prependAnchorRef.current = null;
 	}, [openedSessionId]);
 
-	/** 补一页，并把"还有没有"的结论同步到本地 */
+	// 轻量大纲：打开会话或用户消息轮次变化时刷新索引
+	const userTurnCount = useMemo(
+		() => items.filter((item) => item.kind === "message" && item.role === "user").length,
+		[items],
+	);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 轮次变化或分支切换时重新拉取大纲索引
+	useEffect(() => {
+		const loadOutline = client.loadOutline;
+		if (openedSessionId === undefined || loadOutline === undefined) {
+			setOutlineTurns([]);
+			return;
+		}
+		let cancelled = false;
+		void loadOutline.call(client).then(
+			(turns) => {
+				if (!cancelled) {
+					setOutlineTurns(turns);
+				}
+			},
+			() => undefined,
+		);
+		return () => {
+			cancelled = true;
+		};
+	}, [client, openedSessionId, userTurnCount, branchEpoch]);
+
+	// 顶部续载完成插入更早历史后按 scrollHeight 差值补偿 scrollTop，防止视口跳动
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 依赖 `items` 在前插条目渲染后执行滚动补偿
+	useLayoutEffect(() => {
+		const anchor = prependAnchorRef.current;
+		if (anchor === null || scrollElement === null) {
+			return;
+		}
+		const delta = scrollElement.scrollHeight - anchor.scrollHeight;
+		if (delta !== 0) {
+			scrollElement.scrollTop = anchor.scrollTop + delta;
+			prependAnchorRef.current = null;
+		}
+	}, [items, scrollElement]);
+
 	const loadOlderNow = useCallback((): void => {
 		if (loadingOlder.current || !client.hasMore) return;
 		loadingOlder.current = true;
+		if (scrollElement !== null) {
+			prependAnchorRef.current = {
+				scrollHeight: scrollElement.scrollHeight,
+				scrollTop: scrollElement.scrollTop,
+			};
+		}
 		setIsLoadingOlder(true);
 		void client.loadOlder().then(
 			(result) => {
 				loadingOlder.current = false;
 				setIsLoadingOlder(false);
 				setHasMore(result.hasMore);
+				if (result.loaded === 0) {
+					prependAnchorRef.current = null;
+				}
 			},
 			() => {
 				loadingOlder.current = false;
+				prependAnchorRef.current = null;
 				setIsLoadingOlder(false);
 			},
 		);
+	}, [client, scrollElement]);
+
+	const loadNewerNow = useCallback((): void => {
+		const loader = client.loadNewer;
+		if (loadingNewer.current || client.hasNewer !== true || loader === undefined) return;
+		loadingNewer.current = true;
+		setIsLoadingNewer(true);
+		void loader.call(client).then(
+			(result) => {
+				loadingNewer.current = false;
+				setIsLoadingNewer(false);
+				setHasNewer(result.hasMore);
+			},
+			() => {
+				loadingNewer.current = false;
+				setIsLoadingNewer(false);
+			},
+		);
 	}, [client]);
+
+	const jumpToEntry = useCallback(
+		async (entryId: string): Promise<boolean> => {
+			const jumper = client.jumpToEntry;
+			if (jumper === undefined) {
+				return false;
+			}
+			prependAnchorRef.current = null;
+			const ok = await jumper.call(client, entryId);
+			setHasMore(client.hasMore);
+			setHasNewer(client.hasNewer === true);
+			return ok;
+		},
+		[client],
+	);
+
+	const returnToLive = useCallback(async (): Promise<void> => {
+		const back = client.returnToLive;
+		if (back === undefined) {
+			return;
+		}
+		prependAnchorRef.current = null;
+		await back.call(client);
+		setHasMore(client.hasMore);
+		setHasNewer(client.hasNewer === true);
+	}, [client]);
+
+	// 记住滚动位置，并在接近顶/底边界时自动无缝双向续载
+	useEffect(() => {
+		const element = scrollElement;
+		if (element === null || activeFile === undefined) return;
+		const onScroll = (): void => {
+			const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+			scrollPositions.current.set(activeFile, {
+				top: element.scrollTop,
+				atBottom: !hasNewer && distance <= 24,
+			});
+			if (element.scrollTop <= AUTO_PAGE_THRESHOLD_PX && client.hasMore && !loadingOlder.current) {
+				loadOlderNow();
+			}
+			if (distance <= AUTO_PAGE_THRESHOLD_PX && client.hasNewer === true && !loadingNewer.current) {
+				loadNewerNow();
+			}
+		};
+		const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+		scrollPositions.current.set(activeFile, {
+			top: element.scrollTop,
+			atBottom: !hasNewer && distance <= 24,
+		});
+		element.addEventListener("scroll", onScroll, { passive: true });
+		return () => element.removeEventListener("scroll", onScroll);
+	}, [activeFile, client, hasNewer, loadNewerNow, loadOlderNow, scrollElement]);
 
 	const forgetScroll = useCallback((file: string) => {
 		scrollPositions.current.delete(file);
@@ -146,15 +267,21 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 
 	return {
 		items,
+		outlineTurns,
 		scrollRef,
 		scrollElement,
-		isPinned,
+		isPinned: hasNewer ? false : rawIsPinned,
 		edges,
 		scrollToBottom,
 		forgetScroll,
 		hasMore,
+		hasNewer,
 		isLoadingOlder,
+		isLoadingNewer,
 		loadOlderNow,
+		loadNewerNow,
+		jumpToEntry,
+		returnToLive,
 	};
 }
 

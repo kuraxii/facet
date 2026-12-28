@@ -22,8 +22,8 @@ import {
 	IconButton,
 	isScratchCwd,
 	type MentionDirEntry,
+	mergeOutlineTurns,
 	outlineIsActive,
-	outlinePrompts,
 	QueueStrip,
 	SteeringMessages,
 	useI18n,
@@ -194,8 +194,9 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	 * 消息列与输入区共用同一个标记，两者的左右边缘因此始终对齐。
 	 */
 	const outlineActive = useMemo(
-		() => showOutline && outlineIsActive(outlinePrompts(transcript.items, () => "")),
-		[showOutline, transcript.items],
+		() =>
+			showOutline && outlineIsActive(mergeOutlineTurns(transcript.outlineTurns, transcript.items, () => "")),
+		[showOutline, transcript.items, transcript.outlineTurns],
 	);
 	const outlineAttr = outlineActive ? "true" : "false";
 	/*
@@ -204,20 +205,23 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 	 */
 	// biome-ignore lint/correctness/useExhaustiveDependencies: `chat` 只作重算信号；裁剪点靠视图变化才可能变
 	const reclaimCut = useMemo(() => client.historyTrimCut(), [client, chat]);
+	// 处于历史跳段窗口时暂停静默回收，避免干扰双向分页游标
 	const reclaim = useMemo(
-		() => ({
-			entryCount: chat?.items.length ?? 0,
-			// 保留水位跟客户端自己的页大小走，写死数字会与实际装载量脱开
-			retainMaxEntries: client.historyWatermark,
-			cutViewId: reclaimCut?.cutViewId,
-			isStreaming: activity !== "idle",
-			isLoadingOlder: transcript.isLoadingOlder,
-			sessionKey: sessionView.channel,
-			onReclaim: () => {
-				client.trimOlderHistory();
-			},
-		}),
-		[chat, reclaimCut, activity, transcript.isLoadingOlder, sessionView.channel, client],
+		() =>
+			transcript.hasNewer
+				? undefined
+				: {
+						entryCount: chat?.items.length ?? 0,
+						retainMaxEntries: client.historyWatermark,
+						cutViewId: reclaimCut?.cutViewId,
+						isStreaming: activity !== "idle",
+						isLoadingOlder: transcript.isLoadingOlder,
+						sessionKey: sessionView.channel,
+						onReclaim: () => {
+							client.trimOlderHistory();
+						},
+					},
+		[chat, reclaimCut, activity, transcript.hasNewer, transcript.isLoadingOlder, sessionView.channel, client],
 	);
 	const composerElement = (
 		<Composer
@@ -323,9 +327,9 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			{showOutline ? (
 				<ChatOutline
 					items={transcript.items}
+					outlineTurns={transcript.outlineTurns}
 					container={transcript.scrollElement}
-					canLoadOlder={transcript.hasMore}
-					onLoadOlder={transcript.loadOlderNow}
+					onJumpToEntry={transcript.jumpToEntry}
 				/>
 			) : null}
 			<div
@@ -373,7 +377,15 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 						radius="pill"
 						className="to-bottom"
 						aria-label={t("app.backToBottom")}
-						onClick={() => transcript.scrollToBottom("smooth")}
+						onClick={() => {
+							if (transcript.hasNewer) {
+								void transcript.returnToLive().then(() => {
+									transcript.scrollToBottom("auto");
+								});
+								return;
+							}
+							transcript.scrollToBottom("auto");
+						}}
 					>
 						<ArrowDownIcon size={ICON_SIZE.lg} />
 					</IconButton>

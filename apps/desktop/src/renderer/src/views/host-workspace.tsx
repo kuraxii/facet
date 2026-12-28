@@ -250,7 +250,7 @@ export function HostWorkspace({
 		host: host.host,
 		storage: wsStorage,
 		runSessionAction: session.runSessionAction,
-		onWillSend: () => transcript.scrollToBottom("smooth"),
+		onWillSend: () => transcript.scrollToBottom("auto"),
 	});
 
 	// 删掉会话时把它的滚动位置与未发草稿一起收掉（旁路由服务端随 deleteSession 级联释放）

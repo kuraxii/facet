@@ -155,7 +155,7 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 		runSessionAction: (action, onDone) => {
 			void action().then(onDone);
 		},
-		onWillSend: () => transcript.scrollToBottom("smooth"),
+		onWillSend: () => transcript.scrollToBottom("auto"),
 	});
 
 	const quoteIntoSide = useCallback(

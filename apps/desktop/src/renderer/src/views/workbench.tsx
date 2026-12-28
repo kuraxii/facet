@@ -41,6 +41,7 @@ import {
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
+	LoadingBar,
 	type McpProjectChoice,
 	type MentionDirEntry,
 	matchDraftContext,
@@ -361,7 +362,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	// 自动化只管理本机：数据源固定接本机运行时，不随设置页主机下拉切换
 	const automationsData = useAutomationsData(hosts.localRuntime);
 	// 宿主插件同样固定接本机运行时
-	const { data: pluginsData, plugins: hostPlugins } = usePluginsData(hosts.localRuntime, toast);
+	const {
+		data: pluginsData,
+		plugins: hostPlugins,
+		loaded: hostPluginsLoaded,
+	} = usePluginsData(hosts.localRuntime, toast);
 	// 插件变更（如安装/启停 ACP 后端插件）后同步刷新 Agent 列表与侧栏可见会话
 	const agentIcons = useMemo<ReadonlyMap<string, string>>(() => {
 		const map = new Map<string, string>();
@@ -1042,6 +1047,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				activePluginPage={chromeView.activePluginPage}
 				automationsData={automationsData}
 				pluginsData={pluginsData}
+				initialPlugins={hostPluginsLoaded ? hostPlugins : undefined}
 				canManage={hosts.localRuntime.getSnapshot().handshake?.canManage === true}
 				onOpenPluginPage={shell.openPluginPage}
 				onOpenSession={(file: string) => {
@@ -1335,7 +1341,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}
 					<main className="main">
-						{loadState.showLoadingBar ? <div className="session-loading-bar" aria-hidden="true" /> : null}
+						<LoadingBar active={loadState.showLoadingBar} delayMs={0} />
 						{mainContent}
 					</main>
 

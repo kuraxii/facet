@@ -3,6 +3,7 @@
  *
  * 承接自动化页、插件中心与沙箱插件页面三类整页视图，避免继续往 `workbench.tsx` 里堆分支。
  */
+import type { PluginSummary } from "@facet/protocol";
 import {
 	type ActivePluginPageRef,
 	type AutomationsDataSource,
@@ -23,6 +24,8 @@ export interface NonChatMainViewProps {
 	automationsData: AutomationsDataSource;
 	/** 本机插件数据源 */
 	pluginsData: PluginsDataSource;
+	/** 已缓存的插件摘要清单（未就绪时为 `undefined`，避免切页首帧白屏） */
+	initialPlugins?: readonly PluginSummary[];
 	/** 当前连接是否具备管理权限 */
 	canManage: boolean;
 	/** 打开某个插件页面 */
@@ -37,6 +40,7 @@ export function NonChatMainView({
 	activePluginPage,
 	automationsData,
 	pluginsData,
+	initialPlugins,
 	canManage,
 	onOpenPluginPage,
 	onOpenSession,
@@ -45,7 +49,14 @@ export function NonChatMainView({
 		return <AutomationsPage data={automationsData} canEdit={canManage} onOpenSession={onOpenSession} />;
 	}
 	if (page === "plugins") {
-		return <PluginsPage data={pluginsData} canManage={canManage} onOpenPluginPage={onOpenPluginPage} />;
+		return (
+			<PluginsPage
+				data={pluginsData}
+				initialPlugins={initialPlugins}
+				canManage={canManage}
+				onOpenPluginPage={onOpenPluginPage}
+			/>
+		);
 	}
 	if (activePluginPage !== undefined) {
 		return (

@@ -1,7 +1,7 @@
 /**
- * 目标会话装载态 Hook：在装载超过 `SLOW_SESSION_LOAD_MS` 时拉起顶部浏览器风格进度条。
+ * 目标会话装载态 Hook：在装载超过 `SLOW_SESSION_LOAD_MS` 时拉起顶部不确定进度条。
  */
-import { useEffect, useState } from "react";
+import { useDelayedBusy } from "@facet/ui";
 import { evaluateSessionLoad, type SessionLoadInput, SLOW_SESSION_LOAD_MS } from "./session-load-state.ts";
 
 /** 对外暴露的装载视图状态。 */
@@ -16,26 +16,15 @@ export interface SessionLoadState {
 
 export function useSessionLoadState(input: SessionLoadInput): SessionLoadState {
 	const evaluated = evaluateSessionLoad(input);
-	const [slowIdentity, setSlowIdentity] = useState<string | undefined>(undefined);
-
-	useEffect(() => {
-		const identity = evaluated.loadingIdentity;
-		if (identity === undefined) {
-			setSlowIdentity(undefined);
-			return;
-		}
-		setSlowIdentity(undefined);
-		const timer = window.setTimeout(() => {
-			setSlowIdentity(identity);
-		}, SLOW_SESSION_LOAD_MS);
-		return () => {
-			window.clearTimeout(timer);
-		};
-	}, [evaluated.loadingIdentity]);
+	const showLoadingBar = useDelayedBusy(
+		evaluated.loadingIdentity !== undefined,
+		SLOW_SESSION_LOAD_MS,
+		evaluated.loadingIdentity,
+	);
 
 	return {
 		isLoading: evaluated.isLoading,
-		showLoadingBar: evaluated.loadingIdentity !== undefined && slowIdentity === evaluated.loadingIdentity,
+		showLoadingBar,
 		panelContextKey: evaluated.panelContextKey,
 	};
 }

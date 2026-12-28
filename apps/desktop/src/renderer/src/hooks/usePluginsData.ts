@@ -22,9 +22,10 @@ function toToastLevel(tone?: "info" | "ok" | "warn" | "err"): ToastLevel {
 export function usePluginsData(
 	runtime: HostRuntime,
 	toast: ToastApi,
-): { data: PluginsDataSource; plugins: readonly PluginSummary[] } {
+): { data: PluginsDataSource; plugins: readonly PluginSummary[]; loaded: boolean } {
 	const client = runtime.client;
 	const [plugins, setPlugins] = useState<readonly PluginSummary[]>([]);
+	const [loaded, setLoaded] = useState(false);
 
 	const data = useMemo<PluginsDataSource>(() => {
 		return {
@@ -64,7 +65,10 @@ export function usePluginsData(
 			void data
 				.loadPlugins()
 				.then((list) => {
-					if (!cancelled) setPlugins(list);
+					if (!cancelled) {
+						setPlugins(list);
+						setLoaded(true);
+					}
 				})
 				.catch(() => undefined);
 		};
@@ -78,5 +82,5 @@ export function usePluginsData(
 		};
 	}, [data, runtime]);
 
-	return { data, plugins };
+	return { data, plugins, loaded };
 }

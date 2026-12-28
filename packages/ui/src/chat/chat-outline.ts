@@ -1,12 +1,13 @@
 /**
- * 对话导航。
+ * 对话导航纯逻辑模块。
  *
- * 正文旁边的一条竖轨，每条用户消息对应一根短条：当前读到的轮次加长，指针附近的几根按
- * 距离放大，悬浮时在旁边给出那一条的开头。点一下跳到那一条。
+ * 负责将服务端轻量大纲索引与内存中最新流式消息合并为统一轮次清单，按「最近 20 轮圆点、
+ * 更早每 20 轮折成竖胶囊」分组，并提供二分定位、时间格式化与悬浮意图判定。
  */
 import type { TranscriptItem } from "@facet/client-core";
+import type { SessionOutlineTurn } from "@facet/protocol";
 
-/** 导航条上的一项，对应一条用户消息。 */
+/** 导航条上的一项（兼容既有导出）。 */
 export interface OutlinePrompt {
 	/** 定位用的键，与正文行上的 data-outline-key 一致 */
 	key: string;
@@ -14,86 +15,246 @@ export interface OutlinePrompt {
 	preview: string;
 }
 
-/**
- * 导航要几个条目才值得画。
- *
- * 只有一轮对话时竖轨上没有可跳的东西；达到这个条数才渲染，与窗口宽度无关——宽度够不够
- * 由三列网格里的 `--outline-slot` 兜着，不再由脚本判断。
- */
-export const OUTLINE_MIN_ITEMS = 2;
-
-/** 这份对话有没有要画的导航。`ChatOutline` 与外壳的 `data-outline-active` 共用这一条判据。 */
-export function outlineIsActive(prompts: readonly OutlinePrompt[]): boolean {
-	return prompts.length >= OUTLINE_MIN_ITEMS;
+/** 合并后的单轮大纲项。 */
+export interface OutlineTurn {
+	/** 定位键，与正文行上的 `data-outline-key` 一致 */
+	readonly key: string;
+	/** 从 1 开始的轮次序号 */
+	readonly index: number;
+	/** 用户提问摘要 */
+	readonly prompt: string;
+	/** 助手首条回复摘要 */
+	readonly reply?: string;
+	/** 该轮用户消息的时间戳（毫秒） */
+	readonly timestamp?: number;
+	/** 是否已装载在当前内存中 */
+	readonly loaded: boolean;
 }
 
-/** 预览最多保留的字数。 */
-const PREVIEW_MAX_CHARS = 120;
+/** 竖轨节点：单个圆点或折叠后的时段竖胶囊。 */
+export type OutlineRailNode =
+	| {
+			readonly kind: "dot";
+			readonly turn: OutlineTurn;
+	  }
+	| {
+			readonly kind: "group";
+			readonly id: string;
+			readonly startIndex: number;
+			readonly endIndex: number;
+			readonly startTimestamp?: number;
+			readonly endTimestamp?: number;
+			readonly turns: readonly OutlineTurn[];
+	  };
 
-/** 一条消息的纯文本。思考与工具调用不进预览。 */
-function textOfItem(item: TranscriptItem): string {
+/** 至少几轮对话才展示竖轨。 */
+export const OUTLINE_MIN_ITEMS = 2;
+
+/** 竖轨底部保持独立圆点的最近轮次数。 */
+export const OUTLINE_RECENT_LIMIT = 20;
+
+/** 早期轮次折叠为竖胶囊时每组包含的轮次数。 */
+export const OUTLINE_GROUP_SIZE = 20;
+
+/** 预览里用户提问最多保留的字数。 */
+const PROMPT_MAX_CHARS = 120;
+
+/** 预览里助手回复最多保留的字数。 */
+const REPLY_MAX_CHARS = 180;
+
+/** 这份对话有没有要画的导航。 */
+export function outlineIsActive(items: readonly { key: string }[]): boolean {
+	return items.length >= OUTLINE_MIN_ITEMS;
+}
+
+/** 提取渲染条目中的纯文本并截断。 */
+function textOfItem(item: TranscriptItem, maxChars: number): string {
 	const text = item.parts
 		.map((part) => (part.kind === "text" ? part.text : ""))
 		.join(" ")
 		.replace(/\s+/g, " ")
 		.trim();
-	return text.length > PREVIEW_MAX_CHARS ? `${text.slice(0, PREVIEW_MAX_CHARS)}…` : text;
+	return text.length > maxChars ? `${text.slice(0, maxChars)}…` : text;
 }
 
-/**
- * 从渲染单元里取出导航条目。
- *
- * 只收用户消息：导航是按轮跳的，助手答复与工具调用都在某一轮里面。没有条目 id 的流式
- * 消息先用视图标识顶上，写盘补齐 `entryId` 后沿用新键定位。
- */
+/** 从渲染条目中提取兼容旧版的简化列表。 */
 export function outlinePrompts(
 	items: readonly TranscriptItem[],
 	fallback: (index: number) => string = (index) => `第 ${index} 条消息`,
 ): OutlinePrompt[] {
-	const prompts: OutlinePrompt[] = [];
+	return extractOutlineTurnsFromItems(items, fallback).map((turn) => ({
+		key: turn.key,
+		preview: turn.prompt,
+	}));
+}
+
+/** 从当前内存渲染条目中提取含助手回复摘要与时间戳的轮次列表。 */
+export function extractOutlineTurnsFromItems(
+	items: readonly TranscriptItem[],
+	fallback: (index: number) => string = (index) => `第 ${index} 条消息`,
+): OutlineTurn[] {
+	const turns: {
+		key: string;
+		index: number;
+		prompt: string;
+		reply?: string;
+		timestamp?: number;
+		loaded: boolean;
+	}[] = [];
 	for (const item of items) {
-		if (item.kind !== "message" || item.role !== "user") {
+		if (item.kind !== "message") {
 			continue;
 		}
-		const key = item.entryId ?? item.id;
-		const index = prompts.length + 1;
-		prompts.push({ key, preview: textOfItem(item) || fallback(index) });
+		if (item.role === "user") {
+			const key = item.entryId ?? item.id;
+			const index = turns.length + 1;
+			turns.push({
+				key,
+				index,
+				prompt: textOfItem(item, PROMPT_MAX_CHARS) || fallback(index),
+				...(item.startedAt === undefined ? {} : { timestamp: item.startedAt }),
+				loaded: true,
+			});
+			continue;
+		}
+		if (item.role === "assistant" && turns.length > 0) {
+			const current = turns[turns.length - 1];
+			if (current !== undefined && current.reply === undefined) {
+				const snippet = textOfItem(item, REPLY_MAX_CHARS);
+				if (snippet.length > 0) {
+					current.reply = snippet;
+				}
+			}
+		}
 	}
-	return prompts;
+	return turns;
 }
 
 /**
- * 指针附近放大的范围，单位是条。
+ * 合并服务端轻量大纲与当前内存渲染条目。
  *
- * 超出这个距离的条保持原样，长会话里只会鼓起指针周围的一小段，不会整列一起动。
+ * 有服务端大纲时以它为全量底座，标记每轮是否已在内存中，并补上尚未入大纲的尾部实时轮次；
+ * 无服务端大纲时直接退回纯前端提取。
  */
-export const OUTLINE_MAGNIFY_RADIUS = 3;
-
-/**
- * 放大倍数，指针所在的那条为 1，边缘为 0。
- *
- * 用升余弦做衰减，两端都没有折角，指针扫过时看起来是一团鼓起跟着走，而不是一段一段地亮灭。
- */
-export function outlineTickMagnification(distance: number): number {
-	const gap = Math.abs(distance);
-	if (!Number.isFinite(gap) || gap >= OUTLINE_MAGNIFY_RADIUS) {
-		return 0;
+export function mergeOutlineTurns(
+	serverTurns: readonly SessionOutlineTurn[] | undefined,
+	liveItems: readonly TranscriptItem[],
+	fallback: (index: number) => string = (index) => `第 ${index} 条消息`,
+): OutlineTurn[] {
+	const liveTurns = extractOutlineTurnsFromItems(liveItems, fallback);
+	if (serverTurns === undefined || serverTurns.length === 0) {
+		return liveTurns;
 	}
-	return (1 + Math.cos((Math.PI * gap) / OUTLINE_MAGNIFY_RADIUS)) / 2;
+	const liveByKey = new Map<string, OutlineTurn>();
+	for (const turn of liveTurns) {
+		liveByKey.set(turn.key, turn);
+	}
+	const seenKeys = new Set<string>();
+	const merged: OutlineTurn[] = serverTurns.map((turn, idx) => {
+		seenKeys.add(turn.entryId);
+		const live = liveByKey.get(turn.entryId);
+		const prompt = turn.prompt || live?.prompt || fallback(idx + 1);
+		const reply = turn.reply ?? live?.reply;
+		const timestamp = turn.timestamp ?? live?.timestamp;
+		return {
+			key: turn.entryId,
+			index: idx + 1,
+			prompt,
+			...(reply === undefined ? {} : { reply }),
+			...(timestamp === undefined ? {} : { timestamp }),
+			loaded: live !== undefined,
+		};
+	});
+	for (const live of liveTurns) {
+		if (seenKeys.has(live.key)) {
+			continue;
+		}
+		merged.push({
+			...live,
+			index: merged.length + 1,
+			loaded: true,
+		});
+	}
+	return merged;
 }
 
 /**
- * 视口上沿所在的轮次。
- *
- * `topOf` 按序号给出「这一条相对视口上沿的偏移」，量不到时为 `undefined`；顶边随序号单调递增
- * （用户消息在正文里按出现顺序排列）。
- *
- * 滚动里每帧都要算一次，长会话上百条，所以按单调性二分：**每探一次才调一次 `topOf`**，量到的
- * 次数是 log N 而不是 N——后者每帧要为每条消息各读一次布局。
- *
- * 给了 `hint`（上一帧的结果）就先在它附近试：连续滚动时当前轮次几乎不动，两次布局读就够；
- * 跳转这类位移大的情况会落回二分。实测 105 条时每次测量 7 次布局读、1.9ms/帧，带 hint 后
- * 通常降到 2 次。
+ * 将轮次清单分组：最近 `recentLimit` 轮保持独立圆点，更早轮次按每 `groupSize` 轮折成竖胶囊。
+ */
+export function groupOutlineTurns(
+	turns: readonly OutlineTurn[],
+	recentLimit: number = OUTLINE_RECENT_LIMIT,
+	groupSize: number = OUTLINE_GROUP_SIZE,
+): OutlineRailNode[] {
+	if (turns.length <= recentLimit) {
+		return turns.map((turn) => ({ kind: "dot", turn }));
+	}
+	const splitAt = turns.length - recentLimit;
+	const nodes: OutlineRailNode[] = [];
+	const safeGroupSize = Math.max(1, Math.trunc(groupSize));
+	for (let start = 0; start < splitAt; start += safeGroupSize) {
+		const end = Math.min(splitAt, start + safeGroupSize);
+		const slice = turns.slice(start, end);
+		const first = slice[0];
+		const last = slice[slice.length - 1];
+		if (first === undefined || last === undefined) {
+			continue;
+		}
+		const timestamps = slice.map((item) => item.timestamp).filter((ts): ts is number => ts !== undefined);
+		nodes.push({
+			kind: "group",
+			id: `group:${first.index}-${last.index}`,
+			startIndex: first.index,
+			endIndex: last.index,
+			...(timestamps.length > 0 ? { startTimestamp: timestamps[0], endTimestamp: timestamps.at(-1) } : {}),
+			turns: slice,
+		});
+	}
+	for (let index = splitAt; index < turns.length; index += 1) {
+		const turn = turns[index];
+		if (turn !== undefined) {
+			nodes.push({ kind: "dot", turn });
+		}
+	}
+	return nodes;
+}
+
+/** 把毫秒时间戳格式化为 `HH:mm`。 */
+export function formatOutlineTime(timestamp?: number): string {
+	if (timestamp === undefined || !Number.isFinite(timestamp)) {
+		return "";
+	}
+	const date = new Date(timestamp);
+	const hours = String(date.getHours()).padStart(2, "0");
+	const minutes = String(date.getMinutes()).padStart(2, "0");
+	return `${hours}:${minutes}`;
+}
+
+/** 把分组起止时间格式化为 Antigravity 风格的紧凑时段标题。 */
+export function formatOutlineGroupRange(
+	startTimestamp: number | undefined,
+	endTimestamp: number | undefined,
+	locale = "zh-CN",
+): string {
+	if (startTimestamp === undefined || !Number.isFinite(startTimestamp)) {
+		return "";
+	}
+	const dateFormatter = new Intl.DateTimeFormat(locale, {
+		month: "short",
+		day: "numeric",
+		weekday: "short",
+	});
+	const dateLabel = dateFormatter.format(new Date(startTimestamp));
+	const startTime = formatOutlineTime(startTimestamp);
+	const endTime = formatOutlineTime(endTimestamp);
+	if (endTime.length === 0 || endTime === startTime) {
+		return `${dateLabel}，${startTime}`;
+	}
+	return `${dateLabel}，${startTime} – ${endTime}`;
+}
+
+/**
+ * 视口上沿所在的轮次（二分 + `hint` 命中）。
  */
 export function activeOutlineIndex(
 	count: number,
@@ -102,7 +263,6 @@ export function activeOutlineIndex(
 	hint?: number | null,
 ): number | null {
 	if (hint !== undefined && hint !== null && hint >= 0 && hint < count) {
-		// 先问 hint 自己：它的顶边还没越过上沿，且下一条已经越过了，那它就是答案
 		const here = topOf(hint);
 		const next = hint + 1;
 		const nextTop = next < count ? topOf(next) : undefined;
@@ -112,7 +272,6 @@ export function activeOutlineIndex(
 			return hint;
 		}
 	}
-	// 尾部量不到的先切掉（没有位置或位置不是有限值）：它们不可能是答案，也让二分区间两端都有位置
 	let end = count - 1;
 	while (end >= 0) {
 		const top = topOf(end);
@@ -131,7 +290,6 @@ export function activeOutlineIndex(
 		const middle = (low + high) >> 1;
 		const top = topOf(middle);
 		if (top === undefined || !Number.isFinite(top)) {
-			// 中间夹着还没量出来的条目时单调前提不成立，二分不再可靠：退回线性扫描，宁可慢一次也不猜
 			return scanActiveOutlineIndex(end, topOf, viewportTop);
 		}
 		if (top <= viewportTop) {
@@ -141,15 +299,9 @@ export function activeOutlineIndex(
 			high = middle - 1;
 		}
 	}
-	// 一条都还没越过上沿（比如停在最顶部）：当前轮次就是第一条
 	return Math.max(0, active);
 }
 
-/**
- * `activeOutlineIndex` 的线性兜底。
- *
- * 只在位置中间有缺口时用：这时顶边不再单调，二分的前提没了。结果与逐条比较一致。
- */
 function scanActiveOutlineIndex(
 	end: number,
 	topOf: (index: number) => number | undefined,
@@ -170,27 +322,29 @@ function scanActiveOutlineIndex(
 	return hasPosition ? active : 0;
 }
 
-/** 首次进入时要停留多久才展开预览，毫秒。 */
-const HOVER_ACTIVATION_DELAY_MS = 150;
+/** 兼容既有测试导出的放大半径与衰减函数（新样式不再使用放大镜）。 */
+export const OUTLINE_MAGNIFY_RADIUS = 3;
 
-/** 横向跨过整条竖轨多少像素算「只是路过」。 */
+export function outlineTickMagnification(distance: number): number {
+	const gap = Math.abs(distance);
+	if (!Number.isFinite(gap) || gap >= OUTLINE_MAGNIFY_RADIUS) {
+		return 0;
+	}
+	return (1 + Math.cos((Math.PI * gap) / OUTLINE_MAGNIFY_RADIUS)) / 2;
+}
+
+const HOVER_ACTIVATION_DELAY_MS = 120;
 const HORIZONTAL_TRANSIT_PX = 4;
 
 export interface OutlineHoverIntent {
 	enter(point: { x: number; y: number }): void;
-	/** 指针停在某一根上 */
 	pointAt(index: number): void;
 	move(point: { x: number; y: number }): void;
 	leave(): void;
 	dispose(): void;
 }
 
-/**
- * 悬浮意图判定。
- *
- * 直接跟着指针走会让竖轨每经过一次就闪一串预览，所以第一次进入要停一小会儿才展开；
- * 已经展开之后改成即时跟随。指针横向快速掠过时只算路过，不展开。
- */
+/** 悬浮意图判定：首次进入延迟展开，展开后切换即时跟随。 */
 export function createOutlineHoverIntent(input: {
 	activate: (index: number | null) => void;
 	schedule: (callback: () => void, delayMs: number) => number;

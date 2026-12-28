@@ -1,16 +1,11 @@
 /* 对话区与侧栏行：消息行、工具行、状态标记、错误行与文件改动。 */
 
-/*
- * 对话导航：贴在主区右缘的一条竖轨，按轮次排列。
- *
- * 它落在三列网格的右轨里（`--outline-slot`）：右轨宽度是"轨宽 + 两侧间距"，正文那列的
- * 上界是 `--chat-column-max`，两者互不相交，所以不需要脚本再判断"会不会撞上正文"。
- */
+/* 对话导航：贴在主区左缘的一条竖轨，最近 20 轮圆点，更早每 20 轮折成竖胶囊 */
 .outline {
 	position: absolute;
 	top: 10%;
 	bottom: 10%;
-	right: var(--outline-inset);
+	left: var(--outline-inset);
 	z-index: var(--z-content-local);
 	display: flex;
 	flex-direction: column;
@@ -19,48 +14,6 @@
 	justify-content: center;
 }
 
-/*
- * 竖轨顶部的「…」：滚到最上面，落定后再补一页更早的历史。
- *
- * 它是唯一会触发补页的控件：短条只负责跳转。这样跳转途中永远不会有整页插入，飞行轨迹上不会
- * 出现几十到两百毫秒的长任务。没有更早的页时灰掉，但热区仍然占着，短条区的位置不跟着跳。
- */
-.outline-more {
-	display: flex;
-	flex: none;
-	width: 100%;
-	height: var(--outline-more-height);
-	align-items: center;
-	/* 与短条共用同一条竖轴：右对齐到同一个内缩，点阵的右缘贴着短条的右缘 */
-	justify-content: flex-end;
-	padding: 0 var(--outline-rail-inset) 0 0;
-	border: 0;
-	background: transparent;
-}
-
-.outline-more-dots {
-	display: flex;
-	gap: var(--outline-more-dot-gap);
-	align-items: center;
-}
-
-.outline-more-dots > i {
-	width: var(--outline-more-dot);
-	height: var(--outline-more-dot);
-	border-radius: var(--radius-pill);
-	background: var(--border-default);
-	transition: background-color var(--dur-fast) var(--ease-standard);
-}
-
-.outline-more:is(:hover, :focus-visible) .outline-more-dots > i {
-	background: var(--fg-default);
-}
-
-.outline-more:disabled .outline-more-dots > i {
-	background: var(--border-subtle);
-}
-
-/* 短条区按内容高度排，「…」紧挨着第一根；短条多到放不下时整体收缩（槽位各自可缩） */
 .outline-rail {
 	display: flex;
 	flex: 0 1 auto;
@@ -71,7 +24,6 @@
 	justify-content: center;
 }
 
-/* 槽位把一个像素都不让出去，条数多到挤在一起时也能落到每一条上 */
 .outline-slot {
 	position: relative;
 	display: flex;
@@ -83,33 +35,26 @@
 	justify-content: center;
 }
 
+.outline-slot.is-group {
+	flex-basis: var(--outline-group-slot-height);
+}
+
 .outline-tick {
 	display: flex;
 	width: 100%;
 	height: 100%;
 	align-items: center;
-	justify-content: flex-end;
-	padding: 0 var(--outline-rail-inset) 0 0;
+	justify-content: center;
+	padding: 0;
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
 }
 
-/*
- * 短条共用一条左缘向右长，放大看起来是一团鼓起跟着指针走。
- *
- * 宽度 = 基准 + 指针附近的放大，基准默认是静止宽度，当前轮次换成加宽后的那一档；
- * 上限收到竖轨内宽，加宽与放大叠加时不会溢出到正文上。
- */
-.outline-pill {
-	--outline-grow: 0;
-	--outline-pill-base: var(--outline-pill-width);
+.outline-dot {
 	flex: none;
-	width: min(
-		calc(var(--outline-pill-base) + var(--outline-grow) * var(--outline-pill-grow-width)),
-		calc(var(--outline-rail-width) - 2 * var(--outline-rail-inset))
-	);
-	height: calc(var(--outline-pill-height) + var(--outline-grow) * var(--outline-pill-grow-height));
+	width: var(--outline-dot-size);
+	height: var(--outline-dot-size);
 	border-radius: var(--radius-pill);
 	background: var(--border-default);
 	transition:
@@ -118,45 +63,136 @@
 		background-color var(--dur-fast) var(--ease-standard);
 }
 
-.outline-pill.is-active {
-	--outline-pill-base: calc(var(--outline-pill-width) * var(--outline-pill-active-scale));
-	background: var(--fg-subtle);
-}
-
-.outline-pill.is-attention {
+.outline-dot.is-active {
+	width: var(--outline-dot-active-size);
+	height: var(--outline-dot-active-size);
 	background: var(--fg-default);
 }
 
-/*
- * 预览向左展开：竖轨贴着窗口右缘，朝右放会被裁掉。
- *
- * 浮层的边只由 `--shadow-popover` 自带的那条 1px 环勾出来，不再叠 `border`——两者都画的话
- * 边缘是两圈（描边一圈、环一圈），压在正文文字上会显得发脏。
- */
-.outline-preview {
-	position: absolute;
-	top: 50%;
-	right: calc(var(--outline-rail-width) + var(--space-1));
-	display: flex;
-	width: 260px;
-	min-height: 48px;
-	margin-top: -24px;
-	padding: var(--space-5) var(--space-6);
-	border-radius: var(--radius-lg);
-	background: var(--bg-elevated);
-	box-shadow: var(--shadow-popover);
-	align-items: center;
+.outline-dot.is-attention {
+	width: var(--outline-dot-active-size);
+	height: var(--outline-dot-active-size);
+	background: var(--fg-muted);
 }
 
-.outline-preview-text {
+.outline-group-pill {
+	flex: none;
+	width: var(--outline-group-width);
+	height: var(--outline-group-height);
+	border-radius: var(--radius-pill);
+	background: var(--border-default);
+	transition: background-color var(--dur-fast) var(--ease-standard);
+}
+
+.outline-group-pill.is-active {
+	background: var(--fg-default);
+}
+
+.outline-group-pill.is-attention {
+	background: var(--fg-muted);
+}
+
+/* 预览卡与分组弹层：在左侧竖轨右侧展开 */
+.outline-popover {
+	position: absolute;
+	left: calc(var(--outline-rail-width) + var(--space-2));
+	transform: translateY(-50%);
+	border-radius: var(--radius-xl);
+	background: var(--bg-elevated);
+	box-shadow: var(--shadow-popover);
+}
+
+.outline-preview {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	width: var(--outline-preview-width);
+	padding: var(--space-5) var(--space-6);
+}
+
+.outline-preview-title {
 	margin: 0;
 	color: var(--fg-default);
-	font-size: var(--text-xs);
+	font-size: var(--text-ui);
+	font-weight: 600;
 	line-height: var(--leading-ui);
 	display: -webkit-box;
 	-webkit-box-orient: vertical;
 	-webkit-line-clamp: 2;
 	overflow: hidden;
+}
+
+.outline-preview-reply {
+	margin: 0;
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	display: -webkit-box;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 3;
+	overflow: hidden;
+}
+
+.outline-preview-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.outline-group-popover {
+	display: flex;
+	flex-direction: column;
+	width: var(--outline-group-popover-width);
+	max-height: var(--outline-group-popover-max-height);
+	padding: var(--space-4);
+}
+
+.outline-group-head {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: var(--space-1) var(--space-3) var(--space-3);
+}
+
+.outline-group-title {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+}
+
+.outline-group-sub {
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.outline-group-list {
+	flex: 1;
+	min-height: 0;
+}
+
+.outline-group-row {
+	gap: var(--space-3);
+	padding-inline: var(--space-3);
+}
+
+.outline-group-time {
+	flex: none;
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	font-variant-numeric: tabular-nums;
+}
+
+.outline-group-text {
+	flex: 1;
+	min-width: 0;
+	color: var(--fg-default);
+	font-size: var(--text-xs);
 }
 
 /*

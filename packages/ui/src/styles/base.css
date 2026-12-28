@@ -399,21 +399,18 @@
 	/* 左栏分隔条压进列表内容的宽度：只压 1px，其余命中区落在接缝外侧，贴右缘的滚动条照旧可点 */
 	--sidebar-hit-inset: 1px;
 	--divider-highlight: color-mix(in srgb, var(--fg-muted) 28%, var(--border-default));
-	/* 对话导航竖轨：离主区右缘的间距、轨宽、轨内边距、短条静止尺寸、当前轮次的加宽倍数
-	   （黄金比例）、指针附近的额外放大 */
-	--outline-inset: 8px;
-	--outline-rail-width: 36px;
-	--outline-rail-inset: 0px;
-	--outline-slot-size: 8px;
-	--outline-pill-width: 10px;
-	--outline-pill-height: 2px;
-	--outline-pill-active-scale: 1.618;
-	--outline-pill-grow-width: 12px;
-	--outline-pill-grow-height: 2px;
-	/* 竖轨顶部「补一页更早的历史」那块热区的高度，以及里面三个点的直径与间距 */
-	--outline-more-height: 14px;
-	--outline-more-dot: 2.5px;
-	--outline-more-dot-gap: 2px;
+	/* 对话导航竖轨（主区左侧）：圆点、早期分组竖胶囊与浮层尺寸 */
+	--outline-inset: 4px;
+	--outline-rail-width: 18px;
+	--outline-slot-size: 10px;
+	--outline-dot-size: 5px;
+	--outline-dot-active-size: 6px;
+	--outline-group-width: 4px;
+	--outline-group-height: 14px;
+	--outline-group-slot-height: 18px;
+	--outline-preview-width: 280px;
+	--outline-group-popover-width: 300px;
+	--outline-group-popover-max-height: 320px;
 	/* 过程组的缩进：竖线到行内容的距离，以及竖线本身相对正文列的位置
 	   （后者来自展开箭头字形在图标盒子里的内缩，改箭头图标时跟着调） */
 	--indent-rail-offset: 16px;

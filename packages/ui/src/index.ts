@@ -31,7 +31,14 @@ export { ContextRefChips } from "./chat/ContextRefChips.tsx";
 export type { ContextRingProps, UsageLevel } from "./chat/ContextRing.tsx";
 export { ContextRing, formatTokens, usageLabel, usageLevel } from "./chat/ContextRing.tsx";
 export type { OutlinePrompt } from "./chat/chat-outline.ts";
-export { OUTLINE_MIN_ITEMS, outlineIsActive, outlinePrompts } from "./chat/chat-outline.ts";
+export {
+	mergeOutlineTurns,
+	OUTLINE_GROUP_SIZE,
+	OUTLINE_MIN_ITEMS,
+	OUTLINE_RECENT_LIMIT,
+	outlineIsActive,
+	outlinePrompts,
+} from "./chat/chat-outline.ts";
 export {
 	filterCommands,
 	isFacetCommand,

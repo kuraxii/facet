@@ -213,4 +213,25 @@ describe("早期分组与富预览卡", () => {
 		expect(addSpy).toHaveBeenCalledTimes(1);
 		expect(removeSpy).toHaveBeenCalledTimes(0);
 	});
+
+	it("摘要提取正确折叠空白、提前截断并在同引用下复用缓存", () => {
+		const longPrompt = userMessage("u-long", `  你好\n\n\t世界   ${"字".repeat(200)}   `);
+		const longReply = assistantMessage("a-long", `${"答".repeat(300)}   `);
+		const exactReply = assistantMessage("a-exact", `${"正".repeat(180)}   `);
+		const turns = extractOutlineTurnsFromItems([longPrompt, longReply]);
+		expect(turns[0]?.prompt.startsWith("你好 世界 ")).toBe(true);
+		expect(turns[0]?.prompt.endsWith("…")).toBe(true);
+		expect(turns[0]?.prompt.length).toBe(121);
+		expect(turns[0]?.reply?.length).toBe(181);
+		expect(turns[0]?.reply?.endsWith("…")).toBe(true);
+
+		// 末尾仅含空白且去空后恰好等于上限时不加省略号
+		const exactTurns = extractOutlineTurnsFromItems([userMessage("u2", "短问"), exactReply]);
+		expect(exactTurns[0]?.reply).toBe("正".repeat(180));
+
+		// 同一对象引用再次提取结果一致（命中 WeakMap 缓存）
+		const again = extractOutlineTurnsFromItems([longPrompt, longReply]);
+		expect(again[0]?.prompt).toBe(turns[0]?.prompt);
+		expect(again[0]?.reply).toBe(turns[0]?.reply);
+	});
 });

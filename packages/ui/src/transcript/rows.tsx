@@ -159,11 +159,23 @@ export function ChatTranscript({
 			previous.firstId !== "" &&
 			previous.firstId !== firstId &&
 			rows.some((row) => row.id === previous.firstId);
+		// 流式增量仅更新尾部行文本（首行与行数未变）时直接跳过，避免每帧同步读取 scrollHeight 强制布局
+		if (previous !== null && !prepended && previous.count === rows.length) {
+			return;
+		}
 		if (previous === null) {
 			measureStaleRows(scrollElement);
 		} else if (prepended) {
+			const before = anchor.current;
 			measureStaleRows(scrollElement);
-			scrollElement.scrollTop += scrollElement.scrollHeight - previous.height;
+			if (before.element?.isConnected) {
+				const delta = before.element.getBoundingClientRect().top - before.top;
+				if (delta !== 0) {
+					scrollElement.scrollTop += delta;
+				}
+			} else {
+				scrollElement.scrollTop += scrollElement.scrollHeight - previous.height;
+			}
 			anchor.current = captureVisibleAnchor(scrollElement);
 		} else if (previous.count !== rows.length) {
 			// 尾部新增行时若视口上方存在脏行，重测会改变上方总高；非贴底阅读时需把当前锚点行钉回原位，

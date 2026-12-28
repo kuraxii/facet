@@ -67,14 +67,70 @@ export function outlineIsActive(items: readonly { key: string }[]): boolean {
 	return items.length >= OUTLINE_MIN_ITEMS;
 }
 
-/** 提取渲染条目中的纯文本并截断。 */
+/** 已提取过的用户提问摘要缓存（历史条目引用不变时直接命中）。 */
+const promptTextCache = new WeakMap<TranscriptItem, string>();
+/** 已提取过的助手回复摘要缓存（历史条目引用不变时直接命中）。 */
+const replyTextCache = new WeakMap<TranscriptItem, string>();
+
+/** 提取渲染条目中的纯文本并截断；达到 `maxChars + 1` 个非空折叠字符时立即中止，避免扫描整篇长文。 */
 function textOfItem(item: TranscriptItem, maxChars: number): string {
-	const text = item.parts
-		.map((part) => (part.kind === "text" ? part.text : ""))
-		.join(" ")
-		.replace(/\s+/g, " ")
-		.trim();
-	return text.length > maxChars ? `${text.slice(0, maxChars)}…` : text;
+	const cache =
+		maxChars === PROMPT_MAX_CHARS
+			? promptTextCache
+			: maxChars === REPLY_MAX_CHARS
+				? replyTextCache
+				: undefined;
+	const cached = cache?.get(item);
+	if (cached !== undefined) {
+		return cached;
+	}
+	let result = "";
+	let pendingSpace = false;
+	let truncated = false;
+	outer: for (let partIndex = 0; partIndex < item.parts.length; partIndex += 1) {
+		const part = item.parts[partIndex];
+		if (part === undefined || part.kind !== "text") {
+			continue;
+		}
+		if (result.length > 0) {
+			pendingSpace = true;
+		}
+		const source = part.text;
+		for (let i = 0; i < source.length; i += 1) {
+			const code = source.charCodeAt(i);
+			const isSpace =
+				code === 32 ||
+				code === 9 ||
+				code === 10 ||
+				code === 13 ||
+				code === 11 ||
+				code === 12 ||
+				code === 160 ||
+				(code > 127 && /\s/.test(source[i] ?? ""));
+			if (isSpace) {
+				if (result.length > 0) {
+					pendingSpace = true;
+				}
+				continue;
+			}
+			if (pendingSpace) {
+				if (result.length >= maxChars) {
+					truncated = true;
+					break outer;
+				}
+				result += " ";
+				pendingSpace = false;
+			}
+			if (result.length >= maxChars) {
+				truncated = true;
+				break outer;
+			}
+			result += source[i] ?? "";
+		}
+	}
+	const summary = truncated ? `${result}…` : result;
+	cache?.set(item, summary);
+	return summary;
 }
 
 /** 从渲染条目中提取兼容旧版的简化列表。 */

@@ -204,12 +204,15 @@ export function useStickToBottom(
 		jumpToBottom();
 	}, [resetKey, element, applyPinned, jumpToBottom, syncScrollTop]);
 
-	// 内容变化时跟随。写在这里而不是帧回调里：提交已改完 DOM，此刻读高度、写 scrollTop
-	// 与这次内容变化处在同一帧，绘制时新文字已经在正确位置；排到下一帧会多出一帧错位。
-	// biome-ignore lint/correctness/useExhaustiveDependencies: 内容标识只作跟随信号，不参与计算
+	// 内容变化时跟随：有内容包裹层且支持 ResizeObserver 时交由其在布局后绘制前跟底，
+	// 避免流式每 token 触发同步 scrollHeight 回流；仅在缺省降级时才在此同步跟底。
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 内容标识只作降级跟随信号，不参与计算
 	useLayoutEffect(() => {
+		if (element === null || (element.firstElementChild !== null && typeof ResizeObserver === "function")) {
+			return;
+		}
 		followBottomIfPinned();
-	}, [contentKey, followBottomIfPinned]);
+	}, [contentKey, element, followBottomIfPinned]);
 
 	useEffect(() => {
 		if (!element) {
@@ -297,6 +300,7 @@ export function useStickToBottom(
 		if (content) {
 			observer.observe(content);
 		}
+		observer.observe(element);
 		// 刚挂上时先量一次基线，之后都走帧批处理
 		readGeometry();
 		return () => {

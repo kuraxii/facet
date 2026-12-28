@@ -194,13 +194,16 @@ function mountScroller(initialMetrics: Partial<MockScrollMetrics> = {}) {
 }
 
 describe("useStickToBottom", () => {
-	it("贴底时内容持续增长会同步滚到底部", () => {
+	it("贴底时内容持续增长会由 ResizeObserver 驱动滚到底部", () => {
 		const harness = mountScroller({ scrollHeight: 1200, clientHeight: 400 });
 		expect(harness.state.isPinned).toBe(true);
 		expect(harness.metrics.scrollTop).toBe(800);
 
 		harness.metrics.scrollHeight = 1450;
 		harness.renderWith(1);
+		// 有内容包裹层且支持 ResizeObserver 时，仅 contentKey 变化不强制同步回流读高度
+		expect(harness.metrics.scrollTop).toBe(800);
+		act(() => triggerResize());
 		expect(harness.metrics.scrollTop).toBe(1050);
 		expect(harness.state.isPinned).toBe(true);
 	});
@@ -244,6 +247,7 @@ describe("useStickToBottom", () => {
 		// 新流式 token 到来也不应拉回底
 		harness.metrics.scrollHeight = 1260;
 		harness.renderWith(1);
+		act(() => triggerResize());
 		expect(harness.metrics.scrollTop).toBe(790);
 		expect(harness.state.isPinned).toBe(false);
 
@@ -264,6 +268,7 @@ describe("useStickToBottom", () => {
 		harness.metrics.scrollTop = 700;
 		harness.metrics.scrollHeight = 1280;
 		harness.renderWith(1);
+		act(() => triggerResize());
 
 		expect(harness.metrics.scrollTop).toBe(700);
 		expect(harness.state.isPinned).toBe(false);
@@ -339,6 +344,7 @@ describe("useStickToBottom", () => {
 		// 新内容到来继续跟随到底
 		harness.metrics.scrollHeight = 2200;
 		harness.renderWith(2);
+		act(() => triggerResize());
 		expect(harness.metrics.scrollTop).toBe(1800);
 	});
 
@@ -352,6 +358,7 @@ describe("useStickToBottom", () => {
 		});
 		harness.metrics.scrollHeight = 2100;
 		harness.renderWith(1);
+		act(() => triggerResize());
 
 		expect(harness.state.isPinned).toBe(false);
 		expect(harness.metrics.scrollTop).toBe(1600);
@@ -371,6 +378,7 @@ describe("useStickToBottom", () => {
 
 		harness.metrics.scrollHeight = 2300;
 		harness.renderWith(1);
+		act(() => triggerResize());
 		expect(harness.metrics.scrollTop).toBe(850);
 		expect(harness.state.isPinned).toBe(false);
 	});

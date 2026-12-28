@@ -12,6 +12,12 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { DisplayRow } from "./group.ts";
 import { forgetRowMeasure, measureStaleRows, ROW_MEASURE_SETTLE_MS } from "./row-measure.ts";
 
+/** 连续滚动停顿多久后刷新一次视口锚点，避免每次 `scroll` 事件都做命中测试。 */
+const ANCHOR_CAPTURE_SETTLE_MS = 100;
+
+/** 顶部续载预热区高度：进入该区域时按帧合并刷新锚点，确保异步 `prepend` 返回前锚点已就绪。 */
+const TOP_ANCHOR_ZONE_PX = 360;
+
 /** O(1) 命中测试取视口顶部可见的第一行及其顶边，供重测前后锚定阅读位置。 */
 function captureVisibleAnchor(element: HTMLElement): { element: HTMLElement | null; top: number } {
 	if (typeof document.elementsFromPoint !== "function") {
@@ -142,11 +148,26 @@ export function useRowMeasurement({
 			return;
 		}
 		const element = scrollElement;
+		let anchorFrame = 0;
+		let anchorTimer = 0;
 		const remember = (): void => {
+			if (anchorFrame !== 0) {
+				cancelAnimationFrame(anchorFrame);
+				anchorFrame = 0;
+			}
+			window.clearTimeout(anchorTimer);
+			anchorTimer = 0;
 			anchor.current = captureVisibleAnchor(element);
 		};
+		const onScroll = (): void => {
+			window.clearTimeout(anchorTimer);
+			anchorTimer = window.setTimeout(remember, ANCHOR_CAPTURE_SETTLE_MS);
+			if (element.scrollTop <= TOP_ANCHOR_ZONE_PX && anchorFrame === 0) {
+				anchorFrame = requestAnimationFrame(remember);
+			}
+		};
 		remember();
-		element.addEventListener("scroll", remember, { passive: true });
+		element.addEventListener("scroll", onScroll, { passive: true });
 		let lastWidth = Math.round(element.clientWidth);
 		let timer = 0;
 		const settle = (): void => {
@@ -174,8 +195,12 @@ export function useRowMeasurement({
 		});
 		observer.observe(element);
 		return () => {
+			if (anchorFrame !== 0) {
+				cancelAnimationFrame(anchorFrame);
+			}
+			window.clearTimeout(anchorTimer);
 			window.clearTimeout(timer);
-			element.removeEventListener("scroll", remember);
+			element.removeEventListener("scroll", onScroll);
 			observer.disconnect();
 		};
 	}, [scrollElement]);

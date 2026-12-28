@@ -108,18 +108,39 @@ export const ChatOutline = memo(function ChatOutline({
 		if (container === null || loadedKeyFingerprint.length === 0) {
 			return;
 		}
+		const elementByKey = new Map<string, Element>();
+		for (const node of container.querySelectorAll("[data-outline-key]")) {
+			const key = node.getAttribute("data-outline-key");
+			if (key !== null) {
+				elementByKey.set(key, node);
+			}
+		}
+		const resolveElement = (key: string): Element | null => {
+			const cached = elementByKey.get(key);
+			if (cached?.isConnected) {
+				return cached;
+			}
+			const found = findOutlineElement(container, key);
+			if (found !== null) {
+				elementByKey.set(key, found);
+			} else {
+				elementByKey.delete(key);
+			}
+			return found;
+		};
 		let frame = 0;
 		const measure = (): void => {
 			frame = 0;
 			const currentLoaded = loadedTurnsRef.current;
 			if (currentLoaded.length === 0) return;
+			const containerTop = container.getBoundingClientRect().top;
 			const index = activeOutlineIndex(
 				currentLoaded.length,
 				(i) => {
 					const turn = currentLoaded[i];
 					if (turn === undefined) return undefined;
-					const el = findOutlineElement(container, turn.key);
-					return el === null ? undefined : offsetInContainer(el, container);
+					const el = resolveElement(turn.key);
+					return el === null ? undefined : el.getBoundingClientRect().top - containerTop;
 				},
 				JUMP_OFFSET,
 				activeLoadedHintRef.current,

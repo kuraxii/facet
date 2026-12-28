@@ -18,6 +18,7 @@ import type {
 	QueueDisposition,
 	QueuedInput,
 	SessionEventListener,
+	SessionOutlineTurn,
 	SessionSnapshot,
 	SessionStats,
 	SlashCommand,
@@ -82,7 +83,17 @@ export interface ManagedAgent {
 	stats(): SessionStats;
 	commands(): SlashCommand[];
 
-	entryPage(cursor: string | undefined, limit: number): { entries: Entry[]; nextCursor: string | undefined };
+	entryPage(
+		cursor: string | undefined,
+		limit: number,
+		direction?: "older" | "newer",
+	): { entries: Entry[]; nextCursor: string | undefined };
+	entryWindow(
+		anchorEntryId: string,
+		before: number,
+		after: number,
+	): { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined };
+	sessionOutline(): SessionOutlineTurn[];
 	entriesAfter(afterEntryId: string | null): { entries: Entry[]; leafId: string | null };
 	entryBefore(entryId: string): string | null;
 	revertTo(entryId: string): Promise<string | undefined>;

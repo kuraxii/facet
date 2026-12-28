@@ -40,6 +40,7 @@ import {
 	type SessionEvent,
 	type SessionEventListener,
 	type SessionInitialization,
+	type SessionOutlineTurn,
 	type SessionSnapshot,
 	type SessionStats,
 	type SlashCommand,
@@ -53,6 +54,7 @@ import {
 import type { ManagedAgent } from "../agent-contract.ts";
 import { collectFileStatsForRefs } from "../file-stat.ts";
 import type { QueuedMessageItem } from "../queue-state.ts";
+import { buildSessionOutline, sliceEntriesWindow, sliceNewerEntries } from "../session-outline.ts";
 import { compileTurnContext, stripImageIdentity } from "../turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "../types.ts";
 import {
@@ -791,8 +793,42 @@ export class AcpAgent implements ManagedAgent {
 		return [...this.builder.commands];
 	}
 
-	entryPage(cursor: string | undefined, limit: number): { entries: Entry[]; nextCursor: string | undefined } {
+	entryPage(
+		cursor: string | undefined,
+		limit: number,
+		direction: "older" | "newer" = "older",
+	): { entries: Entry[]; nextCursor: string | undefined } {
+		if (direction === "newer") {
+			if (cursor === undefined) {
+				throw new Error("cursor is required when direction is newer");
+			}
+			const newer = sliceNewerEntries(this.builder.entries, cursor, limit);
+			if (newer.missing) {
+				throw new Error(`unknown session entry: ${cursor}`);
+			}
+			return { entries: [...newer.window], nextCursor: newer.nextCursor };
+		}
 		return sliceAcpEntryPage(this.builder.entries, cursor, limit);
+	}
+
+	entryWindow(
+		anchorEntryId: string,
+		before: number,
+		after: number,
+	): { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined } {
+		const sliced = sliceEntriesWindow(this.builder.entries, anchorEntryId, before, after);
+		if (sliced.missing) {
+			throw new Error(`unknown session entry: ${anchorEntryId}`);
+		}
+		return {
+			entries: [...sliced.window],
+			olderCursor: sliced.olderCursor,
+			newerCursor: sliced.newerCursor,
+		};
+	}
+
+	sessionOutline(): SessionOutlineTurn[] {
+		return buildSessionOutline(this.builder.entries);
 	}
 
 	entriesAfter(afterEntryId: string | null): { entries: Entry[]; leafId: string | null } {

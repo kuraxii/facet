@@ -24,6 +24,7 @@ import {
 	type SessionEvent,
 	type SessionEventListener,
 	type SessionInitialization,
+	type SessionOutlineTurn,
 	type SessionSnapshot,
 	type SessionStats,
 	type SlashCommand,
@@ -70,6 +71,7 @@ import {
 	type QueuedMessageItem,
 	syncSteeringMirror,
 } from "./queue-state.ts";
+import { buildSessionOutline, sliceEntriesWindow, sliceNewerEntries } from "./session-outline.ts";
 import { stripImageIdentity } from "./turn-context.ts";
 import type { ModelMutationOptions, PromptOptions } from "./types.ts";
 
@@ -756,8 +758,26 @@ export class PiAgent {
 	 * 已经到最早。只在窗口内做 toEntry 映射，整份历史的映射不发生在分页里。
 	 * 条目 id 稳定且只追加，因此游标跨进程重启仍然有效。
 	 */
-	entryPage(cursor: string | undefined, limit: number): { entries: Entry[]; nextCursor: string | undefined } {
+	entryPage(
+		cursor: string | undefined,
+		limit: number,
+		direction: "older" | "newer" = "older",
+	): { entries: Entry[]; nextCursor: string | undefined } {
 		const branch = this.branchSnapshot();
+		if (direction === "newer") {
+			if (cursor === undefined) {
+				throw new Error("cursor is required when direction is newer");
+			}
+			const newer = sliceNewerEntries(branch.entries, cursor, limit, branch.indexById);
+			if (newer.missing) {
+				throw new Error(`unknown session entry: ${cursor}`);
+			}
+			const contextByEntryId = readTurnContextByEntryId(branch.entries);
+			return {
+				entries: newer.window.map((entry) => attachTurnContextToEntry(toEntry(entry), contextByEntryId)),
+				nextCursor: newer.nextCursor,
+			};
+		}
 		const page = pageOf(branch.entries, cursor, limit, branch.indexById);
 		if (page.missing) {
 			throw new Error(`unknown session entry: ${cursor}`);
@@ -767,6 +787,30 @@ export class PiAgent {
 			entries: page.window.map((entry) => attachTurnContextToEntry(toEntry(entry), contextByEntryId)),
 			nextCursor: page.nextCursor,
 		};
+	}
+
+	/** 按锚点拉取双向历史窗口，仅对窗口内条目做完整映射。 */
+	entryWindow(
+		anchorEntryId: string,
+		before: number,
+		after: number,
+	): { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined } {
+		const branch = this.branchSnapshot();
+		const sliced = sliceEntriesWindow(branch.entries, anchorEntryId, before, after, branch.indexById);
+		if (sliced.missing) {
+			throw new Error(`unknown session entry: ${anchorEntryId}`);
+		}
+		const contextByEntryId = readTurnContextByEntryId(branch.entries);
+		return {
+			entries: sliced.window.map((entry) => attachTurnContextToEntry(toEntry(entry), contextByEntryId)),
+			olderCursor: sliced.olderCursor,
+			newerCursor: sliced.newerCursor,
+		};
+	}
+
+	/** 从当前活动分支提取轻量会话大纲索引。 */
+	sessionOutline(): SessionOutlineTurn[] {
+		return buildSessionOutline(this.branchSnapshot().entries);
 	}
 
 	/** 取当前活动分支的快照；叶子没变时复用上一份。 */

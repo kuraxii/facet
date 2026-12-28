@@ -194,25 +194,25 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 				</div>
 				<div className="plugin-head-actions">
 					{hasUpdates && canManage && data.updatePlugin !== undefined ? (
-						<Button variant="secondary" size="md" disabled={isBusy} onClick={() => handleUpdate(undefined)}>
-							<RefreshCw size={ICON_SIZE.md} />
+						<Button variant="secondary" size="sm" disabled={isBusy} onClick={() => handleUpdate(undefined)}>
+							<RefreshCw size={ICON_SIZE.sm} aria-hidden="true" />
 							<span>{t("plugins.updateAll")}</span>
 						</Button>
 					) : null}
-					<Button variant="ghost" size="md" disabled={isBusy} onClick={() => void reloadList(true)}>
-						<RefreshCw size={ICON_SIZE.md} />
+					<Button variant="ghost" size="sm" disabled={isBusy} onClick={() => void reloadList(true)}>
+						<RefreshCw size={ICON_SIZE.sm} aria-hidden="true" />
 						<span>{t("plugins.refresh")}</span>
 					</Button>
 					<Button
 						variant="primary"
-						size="md"
+						size="sm"
 						disabled={!canManage || isBusy}
 						onClick={() => {
 							setActionError(undefined);
 							setInstallOpen(true);
 						}}
 					>
-						<Plus size={ICON_SIZE.md} />
+						<Plus size={ICON_SIZE.sm} aria-hidden="true" />
 						<span>{t("plugins.add")}</span>
 					</Button>
 				</div>
@@ -228,48 +228,46 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 			) : null}
 
 			<ScrollArea className="plugin-body">
-				<div className="plugin-inner">
-					{selectedSummary !== undefined ? (
-						<PluginDetailView
-							plugin={selectedSummary}
-							detail={detail}
-							canManage={canManage}
-							busy={isBusy}
-							onOpenPage={onOpenPluginPage}
-							onUpdate={data.updatePlugin === undefined ? undefined : handleUpdate}
-							onTogglePinned={handleTogglePinned}
-							onToggleEnabled={handleToggleEnabled}
-							onRequestRemove={setPendingRemove}
-						/>
-					) : loading ? (
-						<p className="plugin-hint">{t("plugins.loading")}</p>
-					) : plugins.length === 0 ? (
-						<div className="plugin-empty">
-							<div className="plugin-empty-icon">
-								<Puzzle size={ICON_SIZE.lg} />
+				{selectedSummary === undefined && !loading && plugins.length === 0 ? (
+					<div className="plugin-empty">
+						<div className="plugin-empty-icon">
+							<Puzzle size={ICON_SIZE.lg} aria-hidden="true" />
+						</div>
+						<p className="plugin-hint">{t("plugins.empty")}</p>
+					</div>
+				) : (
+					<div className="plugin-inner">
+						{selectedSummary !== undefined ? (
+							<PluginDetailView
+								plugin={selectedSummary}
+								detail={detail}
+								canManage={canManage}
+								busy={isBusy}
+								onOpenPage={onOpenPluginPage}
+								onUpdate={data.updatePlugin === undefined ? undefined : handleUpdate}
+								onTogglePinned={handleTogglePinned}
+								onToggleEnabled={handleToggleEnabled}
+								onRequestRemove={setPendingRemove}
+							/>
+						) : loading ? (
+							<p className="plugin-hint">{t("plugins.loading")}</p>
+						) : (
+							<div className="plugin-list">
+								{plugins.map((plugin) => (
+									<PluginListCard
+										key={plugin.id}
+										plugin={plugin}
+										canManage={canManage}
+										busy={isBusy}
+										onSelect={setSelectedId}
+										onOpenPage={onOpenPluginPage}
+										onToggleEnabled={handleToggleEnabled}
+									/>
+								))}
 							</div>
-							<p className="plugin-hint">{t("plugins.empty")}</p>
-							<Button variant="primary" size="md" disabled={!canManage} onClick={() => setInstallOpen(true)}>
-								<Plus size={ICON_SIZE.md} />
-								<span>{t("plugins.add")}</span>
-							</Button>
-						</div>
-					) : (
-						<div className="plugin-list">
-							{plugins.map((plugin) => (
-								<PluginListCard
-									key={plugin.id}
-									plugin={plugin}
-									canManage={canManage}
-									busy={isBusy}
-									onSelect={setSelectedId}
-									onOpenPage={onOpenPluginPage}
-									onToggleEnabled={handleToggleEnabled}
-								/>
-							))}
-						</div>
-					)}
-				</div>
+						)}
+					</div>
+				)}
 			</ScrollArea>
 
 			{installMounted ? (

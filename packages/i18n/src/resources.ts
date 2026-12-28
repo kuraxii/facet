@@ -260,7 +260,8 @@ export const en = {
 		nav: "Conversation outline",
 		item: "Message {{index}} of {{count}}: {{preview}}",
 		fallback: "Message {{index}}",
-		more: "Load one earlier message",
+		turnsCount: "{{count}} turns",
+		turnPosition: "{{index}} of {{total}}",
 	},
 	commands: {
 		builtin: "Built-in",
@@ -1188,7 +1189,8 @@ export const zhCN = {
 		nav: "对话导航",
 		item: "第 {{index}} 条，共 {{count}} 条：{{preview}}",
 		fallback: "第 {{index}} 条消息",
-		more: "加载更早的一条消息",
+		turnsCount: "{{count}} 轮",
+		turnPosition: "{{index}} / {{total}}",
 	},
 	commands: {
 		builtin: "自带",

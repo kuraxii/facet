@@ -61,6 +61,13 @@ describe("轻提示区", () => {
 		expect(html).toContain('aria-label="关闭提示"');
 	});
 
+	it("未包裹 I18nProvider 时关闭按钮回退英文默认文案", () => {
+		const html = renderToStaticMarkup(
+			<ToastHost toasts={[toast()]} onDismiss={() => {}} onPauseChange={() => {}} />,
+		);
+		expect(html).toContain('aria-label="Dismiss"');
+	});
+
 	it("不使用原生 title 属性", () => {
 		expect(markup([toast()])).not.toContain("title=");
 	});

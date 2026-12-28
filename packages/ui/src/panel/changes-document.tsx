@@ -20,6 +20,7 @@ import { Disclosure } from "../common/Disclosure.tsx";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { StateNote } from "../common/StateNote.tsx";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
 import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -571,7 +572,7 @@ export function ChangesDocument({
 	return (
 		<div className={styles.document}>
 			{header}
-			<div className={`scroll-y ${styles.docScroll}`} ref={setScrollElement}>
+			<ScrollArea className={styles.docScroll} ref={setScrollElement}>
 				<div ref={listRef}>
 					{files.map((file) => (
 						<ChangesFileSection
@@ -591,7 +592,7 @@ export function ChangesDocument({
 						/>
 					))}
 				</div>
-			</div>
+			</ScrollArea>
 		</div>
 	);
 }

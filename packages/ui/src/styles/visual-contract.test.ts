@@ -875,4 +875,39 @@ describe("滚动容器必须接入统一细滚动条", () => {
 		}
 		expect(offenders).toEqual([]);
 	});
+
+	it("通用 UI 原语与浮层基础设施禁止依赖 `@facet/*`、`i18n` 或业务目录", () => {
+		const DOMAIN_EXCLUDED = new Set([
+			"ui/src/common/FileSelectionOverlays.tsx",
+			"ui/src/common/FileCommentPopover.tsx",
+			"ui/src/common/selection.ts",
+		]);
+		const INFRA_FILES = [
+			"ui/src/modal.tsx",
+			"ui/src/modal-presence.ts",
+			"ui/src/layer-dom.ts",
+			"ui/src/layer-stack.ts",
+			"ui/src/overlay-presence.ts",
+			"ui/src/tip.tsx",
+			"ui/src/toast.ts",
+			"ui/src/toast-host.tsx",
+		];
+		const FORBIDDEN_IMPORT = /\bfrom\s+["'](@facet\/|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
+		const uiCommonDir = join(PACKAGES, "ui/src/common");
+		const candidates = [
+			...readdirSync(uiCommonDir)
+				.filter((name) => (name.endsWith(".ts") || name.endsWith(".tsx")) && !name.includes(".test."))
+				.map((name) => `ui/src/common/${name}`)
+				.filter((rel) => !DOMAIN_EXCLUDED.has(rel)),
+			...INFRA_FILES,
+		];
+		const offenders: string[] = [];
+		for (const file of candidates) {
+			const source = read(file);
+			for (const match of source.matchAll(FORBIDDEN_IMPORT)) {
+				offenders.push(`${file}: ${match[0]}`);
+			}
+		}
+		expect(offenders).toEqual([]);
+	});
 });

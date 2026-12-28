@@ -11,6 +11,7 @@
  */
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 import { MenuItem } from "../common/MenuItem.tsx";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { scrollChildIntoView, scrollTopToReveal } from "../common/scroll-reveal.ts";
 
 export { scrollTopToReveal };
@@ -79,9 +80,9 @@ export function OptionList<T>({
 	}, [activeIndex, items]);
 
 	return (
-		<div
+		<ScrollArea
 			ref={listRef}
-			className={className === undefined ? "cmd-pop scroll-y" : `cmd-pop scroll-y ${className}`}
+			className={className === undefined ? "cmd-pop" : `cmd-pop ${className}`}
 			role="listbox"
 			aria-label={label}
 		>
@@ -102,6 +103,6 @@ export function OptionList<T>({
 					</MenuItem>
 				);
 			})}
-		</div>
+		</ScrollArea>
 	);
 }

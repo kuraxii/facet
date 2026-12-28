@@ -10,11 +10,14 @@ import { createContext, type ReactNode, useContext } from "react";
 export interface UiLabels {
 	/** 取消按钮缺省文案 */
 	cancel: string;
+	/** 轻提示关闭按钮可访问名 */
+	dismiss: string;
 }
 
 /** 无 Provider 时的缺省文案。 */
 export const DEFAULT_UI_LABELS: Readonly<UiLabels> = {
 	cancel: "Cancel",
+	dismiss: "Dismiss",
 };
 
 const UiLabelsContext = createContext<Readonly<UiLabels>>(DEFAULT_UI_LABELS);
@@ -32,6 +35,7 @@ export function UiLabelsProvider({ labels, children }: UiLabelsProviderProps): R
 	const parent = useContext(UiLabelsContext);
 	const merged: Readonly<UiLabels> = {
 		cancel: labels.cancel ?? parent.cancel,
+		dismiss: labels.dismiss ?? parent.dismiss,
 	};
 	return <UiLabelsContext.Provider value={merged}>{children}</UiLabelsContext.Provider>;
 }

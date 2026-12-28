@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./common/Button.tsx";
 import { IconButton } from "./common/IconButton.tsx";
-import { useI18n } from "./i18n/I18nProvider.tsx";
+import { useUiLabels } from "./common/ui-labels.tsx";
 import { ICON_SIZE } from "./styles/visual-contract.ts";
 import type { Toast, ToastLevel } from "./toast.ts";
 
@@ -33,7 +33,7 @@ export interface ToastHostProps {
 
 /** 右下角的提示区。没有提示时不渲染任何东西。 */
 export function ToastHost({ toasts, onDismiss, onPauseChange }: ToastHostProps): ReactNode {
-	const { t } = useI18n();
+	const labels = useUiLabels();
 	if (toasts.length === 0) {
 		return null;
 	}
@@ -72,7 +72,7 @@ export function ToastHost({ toasts, onDismiss, onPauseChange }: ToastHostProps):
 						<IconButton
 							size="xs"
 							className="toast-close"
-							aria-label={t("app.closeNotice")}
+							aria-label={labels.dismiss}
 							onClick={() => onDismiss(toast.id)}
 						>
 							<X size={ICON_SIZE.sm} />

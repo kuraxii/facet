@@ -46,7 +46,11 @@ const I18nContext = createContext<I18nInstance | undefined>(undefined);
 /** 把当前 i18next 语言的通用文案同步注入 `UiLabelsProvider`。 */
 function I18nUiLabelsBridge({ children }: { children: ReactNode }): React.JSX.Element {
 	const { t } = useI18n();
-	return <UiLabelsProvider labels={{ cancel: t("common.cancel") }}>{children}</UiLabelsProvider>;
+	return (
+		<UiLabelsProvider labels={{ cancel: t("common.cancel"), dismiss: t("app.closeNotice") }}>
+			{children}
+		</UiLabelsProvider>
+	);
 }
 
 export function I18nProvider({ language, children }: I18nProviderProps): React.JSX.Element {

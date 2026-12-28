@@ -125,3 +125,193 @@ describe("悬浮提示在滚动时收起", () => {
 		expect(document.querySelector(".pop-tip")).not.toBeNull();
 	});
 });
+
+const rightProbe: { trigger: HTMLElement | null; api: ReturnType<typeof useHoverTip> | undefined } = {
+	trigger: null,
+	api: undefined,
+};
+const RightProbe: React.FC<{ delayMs: number; holdOnLeave?: boolean }> = ({
+	delayMs,
+	holdOnLeave = false,
+}) => {
+	const tip = useHoverTip({ placement: "right", delayMs, holdOnLeave });
+	rightProbe.api = tip;
+	return (
+		<>
+			<button
+				type="button"
+				ref={(node) => {
+					rightProbe.trigger = node;
+				}}
+				{...tip.handlers("详情")}
+			>
+				行
+			</button>
+			{tip.render()}
+		</>
+	);
+};
+
+describe("悬浮提示右侧弹出、延迟与主动关闭", () => {
+	it("placement=right 时按自定义 delayMs 弹出并落在触发元素右侧", () => {
+		vi.useFakeTimers();
+		rightProbe.trigger = null;
+		rightProbe.api = undefined;
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+		act(() => root?.render(<RightProbe delayMs={200} holdOnLeave />));
+		act(() => {
+			rightProbe.trigger?.dispatchEvent(
+				new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }),
+			);
+		});
+		act(() => {
+			vi.advanceTimersByTime(199);
+		});
+		expect(document.querySelector(".pop-tip")).toBeNull();
+		act(() => {
+			vi.advanceTimersByTime(1);
+		});
+		const tip = document.querySelector<HTMLElement>(".pop-tip");
+		expect(tip).not.toBeNull();
+		expect(tip?.dataset.placement).toBe("right");
+		expect(tip?.dataset.interactive).toBe("true");
+		// trigger.right=100, TIP_GAP=6, trigger.top=20
+		expect(tip?.style.left).toBe("106px");
+		expect(tip?.style.top).toBe("20px");
+		// hide() 不受 holdOnLeave 宽限影响，立即收起
+		act(() => {
+			rightProbe.api?.hide();
+		});
+		expect(document.querySelector(".pop-tip")).toBeNull();
+	});
+
+	it("placement=right 在右侧空间不足时翻到触发元素左侧", () => {
+		vi.useFakeTimers();
+		rightProbe.trigger = null;
+		rightProbe.api = undefined;
+		const originalInnerWidth = window.innerWidth;
+		const originalGetRect = Element.prototype.getBoundingClientRect;
+		Object.defineProperty(window, "innerWidth", { value: 220, configurable: true });
+		Object.defineProperty(HTMLElement.prototype, "offsetWidth", { value: 140, configurable: true });
+		Element.prototype.getBoundingClientRect = function rect(): DOMRect {
+			return { left: 160, top: 20, bottom: 40, right: 200, width: 40, height: 20, x: 160, y: 20 } as DOMRect;
+		};
+		try {
+			const host = document.createElement("div");
+			document.body.append(host);
+			root = createRoot(host);
+			act(() => root?.render(<RightProbe delayMs={100} />));
+			act(() => {
+				rightProbe.trigger?.dispatchEvent(
+					new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }),
+				);
+			});
+			act(() => {
+				vi.advanceTimersByTime(100);
+			});
+			const tip = document.querySelector<HTMLElement>(".pop-tip");
+			expect(tip).not.toBeNull();
+			expect(tip?.dataset.placement).toBe("right");
+			expect(tip?.dataset.interactive).toBeUndefined();
+			// left = max(TIP_EDGE=8, 160 - 140 - 6) = 14
+			expect(tip?.style.left).toBe("14px");
+		} finally {
+			Object.defineProperty(window, "innerWidth", { value: originalInnerWidth, configurable: true });
+			Object.defineProperty(HTMLElement.prototype, "offsetWidth", { value: 0, configurable: true });
+			Element.prototype.getBoundingClientRect = originalGetRect;
+		}
+	});
+});
+
+const warmProbe: {
+	rowA: HTMLElement | null;
+	rowB: HTMLElement | null;
+	api: ReturnType<typeof useHoverTip> | undefined;
+} = {
+	rowA: null,
+	rowB: null,
+	api: undefined,
+};
+const WarmProbe: React.FC = () => {
+	const tip = useHoverTip({ placement: "right", delayMs: 280, warmSwitch: true });
+	warmProbe.api = tip;
+	return (
+		<>
+			<button
+				type="button"
+				ref={(node) => {
+					warmProbe.rowA = node;
+				}}
+				{...tip.handlers("会话 A")}
+			>
+				A
+			</button>
+			<button
+				type="button"
+				ref={(node) => {
+					warmProbe.rowB = node;
+				}}
+				{...tip.handlers("会话 B")}
+			>
+				B
+			</button>
+			{tip.render()}
+		</>
+	);
+};
+
+describe("悬浮提示热悬停切换", () => {
+	it("首次悬停需等待 delayMs，离开行 A 短暂宽限内移入行 B 则 0ms 切换内容", () => {
+		vi.useFakeTimers();
+		warmProbe.rowA = null;
+		warmProbe.rowB = null;
+		warmProbe.api = undefined;
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+		act(() => root?.render(<WarmProbe />));
+
+		act(() => {
+			warmProbe.rowA?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+		});
+		act(() => {
+			vi.advanceTimersByTime(279);
+		});
+		expect(document.querySelector(".pop-tip")).toBeNull();
+		act(() => {
+			vi.advanceTimersByTime(1);
+		});
+		expect(document.querySelector(".pop-tip")?.textContent).toBe("会话 A");
+
+		// 离开行 A，40ms 后（在 80ms 宽限内）移入行 B，浮窗不闪烁且 0ms 切换
+		act(() => {
+			warmProbe.rowA?.dispatchEvent(
+				new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+			);
+			vi.advanceTimersByTime(40);
+		});
+		expect(document.querySelector(".pop-tip")?.textContent).toBe("会话 A");
+		act(() => {
+			warmProbe.rowB?.dispatchEvent(
+				new PointerEvent("pointerover", { bubbles: true, relatedTarget: document.body }),
+			);
+		});
+		expect(document.querySelector(".pop-tip")?.textContent).toBe("会话 B");
+
+		// 主动 hide() 立即关闭并清零热态窗口：再次进入需要重新等待 delayMs
+		act(() => {
+			warmProbe.api?.hide();
+		});
+		expect(document.querySelector(".pop-tip")).toBeNull();
+		act(() => {
+			warmProbe.rowA?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+		});
+		expect(document.querySelector(".pop-tip")).toBeNull();
+		act(() => {
+			vi.advanceTimersByTime(280);
+		});
+		expect(document.querySelector(".pop-tip")?.textContent).toBe("会话 A");
+	});
+});

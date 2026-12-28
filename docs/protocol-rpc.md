@@ -73,6 +73,12 @@ TypeBox 的 `Code()` 会带三条 `typebox/*` 的 import，还会把 `pattern`�
 `endpoint.ts` 只负责承载：切帧、认证、监听，以及 Web 入口的 HTTP 升级。Web 静态资源在
 `http/static.ts`。
 
+## 分页与会话大纲
+
+- `entries`：支持可选 `direction: "older" | "newer"`（缺省 `"older"`），向更早或更新方向续载一页历史。
+- `entriesWindow`：按 `anchorEntryId` 与可选 `before` / `after` 拉取双向历史窗口，返回 `{ entries, olderCursor, newerCursor }`；客户端据此支持 Outline 任意早期轮次的跳段加载。
+- `sessionOutline`：返回 `{ turns: SessionOutlineTurn[], total }`，仅包含每轮 `entryId`、序号、提问摘要、首条助手文本回复摘要与时间戳，供左侧对话导航首屏展示全量轮次。
+
 ## 结构化上下文引用
 
 用户在界面里指向的东西（文件片段、浏览器元素、标注、引文）以 `refs` 随消息发送，形状见

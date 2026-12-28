@@ -33,7 +33,6 @@ export const APP_THEME_IDS = [
 	"builtin-claude",
 	"orca-github-light-default",
 	"orca-github-dark-default",
-	"orca-github-dark-dimmed",
 	"orca-vs-code-light",
 	"orca-vs-code-dark",
 ] as const;
@@ -82,14 +81,6 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		group: "github",
 		canvas: "#0d1117",
 		previewAccent: "#238636",
-	},
-	"orca-github-dark-dimmed": {
-		id: "orca-github-dark-dimmed",
-		base: "dark",
-		title: "GitHub Dark Dimmed",
-		group: "github",
-		canvas: "#22272e",
-		previewAccent: "#347d39",
 	},
 	"orca-vs-code-light": {
 		id: "orca-vs-code-light",

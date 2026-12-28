@@ -263,8 +263,14 @@ export type {
 	ListRowVariant,
 } from "./common/ListRow.tsx";
 export { ListRow } from "./common/ListRow.tsx";
+export type { MenuItemProps, MenuItemTone } from "./common/MenuItem.tsx";
+export { MenuItem } from "./common/MenuItem.tsx";
+export type { PopoverProps } from "./common/Popover.tsx";
+export { Popover } from "./common/Popover.tsx";
 export type { SelectionActionPillItem, SelectionActionPillProps } from "./common/SelectionActionPill.tsx";
 export { SelectionActionPill } from "./common/SelectionActionPill.tsx";
+export type { StateNoteAlign, StateNoteProps, StateNoteTone } from "./common/StateNote.tsx";
+export { StateNote } from "./common/StateNote.tsx";
 export type { StatusDotProps, StatusDotTone } from "./common/StatusDot.tsx";
 export { StatusDot } from "./common/StatusDot.tsx";
 export type { SwitchProps } from "./common/Switch.tsx";
@@ -275,6 +281,8 @@ export type { SelectOption, SelectProps } from "./common/select.tsx";
 export { Select } from "./common/select.tsx";
 export type { TextareaProps } from "./common/Textarea.tsx";
 export { Textarea } from "./common/Textarea.tsx";
+export type { UiLabels, UiLabelsProviderProps } from "./common/ui-labels.tsx";
+export { DEFAULT_UI_LABELS, UiLabelsProvider, useUiLabels } from "./common/ui-labels.tsx";
 export type { VirtualScrollAreaHandle, VirtualScrollAreaProps } from "./common/virtual-scroll-area.tsx";
 export { VirtualScrollArea } from "./common/virtual-scroll-area.tsx";
 export { GitGraphLanes, GRAPH_ROW_HEIGHT, LANE_GAP } from "./git/git-graph-lanes.tsx";

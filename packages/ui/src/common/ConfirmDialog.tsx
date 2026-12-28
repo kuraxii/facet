@@ -8,9 +8,9 @@
  * - `default`：左取消（`secondary`）、右确认（`primary` 并自动聚焦）。
  */
 import { type ReactNode, useRef } from "react";
-import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { Button, type ButtonVariant } from "./Button.tsx";
+import { useUiLabels } from "./ui-labels.tsx";
 
 /** 确认弹窗的语义档位。 */
 export type ConfirmDialogTone = "default" | "caution" | "danger";
@@ -79,9 +79,9 @@ export function ConfirmDialog({
 	onCancel,
 	onConfirm,
 }: ConfirmDialogProps): ReactNode {
-	const { t } = useI18n();
+	const labels = useUiLabels();
 	const isMounted = useModalPresence(open);
-	const resolvedCancelLabel = cancelLabel ?? t("common.cancel");
+	const resolvedCancelLabel = cancelLabel ?? labels.cancel;
 	// 退场动画期间外层可能已清空业务状态，锁住打开时的内容以免淡出过程中突然闪空
 	const snapshotRef = useRef({ title, description, confirmLabel, cancelLabel: resolvedCancelLabel, tone });
 	if (open) {

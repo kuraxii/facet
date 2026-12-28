@@ -24,6 +24,7 @@ import { FileSymbolIcon, FolderSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { FACET_FILE_DRAG_MIME } from "../common/file-drag.ts";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { StateNote } from "../common/StateNote.tsx";
 import { VirtualScrollArea, type VirtualScrollAreaHandle } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_SCALE } from "../styles/visual-contract.ts";
@@ -204,12 +205,16 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 		return (
 			<>
 				{header}
-				<p className="chg-note is-error">
+				<StateNote
+					tone="error"
+					action={
+						<Button variant="secondary" size="xs" onClick={() => void load("")}>
+							{t("common.retry")}
+						</Button>
+					}
+				>
 					{root.error}
-					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void load("")}>
-						{t("common.retry")}
-					</Button>
-				</p>
+				</StateNote>
 			</>
 		);
 	}
@@ -218,7 +223,7 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 		return (
 			<>
 				{header}
-				<p className="chg-note">{t("panel.loadingDirectory")}</p>
+				<StateNote>{t("panel.loadingDirectory")}</StateNote>
 			</>
 		);
 	}
@@ -227,7 +232,7 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 		return (
 			<>
 				{header}
-				<p className="chg-note">{t("panel.emptyDirectory")}</p>
+				<StateNote>{t("panel.emptyDirectory")}</StateNote>
 			</>
 		);
 	}

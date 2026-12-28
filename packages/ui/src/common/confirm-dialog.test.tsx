@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { pageLayerStack } from "../layer-stack.ts";
 import { ConfirmDialog } from "./ConfirmDialog.tsx";
 
@@ -63,7 +64,7 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		expect(dialog).not.toBeNull();
 		expect(dialog?.querySelector(".dialog-close")).toBeNull();
 		const buttons = [...(dialog?.querySelectorAll<HTMLButtonElement>(".dialog-actions button") ?? [])];
-		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "取消"]);
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "Cancel"]);
 		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
 		expect(buttons[1]?.getAttribute("data-variant")).toBe("primary");
 		expect(document.activeElement).toBe(buttons[1]);
@@ -88,7 +89,7 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		const buttons = [
 			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
 		];
-		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["取消", "退出登录"]);
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["Cancel", "退出登录"]);
 		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
 		expect(buttons[1]?.getAttribute("data-variant")).toBe("danger");
 		expect(document.activeElement).toBe(buttons[0]);
@@ -108,10 +109,36 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		const buttons = [
 			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
 		];
-		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["取消", "确认"]);
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["Cancel", "确认"]);
 		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
 		expect(buttons[1]?.getAttribute("data-variant")).toBe("primary");
 		expect(document.activeElement).toBe(buttons[1]);
+	});
+
+	it("包在 I18nProvider 下自动使用本地化取消文案", () => {
+		if (container === undefined) {
+			container = document.createElement("div");
+			document.body.appendChild(container);
+			root = createRoot(container);
+		}
+		act(() => {
+			root?.render(
+				<I18nProvider language="zh-CN">
+					<ConfirmDialog
+						open
+						title="切换分支"
+						description="存在未提交改动。"
+						confirmLabel="继续切换"
+						onCancel={() => {}}
+						onConfirm={() => {}}
+					/>
+				</I18nProvider>,
+			);
+		});
+		const buttons = [
+			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
+		];
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "取消"]);
 	});
 
 	it("busy 状态禁用按钮并拦截 Esc 关闭，退场期间保留原文", () => {

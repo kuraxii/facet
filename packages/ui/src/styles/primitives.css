@@ -778,3 +778,30 @@
 	border: 0;
 	background: var(--border-subtle);
 }
+
+/* ============================ 状态提示 ============================ */
+
+/** 面板与列表里的统一空态、读取与错误提示。 */
+.ui-state-note {
+	margin: 0;
+	padding: var(--space-5) var(--space-6);
+	color: var(--fg-subtle);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+.ui-state-note:where([data-tone="error"]) {
+	color: var(--status-err-fg);
+}
+
+.ui-state-note:where([data-align="center"]) {
+	padding: var(--space-12) var(--space-6);
+	text-align: center;
+}
+
+.ui-state-note-action {
+	display: inline-flex;
+	align-items: center;
+	margin-left: var(--space-3);
+	vertical-align: middle;
+}

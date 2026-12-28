@@ -17,6 +17,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { StateNote } from "../common/StateNote.tsx";
 import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -160,12 +161,16 @@ export function GitGraphList({
 		return (
 			<div className={styles.graph}>
 				{bar}
-				<p className={`${styles.note} ${styles.noteError}`}>
+				<StateNote
+					tone="error"
+					action={
+						<Button variant="secondary" size="xs" onClick={onRefresh}>
+							{t("common.retry")}
+						</Button>
+					}
+				>
 					{error}
-					<Button variant="secondary" size="xs" className={styles.retry} onClick={onRefresh}>
-						{t("common.retry")}
-					</Button>
-				</p>
+				</StateNote>
 			</div>
 		);
 	}
@@ -173,7 +178,7 @@ export function GitGraphList({
 		return (
 			<div className={styles.graph}>
 				{bar}
-				<p className={styles.note}>{t("panel.notRepo")}</p>
+				<StateNote>{t("panel.notRepo")}</StateNote>
 			</div>
 		);
 	}
@@ -181,7 +186,7 @@ export function GitGraphList({
 		return (
 			<div className={styles.graph}>
 				{bar}
-				<p className={styles.note}>{t("panel.loadingCommits")}</p>
+				<StateNote>{t("panel.loadingCommits")}</StateNote>
 			</div>
 		);
 	}
@@ -189,7 +194,7 @@ export function GitGraphList({
 		return (
 			<div className={styles.graph}>
 				{bar}
-				<p className={styles.note}>{t("panel.noCommits")}</p>
+				<StateNote>{t("panel.noCommits")}</StateNote>
 			</div>
 		);
 	}
@@ -221,9 +226,9 @@ export function GitGraphList({
 						 */}
 						{hasMore ? <div className={styles.graphSentinel} ref={sentinelRef} aria-hidden /> : null}
 						{isLoadingMore ? (
-							<p className={styles.note} role="status" aria-live="polite">
+							<StateNote role="status" aria-live="polite">
 								{t("panel.loadingCommits")}
-							</p>
+							</StateNote>
 						) : null}
 						{tip.render()}
 					</>

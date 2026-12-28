@@ -5,23 +5,11 @@
  * 与 `useOverlayPresence` 进出场动效，使用 CSS Anchor Positioning 贴合触发器右缘并在下方不足时自动上翻。
  */
 import { MoreHorizontal } from "lucide-react";
-import {
-	type CSSProperties,
-	Fragment,
-	type ReactNode,
-	useCallback,
-	useLayoutEffect,
-	useRef,
-	useState,
-} from "react";
-import { createPortal } from "react-dom";
-import { mountPageLayer } from "../layer-dom.ts";
-import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
-import { useModalDepth } from "../modal.tsx";
-import { useOverlayPresence } from "../overlay-presence.ts";
+import { type CSSProperties, Fragment, type ReactNode, useCallback, useRef, useState } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { IconButton } from "./IconButton.tsx";
 import { MenuItem } from "./MenuItem.tsx";
+import { Popover } from "./Popover.tsx";
 
 /** 弹出菜单里的单个动作项。 */
 export interface ActionMenuItem {
@@ -55,12 +43,8 @@ export interface ActionMenuProps {
 
 /** 锚点定位的 `⋯` 更多操作菜单。 */
 export function ActionMenu({ anchorKey, ariaLabel, items, menuClassName }: ActionMenuProps): ReactNode {
-	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
-	const presence = useOverlayPresence(isOpen, "--dur-fast");
 	const triggerRef = useRef<HTMLButtonElement>(null);
-	const menuRef = useRef<HTMLDivElement>(null);
-	const layerIdRef = useRef<symbol>(Symbol(`action-menu-${anchorKey}`));
 
 	const close = useCallback((restoreFocus: boolean): void => {
 		setIsOpen(false);
@@ -69,86 +53,13 @@ export function ActionMenu({ anchorKey, ariaLabel, items, menuClassName }: Actio
 		}
 	}, []);
 
-	useLayoutEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-		const unmountLayer = mountPageLayer(
-			{
-				id: layerIdRef.current,
-				kind: "popup",
-				depth,
-				onClose: () => close(true),
-			},
-			menuRef.current,
-		);
-		const onDocumentPointerDown = (event: PointerEvent): void => {
-			if (!pageLayerStack.isTop(layerIdRef.current)) {
-				return;
-			}
-			const target = event.target;
-			if (!(target instanceof Node)) {
-				return;
-			}
-			if (menuRef.current?.contains(target) === true || triggerRef.current?.contains(target) === true) {
-				return;
-			}
-			close(false);
-		};
-		document.addEventListener("pointerdown", onDocumentPointerDown);
-		return () => {
-			document.removeEventListener("pointerdown", onDocumentPointerDown);
-			unmountLayer();
-		};
-	}, [close, depth, isOpen]);
-
 	if (items.length === 0) {
 		return null;
 	}
 
 	const safeAnchor = `--ui-action-menu-${anchorKey.replace(/[^a-zA-Z0-9_-]/g, "_")}`;
 	const triggerStyle = { anchorName: safeAnchor } as CSSProperties;
-	const menuStyle = { positionAnchor: safeAnchor } as CSSProperties;
-	const classes =
-		menuClassName === undefined ? "ui-action-menu menu-pop" : `ui-action-menu menu-pop ${menuClassName}`;
-
-	const menuNode = presence.mounted ? (
-		<div
-			ref={menuRef}
-			role="menu"
-			aria-label={ariaLabel}
-			className={classes}
-			data-closing={presence.closing ? "true" : undefined}
-			style={menuStyle}
-			onKeyDown={(event) => {
-				if (
-					event.key === "Escape" &&
-					shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)
-				) {
-					event.preventDefault();
-					event.stopPropagation();
-					close(true);
-				}
-			}}
-		>
-			{items.map((item, index) => (
-				<Fragment key={item.id}>
-					{item.dividerBefore && index > 0 ? <hr className="ui-action-menu-divider" /> : null}
-					<MenuItem
-						tone={item.tone === "danger" ? "danger" : "default"}
-						disabled={item.disabled}
-						onClick={() => {
-							close(false);
-							item.onSelect();
-						}}
-					>
-						{item.icon}
-						<span className="ui-action-menu-label">{item.label}</span>
-					</MenuItem>
-				</Fragment>
-			))}
-		</div>
-	) : null;
+	const classes = menuClassName === undefined ? "ui-action-menu" : `ui-action-menu ${menuClassName}`;
 
 	return (
 		<>
@@ -164,7 +75,33 @@ export function ActionMenu({ anchorKey, ariaLabel, items, menuClassName }: Actio
 			>
 				<MoreHorizontal size={ICON_SIZE.md} />
 			</IconButton>
-			{menuNode === null || typeof document === "undefined" ? null : createPortal(menuNode, document.body)}
+			<Popover
+				open={isOpen}
+				onClose={close}
+				triggerRef={triggerRef}
+				anchorName={safeAnchor}
+				layerName={`action-menu-${anchorKey}`}
+				role="menu"
+				aria-label={ariaLabel}
+				className={classes}
+			>
+				{items.map((item, index) => (
+					<Fragment key={item.id}>
+						{item.dividerBefore && index > 0 ? <hr className="ui-action-menu-divider" /> : null}
+						<MenuItem
+							tone={item.tone === "danger" ? "danger" : "default"}
+							disabled={item.disabled}
+							onClick={() => {
+								close(false);
+								item.onSelect();
+							}}
+						>
+							{item.icon}
+							<span className="ui-action-menu-label">{item.label}</span>
+						</MenuItem>
+					</Fragment>
+				))}
+			</Popover>
 		</>
 	);
 }

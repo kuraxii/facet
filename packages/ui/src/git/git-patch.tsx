@@ -21,6 +21,7 @@ import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/rea
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileSelectionOverlays, type FileSelectionSpan } from "../common/FileSelectionOverlays.tsx";
 import { useElementContextMenu } from "../common/floating-position.ts";
+import { StateNote } from "../common/StateNote.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { lineClass, type PatchLine, patchBodyLines } from "../transcript/diff-lines.ts";
@@ -381,10 +382,10 @@ export function GitPatch({
 	);
 
 	if (diff.binary) {
-		return <p className={styles.note}>{t("panel.binaryDiff")}</p>;
+		return <StateNote>{t("panel.binaryDiff")}</StateNote>;
 	}
 	if (empty) {
-		return <p className={styles.note}>{t("panel.noDiff")}</p>;
+		return <StateNote>{t("panel.noDiff")}</StateNote>;
 	}
 
 	return (

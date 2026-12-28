@@ -15,6 +15,7 @@ import {
 	useState,
 	useSyncExternalStore,
 } from "react";
+import { UiLabelsProvider } from "../common/ui-labels.tsx";
 
 /** i18n 上下文参数。 */
 export interface I18nProviderProps {
@@ -42,6 +43,12 @@ const I18nContext = createContext<I18nInstance | undefined>(undefined);
  * 资源已经随构建产物打包，实例初始化不等待网络；语言切换沿用同一个实例，组件只重绘，
  * 不会重建整棵界面。
  */
+/** 把当前 i18next 语言的通用文案同步注入 `UiLabelsProvider`。 */
+function I18nUiLabelsBridge({ children }: { children: ReactNode }): React.JSX.Element {
+	const { t } = useI18n();
+	return <UiLabelsProvider labels={{ cancel: t("common.cancel") }}>{children}</UiLabelsProvider>;
+}
+
 export function I18nProvider({ language, children }: I18nProviderProps): React.JSX.Element {
 	const [i18n] = useState(() => createI18n(language));
 	useEffect(() => {
@@ -49,7 +56,11 @@ export function I18nProvider({ language, children }: I18nProviderProps): React.J
 			void i18n.changeLanguage(language);
 		}
 	}, [i18n, language]);
-	return <I18nContext.Provider value={i18n}>{children}</I18nContext.Provider>;
+	return (
+		<I18nContext.Provider value={i18n}>
+			<I18nUiLabelsBridge>{children}</I18nUiLabelsBridge>
+		</I18nContext.Provider>
+	);
 }
 
 /** 组件单独渲染时使用的中文实例，测试与预览不必每次套 Provider。 */

@@ -2,6 +2,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { pageLayerStack } from "../layer-stack.ts";
 import { EmptyState } from "./EmptyState.tsx";
 
@@ -289,23 +290,25 @@ describe("空状态页", () => {
 
 		act(() => {
 			root.render(
-				<EmptyState
-					hostName="Local"
-					cwd="/work/facet"
-					directories={["/work/facet"]}
-					agents={AGENTS}
-					selectedAgentId="pi"
-					onSelectCwd={() => {}}
-					onSelectAgent={() => {}}
-					canCreate={true}
-					onSend={() => {}}
-					onPickFolder={() => {}}
-					gitBranches={cleanBranches}
-					worktreeIntent={{ kind: "local" }}
-					onCheckoutBranch={onCheckoutBranch}
-					onRefreshBranches={onRefreshBranches}
-					onChangeWorktreeIntent={onChangeWorktreeIntent}
-				/>,
+				<I18nProvider language="zh-CN">
+					<EmptyState
+						hostName="Local"
+						cwd="/work/facet"
+						directories={["/work/facet"]}
+						agents={AGENTS}
+						selectedAgentId="pi"
+						onSelectCwd={() => {}}
+						onSelectAgent={() => {}}
+						canCreate={true}
+						onSend={() => {}}
+						onPickFolder={() => {}}
+						gitBranches={cleanBranches}
+						worktreeIntent={{ kind: "local" }}
+						onCheckoutBranch={onCheckoutBranch}
+						onRefreshBranches={onRefreshBranches}
+						onChangeWorktreeIntent={onChangeWorktreeIntent}
+					/>
+				</I18nProvider>,
 			);
 		});
 

@@ -19,6 +19,7 @@ import { ListRow } from "./ListRow.tsx";
 import { MenuItem } from "./MenuItem.tsx";
 import { PressButton } from "./PressButton.tsx";
 import { Segmented } from "./Segmented.tsx";
+import { StateNote } from "./StateNote.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { Switch } from "./Switch.tsx";
 import { TabButton } from "./TabButton.tsx";
@@ -319,5 +320,29 @@ describe("ChipButton / TabButton / PressButton", () => {
 		const html = renderToStaticMarkup(createElement(PressButton, { className: "md-image" }, "img"));
 		expect(html).toContain('type="button"');
 		expect(html).toContain('class="md-image"');
+	});
+});
+
+describe("StateNote", () => {
+	it("缺省为 muted 左对齐状态提示", () => {
+		const html = renderToStaticMarkup(createElement(StateNote, null, "暂无数据"));
+		expect(html).toContain('class="ui-state-note"');
+		expect(html).toContain('data-tone="muted"');
+		expect(html).toContain('data-align="start"');
+		expect(html).toContain("暂无数据");
+	});
+
+	it("支持 error 语义、居中对齐与行内操作槽", () => {
+		const html = renderToStaticMarkup(
+			createElement(
+				StateNote,
+				{ tone: "error", align: "center", action: createElement(Button, { size: "xs" }, "重试") },
+				"加载失败",
+			),
+		);
+		expect(html).toContain('data-tone="error"');
+		expect(html).toContain('data-align="center"');
+		expect(html).toContain('class="ui-state-note-action"');
+		expect(html).toContain("重试");
 	});
 });

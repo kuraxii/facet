@@ -19,6 +19,7 @@ import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { StateNote } from "../common/StateNote.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
 import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -304,24 +305,23 @@ function ChangesFileSection({
 
 	function renderDiff(): ReactNode {
 		if (file.binary) {
-			return <p className={styles.note}>{t("panel.binaryDiff")}</p>;
+			return <StateNote>{t("panel.binaryDiff")}</StateNote>;
 		}
 		if (state.kind === "loading" || state.kind === "idle") {
 			return <div className={styles.loading} role="status" aria-label={t("panel.loadingDiff")} />;
 		}
 		if (state.kind === "failed") {
 			return (
-				<p className={`${styles.note} ${styles.noteError}`}>
+				<StateNote
+					tone="error"
+					action={
+						<Button variant="secondary" size="xs" onClick={() => setState({ kind: "idle" })}>
+							{t("common.retry")}
+						</Button>
+					}
+				>
 					{state.error}
-					<Button
-						variant="secondary"
-						size="xs"
-						className={styles.retry}
-						onClick={() => setState({ kind: "idle" })}
-					>
-						{t("common.retry")}
-					</Button>
-				</p>
+				</StateNote>
 			);
 		}
 		// 补丁正文与提交详情、单文件补丁视图共用 `GitPatch`，行号与配色只有一份实现。
@@ -530,12 +530,16 @@ export function ChangesDocument({
 		return (
 			<div className={styles.document}>
 				{header}
-				<p className={`${styles.note} ${styles.noteError}`}>
+				<StateNote
+					tone="error"
+					action={
+						<Button variant="secondary" size="xs" onClick={refresh}>
+							{t("common.retry")}
+						</Button>
+					}
+				>
 					{error}
-					<Button variant="secondary" size="xs" className={styles.retry} onClick={refresh}>
-						{t("common.retry")}
-					</Button>
-				</p>
+				</StateNote>
 			</div>
 		);
 	}
@@ -543,7 +547,7 @@ export function ChangesDocument({
 		return (
 			<div className={styles.document}>
 				{header}
-				<p className={styles.note}>{t("panel.loadingChanges")}</p>
+				<StateNote>{t("panel.loadingChanges")}</StateNote>
 			</div>
 		);
 	}
@@ -551,7 +555,7 @@ export function ChangesDocument({
 		return (
 			<div className={styles.document}>
 				{header}
-				<p className={styles.note}>{t("panel.notRepo")}</p>
+				<StateNote>{t("panel.notRepo")}</StateNote>
 			</div>
 		);
 	}
@@ -559,7 +563,7 @@ export function ChangesDocument({
 		return (
 			<div className={styles.document}>
 				{header}
-				<p className={styles.note}>{emptyMessage ?? t("panel.clean")}</p>
+				<StateNote>{emptyMessage ?? t("panel.clean")}</StateNote>
 			</div>
 		);
 	}

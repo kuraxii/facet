@@ -5,15 +5,11 @@
  * 浮层挂到 `document.body` 并接入 `pageLayerStack`，不遮裁侧栏也不在 `Esc` 时误关设置窗。
  */
 import { ChevronDown } from "lucide-react";
-import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type CSSProperties, type ReactNode, useCallback, useRef, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
+import { Popover } from "../common/Popover.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { mountPageLayer } from "../layer-dom.ts";
-import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
-import { useModalDepth } from "../modal.tsx";
-import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { hostDotClassOf } from "./host-node-dot.ts";
 import type { SettingsHostOption } from "./settings-scope.ts";
@@ -38,12 +34,8 @@ export interface SettingsHostSelectProps {
 
 export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSelectProps): ReactNode {
 	const { t } = useI18n();
-	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
-	const presence = useOverlayPresence(isOpen, "--dur-fast");
 	const triggerRef = useRef<HTMLButtonElement>(null);
-	const menuRef = useRef<HTMLDivElement>(null);
-	const layerIdRef = useRef<symbol>(Symbol("set-host-select"));
 
 	const active = hosts.find((item) => item.endpoint === selected) ?? hosts[0];
 
@@ -53,39 +45,6 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 			triggerRef.current?.focus();
 		}
 	}, []);
-
-	useLayoutEffect(() => {
-		if (!isOpen) {
-			return;
-		}
-		const unmountLayer = mountPageLayer(
-			{
-				id: layerIdRef.current,
-				kind: "popup",
-				depth,
-				onClose: () => close(true),
-			},
-			menuRef.current,
-		);
-		const onDocumentPointerDown = (event: PointerEvent): void => {
-			if (!pageLayerStack.isTop(layerIdRef.current)) {
-				return;
-			}
-			const target = event.target;
-			if (!(target instanceof Node)) {
-				return;
-			}
-			if (menuRef.current?.contains(target) === true || triggerRef.current?.contains(target) === true) {
-				return;
-			}
-			close(false);
-		};
-		document.addEventListener("pointerdown", onDocumentPointerDown);
-		return () => {
-			document.removeEventListener("pointerdown", onDocumentPointerDown);
-			unmountLayer();
-		};
-	}, [close, depth, isOpen]);
 
 	if (active === undefined) {
 		return null;
@@ -102,48 +61,6 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 	}
 
 	const triggerStyle = { anchorName: ANCHOR_NAME } as CSSProperties;
-	const menuStyle = { positionAnchor: ANCHOR_NAME } as CSSProperties;
-
-	const menuNode = presence.mounted ? (
-		<div
-			ref={menuRef}
-			role="listbox"
-			aria-label={t("settings.targetHost")}
-			className="set-host-menu menu-pop"
-			data-closing={presence.closing ? "true" : undefined}
-			style={menuStyle}
-			onKeyDown={(event) => {
-				if (
-					event.key === "Escape" &&
-					shouldHandleLayerEscape(pageLayerStack, layerIdRef.current, event.defaultPrevented)
-				) {
-					event.preventDefault();
-					event.stopPropagation();
-					close(true);
-				}
-			}}
-		>
-			{hosts.map((item) => {
-				const isSelected = item.endpoint === active.endpoint;
-				return (
-					<MenuItem
-						key={item.endpoint}
-						role="option"
-						aria-selected={isSelected}
-						selected={isSelected}
-						className={isSelected ? "set-host-option is-on" : "set-host-option"}
-						onClick={() => {
-							onSelect(item.endpoint);
-							close(true);
-						}}
-					>
-						<i className={optionDotClass(item)} aria-hidden="true" />
-						<span className="set-host-option-name ell">{item.label}</span>
-					</MenuItem>
-				);
-			})}
-		</div>
-	) : null;
 
 	return (
 		<>
@@ -160,7 +77,36 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 				<span className="set-host-trigger-name ell">{active.label}</span>
 				<ChevronDown size={ICON_SIZE.sm} className="set-host-trigger-chevron" aria-hidden="true" />
 			</ChipButton>
-			{menuNode === null || typeof document === "undefined" ? null : createPortal(menuNode, document.body)}
+			<Popover
+				open={isOpen}
+				onClose={close}
+				triggerRef={triggerRef}
+				anchorName={ANCHOR_NAME}
+				layerName="set-host-select"
+				role="listbox"
+				aria-label={t("settings.targetHost")}
+				className="set-host-menu"
+			>
+				{hosts.map((item) => {
+					const isSelected = item.endpoint === active.endpoint;
+					return (
+						<MenuItem
+							key={item.endpoint}
+							role="option"
+							aria-selected={isSelected}
+							selected={isSelected}
+							className={isSelected ? "set-host-option is-on" : "set-host-option"}
+							onClick={() => {
+								onSelect(item.endpoint);
+								close(true);
+							}}
+						>
+							<i className={optionDotClass(item)} aria-hidden="true" />
+							<span className="set-host-option-name ell">{item.label}</span>
+						</MenuItem>
+					);
+				})}
+			</Popover>
 		</>
 	);
 }

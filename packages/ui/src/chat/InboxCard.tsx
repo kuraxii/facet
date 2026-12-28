@@ -1,40 +1,41 @@
 /**
- * Task Inbox 里的 3 行任务卡片。
+ * Task Inbox 里的紧凑会话行。
  *
- * 第 1 行：项目名；右侧有活跃状态时始终只显示原版状态标记（不展示时间，悬停也不切出 Settle 按钮）；
- * 无活跃状态时默认显示相对时间，悬停/聚焦切换为 Settle 按钮。
- * 第 2 行：任务标题（最多两行）。
- * 第 3 行：左侧 Host 图标与名称；右侧 Agent 图标与名称。
+ * 默认（仅本机）为单行：置顶图标（若有）+ 标题 + 右侧状态标记或相对时间；
+ * 连接外部主机或存在远程会话时为双行，第 2 行显示静音的 Host 名称。
+ * 悬停/聚焦且非活跃状态时，右侧时间切换为紧凑收起按钮；右键打开上下文菜单。
  */
-import { Check, MessageCircle, Monitor, Pin, Server } from "lucide-react";
+import { Check, Pin } from "lucide-react";
 import { type MouseEvent, memo, type ReactNode } from "react";
-import { Button } from "../common/Button.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
-import { BackendIcon } from "./AgentsIcon.tsx";
-import { projectBadgeTone } from "./inbox-badges.ts";
+import type { TipHandlers } from "../tip.tsx";
 import type { SidebarTaskCard } from "./inbox-model.ts";
 import { SessionStatusMark } from "./session-status-mark.tsx";
 
 export interface InboxCardProps {
 	/** 任务卡片数据 */
 	card: SidebarTaskCard;
-	/** 代理后端声明的图标（来自插件注册） */
-	agentIcon?: string;
 	/** 是否为当前正在查看的任务 */
 	isActive: boolean;
+	/** 是否展示第 2 行 Host 名称（连接外部主机或存在远程会话时开启） */
+	showHostRow?: boolean;
+	/** 悬停详情浮窗指针事件（来自侧栏共享的 `useHoverTip`） */
+	hoverHandlers?: TipHandlers;
 	/** 点击打开任务 */
 	onSelect: (card: SidebarTaskCard) => void;
-	/** 点击 Settle 归档 */
+	/** 点击 Settle 收起 */
 	onSettle: (card: SidebarTaskCard) => void;
-	/** 右键上下文菜单 */
-	onContextMenu: (card: SidebarTaskCard, event: MouseEvent<HTMLDivElement>) => void;
+	/** 右键打开上下文菜单 */
+	onContextMenu: (card: SidebarTaskCard, event: MouseEvent<HTMLElement>) => void;
 }
 
 export const InboxCard = memo(function InboxCard({
 	card,
-	agentIcon,
 	isActive,
+	showHostRow = false,
+	hoverHandlers,
 	onSelect,
 	onSettle,
 	onContextMenu,
@@ -43,6 +44,7 @@ export const InboxCard = memo(function InboxCard({
 	const showStatusMark = card.hostOnline && card.bucket !== "done";
 	const cardClass = [
 		"inbox-card",
+		showHostRow ? "is-two-line" : undefined,
 		isActive ? "is-on" : undefined,
 		!card.hostOnline ? "is-offline" : undefined,
 	]
@@ -50,7 +52,7 @@ export const InboxCard = memo(function InboxCard({
 		.join(" ");
 
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: 卡片内含独立的 Settle 按钮，外层采用 button 语义容器以避免嵌套 button
+		// biome-ignore lint/a11y/useSemanticElements: 行内含独立的收起按钮，外层采用 button 语义容器以避免嵌套 button
 		<div
 			role="button"
 			tabIndex={0}
@@ -58,6 +60,8 @@ export const InboxCard = memo(function InboxCard({
 			aria-current={isActive ? "true" : undefined}
 			onClick={() => onSelect(card)}
 			onContextMenu={(event) => onContextMenu(card, event)}
+			onPointerEnter={hoverHandlers?.onPointerEnter}
+			onPointerLeave={hoverHandlers?.onPointerLeave}
 			onKeyDown={(event) => {
 				if (event.key === "Enter" || event.key === " ") {
 					event.preventDefault();
@@ -65,33 +69,14 @@ export const InboxCard = memo(function InboxCard({
 				}
 			}}
 		>
-			<div className="inbox-card-top">
-				<span className="inbox-card-proj">
-					{card.projectName.length > 0 ? (
-						<span
-							className="inbox-proj-badge"
-							data-tone={projectBadgeTone(card.projectName)}
-							aria-hidden="true"
-						>
-							{card.projectMonogram}
-						</span>
-					) : (
-						<span className="inbox-proj-badge is-empty" aria-hidden="true">
-							<MessageCircle size={ICON_SIZE.sm} />
-						</span>
-					)}
-					<span
-						className={card.projectName.length > 0 ? "inbox-proj-name ell" : "inbox-proj-name is-empty ell"}
-					>
-						{card.projectName.length > 0 ? card.projectName : t("inbox.noProject")}
+			<div className="inbox-card-main">
+				{card.isPinned ? (
+					<span className="inbox-card-pin" title={t("sidebar.pinned")}>
+						<Pin size={ICON_SIZE.sm} />
 					</span>
-				</span>
+				) : null}
+				<span className="inbox-card-title ell">{card.title}</span>
 				<span className="inbox-card-right">
-					{card.isPinned ? (
-						<span className="inbox-card-pin" title={t("sidebar.pinned")}>
-							<Pin size={ICON_SIZE.sm} />
-						</span>
-					) : null}
 					{showStatusMark ? (
 						<SessionStatusMark bucket={card.bucket} />
 					) : (
@@ -99,35 +84,26 @@ export const InboxCard = memo(function InboxCard({
 							<span className="inbox-card-status">
 								<span className="inbox-time mono">{card.timeText}</span>
 							</span>
-							<Button
-								variant="ghost"
-								size="xs"
-								className="inbox-settle-btn"
-								aria-label={t("inbox.settle")}
-								onClick={(event) => {
-									event.stopPropagation();
-									onSettle(card);
-								}}
-							>
-								<Check size={ICON_SIZE.sm} />
-								<span>{t("inbox.settle")}</span>
-							</Button>
+							<span className="inbox-card-actions">
+								<IconButton
+									variant="ghost"
+									size="xs"
+									className="inbox-settle-btn"
+									aria-label={t("inbox.settle")}
+									onClick={(event) => {
+										event.stopPropagation();
+										onSettle(card);
+									}}
+								>
+									<Check size={ICON_SIZE.sm} />
+								</IconButton>
+							</span>
 						</>
 					)}
 				</span>
 			</div>
 
-			<p className="inbox-card-title ell">{card.title}</p>
-
-			<div className="inbox-card-foot">
-				<span className="inbox-card-host ell">
-					{card.isLocal ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
-					<span className="ell">{card.hostLabel}</span>
-				</span>
-				<span className="inbox-card-agent" title={card.agentId}>
-					<BackendIcon agentId={card.agentId} icon={agentIcon} size={ICON_SIZE.sm} />
-				</span>
-			</div>
+			{showHostRow ? <div className="inbox-card-host ell">{card.hostLabel}</div> : null}
 		</div>
 	);
 });

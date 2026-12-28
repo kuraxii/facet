@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { InboxCard } from "./InboxCard.tsx";
 import type { SidebarTaskCard } from "./inbox-model.ts";
+import { SessionHoverCard } from "./SessionHoverCard.tsx";
 
 function makeCard(overrides: Partial<SidebarTaskCard>): SidebarTaskCard {
 	return {
@@ -26,12 +27,13 @@ function makeCard(overrides: Partial<SidebarTaskCard>): SidebarTaskCard {
 	};
 }
 
-function renderCard(overrides: Partial<SidebarTaskCard>): string {
+function renderCard(overrides: Partial<SidebarTaskCard>, showHostRow = false): string {
 	return renderToStaticMarkup(
 		<I18nProvider language="zh-CN">
 			<InboxCard
 				card={makeCard(overrides)}
 				isActive={false}
+				showHostRow={showHostRow}
 				onSelect={() => undefined}
 				onSettle={() => undefined}
 				onContextMenu={() => undefined}
@@ -40,8 +42,8 @@ function renderCard(overrides: Partial<SidebarTaskCard>): string {
 	);
 }
 
-describe("InboxCard 状态与 Settle 切换", () => {
-	it("有活跃状态时仅显示原版状态标记，不渲染时间与 Settle 按钮", () => {
+describe("InboxCard 单双行与操作切换", () => {
+	it("有活跃状态时仅显示原版状态标记，不渲染时间与收起按钮", () => {
 		for (const bucket of ["running", "needs_input", "attention", "failed"] as const) {
 			const html = renderCard({ bucket });
 			expect(html).toContain(`status-mark is-${bucket}`);
@@ -50,21 +52,59 @@ describe("InboxCard 状态与 Settle 切换", () => {
 		}
 	});
 
-	it("done 状态不渲染状态标记，显示时间并保留悬停 Settle 按钮", () => {
+	it("done 状态不渲染状态标记，显示时间并保留悬停收起按钮，不渲染更多按钮", () => {
 		const html = renderCard({ bucket: "done" });
 		expect(html).not.toContain("status-mark");
 		expect(html).toContain("inbox-time");
 		expect(html).toContain("inbox-settle-btn");
+		expect(html).not.toContain("inbox-more-btn");
 	});
 
-	it("有项目时渲染双字母徽标，无项目时渲染 message-circle 图标", () => {
-		const withProject = renderCard({ projectName: "facet", projectMonogram: "FA" });
-		expect(withProject).toContain("inbox-proj-badge");
-		expect(withProject).toContain(">FA<");
-		expect(withProject).not.toContain("inbox-proj-badge is-empty");
+	it("默认单行不渲染 Host 行，开启 showHostRow 后渲染双行 Host 名称", () => {
+		const single = renderCard({ hostLabel: "This computer" }, false);
+		expect(single).not.toContain("inbox-card-host");
+		expect(single).not.toContain("is-two-line");
 
-		const noProject = renderCard({ projectName: "", projectMonogram: "--" });
-		expect(noProject).toContain("inbox-proj-badge is-empty");
-		expect(noProject).toContain("lucide-message-circle");
+		const twoLine = renderCard({ hostLabel: "dev-server" }, true);
+		expect(twoLine).toContain("inbox-card-host");
+		expect(twoLine).toContain("is-two-line");
+		expect(twoLine).toContain("dev-server");
+	});
+});
+
+describe("SessionHoverCard 悬停详情卡片", () => {
+	it("展示两段式结构：标题、项目名、来源（代理 / 主机）与时间，不显示路径", () => {
+		const withProject = renderToStaticMarkup(
+			<I18nProvider language="zh-CN">
+				<SessionHoverCard
+					card={makeCard({
+						title: "完整会话标题测试",
+						projectName: "facet",
+						cwd: "/work/facet",
+						hostLabel: "This computer",
+					})}
+				/>
+			</I18nProvider>,
+		);
+		expect(withProject).toContain("inbox-hover-main");
+		expect(withProject).toContain("inbox-hover-foot");
+		expect(withProject).toContain("完整会话标题测试");
+		expect(withProject).toContain("facet");
+		expect(withProject).not.toContain("inbox-hover-cwd");
+		expect(withProject).not.toContain("/work/facet");
+		expect(withProject).toContain("pi");
+		expect(withProject).toContain("This computer");
+		expect(withProject).toContain("inbox-hover-time");
+		expect(withProject).not.toContain("更新于");
+
+		const noProject = renderToStaticMarkup(
+			<I18nProvider language="zh-CN">
+				<SessionHoverCard card={makeCard({ projectName: "", cwd: "", updatedAt: 0 })} />
+			</I18nProvider>,
+		);
+		expect(noProject).toContain("inbox-hover-project is-empty");
+		expect(noProject).toContain("无项目");
+		expect(noProject).not.toContain("inbox-hover-cwd");
+		expect(noProject).not.toContain("inbox-hover-time");
 	});
 });

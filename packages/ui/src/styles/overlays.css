@@ -529,6 +529,54 @@ dialog.dialog.is-narrow .dialog-actions {
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-popover);
 	overscroll-behavior: contain;
+	animation: pop-tip-in var(--dur-fast) var(--ease-out);
+}
+
+/* 纯展示浮窗不截获指针，鼠标从侧栏右移进入主区时自然穿透并立即收起 */
+.pop-tip:not([data-interactive="true"]) {
+	pointer-events: none;
+}
+
+/* 右侧浮窗从左侧微滑进场，热切换相邻行时沿 top 平滑跟随 */
+.pop-tip[data-placement="right"] {
+	animation-name: pop-tip-in-right;
+	transition: top var(--dur-fast) var(--ease-out);
+}
+
+@keyframes pop-tip-in {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@keyframes pop-tip-in-right {
+	from {
+		opacity: 0;
+		transform: translateX(-4px);
+	}
+
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.pop-tip {
+		animation: none;
+		transition: none;
+	}
+}
+
+html[data-reduce-motion="true"] .pop-tip {
+	animation: none;
+	transition: none;
 }
 
 /*

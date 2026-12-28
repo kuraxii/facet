@@ -631,7 +631,7 @@
 	white-space: nowrap;
 }
 
-/* Task Inbox 3 行任务卡片与 Settled 折叠抽屉 */
+/* Task Inbox 紧凑会话行（单行默认 / 连接外部主机时双行）与悬停详情浮窗 */
 .inbox-canvas {
 	/* 避开 `.sb-queue` 顶部 6px 滚动消隐遮罩，只留少量间距让筛选按钮贴近会话列表 */
 	margin-top: var(--space-2);
@@ -645,28 +645,13 @@
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-2);
-	padding: var(--space-6);
+	gap: var(--space-1);
+	padding: var(--space-3) var(--space-5);
 	border: 0;
 	border-radius: var(--radius-lg);
 	background: transparent;
 	cursor: pointer;
 	text-align: left;
-}
-
-/* 卡间极淡分割线：相对卡片自身对齐内容两侧，置于 2px 卡间缝隙；选中/悬停及其上方相邻卡片自动隐藏 */
-.sb-item.is-inbox:not(.is-last):not(:has(+ .sb-item.is-inbox > .inbox-card.is-on)):not(
-		:has(+ .sb-item.is-inbox > .inbox-card:hover)
-	)
-	> .inbox-card:not(.is-on):not(:hover)::after {
-	content: "";
-	position: absolute;
-	right: var(--space-6);
-	bottom: calc(var(--space-1) * -0.5);
-	left: var(--space-6);
-	height: 1px;
-	background: color-mix(in srgb, var(--fg-default) 5%, transparent);
-	pointer-events: none;
 }
 
 .inbox-card:hover {
@@ -681,72 +666,25 @@
 	opacity: 0.55;
 }
 
-.inbox-card-top {
+.inbox-card-main {
 	display: flex;
 	align-items: center;
-	justify-content: space-between;
 	gap: var(--space-2);
 	min-width: 0;
-	/* 固定第 1 行高度：默认状态点/时间与悬停 Settle 按钮切换时不引起卡片高度抖动 */
-	height: var(--leading-tight);
-	line-height: var(--leading-tight);
+	/* 固定第 1 行高度：默认状态点/时间与悬停操作按钮切换时不引起行高抖动 */
+	height: var(--leading-ui);
 }
 
-.inbox-card-proj {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-3);
+.inbox-card-title {
+	flex: 1;
 	min-width: 0;
-}
-
-.inbox-proj-badge {
-	--badge-tone: var(--status-run-fg);
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	justify-content: center;
-	width: var(--space-8);
-	height: var(--space-8);
-	border-radius: var(--radius-sm);
-	background: color-mix(in srgb, var(--badge-tone) 15%, transparent);
-	color: color-mix(in srgb, var(--badge-tone) 82%, var(--fg-default));
-	font-size: calc(var(--text-xs) * 0.75);
-	font-weight: 600;
-	line-height: 1;
-}
-
-.inbox-proj-badge[data-tone="0"] {
-	--badge-tone: var(--status-run-fg);
-}
-
-.inbox-proj-badge[data-tone="1"] {
-	--badge-tone: var(--proj-violet);
-}
-
-.inbox-proj-badge[data-tone="2"] {
-	--badge-tone: var(--status-warn-fg);
-}
-
-.inbox-proj-badge[data-tone="3"] {
-	--badge-tone: var(--status-ok-fg);
-}
-
-.inbox-proj-badge[data-tone="4"] {
-	--badge-tone: var(--status-err-fg);
-}
-
-.inbox-proj-badge.is-empty {
-	background: transparent;
-	color: var(--fg-subtle);
-}
-
-.inbox-proj-name {
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-}
-
-.inbox-proj-name.is-empty {
-	opacity: 0.65;
+	margin: 0;
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 400;
+	line-height: var(--leading-ui);
+	text-overflow: clip;
+	mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--sb-title-fade)), transparent 100%);
 }
 
 .inbox-card-right {
@@ -766,18 +704,14 @@
 	font-size: var(--text-xs);
 }
 
-.inbox-settle-btn {
+.inbox-card-actions {
 	display: none;
 	align-items: center;
 	gap: var(--space-1);
-	height: var(--leading-tight);
-	padding: 0 var(--space-2);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
+}
+
+.inbox-settle-btn {
 	color: var(--fg-muted);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
 }
 
 .inbox-settle-btn:hover {
@@ -790,47 +724,99 @@
 	display: none;
 }
 
-.inbox-card:hover .inbox-settle-btn,
-.inbox-card:focus-within .inbox-settle-btn {
+.inbox-card:hover .inbox-card-actions,
+.inbox-card:focus-within .inbox-card-actions {
 	display: inline-flex;
 }
 
-.inbox-card-title {
-	margin: 0;
-	color: var(--fg-default);
-	font-size: var(--text-xs);
-	font-weight: 400;
-	line-height: calc(var(--leading-ui) - var(--space-1));
-	text-overflow: clip;
-	mask-image: linear-gradient(to right, #000 0, #000 calc(100% - var(--sb-title-fade)), transparent 100%);
-}
-
-.inbox-card-foot {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
-	min-width: 0;
+.inbox-card-host {
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 }
 
-.inbox-card-host {
-	display: inline-flex;
+/* 悬停在会话行上时于侧栏右侧弹出的两段式详情卡 */
+.inbox-hover-card {
+	display: flex;
+	flex-direction: column;
+	width: 280px;
+	max-width: var(--tool-tip-width);
+}
+
+.inbox-hover-main {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	padding: var(--space-5) var(--space-6);
+}
+
+.inbox-hover-title {
+	color: var(--fg-default);
+	font-size: var(--text-ui);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+	overflow-wrap: anywhere;
+}
+
+.inbox-hover-project {
+	display: flex;
 	align-items: center;
 	gap: var(--space-2);
 	min-width: 0;
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
 }
 
-.inbox-card-agent {
+.inbox-hover-project.is-empty {
+	color: var(--fg-subtle);
+}
+
+.inbox-hover-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-6);
+	border-top: 1px solid var(--border-subtle);
+	background: color-mix(in srgb, var(--fg-default) 2%, transparent);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.inbox-hover-source {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-width: 0;
+	color: var(--fg-muted);
+}
+
+.inbox-hover-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-width: 0;
+}
+
+.inbox-hover-sep {
+	flex: none;
+	color: var(--border-default);
+}
+
+.inbox-hover-time {
+	flex: none;
+	color: var(--fg-subtle);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.inbox-hover-icon {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
 	justify-content: center;
 	color: var(--fg-subtle);
-	opacity: 0.8;
-	filter: saturate(0.85);
 }
 
 .settled-drawer {

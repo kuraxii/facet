@@ -269,6 +269,13 @@ export type { PopoverProps } from "./common/Popover.tsx";
 export { Popover } from "./common/Popover.tsx";
 export type { SelectionActionPillItem, SelectionActionPillProps } from "./common/SelectionActionPill.tsx";
 export { SelectionActionPill } from "./common/SelectionActionPill.tsx";
+export type {
+	SplitButtonProps,
+	SplitButtonRadius,
+	SplitButtonSize,
+	SplitButtonVariant,
+} from "./common/SplitButton.tsx";
+export { SplitButton } from "./common/SplitButton.tsx";
 export type { StateNoteAlign, StateNoteProps, StateNoteTone } from "./common/StateNote.tsx";
 export { StateNote } from "./common/StateNote.tsx";
 export type { StatusDotProps, StatusDotTone } from "./common/StatusDot.tsx";

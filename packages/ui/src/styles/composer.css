@@ -1080,7 +1080,7 @@ button.composer-mention.is-clickable {
 	overflow-y: auto;
 	/* 短菜单不预留空白滚动条槽，保证列表项左右到弹窗边缘的间距对称 */
 	scrollbar-gutter: auto;
-	padding: var(--space-3);
+	padding: var(--space-2);
 	border-radius: var(--radius-lg);
 	background: var(--bg-elevated);
 	box-shadow: var(--shadow-popover);
@@ -1115,6 +1115,14 @@ button.composer-mention.is-clickable {
 .chip-pop .ui-menu-item {
 	justify-content: space-between;
 	gap: var(--space-5);
+	height: var(--control-xs);
+	color: var(--fg-muted);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.chip-pop .ui-menu-item:hover:not(:disabled) {
+	color: var(--fg-default);
 }
 
 .chip-pop .ui-menu-item.is-row {
@@ -1133,7 +1141,7 @@ button.composer-mention.is-clickable {
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
-	margin: 4px 0 2px;
+	margin: var(--space-1) 0;
 	padding: 0 var(--space-4);
 	color: var(--fg-subtle);
 	font-size: var(--text-xs);

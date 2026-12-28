@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
+import { SplitButton } from "../common/SplitButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
@@ -271,7 +272,10 @@ export function ChangesGitSplitButton({
 
 	return (
 		<>
-			<div
+			<SplitButton
+				variant="primary"
+				size="sm"
+				radius="pill"
 				className={styles.gitSplit}
 				style={splitStyle}
 				data-primary={toolbar.canPush ? "true" : "false"}
@@ -299,7 +303,7 @@ export function ChangesGitSplitButton({
 				>
 					<ChevronDown size={ICON_SIZE.sm} aria-hidden="true" />
 				</IconButton>
-			</div>
+			</SplitButton>
 			{menuNode === null ? null : createPortal(menuNode, document.body)}
 		</>
 	);

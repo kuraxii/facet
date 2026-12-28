@@ -411,26 +411,18 @@
 	color: var(--fg-default);
 }
 
-/* 右侧分裂操作按钮：左侧 Push 与右侧下拉箭头共组一枚胶囊 */
+/* 右侧分裂操作按钮：外框与裁切由 `.ui-split-btn` 接管，这里只留主按钮内边距、主色中线与禁用态灰底同步 */
 .gitSplit {
-	display: inline-flex;
 	flex: none;
-	align-items: center;
-	border-radius: var(--radius-pill);
-	overflow: hidden;
 }
 
-.gitSplitPrimary {
-	height: var(--control-sm);
+.gitSplit > .gitSplitPrimary {
 	padding-inline: var(--space-5);
-	border-radius: var(--radius-pill) 0 0 var(--radius-pill);
 	border-right: 1px solid color-mix(in srgb, var(--accent-on-fill) 22%, transparent);
 }
 
 .gitSplitChevron {
 	width: var(--control-sm);
-	height: var(--control-sm);
-	border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
 }
 
 /* Push 不可用时，右侧下拉按钮与左侧禁用底色同步为中性灰，避免半灰半蓝撕裂 */

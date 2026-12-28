@@ -287,32 +287,10 @@
 	color: var(--accent-fg);
 }
 
-/* 主区顶栏右端的外部打开拆分按钮：与相邻图标按钮同高，左右两半都留出完整点击区域 */
+/* 主区顶栏右端的外部打开拆分按钮：几何与中线由 `.ui-split-btn` 接管，这里只留拖拽区豁免与两半最小宽度 */
 .chrome-open-split {
 	position: relative;
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	height: var(--control-sm);
-	border: 1px solid var(--border-default);
-	border-radius: var(--radius-md);
-	background: transparent;
-	overflow: hidden;
 	-webkit-app-region: no-drag;
-}
-
-.chrome-open-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	height: 100%;
-	border: 0;
-	background: transparent;
-	color: var(--fg-muted);
-	cursor: pointer;
-	transition:
-		background-color var(--dur-fast) var(--ease-standard),
-		color var(--dur-fast) var(--ease-standard);
 }
 
 .chrome-open-btn.is-main {
@@ -323,22 +301,6 @@
 .chrome-open-btn.is-caret {
 	min-width: var(--control-xs);
 	padding: 0;
-	border-inline-start: 1px solid var(--border-subtle);
-}
-
-.chrome-open-btn:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
-	color: var(--fg-default);
-}
-
-.chrome-open-btn:active:not(:disabled) {
-	background: var(--bg-active);
-	color: var(--fg-default);
-}
-
-.chrome-open-btn:disabled {
-	cursor: default;
-	opacity: 0.45;
 }
 
 .chrome-open-vscode-icon {

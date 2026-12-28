@@ -15,6 +15,7 @@ import {
 import { createPortal } from "react-dom";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { SplitButton } from "../common/SplitButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -150,7 +151,12 @@ export function ExternalOpenButton({
 
 	return (
 		<>
-			<div className={showMenu ? "chrome-open-split" : "chrome-open-split is-single"}>
+			<SplitButton
+				size="sm"
+				variant="outline"
+				radius="md"
+				className={showMenu ? "chrome-open-split" : "chrome-open-split is-single"}
+			>
 				<IconButton
 					size="sm"
 					className="chrome-open-btn is-main"
@@ -184,7 +190,7 @@ export function ExternalOpenButton({
 						<ChevronDown size={ICON_SIZE.sm} />
 					</IconButton>
 				) : null}
-			</div>
+			</SplitButton>
 
 			{!menuOpen
 				? null

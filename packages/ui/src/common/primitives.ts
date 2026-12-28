@@ -38,6 +38,13 @@ export type { PressButtonProps } from "./PressButton.tsx";
 export { PressButton } from "./PressButton.tsx";
 export type { SegmentedOption, SegmentedProps, SegmentedSize, SegmentedVariant } from "./Segmented.tsx";
 export { Segmented } from "./Segmented.tsx";
+export type {
+	SplitButtonProps,
+	SplitButtonRadius,
+	SplitButtonSize,
+	SplitButtonVariant,
+} from "./SplitButton.tsx";
+export { SplitButton } from "./SplitButton.tsx";
 export type { StateNoteAlign, StateNoteProps, StateNoteTone } from "./StateNote.tsx";
 export { StateNote } from "./StateNote.tsx";
 export type { StatusDotProps, StatusDotTone } from "./StatusDot.tsx";

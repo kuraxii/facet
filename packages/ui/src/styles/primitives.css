@@ -600,7 +600,7 @@
 	height: var(--control-sm);
 	padding-inline: var(--space-4);
 	border: 0;
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--fg-default);
 	font-family: var(--font-sans);
@@ -804,4 +804,55 @@
 	align-items: center;
 	margin-left: var(--space-3);
 	vertical-align: middle;
+}
+
+/* ============================ 拆分按钮 ============================ */
+
+/**
+ * 拆分按钮容器。
+ *
+ * 由外层统一承担外框、高度、圆角与 `overflow: hidden` 裁切；子按钮复位边框与圆角，
+ * 避免内侧拼缝出现双层圆角或 hover 背景留白缺口。
+ */
+.ui-split-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: stretch;
+	overflow: hidden;
+}
+
+.ui-split-btn:where([data-size="sm"]) {
+	height: var(--control-sm);
+}
+
+.ui-split-btn:where([data-size="md"]) {
+	height: var(--control-md);
+}
+
+.ui-split-btn:where([data-radius="md"]) {
+	border-radius: var(--radius-md);
+}
+
+.ui-split-btn:where([data-radius="pill"]) {
+	border-radius: var(--radius-pill);
+}
+
+.ui-split-btn:where([data-variant="outline"]) {
+	border: 1px solid var(--border-default);
+	background: transparent;
+}
+
+.ui-split-btn:where([data-variant="primary"]) {
+	border: 0;
+	background: transparent;
+}
+
+.ui-split-btn > :is(.ui-btn, .ui-icon-btn) {
+	height: 100%;
+	border: 0;
+	border-radius: 0;
+}
+
+.ui-split-btn:where([data-variant="outline"]) > :is(.ui-btn, .ui-icon-btn):not(:first-child) {
+	border-inline-start: 1px solid var(--border-subtle);
 }

@@ -49,6 +49,15 @@ export function pluginOwnerOf(pluginId: string, scope?: string): string {
 		: `${PLUGIN_OWNER_PREFIX}${pluginId}`;
 }
 
+/** 判断会话归属是否属于指定宿主插件（含 `:<scope>` 子归属）。 */
+export function isPluginOwnerOf(owner: string | undefined, pluginId: string): boolean {
+	if (owner === undefined) {
+		return false;
+	}
+	const base = `${PLUGIN_OWNER_PREFIX}${pluginId}`;
+	return owner === base || owner.startsWith(`${base}:`);
+}
+
 /** 若归属标识属于自动化命名空间，解析出任务标识；否则返回 undefined。 */
 export function parseAutomationOwner(owner: string | undefined): string | undefined {
 	if (owner === undefined || !owner.startsWith(AUTOMATION_OWNER_PREFIX)) {

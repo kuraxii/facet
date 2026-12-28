@@ -510,6 +510,22 @@ describe("自动化会话归属", () => {
 		]);
 	});
 
+	it("前缀查询不把插件 id 中的下划线当作 LIKE 通配符", () => {
+		store.upsertEvent(event({ id: "u1", path: "/tmp/sessions/u1.jsonl", lastActivityAt: 100 }));
+		store.upsertEvent(event({ id: "u2", path: "/tmp/sessions/u2.jsonl", lastActivityAt: 200 }));
+		store.upsertEvent(event({ id: "u3", path: "/tmp/sessions/u3.jsonl", lastActivityAt: 300 }));
+		store.claimSessionOwner("u1", "/tmp/sessions/u1.jsonl", { owner: "plugin:a_b", hidden: true });
+		store.claimSessionOwner("u2", "/tmp/sessions/u2.jsonl", { owner: "plugin:a_b:bot", hidden: true });
+		store.claimSessionOwner("u3", "/tmp/sessions/u3.jsonl", { owner: "plugin:axb:bot", hidden: true });
+
+		expect(store.ownedSessionFiles("plugin:a_b", { prefix: true }).sort()).toEqual([
+			"/tmp/sessions/u1.jsonl",
+			"/tmp/sessions/u2.jsonl",
+		]);
+		expect(store.listByOwner("plugin:a_b", { prefix: true }).map((r) => r.id)).toEqual(["u2", "u1"]);
+		expect(store.ownedSessionFiles("plugin:axb", { prefix: true })).toEqual(["/tmp/sessions/u3.jsonl"]);
+	});
+
 	it("v4 升级到 v5 时自动把 automation_id 回填为 owner + hidden", async () => {
 		const { DatabaseSync } = await import("node:sqlite");
 		const v4File = join(dir, "v4.db");

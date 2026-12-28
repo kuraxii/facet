@@ -330,7 +330,7 @@ export async function fetchLatestGitHubPluginRelease(
 	};
 }
 
-/** 下载插件归档包并执行大小上限保护。 */
+/** 下载插件归档包并在流式读取过程中执行字节上限保护。 */
 export async function downloadPluginArchive(
 	url: string,
 	fetchImpl: typeof fetch = fetch,
@@ -347,9 +347,31 @@ export async function downloadPluginArchive(
 	if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
 		throw new Error(`Plugin archive exceeds download size limit (${String(maxBytes)} bytes)`);
 	}
-	const data = Buffer.from(await response.arrayBuffer());
-	if (data.length > maxBytes) {
-		throw new Error(`Plugin archive exceeds download size limit (${String(maxBytes)} bytes)`);
+	if (response.body === null) {
+		const data = Buffer.from(await response.arrayBuffer());
+		if (data.length > maxBytes) {
+			throw new Error(`Plugin archive exceeds download size limit (${String(maxBytes)} bytes)`);
+		}
+		return data;
 	}
-	return data;
+	const reader = response.body.getReader();
+	const chunks: Uint8Array[] = [];
+	let totalBytes = 0;
+	try {
+		while (true) {
+			const { done, value } = await reader.read();
+			if (done) {
+				break;
+			}
+			totalBytes += value.byteLength;
+			if (totalBytes > maxBytes) {
+				await reader.cancel().catch(() => undefined);
+				throw new Error(`Plugin archive exceeds download size limit (${String(maxBytes)} bytes)`);
+			}
+			chunks.push(value);
+		}
+	} finally {
+		reader.releaseLock();
+	}
+	return Buffer.concat(chunks, totalBytes);
 }

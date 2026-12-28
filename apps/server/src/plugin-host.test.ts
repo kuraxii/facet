@@ -513,4 +513,112 @@ describe("PluginHost", () => {
 		await host.close();
 		expect(unregistered).toEqual(["alpha", "alpha", "beta"]);
 	});
+
+	it("loginSubmit 与 loginCancel 校验 loginId 归属，阻止跨插件越权操作", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-login-");
+		const acpDataDir = await makeTempDir("facet-acp-login-");
+		const alphaDir = await makeTempDir("facet-login-alpha-");
+		const betaDir = await makeTempDir("facet-login-beta-");
+		const cancelledIds: string[] = [];
+		const submittedIds: string[] = [];
+
+		const acpRuntime = new AcpAgentRuntime({
+			agentDir: acpDataDir,
+			probeEnv: { pathEnv: "/bin", platform: "linux", isExecutable: () => true },
+		});
+		const host = new PluginHost({ pluginsDir, acpRuntime, onChanged: () => {} });
+		await host.start();
+
+		await writeFile(
+			join(alphaDir, "facet-plugin.json"),
+			JSON.stringify({ id: "login-alpha", name: "Alpha", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(alphaDir, "server.mjs"),
+			`export function activate(ctx) {
+				ctx.acp.registerAgent({
+					id: "alpha-login",
+					name: "Alpha",
+					icon: "sparkles",
+					command: "alpha",
+					args: ["acp"],
+					adapter: {
+						login: {
+							start: async () => ({ loginId: "login-from-alpha" }),
+							submit: async (id) => { return { id: "alpha-login", available: true, enabled: true }; },
+							cancel: (id) => {},
+						},
+					},
+				});
+				ctx.registerRpc("start", () => ctx.acp.loginStart("alpha-login"));
+			}`,
+			"utf8",
+		);
+		await writeFile(
+			join(betaDir, "facet-plugin.json"),
+			JSON.stringify({ id: "login-beta", name: "Beta", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(betaDir, "server.mjs"),
+			`export function activate(ctx) {
+				ctx.registerRpc("stealSubmit", (p) => ctx.acp.loginSubmit(p.loginId, "code"));
+				ctx.registerRpc("stealCancel", (p) => ctx.acp.loginCancel(p.loginId));
+			}`,
+			"utf8",
+		);
+		vi.spyOn(acpRuntime, "loginStart").mockResolvedValue({ loginId: "login-from-alpha" });
+		vi.spyOn(acpRuntime, "loginSubmit").mockImplementation(async (id) => {
+			submittedIds.push(id);
+			return { id: "alpha-login", kind: "acp", name: "Alpha", available: true, enabled: true };
+		});
+		vi.spyOn(acpRuntime, "loginCancel").mockImplementation((id) => {
+			cancelledIds.push(id);
+		});
+
+		await host.installPlugin(alphaDir);
+		await host.installPlugin(betaDir);
+		const started = (await host.invokePluginRpc("login-alpha", "start", {})) as { loginId: string };
+		expect(started.loginId).toBe("login-from-alpha");
+
+		await expect(
+			host.invokePluginRpc("login-beta", "stealSubmit", { loginId: "login-from-alpha" }),
+		).rejects.toThrow(/not owned by plugin/i);
+		await expect(
+			host.invokePluginRpc("login-beta", "stealCancel", { loginId: "login-from-alpha" }),
+		).rejects.toThrow(/not owned by plugin/i);
+		expect(submittedIds).toEqual([]);
+		expect(cancelledIds).toEqual([]);
+
+		// 停用 alpha 时自动取消其未完成登录
+		await host.setPluginEnabled("login-alpha", false);
+		expect(cancelledIds).toEqual(["login-from-alpha"]);
+		await host.close();
+	});
+
+	it("本地直挂插件热重载时保留上一轮 badge", async () => {
+		const pluginsDir = await makeTempDir("facet-plugins-badge-");
+		const localDir = await makeTempDir("facet-local-badge-");
+		await writeFile(
+			join(localDir, "facet-plugin.json"),
+			JSON.stringify({ id: "badge-demo", name: "Badge Demo", version: "0.1.0", entry: "./server.mjs" }),
+			"utf8",
+		);
+		await writeFile(
+			join(localDir, "server.mjs"),
+			`export function activate(ctx) { ctx.setBadge({ count: 3, tone: "warn" }); }`,
+			"utf8",
+		);
+		const host = new PluginHost({ pluginsDir, onChanged: () => {} });
+		await host.start();
+		await host.installPlugin(localDir);
+		expect(host.listPlugins()[0]?.badge).toEqual({ count: 3, tone: "warn" });
+
+		// 新版本 activate 不再主动调 setBadge，热重载后保留上一轮 badge
+		await writeFile(join(localDir, "server.mjs"), `export function activate() {}`, "utf8");
+		const updated = await host.updatePlugin("badge-demo");
+		expect(updated.plugin?.badge).toEqual({ count: 3, tone: "warn" });
+		await host.close();
+	});
 });

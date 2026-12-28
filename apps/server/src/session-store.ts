@@ -69,6 +69,7 @@ export {
 	AUTOMATION_OWNER_PREFIX,
 	automationOwnerOf,
 	hasUserIntent,
+	isPluginOwnerOf,
 	isScratchDirectoryPath,
 	normalizeProjectName,
 	PLUGIN_OWNER_PREFIX,
@@ -604,10 +605,12 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 
 	/** 某个归属命名空间（可选含 `:<scope>` 子归属）名下的全部会话文件。 */
 	ownedSessionFiles(owner: string, options: { prefix?: boolean } = {}): string[] {
+		const childPrefix = `${owner}:`;
+		// 用 substr 做字面量前缀比对，避免 LIKE 通配符（如插件 id 中的 `_`）造成跨插件误匹配
 		const rows = options.prefix
 			? (this.db
-					.prepare("SELECT path FROM session WHERE owner = ? OR owner LIKE ?")
-					.all(owner, `${owner}:%`) as Row[])
+					.prepare("SELECT path FROM session WHERE owner = ? OR substr(owner, 1, ?) = ?")
+					.all(owner, childPrefix.length, childPrefix) as Row[])
 			: (this.db.prepare("SELECT path FROM session WHERE owner = ?").all(owner) as Row[]);
 		return rows
 			.map((row) => stringOrUndefined(row.path))
@@ -616,14 +619,15 @@ export class SessionStore implements SeenWatermarkStore, SessionRecordSink {
 
 	/** 按归属命名空间列出未归档的会话记录，按最近活动倒序。 */
 	listByOwner(owner: string, options: { prefix?: boolean } = {}): SessionRecord[] {
+		const childPrefix = `${owner}:`;
 		const rows = options.prefix
 			? (this.db
 					.prepare(
 						`SELECT * FROM session
-						 WHERE archived_at IS NULL AND (owner = ? OR owner LIKE ?)
+						 WHERE archived_at IS NULL AND (owner = ? OR substr(owner, 1, ?) = ?)
 						 ORDER BY COALESCE(last_activity_at, created) DESC`,
 					)
-					.all(owner, `${owner}:%`) as Row[])
+					.all(owner, childPrefix.length, childPrefix) as Row[])
 			: (this.db
 					.prepare(
 						`SELECT * FROM session

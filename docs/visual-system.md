@@ -216,7 +216,8 @@
 | 菜单动画与进出场 | `useOverlayPresence` + `.menu-pop` | `packages/ui/src/overlay-presence.ts`、`packages/ui/src/styles/motion.css` | 菜单挂载时播放入场动画，关闭时保留到 `--dur-fast` 退场结束再卸载；原生 `<select>` 的 `::picker` 用 `@starting-style` 与 `transition-behavior: allow-discrete` |
 | 悬浮提示 | `useHoverTip` | `packages/ui/src/tip.tsx` | Portal 到 `body`（`--z-tip`），带延时、防裁剪与视口翻转；不另写固定定位提示条 |
 | 轻提示与撤销条 | `ToastHost` / `pushToast`（桌面端经 `useToast()`） | `packages/ui/src/toast-host.tsx`、`packages/ui/src/toast.ts` | 操作结果与错误反馈走轻提示队列，不手写页面级报错横幅 |
-| 贴边纵向滚动列表 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），确保滚动条贴紧容器右缘且不跳动 |
+| 通用滚动容器 | `ScrollArea` / `ScrollRow` | `packages/ui/src/common/scroll-area.tsx` | 支持 `axis="y" \| "x" \| "both"` 与 `scrollbar="thin" \| "hidden"`；整栏滚动列表将横向留白交给 `ScrollRow`（`--scroll-inset`），纵向与双向缺省预留沟槽防止内容跳动 |
+| 虚拟化滚动列表 | `VirtualScrollArea` | `packages/ui/src/common/virtual-scroll-area.tsx` | 在 `ScrollArea` 上封装 `@tanstack/react-virtual`（定高纯算术 / `dynamicHeight` 动态测量、可选 `ol`/`li` 语义、`beforeCanvas`/`afterCanvas` 与 `handleRef`），收口自有滚动容器的虚拟列表样板 |
 | 原生语义下拉框 | `Select` | `packages/ui/src/common/select.tsx` | 带选中态单行省略号与统一高度，不裸写 `<select>` |
 | 字体选择框 | `FontAutocomplete` | `packages/ui/src/common/FontAutocomplete.tsx` | 读取系统可用字体并自带字体预览、只读选择、首项显示默认且无清除按钮；下拉层挂载 `document.body` 并接入 `mountPageLayer` |
 | 主题选择框 | `ThemeSelect` | `packages/ui/src/common/ThemeSelect.tsx` | 分组主题下拉，支持色片、输入过滤、键盘操作与无匹配提示；下拉层挂载 `document.body` 并接入 `mountPageLayer` |

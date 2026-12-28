@@ -962,6 +962,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	]);
 
 	const isRemoteActive = activeTarget !== undefined && activeTarget.endpoint !== LOCAL_TARGET;
+	const hasRemoteHost = host.hostList.hosts.some(
+		(entry) => hosts.hostStates.get(entry.endpoint)?.link.status === "ready",
+	);
 	const activeHostLabel = useMemo(() => {
 		if (activeTarget === undefined || activeTarget.endpoint === LOCAL_TARGET) {
 			return t("app.localHost");
@@ -1337,6 +1340,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						agentIcons={agentIcons}
 						activePluginPage={chromeView.activePluginPage}
 						onOpenPluginPage={shell.openPluginPage}
+						hasRemoteHost={hasRemoteHost}
 					/>
 
 					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}

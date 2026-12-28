@@ -341,9 +341,7 @@ export {
 } from "./panel/changes-git-controls.ts";
 export type { ChromeIconButtonProps } from "./panel/chrome-icon-button.tsx";
 export { ChromeIconButton } from "./panel/chrome-icon-button.tsx";
-export type { ExternalOpenButtonProps } from "./panel/external-open-button.tsx";
-export { ExternalOpenButton } from "./panel/external-open-button.tsx";
-export type { ExternalOpenTarget, FileTreeStorage } from "./panel/file-tree-state.ts";
+export type { FileTreeStorage } from "./panel/file-tree-state.ts";
 export {
 	clampFileTreeWidth,
 	EDITOR_KEEP_WIDTH,
@@ -352,11 +350,9 @@ export {
 	FILE_TREE_MIN_WIDTH,
 	FILE_TREE_WIDTH_BOUNDS,
 	fileTreeMaxWidth,
-	readExternalOpenTarget,
 	readFileTreeOpen,
 	readFileTreeWidth,
 	readFileWordWrap,
-	writeExternalOpenTarget,
 	writeFileTreeOpen,
 	writeFileTreeWidth,
 	writeFileWordWrap,

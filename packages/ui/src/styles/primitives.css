@@ -821,6 +821,10 @@
 	overflow: hidden;
 }
 
+.ui-split-btn:where([data-size="xs"]) {
+	height: var(--control-xs);
+}
+
 .ui-split-btn:where([data-size="sm"]) {
 	height: var(--control-sm);
 }
@@ -838,8 +842,25 @@
 }
 
 .ui-split-btn:where([data-variant="outline"]) {
-	border: 1px solid var(--border-default);
+	border: 1px solid var(--border-subtle);
+	background: color-mix(in srgb, var(--fg-default) 4%, transparent);
+	transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-split-btn:where([data-variant="outline"][data-open="true"]),
+.ui-split-btn:where([data-variant="outline"]):hover {
+	border-color: var(--border-default);
+}
+
+.ui-split-btn:where([data-variant="ghost"]) {
+	border: 1px solid transparent;
 	background: transparent;
+	transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-split-btn:where([data-variant="ghost"][data-open="true"]),
+.ui-split-btn:where([data-variant="ghost"]):hover {
+	border-color: var(--border-subtle);
 }
 
 .ui-split-btn:where([data-variant="primary"]) {
@@ -855,4 +876,14 @@
 
 .ui-split-btn:where([data-variant="outline"]) > :is(.ui-btn, .ui-icon-btn):not(:first-child) {
 	border-inline-start: 1px solid var(--border-subtle);
+}
+
+.ui-split-btn:where([data-variant="ghost"]) > :is(.ui-btn, .ui-icon-btn):not(:first-child) {
+	border-inline-start: 1px solid transparent;
+	transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-split-btn:where([data-variant="ghost"][data-open="true"]) > :is(.ui-btn, .ui-icon-btn):not(:first-child),
+.ui-split-btn:where([data-variant="ghost"]):hover > :is(.ui-btn, .ui-icon-btn):not(:first-child) {
+	border-inline-start-color: var(--border-subtle);
 }

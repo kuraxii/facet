@@ -101,7 +101,7 @@ export const PLUGIN_THEME_TOKEN_NAMES: readonly string[] = [
 ];
 
 /** 下拉箭头 SVG 遮罩（与 `settings.css` 的 `select.ui-input::picker-icon` 保持一致）。 */
-const CHEVRON_DOWN_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`;
+const CHEVRON_DOWN_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`;
 
 /** 宿主基础复位、细滚动条、原生控件美化与 `.facet-*` 原语样式。 */
 const HOST_BASE_AND_PRIMITIVES_CSS = `

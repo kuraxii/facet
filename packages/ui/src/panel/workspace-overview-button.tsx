@@ -25,7 +25,6 @@ import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
 import { useModalDepth } from "../modal.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
-import { useHoverTip } from "../tip.tsx";
 import { ChromeIconButton } from "./chrome-icon-button.tsx";
 import { hasReviewDiffStats, orderOverviewItems, type ReviewOverviewStats } from "./workspace-overview.ts";
 import type { WorkspaceTabId, WorkspaceTabItem } from "./workspace-tab-bar.tsx";
@@ -113,7 +112,6 @@ export function WorkspaceOverviewButton({
 	onTogglePanel,
 }: WorkspaceOverviewButtonProps): ReactNode {
 	const { t } = useI18n();
-	const tip = useHoverTip();
 	const depth = useModalDepth();
 	const [isOpen, setIsOpen] = useState(false);
 	const [moreOpen, setMoreOpen] = useState(false);
@@ -323,7 +321,6 @@ export function WorkspaceOverviewButton({
 				aria-haspopup="menu"
 				aria-expanded={isOpen}
 				aria-label={t("panel.overview")}
-				{...tip.handlers(t("panel.overview"))}
 				onClick={() => {
 					if (isOpen) {
 						closeOverview(true);
@@ -334,7 +331,7 @@ export function WorkspaceOverviewButton({
 					onOpenOverview?.();
 				}}
 			>
-				<SquareText size={ICON_SIZE.md} />
+				<SquareText size={ICON_SIZE.lg} />
 			</ChromeIconButton>
 
 			{!isOpen
@@ -463,8 +460,6 @@ export function WorkspaceOverviewButton({
 						</div>,
 						document.body,
 					)}
-
-			{tip.render()}
 		</>
 	);
 }

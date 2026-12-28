@@ -249,11 +249,11 @@
 
 .md :not(pre) > code,
 .md .markstream-react .inline-code {
-	padding: var(--space-1) var(--space-2);
-	border: 0;
+	padding: 0 var(--space-2);
+	border: 1px solid var(--border-subtle);
 	border-radius: var(--radius-sm);
-	background: var(--bg-elevated);
-	color: var(--code-block-fg);
+	background: color-mix(in srgb, var(--fg-default) 7%, transparent);
+	color: var(--fg-default);
 	font-family: var(--font-mono);
 	font-size: var(--text-code-inline);
 }

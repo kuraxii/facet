@@ -87,7 +87,7 @@
 	--icon-sm: 12px; /* 徽标、行内状态点 */
 	--icon-md: 14px; /* 侧栏、密集工具条 */
 	--icon-lg: 16px; /* 标准 28 / 32px 图标按钮 */
-	--icon-stroke-width: 1.8px;
+	--icon-stroke-width: 1.5px;
 
 	/*
 	 * 正文字号固定，整体大小由窗口缩放控制；这一条同时是对话正文、气泡与 Markdown 的唯一入口，

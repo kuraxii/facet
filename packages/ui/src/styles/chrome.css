@@ -287,26 +287,6 @@
 	color: var(--accent-fg);
 }
 
-/* 主区顶栏右端的外部打开拆分按钮：几何与中线由 `.ui-split-btn` 接管，这里只留拖拽区豁免与两半最小宽度 */
-.chrome-open-split {
-	position: relative;
-	-webkit-app-region: no-drag;
-}
-
-.chrome-open-btn.is-main {
-	min-width: var(--control-sm);
-	padding: 0;
-}
-
-.chrome-open-btn.is-caret {
-	min-width: var(--control-xs);
-	padding: 0;
-}
-
-.chrome-open-vscode-icon {
-	color: var(--accent-fg);
-}
-
 .chrome-open-menu {
 	position: fixed;
 	z-index: var(--z-popup);
@@ -502,7 +482,7 @@
 	width: 1px;
 	height: var(--icon-md);
 	transform: translateY(-50%);
-	background: var(--border-subtle);
+	background: var(--border-default);
 	content: "";
 	pointer-events: none;
 }
@@ -528,7 +508,6 @@
 
 /* 顶带图标统一细描边，与窗口按钮自绘字形保持同一笔画重量 */
 .chrome-toggle svg,
-.chrome-open-btn svg,
 .chrome-overview-btn svg {
 	stroke-width: var(--chrome-icon-stroke-width);
 }

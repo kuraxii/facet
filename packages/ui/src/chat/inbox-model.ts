@@ -11,7 +11,7 @@ import type { SupportedLanguage } from "@facet/i18n";
 import type { SessionStatus, SessionSummary, SessionTierInfo } from "@facet/protocol";
 import { projectMonogram } from "./inbox-badges.ts";
 import { deriveBucket, type SessionStatusBucket } from "./session-status.ts";
-import { baseName, sessionTitle, shortTime } from "./sidebar-model.ts";
+import { baseName, compactRelativeTime, sessionTitle } from "./sidebar-model.ts";
 
 /** 联合会话键：`<endpoint>::<file>`。 */
 export type SessionKey = `${string}::${string}`;
@@ -170,7 +170,6 @@ function resolveProjectName(
 /** 聚合多台主机的实时流与离线缓存，生成活跃卡片与收起区单行。 */
 export function buildInbox(input: InboxBuildInput): InboxData {
 	const now = input.now ?? Date.now();
-	const locale = input.locale ?? "en";
 	const active: SidebarTaskCard[] = [];
 	const settled: SidebarSettledItem[] = [];
 	const seenKeys = new Set<SessionKey>();
@@ -216,7 +215,7 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 					title,
 					agentId,
 					settledAt,
-					timeText: shortTime(settledAt, now, settledAt >= now - 86_400_000 ? "today" : "earlier", locale),
+					timeText: compactRelativeTime(settledAt, now),
 				});
 				continue;
 			}
@@ -236,7 +235,7 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 				bucket,
 				isPinned: feed.pinned?.has(summary.path) === true,
 				updatedAt: summary.modified,
-				timeText: shortTime(summary.modified, now, "today", locale),
+				timeText: compactRelativeTime(summary.modified, now),
 			});
 		}
 	}
@@ -264,7 +263,7 @@ export function buildInbox(input: InboxBuildInput): InboxData {
 			// 离线快照保留的是未解决的任务，不参与置顶
 			isPinned: false,
 			updatedAt: cached.updatedAt,
-			timeText: shortTime(cached.updatedAt, now, "earlier", locale),
+			timeText: compactRelativeTime(cached.updatedAt, now),
 		});
 	}
 

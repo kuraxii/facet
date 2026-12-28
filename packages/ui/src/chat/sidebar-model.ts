@@ -172,3 +172,30 @@ export function shortTime(
 	}
 	return dateFormatter(locale, { month: "short", day: "numeric" }).format(date);
 }
+
+/**
+ * 侧栏会话行使用的极简相对时间。
+ *
+ * 与界面语言无关，统一输出 `now` / `5m` / `2h` / `3d` / `26d` / `1mo` / `1y`，
+ * 节省横向空间并便于同列数字对齐。
+ */
+export function compactRelativeTime(modified: number, now: number = Date.now()): string {
+	const diff = now - modified;
+	if (!Number.isFinite(diff) || diff < 60_000) {
+		return "now";
+	}
+	if (diff < 3_600_000) {
+		return `${Math.floor(diff / 60_000)}m`;
+	}
+	if (diff < 86_400_000) {
+		return `${Math.floor(diff / 3_600_000)}h`;
+	}
+	const days = Math.floor(diff / 86_400_000);
+	if (days < 30) {
+		return `${days}d`;
+	}
+	if (days < 365) {
+		return `${Math.min(11, Math.floor(days / 30))}mo`;
+	}
+	return `${Math.floor(days / 365)}y`;
+}

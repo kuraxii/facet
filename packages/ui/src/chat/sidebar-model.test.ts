@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	baseName,
+	compactRelativeTime,
 	isScratchCwd,
 	recentSessionCwds,
 	samePath,
@@ -60,6 +61,26 @@ describe("相对时间", () => {
 		expect(shortTime(NOW - 30 * 3_600_000, NOW, "yesterday", "zh-CN")).toBe("09:00");
 		expect(shortTime(NOW - 2 * 86_400_000, NOW, "earlier", "zh-CN")).toBe("周一");
 		expect(shortTime(new Date(2024, 9, 3).getTime(), NOW, "earlier", "zh-CN")).toBe("10月3日");
+	});
+
+	it("compactRelativeTime 输出极简相对时间并正确处理边界", () => {
+		expect(compactRelativeTime(NOW + 5_000, NOW)).toBe("now");
+		expect(compactRelativeTime(NOW, NOW)).toBe("now");
+		expect(compactRelativeTime(NOW - 59_999, NOW)).toBe("now");
+		expect(compactRelativeTime(NOW - 60_000, NOW)).toBe("1m");
+		expect(compactRelativeTime(NOW - 59 * 60_000, NOW)).toBe("59m");
+		expect(compactRelativeTime(NOW - 3_600_000, NOW)).toBe("1h");
+		expect(compactRelativeTime(NOW - 23 * 3_600_000, NOW)).toBe("23h");
+		expect(compactRelativeTime(NOW - 86_400_000, NOW)).toBe("1d");
+		expect(compactRelativeTime(NOW - 3 * 86_400_000, NOW)).toBe("3d");
+		expect(compactRelativeTime(NOW - 26 * 86_400_000, NOW)).toBe("26d");
+		expect(compactRelativeTime(NOW - 29 * 86_400_000, NOW)).toBe("29d");
+		expect(compactRelativeTime(NOW - 30 * 86_400_000, NOW)).toBe("1mo");
+		expect(compactRelativeTime(NOW - 90 * 86_400_000, NOW)).toBe("3mo");
+		expect(compactRelativeTime(NOW - 364 * 86_400_000, NOW)).toBe("11mo");
+		expect(compactRelativeTime(NOW - 365 * 86_400_000, NOW)).toBe("1y");
+		expect(compactRelativeTime(NOW - 800 * 86_400_000, NOW)).toBe("2y");
+		expect(compactRelativeTime(Number.NaN, NOW)).toBe("now");
 	});
 });
 

@@ -82,7 +82,7 @@ export const InboxCard = memo(function InboxCard({
 					) : (
 						<>
 							<span className="inbox-card-status">
-								<span className="inbox-time mono">{card.timeText}</span>
+								<span className="inbox-time">{card.timeText}</span>
 							</span>
 							<span className="inbox-card-actions">
 								<IconButton

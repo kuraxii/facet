@@ -157,8 +157,7 @@
 
 ## 3. 控件原语与标准组件
 
-五个原语在 `packages/ui/src/common/`，外观在 `styles/primitives.css`（`index.css` 里紧跟
-`base.css`、排在所有业务样式表之前），样式与类型从 `@facet/ui/primitives` 一起出去。
+通用原语、视觉刻度与浮层基础设施已独立拆到 `packages/ui-primitives`（`@facet/ui-primitives`，零 `@facet/*` 依赖）；`packages/ui/src/common/` 与 `styles/visual-contract.ts` 等保留薄门面转发，样式仍在 `packages/ui/src/styles/primitives.css`（`index.css` 里紧跟 `base.css`、排在所有业务样式表之前），`@facet/ui/primitives` 与 `@facet/ui-primitives` 对外导出保持一致。
 
 原语只决定"哪一种、多大"，用 `data-*` 属性表达；业务层要的外边距、定位、领域配色用同优先级的
 类盖上去即可——`primitives.css` 排在最前，后面的规则天然赢，不需要 `!important`。

@@ -21,7 +21,8 @@ flowchart BT
   agent["@facet/agent<br/>(pi SDK 唯一防腐层 · 扩展注入)"]
   plugins["plugins/extensions/*<br/>(只依赖 pi SDK / pi-tui / typebox，不引用 @facet/*)"]
 
-  ui["@facet/ui & ui-terminal / ui-editor<br/>(无状态视图与交互组件)"]
+  uiPrimitives["@facet/ui-primitives<br/>(零 @facet 依赖 · 通用原语 · 视觉刻度 · 浮层基础设施)"]
+  ui["@facet/ui & ui-terminal / ui-editor<br/>(领域视图与交互组件)"]
 
   server["apps/server<br/>(按域分开的 RPC 网关 / 通道定序)"]
   desktop["apps/desktop<br/>(main + renderer 单向 Hooks 组装壳)"]
@@ -32,6 +33,7 @@ flowchart BT
   agent --> protocol
   agent -. "内置扩展与 skill 注入" .-> plugins
 
+  ui --> uiPrimitives
   ui --> protocol
   ui -. "import type" .-> clientCore
 
@@ -59,7 +61,8 @@ flowchart BT
 | `packages/transport` | `@facet/protocol` | 禁止放入重连退避算法，禁止解析业务动作语义。 |
 | `packages/agent` | `@facet/protocol`、`@earendil-works/pi-coding-agent` | 外部 SDK 只在此层归一化成纯 JSON 可序列化的 IR（`Message` / `SessionEvent` / `Action`）。 |
 | `packages/client-core` | `@facet/protocol` | 禁止依赖 React、`electron` 与 `node:*`。 |
-| `packages/ui` | `@facet/protocol`；`@facet/client-core` 仅 `import type` | 禁止导入 `@facet/transport`，禁止直接发起网络请求。 |
+| `packages/ui-primitives` | 无任何 `@facet/*` 依赖 | 禁止导入 `electron`、`node:*` 与任何 `@facet/*` 包；只承载通用控件原语、视觉刻度与浮层基础设施。 |
+| `packages/ui` | `@facet/ui-primitives`、`@facet/protocol`；`@facet/client-core` 仅 `import type` | 禁止导入 `@facet/transport`，禁止直接发起网络请求。 |
 | `apps/server` | `@facet/protocol`、`@facet/transport`、`@facet/agent` | 禁止直接 `import` `@earendil-works/pi-coding-agent`；SDK 交互与持久化文件元数据操作一律经由 `@facet/agent`。 |
 | `apps/desktop` | Workspace 内部包 | 渲染层禁止编写重连退避定时器；主进程对 `apps/server` 只允许类型导入与 `spawn` 拉起。 |
 

@@ -179,7 +179,10 @@
 | `ActionMenu` | `items` | 锚点定位的 `⋯` 弹出菜单，内置 Portal、`mountPageLayer`、`useOverlayPresence`、`Escape` 拦截与危险项分隔线 |
 | `MenuItem` | `tone` / `selected` | 弹出菜单单行动作项（`default` / `danger`），默认 `type="button"` 与 `role="menuitem"` |
 | `Disclosure` | `open` / `size` | 折叠区触发头（`sm` / `md`），自带 `aria-expanded` 与旋转箭头指示器（可经 `indicator={false}` 关闭） |
-| `Segmented` | `variant` / `size` | `radiogroup` / `radio` 分段互斥选择器（`bar` 带轨槽 / `pill` 胶囊；`sm` / `md`） |
+| `Segmented` | `variant` / `size` | `radiogroup` / `radio` 分段互斥选择器（`bar` 带轨槽 / `pill` 胶囊；`sm` / `md`），支持方向键 roving focus |
+| `ChipButton` | `active` | 胶囊与自定义下拉触发器按钮（保留 `.chip` 独立语义，缺省 `type="button"`） |
+| `TabButton` | `selected` | 标签页按钮（`role="tab"`、`aria-selected`、`data-selected`） |
+| `PressButton` | — | 画布内嵌点击区无样式底座（图片缩略图、行内 mention、Commit 哈希等），只统一 `type="button"` 与属性透传 |
 | `ListRow` | `as` | `div`（展示）/ `button`（可点，自动 `type="button"`）/ `li` |
 | | `size` | `xs` 24 / `sm` 28 / `md` 32 |
 | | `variant` | `list`（`--radius-md`）/ `menu`（`--radius-sm`）；`selected` / `active` 走 `--bg-active`，`interactive={false}` 不给悬停 |

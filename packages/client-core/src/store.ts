@@ -29,6 +29,7 @@ import {
 	createSessionView,
 	type EntryView,
 	type NoticeView,
+	nextChatMutation,
 	type SessionView,
 } from "./state.ts";
 
@@ -732,7 +733,11 @@ export class SessionStore {
 		if (newer.length === 0) {
 			return slot.view;
 		}
-		slot.view = { ...slot.view, items: [...slot.view.items, ...newer] };
+		slot.view = {
+			...slot.view,
+			items: [...slot.view.items, ...newer],
+			mutation: nextChatMutation(slot.view, "append"),
+		};
 		this.markChanged();
 		return slot.view;
 	}
@@ -758,7 +763,11 @@ export class SessionStore {
 		if (older.length === 0) {
 			return slot.view;
 		}
-		slot.view = { ...slot.view, items: [...older, ...slot.view.items] };
+		slot.view = {
+			...slot.view,
+			items: [...older, ...slot.view.items],
+			mutation: nextChatMutation(slot.view, "prepend"),
+		};
 		this.markChanged();
 		return slot.view;
 	}
@@ -780,7 +789,11 @@ export class SessionStore {
 			return;
 		}
 		this.chats.set(channel, {
-			view: { ...createChatView(channel), branchEpoch: slot.view.branchEpoch + 1 },
+			view: {
+				...createChatView(channel),
+				branchEpoch: slot.view.branchEpoch + 1,
+				mutation: nextChatMutation(slot.view, "reset"),
+			},
 			lastSeq: slot.lastSeq,
 		});
 		this.markChanged();

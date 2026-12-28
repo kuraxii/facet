@@ -147,6 +147,17 @@ export interface SessionView {
 	readonly state: SessionState;
 }
 
+/** 对话列表的结构性变更类型（不含流式原地增量更新）。 */
+export type ChatMutationKind = "reset" | "prepend" | "append" | "trim";
+
+/** 对话列表最近一次结构性变更；流式原地更新消息内容时对象引用与 `seq` 保持不变。 */
+export interface ChatMutation {
+	/** 单调递增的结构变更序号 */
+	readonly seq: number;
+	/** 本次结构变更的语义类型 */
+	readonly kind: ChatMutationKind;
+}
+
 /** 对话通道的客户端状态:只有内容,回合进度在会话通道上。 */
 export interface ChatView {
 	readonly channel: Channel;
@@ -155,6 +166,13 @@ export interface ChatView {
 	readonly notices: readonly NoticeView[];
 	/** 分支指针移动导致历史被整体替换的次数；界面据此把对话滚动位置重新贴到底部 */
 	readonly branchEpoch: number;
+	/** 最近一次结构性变更；流式原地更新时引用与 seq 均不变 */
+	readonly mutation: ChatMutation;
+}
+
+/** 生成下一次单调递增的结构性变更标记。 */
+export function nextChatMutation(view: ChatView, kind: ChatMutationKind): ChatMutation {
+	return { seq: view.mutation.seq + 1, kind };
 }
 
 /** 提示条保留的条数 */
@@ -236,6 +254,7 @@ export function createChatView(channel: Channel): ChatView {
 		toolCalls: {},
 		notices: [],
 		branchEpoch: 0,
+		mutation: { seq: 0, kind: "reset" },
 	};
 }
 

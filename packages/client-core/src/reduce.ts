@@ -7,7 +7,7 @@
 import type { Action, Message } from "@facet/protocol";
 import { historyMessageId } from "./message-id.ts";
 import type { ChatView, EntryView, SessionView } from "./state.ts";
-import { appendNotice } from "./state.ts";
+import { appendNotice, nextChatMutation } from "./state.ts";
 
 /** 消息是否还在流式写入。主机只在 message_end 时发 messageUpdated,中途的增量走 chat/delta。 */
 function isStreamingMessage(message: Message): boolean {
@@ -23,6 +23,14 @@ function upsertMessage(items: readonly EntryView[], next: EntryView): readonly E
 	const copy = [...items];
 	copy[index] = next;
 	return copy;
+}
+
+/** 写入一条消息；仅当列表长度增加（真正新增条目）时推进结构变更标记。 */
+function withUpsertedMessage(view: ChatView, next: EntryView): ChatView {
+	const items = upsertMessage(view.items, next);
+	return items.length > view.items.length
+		? { ...view, items, mutation: nextChatMutation(view, "append") }
+		: { ...view, items };
 }
 
 /** 覆写一条消息。消息不在列表里时原样返回。 */
@@ -224,7 +232,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 				streaming: existing?.streaming ?? {},
 				isStreaming: isStreamingMessage(action.message),
 			};
-			return { ...view, items: upsertMessage(view.items, next) };
+			return withUpsertedMessage(view, next);
 		}
 		case "chat/messageUpdated": {
 			const existing = view.items.find((item) => item.id === action.messageId);
@@ -238,7 +246,7 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 				streaming: {},
 				isStreaming: isStreamingMessage(action.message),
 			};
-			return { ...view, items: upsertMessage(view.items, next) };
+			return withUpsertedMessage(view, next);
 		}
 		case "chat/entryCommitted": {
 			const entry = action.entry;
@@ -263,31 +271,25 @@ export function reduceChat(view: ChatView, action: Action): ChatView {
 						})),
 					};
 				}
-				return {
-					...view,
-					items: upsertMessage(view.items, {
-						id: action.messageId,
-						entry,
-						message: entry.message,
-						streaming: {},
-						isStreaming: false,
-					}),
-				};
+				return withUpsertedMessage(view, {
+					id: action.messageId,
+					entry,
+					message: entry.message,
+					streaming: {},
+					isStreaming: false,
+				});
 			}
 			const existingByEntry = view.items.find((item) => item.entry?.id === entry.id);
 			if (existingByEntry !== undefined) {
 				return view;
 			}
-			return {
-				...view,
-				items: upsertMessage(view.items, {
-					id: historyMessageId(entry.id),
-					entry,
-					message: entry.message,
-					streaming: {},
-					isStreaming: false,
-				}),
-			};
+			return withUpsertedMessage(view, {
+				id: historyMessageId(entry.id),
+				entry,
+				message: entry.message,
+				streaming: {},
+				isStreaming: false,
+			});
 		}
 		case "chat/delta": {
 			const items = patchMessage(view.items, action.messageId, (current) => {

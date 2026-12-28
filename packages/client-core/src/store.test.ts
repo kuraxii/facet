@@ -878,4 +878,58 @@ describe("工作树通道", () => {
 		});
 		expect(store.pluginRevisionCount).toBe(before + 1);
 	});
+
+	it("ChatView.mutation 显式区分 append/prepend/reset，流式增量保持引用不变", () => {
+		const store = new SessionStore();
+		const initial = store.ensureChat(chatChannel);
+		expect(initial.mutation).toEqual({ seq: 0, kind: "reset" });
+
+		store.apply(
+			frame(chatChannel, 1, {
+				type: "chat/messageAppended",
+				messageId: "m1",
+				message: { ...assistant(""), stopReason: "pending" },
+			}),
+		);
+		const afterAppend = store.chatView(chatChannel);
+		expect(afterAppend?.mutation).toEqual({ seq: 1, kind: "append" });
+
+		// 流式 delta 与原地更新不推进 mutation
+		store.apply(
+			frame(chatChannel, 2, {
+				type: "chat/delta",
+				messageId: "m1",
+				partIndex: 0,
+				kind: "text",
+				delta: "hello",
+			}),
+		);
+		const afterDelta = store.chatView(chatChannel);
+		expect(afterDelta?.mutation).toBe(afterAppend?.mutation);
+
+		store.prependHistory(chatChannel, [
+			{
+				id: "e0",
+				kind: "message",
+				parentId: null,
+				timestamp: "2026-01-01T00:00:00.000Z",
+				message: { role: "user", content: [{ type: "text", text: "q" }], timestamp: 0 },
+			},
+		]);
+		expect(store.chatView(chatChannel)?.mutation).toEqual({ seq: 2, kind: "prepend" });
+
+		store.appendHistory(chatChannel, [
+			{
+				id: "e2",
+				kind: "message",
+				parentId: null,
+				timestamp: "2026-01-01T00:00:02.000Z",
+				message: assistant("a"),
+			},
+		]);
+		expect(store.chatView(chatChannel)?.mutation).toEqual({ seq: 3, kind: "append" });
+
+		store.resetChat(chatChannel);
+		expect(store.chatView(chatChannel)?.mutation).toEqual({ seq: 4, kind: "reset" });
+	});
 });

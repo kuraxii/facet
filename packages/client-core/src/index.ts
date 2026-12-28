@@ -31,6 +31,8 @@ export type { SideSessionClientOptions } from "./side-session.ts";
 export { SideSessionClient } from "./side-session.ts";
 export type {
 	ChatActivity,
+	ChatMutation,
+	ChatMutationKind,
 	ChatView,
 	EntryView,
 	NoticeView,
@@ -39,7 +41,7 @@ export type {
 	StreamedPart,
 	ToolCallView,
 } from "./state.ts";
-export { appendNotice, chatActivity, createChatView, createSessionView } from "./state.ts";
+export { appendNotice, chatActivity, createChatView, createSessionView, nextChatMutation } from "./state.ts";
 export type { ChannelGap, NotifyScheduler } from "./store.ts";
 export { messageDisplayText, messageText, SessionStore } from "./store.ts";
 export type { AttachedTerminal, TerminalListener } from "./terminal-client.ts";

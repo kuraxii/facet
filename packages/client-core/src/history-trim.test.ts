@@ -91,7 +91,14 @@ function turns(count: number): EntryView[] {
 
 /** 一份对话视图。 */
 function chat(items: readonly EntryView[], toolCalls: Record<string, ToolCallView> = {}): ChatView {
-	return { channel: "chat:/s1", items, toolCalls, notices: [], branchEpoch: 0 };
+	return {
+		channel: "chat:/s1",
+		items,
+		toolCalls,
+		notices: [],
+		branchEpoch: 0,
+		mutation: { seq: 0, kind: "reset" },
+	};
 }
 
 /** 取一个必定存在的裁剪点；规则用例里用它省掉判空。 */
@@ -200,6 +207,7 @@ describe("applyHistoryTrim", () => {
 		const after = applyHistoryTrim(before, cut);
 		expect(after.items).toEqual(items.slice(cut.cutIndex));
 		expect(after.items.length).toBeLessThan(items.length);
+		expect(after.mutation).toEqual({ seq: 1, kind: "trim" });
 		// 被裁掉那一轮的工具调用不再留着，否则会以孤立卡片出现在对话末尾
 		expect(Object.keys(after.toolCalls)).toEqual(["c39"]);
 	});

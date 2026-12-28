@@ -10,7 +10,7 @@
  * 的工具结果条目并入，切在别的条目上会把一行从中间劈开。找不到轮的起点就整轮跳过——不裁比
  * 裁错好。
  */
-import type { ChatView, EntryView, ToolCallView } from "./state.ts";
+import { type ChatView, type EntryView, nextChatMutation, type ToolCallView } from "./state.ts";
 
 /** 首屏装载的页数，也是裁剪后至少保留的页数。 */
 export const RETAIN_MAX_PAGES = 2;
@@ -125,5 +125,5 @@ export function applyHistoryTrim(view: ChatView, cut: HistoryTrimCut): ChatView 
 			toolCalls = next;
 		}
 	}
-	return { ...view, items: kept, toolCalls };
+	return { ...view, items: kept, toolCalls, mutation: nextChatMutation(view, "trim") };
 }

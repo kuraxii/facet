@@ -367,4 +367,13 @@ describe("SplitButton", () => {
 		expect(html).toContain('data-size="md"');
 		expect(html).toContain('data-radius="pill"');
 	});
+
+	it("支持 ghost 变体、xs 档位与 open 展开态属性", () => {
+		const html = renderToStaticMarkup(
+			createElement(SplitButton, { variant: "ghost", size: "xs", open: true }),
+		);
+		expect(html).toContain('data-variant="ghost"');
+		expect(html).toContain('data-size="xs"');
+		expect(html).toContain('data-open="true"');
+	});
 });

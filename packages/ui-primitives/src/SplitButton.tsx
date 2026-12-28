@@ -9,10 +9,10 @@
 import type { HTMLAttributes, Ref } from "react";
 
 /** 拆分按钮外观变体。 */
-export type SplitButtonVariant = "outline" | "primary";
+export type SplitButtonVariant = "outline" | "ghost" | "primary";
 
-/** 拆分按钮高度档位（对应 `--control-sm` / `--control-md`）。 */
-export type SplitButtonSize = "sm" | "md";
+/** 拆分按钮高度档位（对应 `--control-xs` / `--control-sm` / `--control-md`）。 */
+export type SplitButtonSize = "xs" | "sm" | "md";
 
 /** 拆分按钮外缘圆角档位（对应 `--radius-md` / `--radius-pill`）。 */
 export type SplitButtonRadius = "md" | "pill";
@@ -25,6 +25,8 @@ export interface SplitButtonProps extends HTMLAttributes<HTMLDivElement> {
 	size?: SplitButtonSize;
 	/** 外缘圆角档位，缺省 `"md"` */
 	radius?: SplitButtonRadius;
+	/** 关联下拉菜单是否展开（`outline` / `ghost` 变体展开时保持边框高亮） */
+	open?: boolean;
 	ref?: Ref<HTMLDivElement>;
 }
 
@@ -33,6 +35,7 @@ export function SplitButton({
 	variant = "outline",
 	size = "sm",
 	radius = "md",
+	open = false,
 	role = "group",
 	className,
 	ref,
@@ -46,6 +49,7 @@ export function SplitButton({
 			data-variant={variant}
 			data-size={size}
 			data-radius={radius}
+			data-open={open ? "true" : undefined}
 			className={classes}
 			{...rest}
 		/>

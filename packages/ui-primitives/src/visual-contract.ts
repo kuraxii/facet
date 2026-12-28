@@ -34,7 +34,7 @@ export const ICON_SIZE = {
  * 只作用在 `.lucide` 与界面自己的 `<Icon>` 包装上：Mermaid 渲染、Git 泳道、状态环这些自带
  * 描边的图形各管各的，不跟着这条走。
  */
-export const ICON_STROKE_WIDTH = 1.8;
+export const ICON_STROKE_WIDTH = 1.5;
 
 /**
  * 视觉刻度。

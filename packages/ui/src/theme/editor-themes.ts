@@ -6,7 +6,6 @@
  */
 import { APP_THEME_META, type AppThemeId, type ThemeBase } from "@facet/protocol";
 import githubDarkDefault from "./orca/github-dark-default.json";
-import githubDarkDimmed from "./orca/github-dark-dimmed.json";
 import githubLightDefault from "./orca/github-light-default.json";
 import vsCodeDark from "./orca/vs-code-dark.json";
 import vsCodeLight from "./orca/vs-code-light.json";
@@ -70,7 +69,6 @@ export interface EditorThemeDescriptor {
 
 const ORCA_THEMES: Readonly<Partial<Record<AppThemeId, OrcaThemeFile>>> = {
 	"orca-github-dark-default": githubDarkDefault as OrcaThemeFile,
-	"orca-github-dark-dimmed": githubDarkDimmed as OrcaThemeFile,
 	"orca-github-light-default": githubLightDefault as OrcaThemeFile,
 	"orca-vs-code-dark": vsCodeDark as OrcaThemeFile,
 	"orca-vs-code-light": vsCodeLight as OrcaThemeFile,

@@ -23,16 +23,19 @@ html[data-reduce-motion="true"] {
 }
 
 /*
- * 窗口缩放与分栏拖拽期间冻结过渡。
+ * 窗口缩放、分栏拖拽与切换主题期间冻结过渡。
  *
- * 拖拽时每一帧都在改列宽或视口尺寸，过渡会把这一连串变化叠成一条追赶动画，观感就是拖影与
- * 发糊。冻结走的是同一套时长变量：四档归零，全仓所有过渡与 `@starting-style` 当场变成瞬变，
- * 不需要一条 `!important`，也不用遍历 DOM 逐个加类。
+ * 拖拽时每一帧都在改列宽或视口尺寸，过渡会把这一连串变化叠成一条追赶动画；切换主题时如果
+ * 不冻结，没有过渡的画布与文字会瞬间到位，而带过渡的按钮、列表行、输入框与滚动条会滞后
+ * 渐变，造成半旧半新的色差闪烁。冻结走的是同一套时长变量：四档归零，全仓所有过渡当场变成
+ * 瞬变，不需要一条 `!important`，也不用遍历 DOM 逐个加类。
  *
- * 属性由外壳在窗口 `resize` 期间（约 150ms 防抖后摘掉）与 `PaneResizer` 拖动期间挂在
- * `documentElement` 上。
+ * `data-window-resizing` 由外壳在窗口 `resize` 期间（约 150ms 防抖后摘掉）与 `PaneResizer`
+ * 拖动期间挂在 `documentElement` 上；`data-theme-switching` 由 `applyAppearance` 在主题
+ * 变更当帧挂上，强制提交样式后的下一帧摘掉。
  */
-html[data-window-resizing] {
+html[data-window-resizing],
+html[data-theme-switching] {
 	--dur-fast: 0ms;
 	--dur-slow: 0ms;
 	--dur-enter: 0ms;

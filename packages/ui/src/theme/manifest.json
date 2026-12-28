@@ -121,13 +121,6 @@
 			"source": "orca/github-dark-default.json"
 		},
 		{
-			"id": "orca-github-dark-dimmed",
-			"base": "dark",
-			"title": "GitHub Dark Dimmed",
-			"group": "github",
-			"source": "orca/github-dark-dimmed.json"
-		},
-		{
 			"id": "orca-vs-code-light",
 			"base": "light",
 			"title": "VS Code Light+",

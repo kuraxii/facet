@@ -311,23 +311,6 @@
 	--editor-fg: #e6edf3;
 }
 
-:root[data-theme="orca-github-dark-dimmed"] {
-	--bg-canvas: #22272e;
-	--bg-subtle: #1c2128;
-	--bg-surface: color-mix(in srgb, #1c2128 50%, #22272e);
-	--bg-elevated: #2d333b;
-	--fg-default: #adbac7;
-	--fg-muted: #848f9b;
-	--border-default: #444c56;
-	--border-subtle: color-mix(in srgb, #444c56 40%, #22272e);
-	--ring: #316dca;
-	--accent-fg: #4493f8;
-	--accent-fill: #347d39;
-	--accent-on-fill: #ffffff;
-	--editor-surface: #22272e;
-	--editor-fg: #adbac7;
-}
-
 :root[data-theme="orca-vs-code-light"] {
 	--bg-canvas: #ffffff;
 	--bg-subtle: color-mix(in srgb, #000000 8%, #ffffff);

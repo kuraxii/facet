@@ -27,14 +27,14 @@ describe("外观设置规范化与解析", () => {
 			lightTheme: "orca-github-dark-default",
 			darkTheme: "orca-github-light-default",
 			lightEditorTheme: "unknown",
-			darkEditorTheme: "orca-github-dark-dimmed",
+			darkEditorTheme: "orca-github-dark-default",
 			editorFontSize: 99,
 		});
 		expect(normalized.theme).toBe(DEFAULT_SETTINGS.appearance.theme);
 		expect(normalized.lightTheme).toBe("builtin-light");
 		expect(normalized.darkTheme).toBe("builtin-dark");
 		expect(normalized.lightEditorTheme).toBe("same");
-		expect(normalized.darkEditorTheme).toBe("orca-github-dark-dimmed");
+		expect(normalized.darkEditorTheme).toBe("orca-github-dark-default");
 		expect(normalized.editorFontSize).toBe(20);
 	});
 
@@ -46,14 +46,14 @@ describe("外观设置规范化与解析", () => {
 		const settings = normalizeAppearanceSettings({
 			theme: "system",
 			lightTheme: "orca-github-light-default",
-			darkTheme: "orca-github-dark-dimmed",
+			darkTheme: "orca-github-dark-default",
 		});
 		const light = resolveAppearance(settings, true);
 		expect(light.appThemeId).toBe("orca-github-light-default");
 		expect(light.base).toBe("light");
 		expect(light.canvas).toBe(APP_THEME_META["orca-github-light-default"].canvas);
 		const dark = resolveAppearance(settings, false);
-		expect(dark.appThemeId).toBe("orca-github-dark-dimmed");
+		expect(dark.appThemeId).toBe("orca-github-dark-default");
 		expect(dark.base).toBe("dark");
 
 		const explicit = resolveAppearance({ ...settings, theme: "light" }, false);

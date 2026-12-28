@@ -55,6 +55,7 @@
  * 等宽数字与 `tab-size` 由 `.diffBody` 给（整块共用一个文本度量）。
  */
 .diffLine {
+	position: relative;
 	display: grid;
 	grid-template-columns:
 		var(--diff-gutter-old) var(--diff-gutter-new) var(--diff-gutter-sign)
@@ -109,7 +110,6 @@
  */
 .diffLine:global(.is-add),
 .diffLine:global(.is-del) {
-	position: relative;
 	color: var(--fg-default);
 }
 

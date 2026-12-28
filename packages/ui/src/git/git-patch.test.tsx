@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -339,5 +342,14 @@ describe("GitPatch 虚拟化与偏移测量", () => {
 			end: 11,
 			body: "Check boundary",
 		});
+	});
+
+	it("增删行样式不得覆盖 .diffLineVirtual 的绝对定位", () => {
+		const cssPath = join(dirname(fileURLToPath(import.meta.url)), "git.module.css");
+		const css = readFileSync(cssPath, "utf8");
+		const match = css.match(/\.diffLine:global\(\.is-add\),\s*\.diffLine:global\(\.is-del\)\s*\{([^}]*)\}/);
+		expect(match).not.toBeNull();
+		expect(match?.[1] ?? "").not.toMatch(/position\s*:/);
+		expect(css).toMatch(/\.diffLineVirtual\s*\{[^}]*position\s*:\s*absolute;/);
 	});
 });

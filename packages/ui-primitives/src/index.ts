@@ -23,6 +23,7 @@ export * from "./overlay-presence.ts";
 export * from "./Popover.tsx";
 export * from "./PressButton.tsx";
 export * from "./Segmented.tsx";
+export * from "./SplitButton.tsx";
 export * from "./StateNote.tsx";
 export * from "./StatusDot.tsx";
 export * from "./Switch.tsx";

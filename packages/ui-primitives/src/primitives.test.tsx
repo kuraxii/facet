@@ -19,6 +19,7 @@ import { ListRow } from "./ListRow.tsx";
 import { MenuItem } from "./MenuItem.tsx";
 import { PressButton } from "./PressButton.tsx";
 import { Segmented } from "./Segmented.tsx";
+import { SplitButton } from "./SplitButton.tsx";
 import { StateNote } from "./StateNote.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { Switch } from "./Switch.tsx";
@@ -344,5 +345,26 @@ describe("StateNote", () => {
 		expect(html).toContain('data-align="center"');
 		expect(html).toContain('class="ui-state-note-action"');
 		expect(html).toContain("重试");
+	});
+});
+
+describe("SplitButton", () => {
+	it("缺省为 group 语义、outline 变体、sm 档与 md 圆角", () => {
+		const html = renderToStaticMarkup(createElement(SplitButton, null, "actions"));
+		expect(html).toContain('role="group"');
+		expect(html).toContain('class="ui-split-btn"');
+		expect(html).toContain('data-variant="outline"');
+		expect(html).toContain('data-size="sm"');
+		expect(html).toContain('data-radius="md"');
+	});
+
+	it("支持 primary 变体、pill 圆角与业务类名透传", () => {
+		const html = renderToStaticMarkup(
+			createElement(SplitButton, { variant: "primary", size: "md", radius: "pill", className: "git-split" }),
+		);
+		expect(html).toContain('class="ui-split-btn git-split"');
+		expect(html).toContain('data-variant="primary"');
+		expect(html).toContain('data-size="md"');
+		expect(html).toContain('data-radius="pill"');
 	});
 });

@@ -17,6 +17,7 @@ import { Plus } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { StatusDot } from "../common/StatusDot.tsx";
 import { Switch } from "../common/Switch.tsx";
 import { Select, type SelectOption } from "../common/select.tsx";
@@ -215,6 +216,12 @@ export function ModelsSection({
 
 	return (
 		<div className="set-models">
+			<LoadingBar
+				active={
+					(rows === undefined && providersError === undefined) ||
+					(usable === undefined && modelsError === undefined)
+				}
+			/>
 			<SettingsGroup>
 				<SettingsRow title={t("settings.modelsPage.defaultModel")}>
 					<Select
@@ -277,9 +284,7 @@ export function ModelsSection({
 						onRetry={onReloadProviders}
 					/>
 				)}
-				{providersError !== undefined ? null : rows === undefined ? (
-					<p className="set-hint">{t("providers.loading")}</p>
-				) : (
+				{providersError !== undefined ? null : rows === undefined ? null : (
 					<ul className="set-models-list">
 						{rows.map((row) => (
 							<ProviderListRow key={row.provider.id} row={row} onEdit={() => setEditing({ row })} />
@@ -301,9 +306,7 @@ export function ModelsSection({
 						onRetry={() => void loadModels()}
 					/>
 				)}
-				{modelsError !== undefined ? null : usable === undefined ? (
-					<p className="set-hint">{t("settings.modelsPage.loading")}</p>
-				) : (
+				{modelsError !== undefined ? null : usable === undefined ? null : (
 					<ul className="set-models-list">
 						{usable.map((model) => {
 							const key = modelKey(model);

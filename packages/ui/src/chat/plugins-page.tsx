@@ -9,6 +9,7 @@ import { ArrowLeft, Plus, Puzzle, RefreshCw } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useModalPresence } from "../modal.tsx";
@@ -23,6 +24,8 @@ import { StatusNote } from "./settings-layout.tsx";
 export interface PluginsPageProps {
 	/** 本机插件数据源 */
 	data: PluginsDataSource;
+	/** 外层已预取的插件清单，提供时首帧直出并后台静默刷新 */
+	initialPlugins?: readonly PluginSummary[];
 	/** 当前连接是否具备管理权限 */
 	canManage?: boolean;
 	/** 打开某个插件页面 */
@@ -33,10 +36,15 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-export function PluginsPage({ data, canManage = true, onOpenPluginPage }: PluginsPageProps): ReactNode {
+export function PluginsPage({
+	data,
+	initialPlugins,
+	canManage = true,
+	onOpenPluginPage,
+}: PluginsPageProps): ReactNode {
 	const { t } = useI18n();
-	const [plugins, setPlugins] = useState<readonly PluginSummary[]>([]);
-	const [loading, setLoading] = useState(true);
+	const [plugins, setPlugins] = useState<readonly PluginSummary[]>(() => initialPlugins ?? []);
+	const [loading, setLoading] = useState(initialPlugins === undefined);
 	const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
 	const [detail, setDetail] = useState<PluginDetail | undefined>(undefined);
 	const [loadError, setLoadError] = useState<string | undefined>(undefined);
@@ -181,6 +189,7 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 
 	return (
 		<div className="plugin-page">
+			<LoadingBar active={loading} />
 			<header className="plugin-head">
 				<div className="plugin-head-lead">
 					{selectedSummary === undefined ? (
@@ -249,9 +258,7 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 								onToggleEnabled={handleToggleEnabled}
 								onRequestRemove={setPendingRemove}
 							/>
-						) : loading ? (
-							<p className="plugin-hint">{t("plugins.loading")}</p>
-						) : (
+						) : loading ? null : (
 							<div className="plugin-list">
 								{plugins.map((plugin) => (
 									<PluginListCard

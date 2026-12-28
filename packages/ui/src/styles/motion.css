@@ -57,7 +57,7 @@ html[data-theme-switching] {
 		animation: none;
 	}
 
-	.session-loading-bar::before {
+	.ui-loading-bar::before {
 		width: 100%;
 		background: color-mix(in srgb, var(--accent-fill) 55%, transparent);
 		animation: none;
@@ -70,7 +70,7 @@ html[data-reduce-motion="true"] .caret {
 	animation: none;
 }
 
-html[data-reduce-motion="true"] .session-loading-bar::before {
+html[data-reduce-motion="true"] .ui-loading-bar::before {
 	width: 100%;
 	background: color-mix(in srgb, var(--accent-fill) 55%, transparent);
 	animation: none;

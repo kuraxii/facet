@@ -15,6 +15,7 @@ import type {
 import { Plus, Upload } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useModalPresence } from "../modal.tsx";
@@ -231,6 +232,7 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 
 	return (
 		<>
+			<LoadingBar active={isLoading && state === undefined} />
 			{error !== undefined ? (
 				<StatusNote message={t("settings.mcpPage.readFailed", { error })} onRetry={() => void load()} />
 			) : null}
@@ -257,9 +259,7 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 			{(isLoading && state === undefined) || state === undefined || state.servers.length === 0 ? (
 				<SettingsGroup label={t("settings.mcpPage.serversTitle")} action={headerActions}>
 					{notice !== undefined ? <p className="set-hint">{notice}</p> : null}
-					{isLoading && state === undefined ? (
-						<p className="set-hint">{t("settings.mcpPage.loading")}</p>
-					) : (
+					{isLoading && state === undefined ? null : (
 						<p className="archived-empty">{t("settings.mcpPage.empty")}</p>
 					)}
 				</SettingsGroup>

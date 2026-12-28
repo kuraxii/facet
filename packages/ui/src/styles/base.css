@@ -106,12 +106,12 @@
 	--dur-fast: 120ms;
 	--dur-slow: 180ms;
 	--dur-enter: 220ms;
-	--dur-structural: 320ms;
-	/* 方向性曲线：出现用减速、退场用加速、浮层用强减速、面板用对称 */
+	--dur-structural: 200ms;
+	/* 方向性曲线：出现用减速、退场用加速、浮层用强减速、面板起手快平滑落位 */
 	--ease-out: cubic-bezier(0, 0, 0.2, 1);
 	--ease-in: cubic-bezier(0.4, 0, 1, 1);
 	--ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-	--ease-panel: cubic-bezier(0.65, 0, 0.35, 1);
+	--ease-panel: cubic-bezier(0.2, 0, 0, 1);
 	/* 运行中动效的周期：文字呼吸与状态点共用同一个节拍 */
 	--live-cycle: 1.6s;
 	/* 顶部那条带的高度与每个窗口按钮的宽度 */

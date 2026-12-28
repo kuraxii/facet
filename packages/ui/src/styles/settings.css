@@ -850,6 +850,7 @@ dialog.dialog.is-host-add[open] {
 }
 
 .set-content {
+	position: relative;
 	display: flex;
 	flex: 1;
 	flex-direction: column;

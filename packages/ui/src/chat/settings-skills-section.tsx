@@ -3,6 +3,7 @@
  */
 import type { FacetSettings, SkillInfo } from "@facet/protocol";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SettingsPackagesGroup } from "./SettingsPackagesGroup.tsx";
@@ -85,9 +86,7 @@ export function SkillsSection({ draft, patch, data }: SkillsSectionProps): React
 	const skillsContent =
 		error !== undefined ? (
 			<StatusNote message={t("settings.skillsPage.readFailed", { error })} onRetry={reload} />
-		) : skills === undefined ? (
-			<p className="set-hint">{t("settings.skillsPage.loading")}</p>
-		) : skills.length === 0 ? (
+		) : skills === undefined ? null : skills.length === 0 ? (
 			<SettingsGroup label={t("settings.skillsPage.builtin")}>
 				<p className="set-hint">{t("settings.skillsPage.empty")}</p>
 			</SettingsGroup>
@@ -100,6 +99,7 @@ export function SkillsSection({ draft, patch, data }: SkillsSectionProps): React
 
 	return (
 		<>
+			<LoadingBar active={skills === undefined && error === undefined} />
 			<SettingsPackagesGroup data={data} onPackagesMutated={reload} />
 			{skillsContent}
 		</>

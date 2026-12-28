@@ -887,3 +887,36 @@
 .ui-split-btn:where([data-variant="ghost"]):hover > :is(.ui-btn, .ui-icon-btn):not(:first-child) {
 	border-inline-start-color: var(--border-subtle);
 }
+
+/* ============================ 不确定进度条 ============================ */
+
+/* 贴在最近定位容器顶缘的浏览器式不确定进度条，纯动效表达进行态，不占文档流高度 */
+.ui-loading-bar {
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	z-index: var(--z-content-local);
+	height: var(--space-1);
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.ui-loading-bar::before {
+	display: block;
+	width: 35%;
+	height: 100%;
+	border-radius: var(--radius-pill);
+	background: linear-gradient(90deg, transparent, var(--accent-fill), transparent);
+	content: "";
+	animation: ui-loading-sweep var(--live-cycle) var(--ease-panel) infinite;
+}
+
+@keyframes ui-loading-sweep {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(380%);
+	}
+}

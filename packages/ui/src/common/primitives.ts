@@ -30,6 +30,8 @@ export type {
 	ListRowVariant,
 } from "./ListRow.tsx";
 export { ListRow } from "./ListRow.tsx";
+export type { LoadingBarProps } from "./LoadingBar.tsx";
+export { DEFAULT_BUSY_DELAY_MS, LoadingBar, useDelayedBusy } from "./LoadingBar.tsx";
 export type { MenuItemProps, MenuItemTone } from "./MenuItem.tsx";
 export { MenuItem } from "./MenuItem.tsx";
 export type { PopoverProps } from "./Popover.tsx";

@@ -16,6 +16,7 @@ import { X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal } from "../modal.tsx";
@@ -181,7 +182,6 @@ export function SettingsPage({
 	const [settings, setSettings] = useState<FacetSettings | undefined>(undefined);
 	/** 正在编辑的那份；保存成功前不回写 settings */
 	const [draft, setDraft] = useState<FacetSettings | undefined>(undefined);
-	const [isLoading, setIsLoading] = useState(false);
 	const [loadError, setLoadError] = useState<string | undefined>(undefined);
 	const [saveError, setSaveError] = useState<string | undefined>(undefined);
 	const [providers, setProviders] = useState<readonly ProviderInfo[] | undefined>(undefined);
@@ -202,7 +202,6 @@ export function SettingsPage({
 	);
 
 	const loadSettings = useCallback(async () => {
-		setIsLoading(true);
 		setLoadError(undefined);
 		try {
 			const loaded = normalizeLoadedSettings(await data.loadSettings());
@@ -210,8 +209,6 @@ export function SettingsPage({
 			setDraft(loaded);
 		} catch (error) {
 			setLoadError(error instanceof Error ? error.message : String(error));
-		} finally {
-			setIsLoading(false);
 		}
 	}, [data]);
 
@@ -396,6 +393,10 @@ export function SettingsPage({
 						setIsScrolled((prev) => (prev === scrolled ? prev : scrolled));
 					}}
 				>
+					<LoadingBar
+						active={needsHostSettings && draft === undefined && loadError === undefined}
+						identity={section}
+					/>
 					<div className="set-content-inner">
 						<div className="set-page-head">
 							<h2 className="set-main-title">{t(activeLabelKey)}</h2>
@@ -490,7 +491,6 @@ export function SettingsPage({
 											onRetry={loadSettings}
 										/>
 									)}
-									{isLoading ? <p className="set-hint">{t("settings.loading")}</p> : null}
 									{/* 归档清单不依赖设置是否读到，所以不放在 draft 判空之后 */}
 									{section === "archived" ? (
 										<ArchivedSection

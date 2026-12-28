@@ -24,6 +24,7 @@ import { FileSymbolIcon, FolderSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { FACET_FILE_DRAG_MIME } from "../common/file-drag.ts";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { StateNote } from "../common/StateNote.tsx";
 import { VirtualScrollArea, type VirtualScrollAreaHandle } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -222,8 +223,8 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 	if (root?.entries === undefined) {
 		return (
 			<>
+				<LoadingBar active={root?.error === undefined} />
 				{header}
-				<StateNote>{t("panel.loadingDirectory")}</StateNote>
 			</>
 		);
 	}
@@ -369,7 +370,6 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 								<FileSymbolIcon name={entry.name} className="tree-icon" />
 							)}
 							<span className="tree-name">{entry.name}</span>
-							{state?.isLoading === true ? <span className="tree-note">…</span> : null}
 							{state?.error === undefined ? null : (
 								<span className="tree-note is-error" {...tip.handlers(state.error)}>
 									{t("panel.readFailed")}

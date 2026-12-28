@@ -29,6 +29,26 @@ function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
+/** 按数据源隔离的声明式文档快照缓存，切回已访问页面时首帧直出并后台静默刷新。 */
+const declarativeDocCache = new WeakMap<PluginsDataSource, Map<string, PluginViewDocument>>();
+
+function makeDeclarativeCacheKey(pluginId: string, pageId: string, navId?: string): string {
+	return `${pluginId}::${pageId}::${navId ?? ""}`;
+}
+
+function readCachedDoc(data: PluginsDataSource, key: string): PluginViewDocument | undefined {
+	return declarativeDocCache.get(data)?.get(key);
+}
+
+function writeCachedDoc(data: PluginsDataSource, key: string, doc: PluginViewDocument): void {
+	let map = declarativeDocCache.get(data);
+	if (map === undefined) {
+		map = new Map();
+		declarativeDocCache.set(data, map);
+	}
+	map.set(key, doc);
+}
+
 /** 驱动声明式原生插件页的状态与副作用。 */
 export function usePluginDeclarative(options: {
 	pluginId: string;
@@ -39,7 +59,9 @@ export function usePluginDeclarative(options: {
 }) {
 	const { pluginId, pageId, viewRpc, data, onOpenSession } = options;
 	const { t } = useI18n();
-	const [doc, setDoc] = useState<PluginViewDocument | undefined>(undefined);
+	const [doc, setDoc] = useState<PluginViewDocument | undefined>(() =>
+		readCachedDoc(data, makeDeclarativeCacheKey(pluginId, pageId, undefined)),
+	);
 	const [navId, setNavId] = useState<string | undefined>(undefined);
 	const [models, setModels] = useState<readonly ModelInfo[]>([]);
 	const [loadError, setLoadError] = useState<string | undefined>(undefined);
@@ -70,6 +92,11 @@ export function usePluginDeclarative(options: {
 				}
 				setDoc(parsed);
 				setLoadError(undefined);
+				const resolvedNav = parsed.activeNavId ?? targetNav;
+				writeCachedDoc(data, makeDeclarativeCacheKey(pluginId, pageId, resolvedNav), parsed);
+				if (targetNav === undefined) {
+					writeCachedDoc(data, makeDeclarativeCacheKey(pluginId, pageId, undefined), parsed);
+				}
 				if (parsed.activeNavId !== undefined) {
 					setNavId(parsed.activeNavId);
 				}
@@ -81,12 +108,13 @@ export function usePluginDeclarative(options: {
 	);
 
 	useEffect(() => {
-		setDoc(undefined);
-		setNavId(undefined);
-		navIdRef.current = undefined;
+		const cached = readCachedDoc(data, makeDeclarativeCacheKey(pluginId, pageId, undefined));
+		setDoc(cached);
+		setNavId(cached?.activeNavId);
+		navIdRef.current = cached?.activeNavId;
 		setLoadError(undefined);
 		void loadView(undefined);
-	}, [loadView]);
+	}, [data, loadView, pageId, pluginId]);
 
 	useEffect(() => {
 		let cancelled = false;

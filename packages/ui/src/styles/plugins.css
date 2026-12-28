@@ -1,6 +1,7 @@
 /* 宿主插件中心页与沙箱插件容器样式。所有刻度严格走 `:root` 变量。 */
 
 .plugin-page {
+	position: relative;
 	display: flex;
 	flex: 1;
 	flex-direction: column;
@@ -311,6 +312,7 @@
 }
 
 .plugin-frame-host {
+	position: relative;
 	display: flex;
 	flex: 1;
 	flex-direction: column;

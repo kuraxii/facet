@@ -167,9 +167,7 @@ export function SettingsPackagesGroup({
 
 				{loadError !== undefined ? (
 					<StatusNote message={loadError} onRetry={reload} />
-				) : result === undefined ? (
-					<p className="set-hint set-pkg-empty">{t("settings.loading")}</p>
-				) : packages.length === 0 ? (
+				) : result === undefined ? null : packages.length === 0 ? (
 					<p className="set-hint set-pkg-empty">{t("settings.skillsPage.packagesEmpty")}</p>
 				) : (
 					packages.map((pkg) => (

@@ -9,6 +9,7 @@ import { Badge } from "../common/Badge.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { StatusDot } from "../common/StatusDot.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -60,9 +61,7 @@ export function PluginDeclarativePage({
 	if (doc === undefined) {
 		return (
 			<div className="plugin-page">
-				<div className="plugin-empty">
-					<p className="plugin-hint">{t("plugins.loading")}</p>
-				</div>
+				<LoadingBar active={state.loadError === undefined} identity={`${pluginId}::${pageId}::${viewRpc}`} />
 			</div>
 		);
 	}

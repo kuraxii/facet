@@ -19,6 +19,7 @@ import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { StateNote } from "../common/StateNote.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
@@ -547,8 +548,8 @@ export function ChangesDocument({
 	if (status === undefined) {
 		return (
 			<div className={styles.document}>
+				<LoadingBar active={error === undefined} />
 				{header}
-				<StateNote>{t("panel.loadingChanges")}</StateNote>
 			</div>
 		);
 	}

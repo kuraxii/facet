@@ -17,6 +17,7 @@ import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { StateNote } from "../common/StateNote.tsx";
 import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -185,8 +186,8 @@ export function GitGraphList({
 	if (isLoading && commits.length === 0) {
 		return (
 			<div className={styles.graph}>
+				<LoadingBar active />
 				{bar}
-				<StateNote>{t("panel.loadingCommits")}</StateNote>
 			</div>
 		);
 	}
@@ -201,6 +202,7 @@ export function GitGraphList({
 
 	return (
 		<div className={styles.graph}>
+			<LoadingBar active={isLoadingMore} />
 			{bar}
 			{/*
 			 * 行高恒定（`GRAPH_ROW_HEIGHT`），所以是定高虚拟化：只挂视口附近的行，纯算术定位、
@@ -225,11 +227,6 @@ export function GitGraphList({
 						 * 正在取时换成一条读取提示——没有「加载更多」按钮，滚到底不该再要一次点击。
 						 */}
 						{hasMore ? <div className={styles.graphSentinel} ref={sentinelRef} aria-hidden /> : null}
-						{isLoadingMore ? (
-							<StateNote role="status" aria-live="polite">
-								{t("panel.loadingCommits")}
-							</StateNote>
-						) : null}
 						{tip.render()}
 					</>
 				}

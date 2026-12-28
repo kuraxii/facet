@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
@@ -162,10 +163,10 @@ function PromptFileCard({
 				) : null}
 			</div>
 			<div className="set-prompt-card">
+				<LoadingBar active={isLoading} />
 				{readError === undefined ? null : (
 					<StatusNote message={t("settings.readFailed", { error: readError })} onRetry={() => void load()} />
 				)}
-				{isLoading ? <p className="set-hint">{t("settings.loading")}</p> : null}
 				{!isLoading && readError === undefined ? (
 					<>
 						<div className="set-prompt-editor">

@@ -8,6 +8,7 @@ import { RotateCw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { LoadingBar } from "../common/LoadingBar.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { PluginDeclarativePage } from "./plugin-declarative-page.tsx";
@@ -37,6 +38,32 @@ interface ResolvedPageMode {
 	viewRpc?: string;
 }
 
+/** 按数据源隔离的页面模式与文档快照缓存，避免切回已访问页面时闪空白。 */
+const pageModeCache = new WeakMap<PluginsDataSource, Map<string, ResolvedPageMode>>();
+const pageDocCache = new WeakMap<PluginsDataSource, Map<string, PluginPageDocument>>();
+
+function readCachedEntry<T>(
+	store: WeakMap<PluginsDataSource, Map<string, T>>,
+	data: PluginsDataSource,
+	key: string,
+): T | undefined {
+	return store.get(data)?.get(key);
+}
+
+function writeCachedEntry<T>(
+	store: WeakMap<PluginsDataSource, Map<string, T>>,
+	data: PluginsDataSource,
+	key: string,
+	value: T,
+): void {
+	let map = store.get(data);
+	if (map === undefined) {
+		map = new Map();
+		store.set(data, map);
+	}
+	map.set(key, value);
+}
+
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
@@ -50,26 +77,33 @@ export function PluginPageView({
 	data,
 	onOpenSession,
 }: PluginPageViewProps): ReactNode {
+	const cacheKey = `${pluginId}::${pageId}`;
 	const [resolved, setResolved] = useState<ResolvedPageMode | undefined>(() =>
-		mode === undefined ? undefined : { mode, ...(viewRpc === undefined ? {} : { viewRpc }) },
+		mode === undefined
+			? readCachedEntry(pageModeCache, data, cacheKey)
+			: { mode, ...(viewRpc === undefined ? {} : { viewRpc }) },
 	);
 
 	useEffect(() => {
 		if (mode !== undefined) {
-			setResolved({ mode, ...(viewRpc === undefined ? {} : { viewRpc }) });
+			const explicit: ResolvedPageMode = { mode, ...(viewRpc === undefined ? {} : { viewRpc }) };
+			writeCachedEntry(pageModeCache, data, cacheKey, explicit);
+			setResolved(explicit);
 			return;
 		}
 		let cancelled = false;
-		setResolved(undefined);
+		setResolved(readCachedEntry(pageModeCache, data, cacheKey));
 		void data
 			.loadPlugins()
 			.then((list) => {
 				if (cancelled) return;
 				const page = list.find((item) => item.id === pluginId)?.pages.find((entry) => entry.id === pageId);
-				setResolved({
+				const next: ResolvedPageMode = {
 					mode: page?.mode ?? "webview",
 					...(page?.viewRpc === undefined ? {} : { viewRpc: page.viewRpc }),
-				});
+				};
+				writeCachedEntry(pageModeCache, data, cacheKey, next);
+				setResolved(next);
 			})
 			.catch(() => {
 				if (!cancelled) setResolved({ mode: "webview" });
@@ -77,10 +111,10 @@ export function PluginPageView({
 		return () => {
 			cancelled = true;
 		};
-	}, [data, mode, pageId, pluginId, viewRpc]);
+	}, [cacheKey, data, mode, pageId, pluginId, viewRpc]);
 
 	if (resolved === undefined) {
-		return <PluginPageLoading />;
+		return <PluginPageLoading identity={cacheKey} />;
 	}
 	if (resolved.mode === "declarative") {
 		return (
@@ -96,13 +130,10 @@ export function PluginPageView({
 	return <PluginWebviewPage pluginId={pluginId} pageId={pageId} data={data} onOpenSession={onOpenSession} />;
 }
 
-function PluginPageLoading(): ReactNode {
-	const { t } = useI18n();
+function PluginPageLoading({ identity }: { identity: string }): ReactNode {
 	return (
 		<div className="plugin-page">
-			<div className="plugin-empty">
-				<p className="plugin-hint">{t("plugins.loading")}</p>
-			</div>
+			<LoadingBar active identity={identity} />
 		</div>
 	);
 }
@@ -115,8 +146,12 @@ function PluginWebviewPage({
 }: Omit<PluginPageViewProps, "mode" | "viewRpc">): ReactNode {
 	const { t, language } = useI18n();
 	const iframeRef = useRef<HTMLIFrameElement | null>(null);
-	const [doc, setDoc] = useState<PluginPageDocument | undefined>(undefined);
+	const cacheKey = `${pluginId}::${pageId}`;
+	const [doc, setDoc] = useState<PluginPageDocument | undefined>(() =>
+		readCachedEntry(pageDocCache, data, cacheKey),
+	);
 	const [loadError, setLoadError] = useState<string | undefined>(undefined);
+	const [loading, setLoading] = useState(false);
 	const { pendingConfirm, settleConfirm } = usePluginWebviewBridge({
 		iframeRef,
 		pluginId,
@@ -126,18 +161,22 @@ function PluginWebviewPage({
 
 	const loadPage = useCallback(async (): Promise<void> => {
 		setLoadError(undefined);
-		setDoc(undefined);
+		setLoading(true);
 		try {
 			const loaded = await data.loadPageHtml(pluginId, pageId);
+			writeCachedEntry(pageDocCache, data, cacheKey, loaded);
 			setDoc(loaded);
 		} catch (error) {
 			setLoadError(errorText(error));
+		} finally {
+			setLoading(false);
 		}
-	}, [data, pluginId, pageId]);
+	}, [cacheKey, data, pluginId, pageId]);
 
 	useEffect(() => {
+		setDoc(readCachedEntry(pageDocCache, data, cacheKey));
 		void loadPage();
-	}, [loadPage]);
+	}, [cacheKey, data, loadPage]);
 
 	const srcDoc = useMemo(() => {
 		if (doc === undefined) return undefined;
@@ -161,11 +200,12 @@ function PluginWebviewPage({
 	}
 
 	if (srcDoc === undefined) {
-		return <PluginPageLoading />;
+		return <PluginPageLoading identity={cacheKey} />;
 	}
 
 	return (
 		<div className="plugin-frame-host">
+			<LoadingBar active={loading} identity={cacheKey} />
 			<div className="plugin-frame-bar">
 				<span className="plugin-frame-title">{doc?.title}</span>
 				<Button variant="ghost" size="sm" onClick={() => void loadPage()}>

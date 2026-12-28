@@ -96,11 +96,12 @@ function dragStart(): { event: Event; written: Map<string, string>; allowed: () 
 }
 
 describe("文件页", () => {
-	it("还没取到目录时显示加载提示", () => {
+	it("还没取到目录时静默留白，不渲染加载文案也不误显空目录提示", () => {
 		const html = renderToStaticMarkup(
 			createElement(FilesPane, { loadDirectory: async () => [], onOpenFile: () => {} }),
 		);
-		expect(html).toContain("正在读取目录");
+		expect(html).not.toContain("正在读取目录");
+		expect(html).not.toContain("目录是空的");
 	});
 
 	it("文件行拖出去带的是相对路径,并且只是复制", async () => {

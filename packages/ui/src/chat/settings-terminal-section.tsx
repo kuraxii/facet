@@ -121,7 +121,9 @@ export function TerminalSection({
 			<SettingsGroup label={t("settings.terminalPage.startup")}>
 				<SettingsRow title={t("settings.terminalPage.defaultShell")}>
 					{profiles === undefined ? (
-						<span className="set-hint">{error ?? t("settings.loading")}</span>
+						error !== undefined ? (
+							<span className="set-hint">{error}</span>
+						) : null
 					) : (
 						<Select
 							value={value}

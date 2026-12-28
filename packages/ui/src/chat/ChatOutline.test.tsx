@@ -169,4 +169,48 @@ describe("早期分组与富预览卡", () => {
 		expect(nodes[0]?.kind).toBe("group");
 		expect(nodes[1]?.kind).toBe("dot");
 	});
+
+	it("悬浮圆点时浮层通过 Portal 挂载到 body 并使用 translate3d 定位", () => {
+		const { host } = mount([userMessage("e1", "第一问"), userMessage("e2", "第二问")]);
+		const tick = host.querySelectorAll<HTMLElement>(".outline-tick")[0];
+		expect(tick).toBeDefined();
+		act(() => {
+			tick?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+		});
+		const popover = document.body.querySelector<HTMLElement>(".outline-popover");
+		expect(popover).not.toBeNull();
+		expect(popover?.parentElement).toBe(document.body);
+		expect(popover?.style.transform).toContain("translate3d(");
+		expect(host.querySelector(".outline-popover")).toBeNull();
+	});
+
+	it("流式增量更新助手文本时不会重复解绑/重绑 scroll 监听", () => {
+		const container = document.createElement("div");
+		const addSpy = vi.spyOn(container, "addEventListener");
+		const removeSpy = vi.spyOn(container, "removeEventListener");
+		const { host } = mount(
+			[userMessage("e1", "第一问"), userMessage("e2", "第二问"), assistantMessage("a2", "你好")],
+			{ container },
+		);
+		expect(host.querySelector(".outline")).not.toBeNull();
+		expect(addSpy).toHaveBeenCalledTimes(1);
+		expect(removeSpy).toHaveBeenCalledTimes(0);
+
+		act(() => {
+			root?.render(
+				<I18nProvider language="zh-CN">
+					<ChatOutline
+						items={[
+							userMessage("e1", "第一问"),
+							userMessage("e2", "第二问"),
+							assistantMessage("a2", "你好，世界（流式增量）"),
+						]}
+						container={container}
+					/>
+				</I18nProvider>,
+			);
+		});
+		expect(addSpy).toHaveBeenCalledTimes(1);
+		expect(removeSpy).toHaveBeenCalledTimes(0);
+	});
 });

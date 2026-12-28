@@ -138,10 +138,15 @@
 .main::after,
 .panel::after {
 	position: absolute;
-	inset: 0;
+	top: 0;
+	bottom: 0;
+	left: 0;
 	z-index: var(--z-content-local);
-	border: 1px solid transparent;
-	border-radius: inherit;
+	width: var(--radius-lg);
+	border: 1px solid var(--divider-highlight);
+	border-right: 0;
+	border-top-left-radius: inherit;
+	border-bottom-left-radius: inherit;
 	mask-image: linear-gradient(
 		to right,
 		var(--bg-canvas) 0,
@@ -149,18 +154,24 @@
 		transparent var(--radius-lg)
 	);
 	content: "";
+	opacity: 0;
+	visibility: hidden;
 	pointer-events: none;
-	transition: border-color var(--dur-fast) var(--ease-standard);
+	transition:
+		opacity var(--dur-fast) var(--ease-standard),
+		visibility var(--dur-fast) allow-discrete;
 }
 
 .app[data-sidebar-resizer-active="true"] .main::after,
 .app:where(.is-panel-expanded:not(.is-narrow))[data-sidebar-resizer-active="true"] .panel::after {
-	border-color: var(--divider-highlight);
+	opacity: 1;
+	visibility: visible;
 }
 
 .app[data-sidebar-drag-collapsed="true"] .main::after,
 .app[data-panel-drag-collapsed="true"] .panel::after {
-	border-color: transparent;
+	opacity: 0;
+	visibility: hidden;
 }
 
 /*

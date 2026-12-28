@@ -12,6 +12,7 @@
 	width: var(--outline-rail-width);
 	align-items: center;
 	justify-content: center;
+	contain: layout style;
 }
 
 .outline-rail {
@@ -53,25 +54,23 @@
 
 .outline-dot {
 	flex: none;
-	width: var(--outline-dot-size);
-	height: var(--outline-dot-size);
+	width: var(--outline-dot-active-size);
+	height: var(--outline-dot-active-size);
 	border-radius: var(--radius-pill);
 	background: var(--border-default);
+	transform: scale(0.8333);
 	transition:
-		width var(--dur-fast) var(--ease-standard),
-		height var(--dur-fast) var(--ease-standard),
+		transform var(--dur-fast) var(--ease-standard),
 		background-color var(--dur-fast) var(--ease-standard);
 }
 
 .outline-dot.is-active {
-	width: var(--outline-dot-active-size);
-	height: var(--outline-dot-active-size);
+	transform: scale(1);
 	background: var(--fg-default);
 }
 
 .outline-dot.is-attention {
-	width: var(--outline-dot-active-size);
-	height: var(--outline-dot-active-size);
+	transform: scale(1);
 	background: var(--fg-muted);
 }
 
@@ -92,14 +91,17 @@
 	background: var(--fg-muted);
 }
 
-/* 预览卡与分组弹层：在左侧竖轨右侧展开 */
+/* 预览卡与分组弹层：挂在 body Portal 上脱离主区圆角裁切，由 translate3d 纯 GPU 位移 */
 .outline-popover {
-	position: absolute;
-	left: calc(var(--outline-rail-width) + var(--space-2));
-	transform: translateY(-50%);
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: var(--z-popup);
 	border-radius: var(--radius-xl);
 	background: var(--bg-elevated);
 	box-shadow: var(--shadow-popover);
+	contain: layout style paint;
+	will-change: transform;
 }
 
 .outline-preview {

@@ -7,7 +7,7 @@
  */
 import type { TranscriptItem } from "@facet/client-core";
 import type { SessionOutlineTurn } from "@facet/protocol";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
@@ -61,7 +61,12 @@ function scrollContainerToKey(container: HTMLElement, key: string): boolean {
 	return true;
 }
 
-export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: ChatOutlineProps): ReactNode {
+export const ChatOutline = memo(function ChatOutline({
+	items,
+	outlineTurns,
+	container,
+	onJumpToEntry,
+}: ChatOutlineProps): ReactNode {
 	const { t } = useI18n();
 	const railRef = useRef<HTMLElement | null>(null);
 	const closeTimerRef = useRef<number | null>(null);
@@ -74,9 +79,12 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 	);
 	const nodes = useMemo(() => groupOutlineTurns(turns), [turns]);
 	const loadedTurns = useMemo(() => turns.filter((turn) => turn.loaded), [turns]);
+	const loadedTurnsRef = useRef(loadedTurns);
+	loadedTurnsRef.current = loadedTurns;
+	const loadedKeyFingerprint = useMemo(() => loadedTurns.map((turn) => turn.key).join("\0"), [loadedTurns]);
 
 	const [activeKey, setActiveKey] = useState<string | null>(null);
-	const [hovered, setHovered] = useState<{ id: string; topOffset: number } | null>(null);
+	const [hovered, setHovered] = useState<{ id: string; anchorLeft: number; anchorTop: number } | null>(null);
 
 	const clearCloseTimer = useCallback(() => {
 		if (closeTimerRef.current !== null) {
@@ -95,18 +103,20 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 
 	useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
 
-	// 追踪当前视口所在的轮次（仅对已装载到内存的条目做二分测量）
+	// 追踪当前视口所在的轮次（仅在已加载轮次键集合变化时重绑监听并测量，避免流式每 token 触发强制布局）
 	useEffect(() => {
-		if (container === null || loadedTurns.length === 0) {
+		if (container === null || loadedKeyFingerprint.length === 0) {
 			return;
 		}
 		let frame = 0;
 		const measure = (): void => {
 			frame = 0;
+			const currentLoaded = loadedTurnsRef.current;
+			if (currentLoaded.length === 0) return;
 			const index = activeOutlineIndex(
-				loadedTurns.length,
+				currentLoaded.length,
 				(i) => {
-					const turn = loadedTurns[i];
+					const turn = currentLoaded[i];
 					if (turn === undefined) return undefined;
 					const el = findOutlineElement(container, turn.key);
 					return el === null ? undefined : offsetInContainer(el, container);
@@ -115,7 +125,7 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 				activeLoadedHintRef.current,
 			);
 			activeLoadedHintRef.current = index;
-			const matched = index === null ? undefined : loadedTurns[index];
+			const matched = index === null ? undefined : currentLoaded[index];
 			if (matched !== undefined) {
 				setActiveKey((current) => (current === matched.key ? current : matched.key));
 			}
@@ -130,7 +140,7 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 			if (frame !== 0) cancelAnimationFrame(frame);
 			container.removeEventListener("scroll", schedule);
 		};
-	}, [container, loadedTurns]);
+	}, [container, loadedKeyFingerprint]);
 
 	// 跨段跳转加载完成后立即瞬时定位到目标条目
 	// biome-ignore lint/correctness/useExhaustiveDependencies: 依赖 `items` 在目标行挂载后重新尝试定位
@@ -167,12 +177,18 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 			clearCloseTimer();
 			const rail = railRef.current;
 			if (rail === null || element === null) {
-				setHovered({ id, topOffset: 0 });
+				setHovered({ id, anchorLeft: 0, anchorTop: 0 });
 				return;
 			}
 			const railRect = rail.getBoundingClientRect();
 			const elRect = element.getBoundingClientRect();
-			setHovered({ id, topOffset: elRect.top - railRect.top + elRect.height / 2 });
+			const anchorLeft = railRect.right + VISUAL_SCALE.space.s2;
+			const rawTop = elRect.top + elRect.height / 2;
+			const anchorTop = Math.max(
+				VISUAL_SCALE.space.s8,
+				Math.min(rawTop, window.innerHeight - VISUAL_SCALE.space.s8),
+			);
+			setHovered({ id, anchorLeft, anchorTop });
 		},
 		[clearCloseTimer],
 	);
@@ -255,7 +271,8 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 					node={hoveredNode}
 					totalTurns={turns.length}
 					activeKey={activeKey}
-					topOffset={hovered.topOffset}
+					anchorLeft={hovered.anchorLeft}
+					anchorTop={hovered.anchorTop}
 					onSelectTurn={handleSelectTurn}
 					onPointerEnter={clearCloseTimer}
 					onPointerLeave={scheduleClose}
@@ -263,4 +280,4 @@ export function ChatOutline({ items, outlineTurns, container, onJumpToEntry }: C
 			)}
 		</nav>
 	);
-}
+});

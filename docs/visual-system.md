@@ -166,7 +166,7 @@
 | 原语 | 维度 | 取值 |
 | :--- | :--- | :--- |
 | `Button` | `variant` | `primary`（`--accent-fill` 三态 + `--accent-on-fill`）、`secondary`（描边 + `--bg-hover`）、`ghost`（无边框，`--fg-muted`）、`danger`（`--status-err-fg`）；`armed` 表示两步确认的第一步 |
-| | `size` | `sm` 28 / `md` 32 / `lg` 40（`--control-*`） |
+| | `size` | `xs` 24 / `sm` 28 / `md` 32 / `lg` 40（`--control-*`） |
 | `IconButton` | `variant` | `ghost` / `outline` / `primary`；`active` 走 `--bg-active` |
 | | `size` | `xs` 24 / `sm` 28 / `md` 32；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
 | `Input` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里） |
@@ -177,6 +177,9 @@
 | `Checkbox` | `checked` | 标准复选框（`accent-color: var(--accent-fill)`），业务层不再裸写 `<input type="checkbox">` |
 | `StatusDot` | `tone` | `ok` / `run` / `accent` / `warn` / `err` / `muted` / `off`；`pulse` 控制脉动呼吸动效 |
 | `ActionMenu` | `items` | 锚点定位的 `⋯` 弹出菜单，内置 Portal、`mountPageLayer`、`useOverlayPresence`、`Escape` 拦截与危险项分隔线 |
+| `MenuItem` | `tone` / `selected` | 弹出菜单单行动作项（`default` / `danger`），默认 `type="button"` 与 `role="menuitem"` |
+| `Disclosure` | `open` / `size` | 折叠区触发头（`sm` / `md`），自带 `aria-expanded` 与旋转箭头指示器（可经 `indicator={false}` 关闭） |
+| `Segmented` | `variant` / `size` | `radiogroup` / `radio` 分段互斥选择器（`bar` 带轨槽 / `pill` 胶囊；`sm` / `md`） |
 | `ListRow` | `as` | `div`（展示）/ `button`（可点，自动 `type="button"`）/ `li` |
 | | `size` | `xs` 24 / `sm` 28 / `md` 32 |
 | | `variant` | `list`（`--radius-md`）/ `menu`（`--radius-sm`）；`selected` / `active` 走 `--bg-active`，`interactive={false}` 不给悬停 |

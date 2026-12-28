@@ -10,7 +10,7 @@
 import type { FileCommentRef, FileContent, FileRef } from "@facet/protocol";
 import { useI18n } from "@facet/ui/i18n";
 import { Markdown } from "@facet/ui/markdown";
-import { Button } from "@facet/ui/primitives";
+import { Button, ScrollArea, StateNote } from "@facet/ui/primitives";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CodeSurface } from "./code-surface.tsx";
 import { FileHeaderBar } from "./file-header.tsx";
@@ -269,21 +269,27 @@ export function FileEditorBody({
 	return (
 		<>
 			{doc.hasConflict ? (
-				<p className="chg-note is-error">
+				<StateNote
+					tone="error"
+					action={
+						<>
+							<Button variant="secondary" size="xs" onClick={() => void doc.reload()}>
+								重新加载
+							</Button>
+							<Button variant="secondary" size="xs" onClick={() => void doc.overwrite()}>
+								覆盖
+							</Button>
+						</>
+					}
+				>
 					文件已在磁盘上改动。
-					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void doc.reload()}>
-						重新加载
-					</Button>
-					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void doc.overwrite()}>
-						覆盖
-					</Button>
-				</p>
+				</StateNote>
 			) : null}
-			{doc.saveError === undefined ? null : <p className="chg-note is-error">{doc.saveError}</p>}
+			{doc.saveError === undefined ? null : <StateNote tone="error">{doc.saveError}</StateNote>}
 			{doc.isText && doc.isPreviewing ? (
-				<div className="file-preview scroll-both" data-quote-source="file" data-quote-ref={path}>
+				<ScrollArea axis="both" className="file-preview" data-quote-source="file" data-quote-ref={path}>
 					<Markdown text={doc.draft} isStreaming={false} indexKey={path} />
-				</div>
+				</ScrollArea>
 			) : doc.isText ? (
 				<CodeSurface
 					text={doc.draft}
@@ -297,9 +303,9 @@ export function FileEditorBody({
 					onAddFileComment={onAddFileComment}
 				/>
 			) : (
-				<p className="chg-note">
+				<StateNote>
 					{content.kind === "binary" ? t("editor.binaryNoPreview") : t("editor.tooLargeNoPreview")}
-				</p>
+				</StateNote>
 			)}
 		</>
 	);

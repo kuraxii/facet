@@ -38,7 +38,10 @@ const BASE_BLOCKS = {
 		["--set-input-bg", "transparent"],
 		["--bubble-rim", "linear-gradient(to bottom, #ebebeb, #dcdcdc)"],
 		["--shadow-bubble", "0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%)"],
-		["--shadow-popover", "0 6px 18px 0 rgb(0 0 0 / 10%), 0 0 0 1px var(--border-default)"],
+		[
+			"--shadow-popover",
+			"0 8px 24px -4px rgb(0 0 0 / 10%), 0 2px 6px -1px rgb(0 0 0 / 5%), 0 0 0 1px var(--border-subtle)",
+		],
 		["--shadow-modal", "0 24px 64px 0 rgb(0 0 0 / 18%), 0 0 0 1px var(--border-subtle)"],
 		["--scrim-bg", "rgb(10 10 10 / 24%)"],
 		["--bg-hover", "color-mix(in srgb, var(--fg-default) 5%, transparent)"],

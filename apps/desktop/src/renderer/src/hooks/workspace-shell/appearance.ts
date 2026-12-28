@@ -3,6 +3,9 @@
  *
  * 界面主题通过根节点的 `data-theme` / `data-theme-base` 选中生成好的样式块；编辑器主题另外
  * 把语法色与显式选择的编辑器表面写到根节点，代码块与代码编辑器跟着同一组变量取色。
+ *
+ * 切换主题时挂 `data-theme-switching` 冻结四档过渡时长，避免无过渡画布与带过渡控件不同步
+ * 造成的闪烁撕裂；强制提交样式后于下一帧摘掉。
  */
 import type { FacetSettings } from "@facet/protocol";
 import {
@@ -13,14 +16,28 @@ import {
 	SYNTAX_ROLES,
 } from "@facet/ui";
 
+/** 主题切换解锁过渡的 rAF 句柄；连续快速切换时取消上一帧回调。 */
+let themeSwitchRaf: number | undefined;
+
 /** 系统是否偏浅色。 */
 export function prefersLight(): boolean {
 	return window.matchMedia("(prefers-color-scheme: light)").matches;
 }
 
-export function applyAppearance(appearance: FacetSettings["appearance"]): void {
-	const root = document.documentElement;
-	const resolved = resolveAppearance(appearance, prefersLight());
+/** 取消尚未执行的主题解锁回调。 */
+function cancelPendingUnlock(): void {
+	if (themeSwitchRaf !== undefined && typeof window.cancelAnimationFrame === "function") {
+		window.cancelAnimationFrame(themeSwitchRaf);
+		themeSwitchRaf = undefined;
+	}
+}
+
+/** 将解析后的外观属性与 CSS 变量写入根节点并通知编辑器/终端重取。 */
+function writeAppearance(
+	root: HTMLElement,
+	appearance: FacetSettings["appearance"],
+	resolved: ReturnType<typeof resolveAppearance>,
+): void {
 	root.dataset.theme = resolved.appThemeId;
 	root.dataset.themeBase = resolved.base;
 	root.dataset.editorThemeBase = resolved.editorBase;
@@ -70,4 +87,34 @@ export function applyAppearance(appearance: FacetSettings["appearance"]): void {
 
 	// 编辑器与终端读的是计算后的变量值，换外观时要显式告诉它们重新取
 	window.dispatchEvent(new Event("facet:appearance-changed"));
+}
+
+export function applyAppearance(appearance: FacetSettings["appearance"]): void {
+	const root = document.documentElement;
+	const resolved = resolveAppearance(appearance, prefersLight());
+	const hasPreviousTheme = root.dataset.theme !== undefined;
+	const themeChanged =
+		hasPreviousTheme &&
+		(root.dataset.theme !== resolved.appThemeId ||
+			root.dataset.themeBase !== resolved.base ||
+			root.dataset.editorThemeBase !== resolved.editorBase);
+
+	if (!themeChanged) {
+		writeAppearance(root, appearance, resolved);
+		return;
+	}
+
+	cancelPendingUnlock();
+	// 在 0ms 过渡时长下提交新主题样式，下一帧再恢复过渡时长
+	root.dataset.themeSwitching = "true";
+	writeAppearance(root, appearance, resolved);
+	void root.offsetHeight;
+	if (typeof window.requestAnimationFrame === "function") {
+		themeSwitchRaf = window.requestAnimationFrame(() => {
+			themeSwitchRaf = undefined;
+			delete root.dataset.themeSwitching;
+		});
+	} else {
+		delete root.dataset.themeSwitching;
+	}
 }

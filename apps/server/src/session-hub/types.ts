@@ -40,6 +40,8 @@ export type HubAgent = Pick<
 	| "cancelUi"
 	| "subscribe"
 	| "entryPage"
+	| "entryWindow"
+	| "sessionOutline"
 	| "entriesAfter"
 	| "entryBefore"
 	| "snapshot"

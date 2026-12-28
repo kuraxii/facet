@@ -53,6 +53,8 @@ type SessionMethod =
 	| "snapshot"
 	| "contextDetails"
 	| "entries"
+	| "entriesWindow"
+	| "sessionOutline"
 	| "entriesAfter"
 	| "subscribe"
 	| "unsubscribe"
@@ -327,7 +329,13 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 		await context.hub.contextDetails(params.sessionId),
 
 	entries: async (params, context: RpcContext): Promise<RequestResults["entries"]> =>
-		await context.hub.entries(params.sessionId, params.cursor, params.limit),
+		await context.hub.entries(params.sessionId, params.cursor, params.limit, params.direction),
+
+	entriesWindow: async (params, context: RpcContext): Promise<RequestResults["entriesWindow"]> =>
+		await context.hub.entriesWindow(params.sessionId, params.anchorEntryId, params.before, params.after),
+
+	sessionOutline: async (params, context: RpcContext): Promise<RequestResults["sessionOutline"]> =>
+		await context.hub.sessionOutline(params.sessionId),
 
 	entriesAfter: async (params, context: RpcContext): Promise<RequestResults["entriesAfter"]> =>
 		await context.hub.entriesAfter(params.sessionId, params.afterEntryId ?? null),

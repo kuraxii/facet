@@ -103,8 +103,28 @@ class FakeAgent implements HubAgent {
 	readonly stored: Entry[] = [];
 
 	/** 按页取条目，游标为空表示从末尾开始 */
-	entryPage(cursor: string | undefined, limit: number): { entries: Entry[]; nextCursor: string | undefined } {
+	entryPage(
+		cursor: string | undefined,
+		limit: number,
+		direction: "older" | "newer" = "older",
+	): { entries: Entry[]; nextCursor: string | undefined } {
 		const size = Math.max(1, limit);
+		if (direction === "newer") {
+			if (cursor === undefined) {
+				throw new Error("cursor is required");
+			}
+			const index = this.stored.findIndex((entry) => entry.id === cursor);
+			if (index < 0) {
+				throw new Error(`unknown session entry: ${cursor}`);
+			}
+			const start = index + 1;
+			const end = Math.min(this.stored.length, start + size);
+			const window = this.stored.slice(start, end);
+			return {
+				entries: window,
+				nextCursor: end < this.stored.length ? window[window.length - 1]?.id : undefined,
+			};
+		}
 		if (cursor === undefined) {
 			const start = Math.max(0, this.stored.length - size);
 			return {
@@ -121,6 +141,29 @@ class FakeAgent implements HubAgent {
 			entries: this.stored.slice(start, index),
 			nextCursor: start > 0 ? this.stored[start]?.id : undefined,
 		};
+	}
+
+	entryWindow(
+		anchorEntryId: string,
+		before: number,
+		after: number,
+	): { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined } {
+		const index = this.stored.findIndex((entry) => entry.id === anchorEntryId);
+		if (index < 0) {
+			throw new Error(`unknown session entry: ${anchorEntryId}`);
+		}
+		const start = Math.max(0, index - before);
+		const end = Math.min(this.stored.length, index + after + 1);
+		const window = this.stored.slice(start, end);
+		return {
+			entries: window,
+			olderCursor: start > 0 ? window[0]?.id : undefined,
+			newerCursor: end < this.stored.length ? window[window.length - 1]?.id : undefined,
+		};
+	}
+
+	sessionOutline() {
+		return [];
 	}
 
 	/** 分叉点：取给定条目在 stored 里的前一条 */

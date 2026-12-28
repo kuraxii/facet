@@ -89,6 +89,14 @@ class FakeAgent implements HubAgent {
 		return { entries: [], nextCursor: undefined };
 	}
 
+	entryWindow(): { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined } {
+		return { entries: [], olderCursor: undefined, newerCursor: undefined };
+	}
+
+	sessionOutline() {
+		return [];
+	}
+
 	entriesAfter(): { entries: Entry[]; leafId: string | null } {
 		return { entries: [], leafId: null };
 	}

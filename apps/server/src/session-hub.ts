@@ -31,6 +31,7 @@ import type {
 	ImageBlock,
 	InheritedContext,
 	SessionActivity,
+	SessionOutlineTurn,
 	SessionSnapshot,
 	SessionStatus,
 	SlashCommand,
@@ -1034,6 +1035,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		sessionId: string,
 		cursor: string | undefined,
 		limit: number | undefined,
+		direction: "older" | "newer" = "older",
 	): Promise<{ entries: ReturnType<A["entryPage"]>["entries"]; nextCursor: string | undefined }> {
 		const row = await this.requireReady(sessionId);
 		this.touch(row);
@@ -1043,10 +1045,48 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		}
 		const size = Math.min(Math.max(limit ?? this.pageSize.default, 1), this.pageSize.max);
 		try {
-			return agent.entryPage(cursor, size);
+			return agent.entryPage(cursor, size, direction);
 		} catch {
 			throw new SessionEntryNotFoundError(cursor ?? "");
 		}
+	}
+
+	/** 按锚点拉取双向历史窗口，供大纲跨段跳转使用。 */
+	async entriesWindow(
+		sessionId: string,
+		anchorEntryId: string,
+		before: number | undefined,
+		after: number | undefined,
+	): Promise<{
+		entries: ReturnType<A["entryPage"]>["entries"];
+		olderCursor: string | undefined;
+		newerCursor: string | undefined;
+	}> {
+		const row = await this.requireReady(sessionId);
+		this.touch(row);
+		const agent = row.agent;
+		if (!agent) {
+			throw new SessionNotFoundError(sessionId);
+		}
+		const beforeCount = Math.min(Math.max(before ?? this.pageSize.default, 0), this.pageSize.max);
+		const afterCount = Math.min(Math.max(after ?? this.pageSize.default, 0), this.pageSize.max);
+		try {
+			return agent.entryWindow(anchorEntryId, beforeCount, afterCount);
+		} catch {
+			throw new SessionEntryNotFoundError(anchorEntryId);
+		}
+	}
+
+	/** 返回当前会话活动分支的轻量大纲索引。 */
+	async sessionOutline(sessionId: string): Promise<{ turns: SessionOutlineTurn[]; total: number }> {
+		const row = await this.requireReady(sessionId);
+		this.touch(row);
+		const agent = row.agent;
+		if (!agent) {
+			throw new SessionNotFoundError(sessionId);
+		}
+		const turns = agent.sessionOutline();
+		return { turns, total: turns.length };
 	}
 
 	/**

@@ -194,7 +194,8 @@ export function ExternalOpenButton({
 							className="chrome-open-menu"
 							role="menu"
 							aria-label={t("editor.openMenu")}
-							style={{ ...menuStyle, visibility: placed === undefined ? "hidden" : undefined }}
+							data-placed={placed === undefined ? "false" : undefined}
+							style={menuStyle}
 						>
 							{canOpenVsCode ? (
 								<ListRow

@@ -6,6 +6,7 @@
  */
 import { Archive, Search } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -135,17 +136,17 @@ export function SessionSearch({
 			{projectOptions.length > 0 ? (
 				// biome-ignore lint/a11y/useSemanticElements: 搜索浮窗按项目过滤芯片条
 				<div className="search-filters" role="group" aria-label={t("search.allProjects")}>
-					<button
-						type="button"
+					<ChipButton
+						active={projectFilter === undefined}
 						className={projectFilter === undefined ? "search-filter-chip is-on" : "search-filter-chip"}
 						onClick={() => setProjectFilter(undefined)}
 					>
 						{t("search.allProjects")}
-					</button>
+					</ChipButton>
 					{projectOptions.map((item) => (
-						<button
-							type="button"
+						<ChipButton
 							key={item.projectName}
+							active={projectFilter === item.projectName}
 							className={
 								projectFilter === item.projectName ? "search-filter-chip is-on" : "search-filter-chip"
 							}
@@ -154,7 +155,7 @@ export function SessionSearch({
 							}
 						>
 							{item.projectName}
-						</button>
+						</ChipButton>
 					))}
 				</div>
 			) : null}

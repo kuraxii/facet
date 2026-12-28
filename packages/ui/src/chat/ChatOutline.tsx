@@ -23,6 +23,7 @@ import {
 	useState,
 } from "react";
 import { Button } from "../common/Button.tsx";
+import { TabButton } from "../common/TabButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { scrollBehavior } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
@@ -109,11 +110,9 @@ const OutlineTick = memo(function OutlineTick({
 }: OutlineTickProps) {
 	return (
 		<div className="outline-slot">
-			<button
-				type="button"
+			<TabButton
 				className="outline-tick"
-				role="tab"
-				aria-selected={isActive}
+				selected={isActive}
 				aria-label={label}
 				data-magnify={magnify.toFixed(3)}
 				onPointerEnter={() => onPointAt(index)}
@@ -131,7 +130,7 @@ const OutlineTick = memo(function OutlineTick({
 						{ "--outline-grow": magnify.toFixed(3) } as CSSProperties
 					}
 				/>
-			</button>
+			</TabButton>
 			{hasAttention ? (
 				<div className="outline-preview" aria-hidden="true">
 					<p className="outline-preview-text">{preview}</p>

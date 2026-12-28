@@ -4,6 +4,7 @@ import { ArrowRight, Check, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";
+import { TabButton } from "../common/TabButton.tsx";
 import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -325,11 +326,9 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 						const state = formAnswers[index];
 						const responded = (state?.selections.length ?? 0) > 0 || (state?.custom.trim().length ?? 0) > 0;
 						return (
-							<button
+							<TabButton
 								key={item.id}
-								type="button"
-								role="tab"
-								aria-selected={tab === index}
+								selected={tab === index}
 								className={`${s.tab}${tab === index ? ` ${s.tabActive}` : ""}`}
 								onClick={() => {
 									setTab(index);
@@ -344,7 +343,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 									)}
 								</span>
 								<span>{item.header ?? index + 1}</span>
-							</button>
+							</TabButton>
 						);
 					})}
 				</div>

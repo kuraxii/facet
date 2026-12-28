@@ -904,3 +904,8 @@ input[type="checkbox"],
 input[type="radio"] {
 	cursor: default;
 }
+
+/* 浮层完成定位计算前先隐藏，避免首帧闪烁。 */
+[data-placed="false"] {
+	visibility: hidden;
+}

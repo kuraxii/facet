@@ -7,6 +7,7 @@
  */
 import { Check, Folder, Plus, Search } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
@@ -165,8 +166,7 @@ export function AutomationDirectoryPicker({
 
 	return (
 		<div className="auto-dir-field" ref={wrapRef}>
-			<button
-				type="button"
+			<ChipButton
 				className="auto-dir-trigger"
 				aria-label={t("settings.automationsPage.directory")}
 				aria-expanded={isOpen}
@@ -179,7 +179,7 @@ export function AutomationDirectoryPicker({
 				<Folder size={ICON_SIZE.sm} aria-hidden="true" />
 				<span className={normalized.length === 0 ? "ell auto-dir-placeholder" : "ell"}>{label}</span>
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</ChipButton>
 
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: 项目与路径的搜索选择弹出菜单

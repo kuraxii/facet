@@ -333,13 +333,7 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 							<div
 								key={entry.path}
 								className="tree-item"
-								style={{
-									position: "absolute",
-									top: 0,
-									left: 0,
-									width: "100%",
-									transform: `translateY(${item.start}px)`,
-								}}
+								style={{ transform: `translateY(${item.start}px)` }}
 							>
 								<ListRow
 									as="button"

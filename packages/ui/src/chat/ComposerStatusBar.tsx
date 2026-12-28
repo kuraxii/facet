@@ -6,6 +6,7 @@
 import type { ChatActivity } from "@facet/client-core";
 import type { ContextBreakdown, ContextUsage, Message, SessionStats } from "@facet/protocol";
 import { type ReactNode, useEffect, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ContextPopover } from "./ContextPopover.tsx";
 import { ContextRing, usageLabel, usagePercentShort } from "./ContextRing.tsx";
@@ -98,8 +99,7 @@ export function ComposerStatusBar({
 			</span>
 			{showContextBreakdown ? (
 				<span className="chip-wrap" ref={contextRef}>
-					<button
-						type="button"
+					<ChipButton
 						className="composer-status-chip"
 						data-chip="context"
 						onClick={() => onToggleMenu(openMenu === "context" ? undefined : "context")}
@@ -108,7 +108,7 @@ export function ComposerStatusBar({
 					>
 						<ContextRing usage={contextUsage} />
 						{shortPercent === null ? null : <span className="composer-status-label">{shortPercent}</span>}
-					</button>
+					</ChipButton>
 					{openMenu === "context" ? (
 						<ContextPopover
 							contextUsage={contextUsage}

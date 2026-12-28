@@ -7,6 +7,7 @@
 import { ChevronDown } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
@@ -146,9 +147,8 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 
 	return (
 		<>
-			<button
+			<ChipButton
 				ref={triggerRef}
-				type="button"
 				className="set-host-trigger"
 				style={triggerStyle}
 				aria-haspopup="listbox"
@@ -159,7 +159,7 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 				<i className={activeDot} aria-hidden="true" />
 				<span className="set-host-trigger-name ell">{active.label}</span>
 				<ChevronDown size={ICON_SIZE.sm} className="set-host-trigger-chevron" aria-hidden="true" />
-			</button>
+			</ChipButton>
 			{menuNode === null || typeof document === "undefined" ? null : createPortal(menuNode, document.body)}
 		</>
 	);

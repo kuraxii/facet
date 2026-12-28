@@ -17,6 +17,7 @@ import {
 } from "react";
 import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";
+import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useImagePreview } from "../image/image-preview.tsx";
 import type { ImagePreviewItem } from "../image/image-preview-types.ts";
@@ -102,9 +103,8 @@ function ToolImageThumb({
 
 	const source = `data:${image.mimeType};base64,${image.data}`;
 	return (
-		<button
+		<PressButton
 			ref={imageRef}
-			type="button"
 			className={isNearViewport ? "tr-image" : "tr-image is-pending"}
 			aria-label={label}
 			onClick={onOpen}
@@ -114,7 +114,7 @@ function ToolImageThumb({
 			) : (
 				<span className="tr-image-placeholder" aria-hidden="true" />
 			)}
-		</button>
+		</PressButton>
 	);
 }
 

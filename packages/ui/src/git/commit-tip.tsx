@@ -10,6 +10,7 @@ import type { GitCommit } from "@facet/protocol";
 import { Clock, Copy, ExternalLink, GitCommitVertical } from "lucide-react";
 import type { ReactNode } from "react";
 import { shortTime } from "../chat/sidebar-model.ts";
+import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import styles from "./git.module.css";
@@ -190,15 +191,14 @@ export function CommitTip({ commit, webUrl }: CommitTipProps): ReactNode {
 			)}
 			<div className={styles.commitTipBand}>
 				<GitCommitVertical className={styles.commitTipAccent} size={ICON_SIZE.md} />
-				<button
-					type="button"
+				<PressButton
 					className={styles.commitTipHash}
 					aria-label={t("panel.commitCopyHash")}
 					onClick={copyHash}
 				>
 					<span className={styles.commitTipSha}>{commit.shortSha}</span>
 					<Copy size={ICON_SIZE.md} />
-				</button>
+				</PressButton>
 				{href === undefined || host === undefined ? null : (
 					<>
 						<span className={styles.commitTipDivider} aria-hidden>

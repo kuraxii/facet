@@ -11,6 +11,7 @@
  */
 import type { MessageImage, Part, TranscriptItem } from "@facet/client-core";
 import { type ReactNode, useMemo } from "react";
+import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useImagePreview } from "../image/image-preview.tsx";
 import type { ImagePreviewItem } from "../image/image-preview-types.ts";
@@ -60,15 +61,14 @@ export function MessageImages({ id, items }: MessageImagesProps): ReactNode {
 	return (
 		<div className="msg-images">
 			{preview.map((item, index) => (
-				<button
+				<PressButton
 					key={`${id}:${item.src}`}
-					type="button"
 					className="msg-image"
 					aria-label={item.alt}
 					onClick={(event) => openImagePreview({ items: preview, index, source: event.currentTarget })}
 				>
 					<img src={item.src} alt={item.alt} loading="lazy" decoding="async" />
-				</button>
+				</PressButton>
 			))}
 		</div>
 	);

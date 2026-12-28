@@ -200,7 +200,8 @@ export function WorkspaceTabMenu({
 							className="workspace-menu"
 							role="menu"
 							aria-label={t("panel.tools")}
-							style={{ ...style, visibility: placed === undefined ? "hidden" : undefined }}
+							data-placed={placed === undefined ? "false" : undefined}
+							style={style}
 							onKeyDown={onMenuKeyDown}
 						>
 							{items.map((item) => (

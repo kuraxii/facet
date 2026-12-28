@@ -6,6 +6,7 @@
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
+import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useImagePreview } from "../image/image-preview.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -37,8 +38,7 @@ export function ComposerAttachments({
 				<div className="composer-files">
 					{attachments.map((item, index) => (
 						<figure className="att" key={item.id}>
-							<button
-								type="button"
+							<PressButton
 								className="att-preview"
 								aria-label={t("imagePreview.open")}
 								onClick={(event) =>
@@ -53,7 +53,7 @@ export function ComposerAttachments({
 								}
 							>
 								<img src={item.previewUrl} alt={item.name} />
-							</button>
+							</PressButton>
 							{onRemove === undefined ? null : (
 								<IconButton
 									size="xs"

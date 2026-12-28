@@ -20,6 +20,7 @@ import {
 } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { TabButton } from "../common/TabButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import type { RightPanelTab } from "./panel-state.ts";
@@ -215,11 +216,9 @@ export function WorkspaceTabBar({
 							}
 						}}
 					>
-						<button
-							type="button"
-							role="tab"
+						<TabButton
 							className="workspace-tab"
-							aria-selected={selected}
+							selected={selected}
 							aria-controls={controlsId}
 							disabled={item.disabled === true}
 							tabIndex={item.id === rovingId ? 0 : -1}
@@ -246,7 +245,7 @@ export function WorkspaceTabBar({
 							{item.badge === undefined || item.badge === 0 || item.badge === "" ? null : (
 								<Badge>{item.badge}</Badge>
 							)}
-						</button>
+						</TabButton>
 						{onClose === undefined ? null : (
 							<IconButton
 								size="xs"

@@ -20,6 +20,7 @@ import { createPortal } from "react-dom";
 import { Badge } from "../common/Badge.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { TabButton } from "../common/TabButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
 import { useTabStripFade, useTabStripScroll } from "./use-tab-strip.ts";
@@ -264,7 +265,8 @@ export function TerminalTabBar({
 							className="workspace-tab-shell is-closable"
 							data-selected={isSelected ? "true" : undefined}
 						>
-							<button
+							<TabButton
+								selected={isSelected}
 								ref={(node) => {
 									if (node === null) {
 										buttonRefs.current.delete(tab.key);
@@ -272,10 +274,7 @@ export function TerminalTabBar({
 										buttonRefs.current.set(tab.key, node);
 									}
 								}}
-								type="button"
-								role="tab"
 								tabIndex={tabIndex}
-								aria-selected={isSelected}
 								className="workspace-tab"
 								onClick={() => onSelect(tab.key)}
 								onAuxClick={(event) => {
@@ -292,7 +291,7 @@ export function TerminalTabBar({
 								{showHostPrefix ? <span className="term-tab-host">{tab.hostLabel}</span> : null}
 								<span className="term-tab-name">{tab.label}</span>
 								{tab.exitCode === undefined ? null : <Badge>{tab.exitCode}</Badge>}
-							</button>
+							</TabButton>
 							<IconButton
 								size="xs"
 								className="workspace-tab-close"
@@ -343,7 +342,8 @@ export function TerminalTabBar({
 							className="workspace-menu term-host-menu"
 							role="menu"
 							aria-label={t("terminal.hosts")}
-							style={{ ...menuStyle, visibility: placed === undefined ? "hidden" : undefined }}
+							data-placed={placed === undefined ? "false" : undefined}
+							style={menuStyle}
 							onKeyDown={onMenuKeyDown}
 						>
 							{hosts.map((host) => (

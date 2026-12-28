@@ -65,6 +65,13 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.diffLineVirtual {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+}
+
 /* 行号列：右对齐、贴一条分隔线，行号与正文之间的那点空隙由内边距给 */
 .lineNumber {
 	padding-right: var(--space-3);
@@ -301,6 +308,10 @@
 }
 
 .graphItem {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
 	margin: 0;
 	padding: 0;
 }
@@ -310,6 +321,7 @@
 	gap: var(--space-4);
 	align-items: center;
 	width: 100%;
+	height: var(--control-sm);
 	padding: 0 var(--changes-trailing) 0 var(--space-5);
 	border: 0;
 	background: transparent;

@@ -810,46 +810,69 @@ describe("滚动容器必须接入统一细滚动条", () => {
 		expect(hexColors).toEqual([]);
 	});
 
-	it("业务代码禁止新增裸 `<button>`（仅保留显式豁免表，数量精确对齐、只减不增）", () => {
-		// 仅保留三类独立语义：.chip / 自定义下拉触发器、Tab 标签按钮、领域画布内嵌点击区及子包内部控件
-		const ALLOWED_RAW_BUTTON_FILES: Record<string, number> = {
-			"../apps/desktop/src/renderer/src/views/boot-screen.tsx": 3,
-			"../apps/desktop/src/renderer/src/views/chat-area.tsx": 1,
-			"../apps/desktop/src/renderer/src/views/workspace/files-tab.tsx": 1,
-			"ui-editor/src/file-view.tsx": 2,
-			"ui-terminal/src/terminal-dock.tsx": 4,
-			"ui/src/chat/AcpConfigChips.tsx": 2,
-			"ui/src/chat/ChatOutline.tsx": 1,
-			"ui/src/chat/ComposerAttachments.tsx": 1,
-			"ui/src/chat/ComposerModelBar.tsx": 2,
-			"ui/src/chat/ComposerStatusBar.tsx": 1,
-			"ui/src/chat/DraftAgentMenu.tsx": 1,
-			"ui/src/chat/DraftHostMenu.tsx": 1,
-			"ui/src/chat/DraftProjectMenu.tsx": 1,
-			"ui/src/chat/DraftWorktreeMenu.tsx": 1,
-			"ui/src/chat/ExtensionPromptCard.tsx": 1,
-			"ui/src/chat/SessionSearch.tsx": 2,
-			"ui/src/chat/SessionStatsPopover.tsx": 1,
-			"ui/src/chat/automation-directory-picker.tsx": 1,
-			"ui/src/chat/settings-host-select.tsx": 1,
-			"ui/src/git/commit-tip.tsx": 1,
-			"ui/src/markdown/markdown-image.tsx": 1,
-			"ui/src/panel/TerminalTabBar.tsx": 1,
-			"ui/src/panel/workspace-tab-bar.tsx": 1,
-			"ui/src/transcript/UserBubbleText.tsx": 1,
-			"ui/src/transcript/message-images.tsx": 1,
-			"ui/src/transcript/row-parts.tsx": 1,
-		};
-		const actual: Record<string, number> = {};
+	it("业务代码禁止裸写 `<button>`，全仓统一走 `ui/src/common/` 原语（零豁免）", () => {
+		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
 			if (file.includes(".test.") || file.includes("ui/src/common/")) {
 				continue;
 			}
 			const count = [...readAny(file).matchAll(/<button\b/g)].length;
 			if (count > 0) {
-				actual[file] = count;
+				offenders.push(`${file}: ${String(count)}`);
 			}
 		}
-		expect(actual).toEqual(ALLOWED_RAW_BUTTON_FILES);
+		expect(offenders).toEqual([]);
+	});
+
+	it("TSX 内联 `style={{...}}` 禁止写静态外观与布局属性", () => {
+		const FORBIDDEN_INLINE_PROPS = [
+			"position",
+			"visibility",
+			"display",
+			"padding",
+			"paddingTop",
+			"paddingRight",
+			"paddingBottom",
+			"paddingLeft",
+			"paddingInline",
+			"paddingBlock",
+			"margin",
+			"marginTop",
+			"marginRight",
+			"marginBottom",
+			"marginLeft",
+			"border",
+			"borderRadius",
+			"fontSize",
+			"fontWeight",
+			"lineHeight",
+			"gap",
+			"flex",
+			"flexDirection",
+			"justifyContent",
+			"alignItems",
+			"textAlign",
+			"cursor",
+			"opacity",
+			"zIndex",
+			"boxShadow",
+			"transition",
+		];
+		const propPattern = new RegExp(`(?:^|[,{\\s])(${FORBIDDEN_INLINE_PROPS.join("|")})\\s*:`);
+		const offenders: string[] = [];
+		for (const file of TSX_FILES) {
+			if (file.includes(".test.")) {
+				continue;
+			}
+			const source = readAny(file);
+			for (const match of source.matchAll(/style=\{\{([\s\S]*?)\}\}/g)) {
+				const body = match[1] ?? "";
+				const hit = propPattern.exec(body);
+				if (hit !== null) {
+					offenders.push(`${file}: style={{ ... ${hit[1]}: ... }}`);
+				}
+			}
+		}
+		expect(offenders).toEqual([]);
 	});
 });

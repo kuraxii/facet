@@ -8,6 +8,7 @@
  */
 import { Check, createLucideIcon, Folder, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
@@ -140,17 +141,11 @@ export function DraftProjectMenu({
 
 	return (
 		<div className="chip-wrap">
-			<button
-				type="button"
-				className="chip"
-				aria-label={t("empty.selectFolder")}
-				aria-expanded={isOpen}
-				onClick={onToggle}
-			>
+			<ChipButton aria-label={t("empty.selectFolder")} aria-expanded={isOpen} onClick={onToggle}>
 				{cwdLabel !== undefined ? <Folder size={ICON_SIZE.sm} /> : <FolderXCorner size={ICON_SIZE.sm} />}
 				<span className="ell">{cwdLabel ?? t("empty.noProject")}</span>
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</ChipButton>
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: 三段式项目管理弹出菜单
 				<div

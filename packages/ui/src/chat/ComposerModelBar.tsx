@@ -3,6 +3,7 @@
  */
 import type { ModelInfo, ThinkingLevel } from "@facet/protocol";
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -133,8 +134,7 @@ export function ComposerModelBar({
 	return (
 		<>
 			<div className="chip-wrap composer-model-wrap" ref={modelRef}>
-				<button
-					type="button"
+				<ChipButton
 					className="chip composer-model-chip"
 					onClick={() => onToggleMenu(openMenu === "model" ? undefined : "model")}
 					disabled={!canPickModel}
@@ -148,7 +148,7 @@ export function ComposerModelBar({
 						{labelText}
 					</span>
 					{canPickModel ? <ChevronIcon isOpen={openMenu === "model"} /> : null}
-				</button>
+				</ChipButton>
 				{openMenu === "model" ? (
 					// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
 					<div
@@ -191,9 +191,7 @@ export function ComposerModelBar({
 			</div>
 
 			<div className="chip-wrap" ref={levelRef}>
-				<button
-					type="button"
-					className="chip"
+				<ChipButton
 					onClick={() => onToggleMenu(openMenu === "level" ? undefined : "level")}
 					disabled={!canPickLevel}
 					aria-expanded={openMenu === "level"}
@@ -204,7 +202,7 @@ export function ComposerModelBar({
 				>
 					{thinkingLevel === undefined ? t("composer.defaultLevel") : THINKING_LEVEL_LABELS[thinkingLevel]}
 					{canPickLevel ? <ChevronIcon isOpen={openMenu === "level"} /> : null}
-				</button>
+				</ChipButton>
 				{openMenu === "level" ? (
 					// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
 					<div className="chip-pop" role="group" aria-label={t("composer.chooseThinking")}>

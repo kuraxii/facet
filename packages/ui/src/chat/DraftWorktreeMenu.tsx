@@ -10,6 +10,7 @@
 import type { GitBranchesResult } from "@facet/protocol";
 import { Check, Folder, GitBranch, GitFork } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -206,17 +207,11 @@ export function DraftWorktreeMenu({
 
 	return (
 		<div className="chip-wrap">
-			<button
-				type="button"
-				className="chip"
-				aria-label={t("empty.selectBranch")}
-				aria-expanded={isOpen}
-				onClick={onToggle}
-			>
+			<ChipButton aria-label={t("empty.selectBranch")} aria-expanded={isOpen} onClick={onToggle}>
 				{activeWorktreeIcon ? <GitFork size={ICON_SIZE.sm} /> : <GitBranch size={ICON_SIZE.sm} />}
 				<span className="ell">{chipLabel}</span>
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</ChipButton>
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: 分支与 worktree 选择弹出菜单
 				<div

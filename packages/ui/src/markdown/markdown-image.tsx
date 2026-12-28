@@ -7,6 +7,7 @@
 
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
+import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useImagePreview } from "../image/image-preview.tsx";
 import type { ImagePreviewItem } from "../image/image-preview-types.ts";
@@ -54,13 +55,12 @@ export function MarkdownImage({ node }: { node: MarkdownImageNode }): ReactNode 
 		items.findIndex((item) => item.src === src),
 	);
 	return (
-		<button
-			type="button"
+		<PressButton
 			className="md-image"
 			aria-label={alt.length > 0 ? alt : t("imagePreview.open")}
 			onClick={(event) => openImagePreview({ items, index, source: event.currentTarget })}
 		>
 			<img src={src} alt={alt} loading="lazy" decoding="async" />
-		</button>
+		</PressButton>
 	);
 }

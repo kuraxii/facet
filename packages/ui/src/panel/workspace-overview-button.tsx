@@ -345,7 +345,8 @@ export function WorkspaceOverviewButton({
 							className="chrome-overview-menu"
 							role="menu"
 							aria-label={t("panel.overview")}
-							style={{ ...menuStyle, visibility: placed === undefined ? "hidden" : undefined }}
+							data-placed={placed === undefined ? "false" : undefined}
+							style={menuStyle}
 							onKeyDown={onOverviewKeyDown}
 						>
 							<div className="chrome-overview-head">
@@ -419,7 +420,8 @@ export function WorkspaceOverviewButton({
 							className="chrome-open-menu chrome-overview-actions-menu"
 							role="menu"
 							aria-label={t("panel.overviewMore")}
-							style={{ ...moreMenuStyle, visibility: morePlaced === undefined ? "hidden" : undefined }}
+							data-placed={morePlaced === undefined ? "false" : undefined}
+							style={moreMenuStyle}
 							onKeyDown={onMoreKeyDown}
 						>
 							{onRefreshReview === undefined ? null : (

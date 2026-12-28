@@ -11,14 +11,17 @@ import { describe, expect, it } from "vitest";
 import { Badge } from "./Badge.tsx";
 import { Button, type ButtonProps } from "./Button.tsx";
 import { Checkbox } from "./Checkbox.tsx";
+import { ChipButton } from "./ChipButton.tsx";
 import { Disclosure } from "./Disclosure.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { Input } from "./Input.tsx";
 import { ListRow } from "./ListRow.tsx";
 import { MenuItem } from "./MenuItem.tsx";
+import { PressButton } from "./PressButton.tsx";
 import { Segmented } from "./Segmented.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { Switch } from "./Switch.tsx";
+import { TabButton } from "./TabButton.tsx";
 import { Textarea } from "./Textarea.tsx";
 
 describe("Button", () => {
@@ -291,5 +294,30 @@ describe("Segmented", () => {
 		expect(html).toContain('data-size="md"');
 		expect(html).toContain('aria-checked="true"');
 		expect(html).toContain('data-selected="true"');
+	});
+});
+
+describe("ChipButton / TabButton / PressButton", () => {
+	it("ChipButton 缺省 class=chip、type=button，active 写入 data-active", () => {
+		const html = renderToStaticMarkup(createElement(ChipButton, { active: true }, "main"));
+		expect(html).toContain('type="button"');
+		expect(html).toContain('class="chip"');
+		expect(html).toContain('data-active="true"');
+	});
+
+	it("TabButton 输出 role=tab 与 aria-selected / data-selected", () => {
+		const html = renderToStaticMarkup(
+			createElement(TabButton, { selected: true, className: "workspace-tab" }, "文件"),
+		);
+		expect(html).toContain('type="button"');
+		expect(html).toContain('role="tab"');
+		expect(html).toContain('aria-selected="true"');
+		expect(html).toContain('data-selected="true"');
+	});
+
+	it("PressButton 保持无样式底座并输出 type=button", () => {
+		const html = renderToStaticMarkup(createElement(PressButton, { className: "md-image" }, "img"));
+		expect(html).toContain('type="button"');
+		expect(html).toContain('class="md-image"');
 	});
 });

@@ -6,6 +6,7 @@
  */
 import type { AcpConfigOption, AcpModeState } from "@facet/protocol";
 import { type ReactNode, useEffect } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -61,16 +62,14 @@ export function AcpConfigChips({
 		<>
 			{!hasMode ? null : (
 				<div className="chip-wrap" data-acp-chip>
-					<button
-						type="button"
-						className="chip"
+					<ChipButton
 						disabled={onAcpModeChange === undefined}
 						aria-expanded={openMenuId === modeMenuId}
 						onClick={() => onToggleMenu(openMenuId === modeMenuId ? undefined : modeMenuId)}
 					>
 						<span>{currentMode?.name ?? acpMode.currentModeId ?? t("composer.acpMode")}</span>
 						{onAcpModeChange !== undefined ? <ChevronIcon isOpen={openMenuId === modeMenuId} /> : null}
-					</button>
+					</ChipButton>
 					{openMenuId === modeMenuId ? (
 						// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组选项按钮
 						<div className="chip-pop" role="group" aria-label={t("composer.acpChooseMode")}>
@@ -98,16 +97,14 @@ export function AcpConfigChips({
 				const canEdit = onAcpConfigOptionChange !== undefined && option.options.length > 0;
 				return (
 					<div key={option.id} className="chip-wrap" data-acp-chip>
-						<button
-							type="button"
-							className="chip"
+						<ChipButton
 							disabled={!canEdit}
 							aria-expanded={openMenuId === menuId}
 							onClick={() => onToggleMenu(openMenuId === menuId ? undefined : menuId)}
 						>
 							<span className="ell">{activeChoice?.name ?? option.currentValue}</span>
 							{canEdit ? <ChevronIcon isOpen={openMenuId === menuId} /> : null}
-						</button>
+						</ChipButton>
 						{openMenuId === menuId ? (
 							// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组选项按钮
 							<div className="chip-pop" role="group" aria-label={option.name}>

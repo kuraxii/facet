@@ -3,6 +3,7 @@
  */
 import type { AgentAvailability } from "@facet/protocol";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -44,17 +45,11 @@ export function DraftAgentMenu({
 
 	return (
 		<div className="chip-wrap">
-			<button
-				type="button"
-				className="chip"
-				aria-label={t("empty.selectAgent")}
-				aria-expanded={isOpen}
-				onClick={onToggle}
-			>
+			<ChipButton aria-label={t("empty.selectAgent")} aria-expanded={isOpen} onClick={onToggle}>
 				<BackendIcon agentId={selectedAgentId} icon={activeAgent?.icon} size={ICON_SIZE.sm} />
 				<span className="ell">{activeAgent?.name ?? selectedAgentId}</span>
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</ChipButton>
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: Agent 选项列表
 				<div

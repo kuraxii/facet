@@ -873,6 +873,13 @@
 	position: relative;
 }
 
+.tree-item {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+}
+
 /* 文件树的行：几何来自 `common/ListRow.tsx` 的 `xs` 档，这里只补层级缩进与紧凑的字号 */
 .tree-row {
 	gap: var(--files-icon-gap);

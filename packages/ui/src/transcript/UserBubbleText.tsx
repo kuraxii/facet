@@ -7,6 +7,7 @@
 import type { ContextRef, TextMention } from "@facet/protocol";
 import { Fragment, type ReactNode } from "react";
 import { splitUserBubbleSegments } from "../chat/mention-refs.ts";
+import { PressButton } from "../common/PressButton.tsx";
 import { useHoverTip } from "../tip.tsx";
 
 export interface UserBubbleTextProps {
@@ -43,9 +44,8 @@ export function UserBubbleText({
 				if (segment.openablePath !== undefined && onOpenMentionFile !== undefined) {
 					const targetPath = segment.openablePath;
 					return (
-						<button
+						<PressButton
 							key={key}
-							type="button"
 							className="composer-mention is-clickable"
 							data-ref-id={segment.refId}
 							data-file-path={targetPath}
@@ -53,7 +53,7 @@ export function UserBubbleText({
 							onClick={() => onOpenMentionFile(targetPath)}
 						>
 							@{segment.label}
-						</button>
+						</PressButton>
 					);
 				}
 				return (

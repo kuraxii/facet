@@ -3,6 +3,7 @@
  */
 import { Monitor, Server } from "lucide-react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -56,20 +57,14 @@ export function DraftHostMenu({
 
 	return (
 		<div className="chip-wrap">
-			<button
-				type="button"
-				className="chip"
-				aria-label={t("empty.selectHost")}
-				aria-expanded={isOpen}
-				onClick={onToggle}
-			>
+			<ChipButton aria-label={t("empty.selectHost")} aria-expanded={isOpen} onClick={onToggle}>
 				{isLocalHost ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}
 				<span className="ell">{currentHost?.name ?? hostName}</span>
 				{currentHost !== undefined && !currentHost.isLocal ? (
 					<span className={dotClassFor(currentHost.phase)} aria-hidden="true" />
 				) : null}
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</ChipButton>
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: Host 选项列表
 				<div

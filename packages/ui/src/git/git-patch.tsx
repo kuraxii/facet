@@ -414,16 +414,10 @@ export function GitPatch({
 								return (
 									<div
 										key={line.key}
-										className={`${styles.diffLine ?? ""} ${lineClass(line.line)}`}
+										className={`${styles.diffLine ?? ""} ${styles.diffLineVirtual ?? ""} ${lineClass(line.line)}`}
 										data-sign={line.sign}
 										data-patch-index={item.index}
-										style={{
-											position: "absolute",
-											top: 0,
-											left: 0,
-											width: "100%",
-											transform: `translateY(${item.start - scrollMargin}px)`,
-										}}
+										style={{ transform: `translateY(${item.start - scrollMargin}px)` }}
 									>
 										<LineCells line={line} />
 									</div>

@@ -230,13 +230,7 @@ export function GitGraphList({
 							<li
 								key={commit.sha}
 								className={styles.graphItem}
-								style={{
-									position: "absolute",
-									top: 0,
-									left: 0,
-									width: "100%",
-									transform: `translateY(${item.start}px)`,
-								}}
+								style={{ transform: `translateY(${item.start}px)` }}
 							>
 								<ListRow
 									as="button"
@@ -245,7 +239,6 @@ export function GitGraphList({
 									className={styles.graphRow}
 									data-selected={selectedSha === commit.sha}
 									data-sha={commit.sha}
-									style={{ height: GRAPH_ROW_HEIGHT }}
 									{...tip.handlers(<CommitTip commit={commit} webUrl={webUrl} />)}
 									onClick={() => onSelect(commit)}
 								>

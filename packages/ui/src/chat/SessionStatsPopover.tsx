@@ -7,6 +7,7 @@
 import type { Message, SessionStats } from "@facet/protocol";
 import { Gauge } from "lucide-react";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { ChipButton } from "../common/ChipButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -67,8 +68,7 @@ export function SessionStatsChip({
 
 	return (
 		<>
-			<button
-				type="button"
+			<ChipButton
 				className="composer-status-chip"
 				data-chip="stats"
 				style={needleStyle}
@@ -81,7 +81,7 @@ export function SessionStatsChip({
 				{displayTps !== null ? (
 					<span className="composer-status-label">{displayTps.toFixed(1)} tok/s</span>
 				) : null}
-			</button>
+			</ChipButton>
 
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: 浮层展示会话统计只读指标，不用 fieldset 语义

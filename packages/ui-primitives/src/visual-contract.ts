@@ -189,10 +189,10 @@ export const VISUAL_PX = {
 	 * `--outline-inset` / `--outline-rail-width` 两个 CSS 真值，改样式表不同步这里就会红。
 	 */
 	outlineRail: {
-		/** 竖轨到主区右缘的间距（`--outline-inset`） */
-		inset: 8,
+		/** 竖轨到主区左缘的间距（`--outline-inset`） */
+		inset: 4,
 		/** 竖轨的宽度（`--outline-rail-width`） */
-		width: 36,
+		width: 18,
 	},
 	/**
 	 * 浮层的落点约束。

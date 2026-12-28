@@ -7,6 +7,7 @@
 import type { TerminalClient } from "@facet/client-core";
 import type { TerminalInfo } from "@facet/protocol";
 import { useI18n } from "@facet/ui/i18n";
+import { IconButton, TabButton } from "@facet/ui/primitives";
 import type { QuoteSelectionInput } from "@facet/ui/selection";
 import { useHoverTip } from "@facet/ui/tip";
 import { ICON_SIZE } from "@facet/ui/visual-contract";
@@ -126,10 +127,8 @@ export function TerminalDock({
 				<div className="term-dock-tabs" role="tablist">
 					{tabs.map((terminal) => (
 						<div key={terminal.id} className={terminal.id === active?.id ? "term-tab is-active" : "term-tab"}>
-							<button
-								type="button"
-								role="tab"
-								aria-selected={terminal.id === active?.id}
+							<TabButton
+								selected={terminal.id === active?.id}
 								className="term-tab-main"
 								{...tip.handlers(`${terminal.shell} · ${terminal.cwd}`)}
 								onClick={() => {
@@ -143,21 +142,21 @@ export function TerminalDock({
 								{terminal.exit === null ? null : (
 									<span className="term-tab-exit">{terminal.exit.exitCode}</span>
 								)}
-							</button>
-							<button
-								type="button"
+							</TabButton>
+							<IconButton
+								size="xs"
 								className="term-tab-close"
 								aria-label={`关掉 ${tabLabel(terminal)}`}
 								onClick={() => onKill(terminal.id)}
 							>
 								<X size={ICON_SIZE.sm} />
-							</button>
+							</IconButton>
 						</div>
 					))}
 				</div>
 				<div className="term-dock-actions">
-					<button
-						type="button"
+					<IconButton
+						size="xs"
 						className="term-tool"
 						aria-label={t("terminal.newTerminal")}
 						{...tip.handlers(
@@ -171,10 +170,10 @@ export function TerminalDock({
 						onClick={onCreate}
 					>
 						<Plus size={ICON_SIZE.md} />
-					</button>
-					<button type="button" className="term-tool" aria-label={t("terminal.collapse")} onClick={onClose}>
+					</IconButton>
+					<IconButton size="xs" className="term-tool" aria-label={t("terminal.collapse")} onClick={onClose}>
 						<X size={ICON_SIZE.md} />
-					</button>
+					</IconButton>
 				</div>
 			</header>
 			<div className="term-dock-body">

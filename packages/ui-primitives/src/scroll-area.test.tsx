@@ -175,4 +175,41 @@ describe("VirtualScrollArea", () => {
 		const canvas = host.querySelector<HTMLElement>('[data-testid="vsa"] .canvas');
 		expect(canvas?.style.height).toBe("0px");
 	});
+
+	it("父组件传内联 getItemKey 重渲染时复用 DOM 节点且列表重排后位置正确", () => {
+		const initial = [{ id: "a" }, { id: "b" }];
+		const reordered = [{ id: "b" }, { id: "a" }];
+		const renderList = (items: readonly { id: string }[], activeId: string) =>
+			mount(
+				<VirtualScrollArea
+					data-testid="vsa"
+					items={items}
+					estimateSize={40}
+					initialRect={{ width: 300, height: 200 }}
+					dynamicHeight
+					canvasClassName="canvas"
+					itemClassName="item"
+					getItemKey={(item) => item.id}
+					renderItem={(item) => <span data-active={item.id === activeId ? "true" : "false"}>{item.id}</span>}
+				/>,
+			);
+
+		const host = renderList(initial, "a");
+		const firstNodeBefore = host.querySelector<HTMLElement>('[data-testid="vsa"] .item[data-index="0"]');
+		expect(firstNodeBefore?.textContent).toBe("a");
+		expect(firstNodeBefore?.style.transform).toBe("translateY(0px)");
+
+		// 仅 activeId 变化：应复用同一批 DOM 节点，不重建也不丢失偏移
+		renderList(initial, "b");
+		const firstNodeAfter = host.querySelector<HTMLElement>('[data-testid="vsa"] .item[data-index="0"]');
+		expect(firstNodeAfter).toBe(firstNodeBefore);
+		expect(firstNodeAfter?.querySelector("span")?.getAttribute("data-active")).toBe("false");
+		expect(firstNodeAfter?.style.transform).toBe("translateY(0px)");
+
+		// 列表重排：首项应切为 b 且位置仍在 0px
+		renderList(reordered, "b");
+		const reorderedFirst = host.querySelector<HTMLElement>('[data-testid="vsa"] .item[data-index="0"]');
+		expect(reorderedFirst?.textContent).toBe("b");
+		expect(reorderedFirst?.style.transform).toBe("translateY(0px)");
+	});
 });

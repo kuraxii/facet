@@ -67,6 +67,9 @@ function assignRef<T>(target: Ref<T> | undefined, value: T | null): void {
 	}
 }
 
+/** 测量动态高度条目的当前渲染高度。 */
+const measureElementHeight = (element: Element): number => element.getBoundingClientRect().height;
+
 /** 基于 `ScrollArea` 的虚拟化列表容器。 */
 export function VirtualScrollArea<T>({
 	items,
@@ -87,39 +90,42 @@ export function VirtualScrollArea<T>({
 	...scrollProps
 }: VirtualScrollAreaProps<T>): ReactNode {
 	const scrollRef = useRef<HTMLDivElement | null>(null);
-	const mergedScrollRef = useCallback(
-		(node: HTMLDivElement | null) => {
-			scrollRef.current = node;
-			assignRef(ref, node);
-		},
-		[ref],
-	);
+	const externalRef = useRef(ref);
+	externalRef.current = ref;
+	const itemsRef = useRef(items);
+	itemsRef.current = items;
+	const estimateSizeRef = useRef(estimateSize);
+	estimateSizeRef.current = estimateSize;
+	const getItemKeyRef = useRef(getItemKey);
+	getItemKeyRef.current = getItemKey;
 
-	const estimateFn = useCallback(
-		(index: number) => (typeof estimateSize === "number" ? estimateSize : estimateSize(index)),
-		[estimateSize],
-	);
-	const keyFn = useCallback(
-		(index: number) => {
-			const item = items[index];
-			if (getItemKey !== undefined && item !== undefined) {
-				return getItemKey(item, index);
-			}
-			return index;
-		},
-		[getItemKey, items],
-	);
+	// 以下回调全部保持永久稳定引用，避免父组件传内联函数时触发 virtualizer 整表重建或重绑 DOM ref
+	const mergedScrollRef = useCallback((node: HTMLDivElement | null) => {
+		scrollRef.current = node;
+		assignRef(externalRef.current, node);
+	}, []);
+	const getScrollElement = useCallback(() => scrollRef.current, []);
+	const estimateFn = useCallback((index: number) => {
+		const estimate = estimateSizeRef.current;
+		return typeof estimate === "number" ? estimate : estimate(index);
+	}, []);
+	const keyFn = useCallback((index: number) => {
+		const item = itemsRef.current[index];
+		const resolver = getItemKeyRef.current;
+		if (resolver !== undefined && item !== undefined) {
+			return resolver(item, index);
+		}
+		return index;
+	}, []);
 
 	const virtualizer = useVirtualizer<HTMLDivElement, HTMLElement>({
 		count: items.length,
-		getScrollElement: () => scrollRef.current,
+		getScrollElement,
 		estimateSize: estimateFn,
 		...(overscan === undefined ? {} : { overscan }),
 		...(initialRect === undefined ? {} : { initialRect }),
 		...(getItemKey === undefined ? {} : { getItemKey: keyFn }),
-		...(dynamicHeight
-			? { measureElement: (element: Element) => element.getBoundingClientRect().height }
-			: {}),
+		...(dynamicHeight ? { measureElement: measureElementHeight } : {}),
 	});
 
 	useImperativeHandle(
@@ -146,12 +152,6 @@ export function VirtualScrollArea<T>({
 
 	const CanvasTag = canvasAs;
 	const ItemTag = itemAs;
-	const measureRef = useCallback(
-		(node: HTMLElement | null) => {
-			virtualizer.measureElement(node);
-		},
-		[virtualizer],
-	);
 
 	return (
 		<ScrollArea ref={mergedScrollRef} {...scrollProps}>
@@ -169,7 +169,7 @@ export function VirtualScrollArea<T>({
 						<ItemTag
 							key={itemKey}
 							className={className}
-							{...(dynamicHeight ? { "data-index": virtualItem.index, ref: measureRef } : {})}
+							{...(dynamicHeight ? { "data-index": virtualItem.index, ref: virtualizer.measureElement } : {})}
 							style={{ transform: `translateY(${virtualItem.start}px)` }}
 						>
 							{renderItem(item, virtualItem.index)}

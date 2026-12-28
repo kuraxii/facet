@@ -155,7 +155,7 @@ export const VISUAL_SCALE = {
 		/** 弹层、对话框的进出场 */
 		enterMs: 220,
 		/** 折叠区、面板展开收起这类结构性变化 */
-		structuralMs: 320,
+		structuralMs: 200,
 		/** 通用曲线：两头都收，适合位移与位移叠透明度 */
 		ease: "cubic-bezier(0.2, 0.6, 0.3, 1)",
 		/** 出现：纯减速，起手快、落点稳 */
@@ -164,8 +164,8 @@ export const VISUAL_SCALE = {
 		easeIn: "cubic-bezier(0.4, 0, 1, 1)",
 		/** 弹层进场：前段极快、后段长尾，缩放淡入不显得拖 */
 		easeEnter: "cubic-bezier(0.16, 1, 0.3, 1)",
-		/** 面板展开收起：对称的缓入缓出 */
-		easePanel: "cubic-bezier(0.65, 0, 0.35, 1)",
+		/** 面板展开收起：起手快、平滑落位 */
+		easePanel: "cubic-bezier(0.2, 0, 0, 1)",
 	},
 } as const;
 

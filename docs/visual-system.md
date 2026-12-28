@@ -167,7 +167,7 @@
 | `Button` | `variant` | `primary`（`--accent-fill` 三态 + `--accent-on-fill`）、`secondary`（描边 + `--bg-hover`）、`ghost`（无边框，`--fg-muted`）、`danger`（`--status-err-fg`）；`armed` 表示两步确认的第一步 |
 | | `size` | `xs` 24 / `sm` 28 / `md` 32 / `lg` 40（`--control-*`） |
 | `IconButton` | `variant` | `ghost` / `outline` / `primary`；`active` 走 `--bg-active` |
-| | `size` | `xs` 24 / `sm` 28 / `md` 32；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
+| | `size` | `xs` 24 / `sm` 28 / `md` 32；图标建议配比：`xs` 配 `14px`（`ICON_SIZE.md`）、`sm` / `md` 配 `16px`（`ICON_SIZE.lg`），保证图标占热区约 55%–60%；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
 | `Input` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里） |
 | | `size` | `sm` 28 / `md` 32 / `lg` 40；`invalid` 转错误色并带 `aria-invalid` |
 | `Textarea` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里）；固定 `resize: none` 并自带 `scroll-y` 自定义细滚动条 |
@@ -179,7 +179,7 @@
 | `MenuItem` | `tone` / `selected` | 弹出菜单单行动作项（`default` / `danger`），默认 `type="button"` 与 `role="menuitem"` |
 | `Disclosure` | `open` / `size` | 折叠区触发头（`sm` / `md`），自带 `aria-expanded` 与旋转箭头指示器（可经 `indicator={false}` 关闭） |
 | `Segmented` | `variant` / `size` | `radiogroup` / `radio` 分段互斥选择器（`bar` 带轨槽 / `pill` 胶囊；`sm` / `md`），支持方向键 roving focus |
-| `SplitButton` | `variant` / `size` / `radius` | 拆分按钮容器（`outline` / `primary`、`sm` / `md`、`md` / `pill`），外层统一裁切圆角并复位子按钮边框与内侧圆角，消除双层圆角拼缝 |
+| `SplitButton` | `variant` / `size` / `radius` | 拆分按钮容器（`outline` / `ghost` / `primary`、`xs` / `sm` / `md`、`md` / `pill`），外层统一裁切圆角并复位子按钮边框与内侧圆角，消除双层圆角拼缝 |
 | `ChipButton` | `active` | 胶囊与自定义下拉触发器按钮（保留 `.chip` 独立语义，缺省 `type="button"`） |
 | `TabButton` | `selected` | 标签页按钮（`role="tab"`、`aria-selected`、`data-selected`） |
 | `PressButton` | — | 画布内嵌点击区无样式底座（图片缩略图、行内 mention、Commit 哈希等），只统一 `type="button"` 与属性透传 |

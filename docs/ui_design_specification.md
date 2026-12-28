@@ -60,7 +60,7 @@
 *   **编辑器主题 (Editor Theme)**：设置里的浅色/深色编辑器主题可跟应用主题相同，也可独立选择 8 套主题之一；Markdown 代码块走 Shiki，文件编辑器走 CodeMirror，两者共享同一份解析结果。差异视图仍跟随应用主题。
 
 ### 1.1.1 图标 (Icons)
-界面图标与 lucide 一致：`lucide-react` 的 24 栅格线性图标，尺寸只有 `12 / 14 / 16` 三档（`ICON_SIZE.sm/md/lg`，对应 `--icon-sm/md/lg`），描边宽度只有 `--icon-stroke-width`（`1.8`）一处真值，颜色跟随文字变量（`currentColor`）。只导入用到的图标，未用的不进入产物。侧栏页脚的设置入口即 `Settings`。
+界面图标与 lucide 一致：`lucide-react` 的 24 栅格线性图标，尺寸只有 `12 / 14 / 16` 三档（`ICON_SIZE.sm/md/lg`，对应 `--icon-sm/md/lg`），描边宽度只有 `--icon-stroke-width`（`1.5`）一处真值，颜色跟随文字变量（`currentColor`）。只导入用到的图标，未用的不进入产物。侧栏页脚的设置入口即 `Settings`。
 
 ### 1.2 排版规范 (Typography)
 *   **无衬线字体 (Sans-serif)**：`Inter` 与 `Noto Sans SC Variable`（都随构建打包）, 系统默认字体。Latin 与数字用 Inter，汉字与中文标点用 Noto Sans SC Variable。用于常规界面文本。

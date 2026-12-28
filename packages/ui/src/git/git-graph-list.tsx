@@ -12,12 +12,12 @@
  * 就去要下一页，滚到底不会停在「要不要再点一下」上；正在取时底部给一条读取提示。
  */
 import type { GitCommit } from "@facet/protocol";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -142,21 +142,6 @@ export function GitGraphList({
 		return () => observer.disconnect();
 	}, [hasMore, loadedCount]);
 
-	/**
-	 * 定高虚拟化：行高恒定（`GRAPH_ROW_HEIGHT`），纯算术定位，不绑 `measureElement`。
-	 *
-	 * 滚动容器就是这个列表自己，不需要 `scrollMargin`；整表高度仍是 `条数 × 行高`，退回列表
-	 * 时按 `scrollTop` 恢复位置的逻辑原样成立。
-	 */
-	const virtualizer = useVirtualizer<HTMLDivElement, HTMLLIElement>({
-		count: commits.length,
-		getScrollElement: () => scrollNode.current,
-		overscan: COMMIT_OVERSCAN,
-		estimateSize: () => GRAPH_ROW_HEIGHT,
-	});
-	const items = virtualizer.getVirtualItems();
-	const totalSize = commits.length * GRAPH_ROW_HEIGHT;
-
 	const bar = (
 		<div className={styles.graphBar}>
 			<span className={styles.graphBranch}>{branch ?? "…"}</span>
@@ -212,62 +197,64 @@ export function GitGraphList({
 	return (
 		<div className={styles.graph}>
 			{bar}
-			<div className={`scroll-y ${styles.graphScroll}`} ref={attachScroll}>
-				{/*
-				 * 行高恒定（`GRAPH_ROW_HEIGHT`），所以是定高虚拟化：只挂视口附近的行，纯算术定位、
-				 * 不绑 `measureElement`。几千条的深历史也只挂几十个 `<li>`，泳道 svg 跟着少。
-				 * 整表高度仍是 `条数 × 行高`，触底哨兵与退回时的滚动位置都不受影响。
-				 */}
-				<ol className={styles.graphList} style={{ height: totalSize }}>
-					{items.map((item) => {
-						const commit = commits[item.index];
-						const row = layout.rows[item.index];
-						if (commit === undefined) {
-							return null;
-						}
-						const subject = splitCommitSubject(commit.subject);
-						return (
-							<li
-								key={commit.sha}
-								className={styles.graphItem}
-								style={{ transform: `translateY(${item.start}px)` }}
-							>
-								<ListRow
-									as="button"
-									interactive
-									selected={selectedSha === commit.sha}
-									className={styles.graphRow}
-									data-selected={selectedSha === commit.sha}
-									data-sha={commit.sha}
-									{...tip.handlers(<CommitTip commit={commit} webUrl={webUrl} />)}
-									onClick={() => onSelect(commit)}
-								>
-									{row === undefined ? null : <GitGraphLanes row={row} maxLanes={layout.maxLanes} />}
-									<span className={styles.graphSubject}>
-										{subject.prefix === undefined ? null : (
-											<span className={styles.graphSubjectPrefix}>{subject.prefix}</span>
-										)}
-										{subject.body}
-									</span>
-									{/* 引用贴右端：泳道与说明在左，分支与 Tag 在右，扫视时各看一边 */}
-									<GitRefs refs={commit.refs ?? []} />
-								</ListRow>
-							</li>
-						);
-					})}
-				</ol>
-				{/*
-				 * 底部的两种形态：还有更旧的提交时放一个零高度哨兵（进视口就自动取下一页），
-				 * 正在取时换成一条读取提示——没有「加载更多」按钮，滚到底不该再要一次点击。
-				 */}
-				{hasMore ? <div className={styles.graphSentinel} ref={sentinelRef} aria-hidden /> : null}
-				{isLoadingMore ? (
-					<p className={styles.note} role="status" aria-live="polite">
-						{t("panel.loadingCommits")}
-					</p>
-				) : null}
-				{tip.render()}
-			</div>
+			{/*
+			 * 行高恒定（`GRAPH_ROW_HEIGHT`），所以是定高虚拟化：只挂视口附近的行，纯算术定位、
+			 * 不绑 `measureElement`。几千条的深历史也只挂几十个 `<li>`，泳道 svg 跟着少。
+			 * 整表高度仍是 `条数 × 行高`，触底哨兵与退回时的滚动位置都不受影响。
+			 */}
+			<VirtualScrollArea
+				className={styles.graphScroll}
+				ref={attachScroll}
+				items={commits}
+				estimateSize={GRAPH_ROW_HEIGHT}
+				overscan={COMMIT_OVERSCAN}
+				canvasAs="ol"
+				canvasClassName={styles.graphList}
+				itemAs="li"
+				itemClassName={styles.graphItem}
+				getItemKey={(commit) => commit.sha}
+				afterCanvas={
+					<>
+						{/*
+						 * 底部的两种形态：还有更旧的提交时放一个零高度哨兵（进视口就自动取下一页），
+						 * 正在取时换成一条读取提示——没有「加载更多」按钮，滚到底不该再要一次点击。
+						 */}
+						{hasMore ? <div className={styles.graphSentinel} ref={sentinelRef} aria-hidden /> : null}
+						{isLoadingMore ? (
+							<p className={styles.note} role="status" aria-live="polite">
+								{t("panel.loadingCommits")}
+							</p>
+						) : null}
+						{tip.render()}
+					</>
+				}
+				renderItem={(commit, index) => {
+					const row = layout.rows[index];
+					const subject = splitCommitSubject(commit.subject);
+					return (
+						<ListRow
+							as="button"
+							interactive
+							selected={selectedSha === commit.sha}
+							className={styles.graphRow}
+							data-selected={selectedSha === commit.sha}
+							data-sha={commit.sha}
+							{...tip.handlers(<CommitTip commit={commit} webUrl={webUrl} />)}
+							onClick={() => onSelect(commit)}
+						>
+							{row === undefined ? null : <GitGraphLanes row={row} maxLanes={layout.maxLanes} />}
+							<span className={styles.graphSubject}>
+								{subject.prefix === undefined ? null : (
+									<span className={styles.graphSubjectPrefix}>{subject.prefix}</span>
+								)}
+								{subject.body}
+							</span>
+							{/* 引用贴右端：泳道与说明在左，分支与 Tag 在右，扫视时各看一边 */}
+							<GitRefs refs={commit.refs ?? []} />
+						</ListRow>
+					);
+				}}
+			/>
 		</div>
 	);
 }

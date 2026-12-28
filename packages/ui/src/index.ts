@@ -269,12 +269,14 @@ export type { StatusDotProps, StatusDotTone } from "./common/StatusDot.tsx";
 export { StatusDot } from "./common/StatusDot.tsx";
 export type { SwitchProps } from "./common/Switch.tsx";
 export { Switch } from "./common/Switch.tsx";
-export type { ScrollAreaProps } from "./common/scroll-area.tsx";
+export type { ScrollAreaAxis, ScrollAreaProps, ScrollAreaScrollbar } from "./common/scroll-area.tsx";
 export { ScrollArea, ScrollRow } from "./common/scroll-area.tsx";
 export type { SelectOption, SelectProps } from "./common/select.tsx";
 export { Select } from "./common/select.tsx";
 export type { TextareaProps } from "./common/Textarea.tsx";
 export { Textarea } from "./common/Textarea.tsx";
+export type { VirtualScrollAreaHandle, VirtualScrollAreaProps } from "./common/virtual-scroll-area.tsx";
+export { VirtualScrollArea } from "./common/virtual-scroll-area.tsx";
 export { GitGraphLanes, GRAPH_ROW_HEIGHT, LANE_GAP } from "./git/git-graph-lanes.tsx";
 export type {
 	GitGraphCommit,

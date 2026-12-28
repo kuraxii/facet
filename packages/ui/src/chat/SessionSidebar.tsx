@@ -6,12 +6,11 @@
  */
 
 import type { PluginSummary } from "@facet/protocol";
-import { useVirtualizer } from "@tanstack/react-virtual";
 import { AlarmClock, Plus, Settings } from "lucide-react";
-import { type MouseEvent, memo, useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, memo, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ListRow } from "../common/ListRow.tsx";
-import { ScrollArea } from "../common/scroll-area.tsx";
+import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SHELL_DATA_ATTRS } from "../layout/layout-contract.ts";
 import { PaneResizer } from "../panel/pane-resizer.tsx";
@@ -122,20 +121,8 @@ export const SessionSidebar = memo(function SessionSidebar({
 	const [sessionMenu, setSessionMenu] = useState<
 		{ card: SidebarTaskCard; position: MenuPosition } | undefined
 	>(undefined);
-	const queueRef = useRef<HTMLDivElement>(null);
 	const filtered = useSidebarFilter(activeCards, settledItems);
 	const isFiltered = isSidebarFilterActive(filtered.state);
-
-	const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
-		count: filtered.cards.length,
-		getScrollElement: () => queueRef.current,
-		overscan: SIDEBAR_OVERSCAN,
-		initialRect: { width: 0, height: 800 },
-		estimateSize: () => 84,
-		measureElement: (element) => element.getBoundingClientRect().height,
-	});
-	const virtualItems = virtualizer.getVirtualItems();
-	const totalSize = virtualizer.getTotalSize();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -238,41 +225,37 @@ export const SessionSidebar = memo(function SessionSidebar({
 			/>
 
 			<div className="sb-body">
-				<ScrollArea className="sb-queue" inset="var(--sidebar-edge)" ref={queueRef}>
-					{filtered.cards.length === 0 ? (
-						<p className="sb-empty">{isFiltered ? t("inbox.emptyFiltered") : t("inbox.empty")}</p>
-					) : null}
-					<div className="sb-canvas inbox-canvas" style={{ height: totalSize }}>
-						{virtualItems.map((item) => {
-							const card = filtered.cards[item.index];
-							if (card === undefined) {
-								return null;
-							}
-							return (
-								<div
-									key={card.key}
-									className={
-										item.index === filtered.cards.length - 1
-											? "sb-item is-inbox is-last scroll-row"
-											: "sb-item is-inbox scroll-row"
-									}
-									data-index={item.index}
-									ref={virtualizer.measureElement}
-									style={{ transform: `translateY(${item.start}px)` }}
-								>
-									<InboxCard
-										card={card}
-										agentIcon={agentIcons?.get(card.agentId)}
-										isActive={card.key === activeKey}
-										onSelect={openCard}
-										onSettle={onSettle}
-										onContextMenu={openContextMenu}
-									/>
-								</div>
-							);
-						})}
-					</div>
-				</ScrollArea>
+				<VirtualScrollArea
+					className="sb-queue"
+					inset="var(--sidebar-edge)"
+					items={filtered.cards}
+					estimateSize={84}
+					overscan={SIDEBAR_OVERSCAN}
+					initialRect={{ width: 0, height: 800 }}
+					dynamicHeight
+					canvasClassName="sb-canvas inbox-canvas"
+					itemClassName={(_card, index) =>
+						index === filtered.cards.length - 1
+							? "sb-item is-inbox is-last scroll-row"
+							: "sb-item is-inbox scroll-row"
+					}
+					getItemKey={(card) => card.key}
+					beforeCanvas={
+						filtered.cards.length === 0 ? (
+							<p className="sb-empty">{isFiltered ? t("inbox.emptyFiltered") : t("inbox.empty")}</p>
+						) : null
+					}
+					renderItem={(card) => (
+						<InboxCard
+							card={card}
+							agentIcon={agentIcons?.get(card.agentId)}
+							isActive={card.key === activeKey}
+							onSelect={openCard}
+							onSettle={onSettle}
+							onContextMenu={openContextMenu}
+						/>
+					)}
+				/>
 
 				<SettledDrawer
 					items={filtered.settled}

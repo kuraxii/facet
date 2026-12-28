@@ -21,6 +21,7 @@ import { defaultRangeExtractor, type Range, useVirtualizer } from "@tanstack/rea
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { FileSelectionOverlays, type FileSelectionSpan } from "../common/FileSelectionOverlays.tsx";
 import { useElementContextMenu } from "../common/floating-position.ts";
+import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { lineClass, type PatchLine, patchBodyLines } from "../transcript/diff-lines.ts";
 import styles from "./git.module.css";
@@ -397,7 +398,7 @@ export function GitPatch({
 			{({ openContextMenu }) => {
 				openContextMenuRef.current = openContextMenu;
 				return (
-					<div className={`scroll-x ${styles.diffBody}`} ref={hostRef}>
+					<ScrollArea axis="x" className={styles.diffBody} ref={hostRef}>
 						<div
 							className={styles.diffCanvas}
 							ref={bodyRef}
@@ -424,7 +425,7 @@ export function GitPatch({
 								);
 							})}
 						</div>
-					</div>
+					</ScrollArea>
 				);
 			}}
 		</FileSelectionOverlays>

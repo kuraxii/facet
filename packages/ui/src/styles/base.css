@@ -573,6 +573,20 @@
 }
 
 /**
+ * 隐藏可见滚动条但保留滚动能力（滚轮、触控板、键盘翻页照常生效）。
+ *
+ * 与 `.scroll-y` / `.scroll-x` / `.scroll-both` 组合使用：选择器特异性高于 `:where(...)`
+ * 里的统一细滚动条规则，因此可以直接覆盖掉三轴中任意一种的滚动条外观。
+ */
+.scroll-hidden {
+	scrollbar-width: none;
+}
+
+.scroll-hidden::-webkit-scrollbar {
+	display: none;
+}
+
+/**
  * 滚动区域里的一行。
  *
  * `--scroll-inset` 是这一行相对容器边缘的横向留白，行自己设；滚动条沟槽已经占掉右侧

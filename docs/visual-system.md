@@ -96,12 +96,12 @@
 | `--dur-fast` | `120ms` | 颜色、透明度这类极快反馈 |
 | `--dur-slow` | `180ms` | 展开、折叠、位移 |
 | `--dur-enter` | `220ms` | 弹层、对话框的进出场 |
-| `--dur-structural` | `320ms` | 折叠区、面板展开收起这类结构性变化 |
+| `--dur-structural` | `200ms` | 折叠区、面板展开收起这类结构性变化 |
 | `--ease-standard` | `cubic-bezier(0.2, 0.6, 0.3, 1)` | 通用：两头都收，位移或位移叠透明度 |
 | `--ease-out` | `cubic-bezier(0, 0, 0.2, 1)` | 出现：纯减速，起手快、落点稳 |
 | `--ease-in` | `cubic-bezier(0.4, 0, 1, 1)` | 退场：纯加速，离开要干脆 |
 | `--ease-enter` | `cubic-bezier(0.16, 1, 0.3, 1)` | 弹层进场：前段极快、后段长尾 |
-| `--ease-panel` | `cubic-bezier(0.65, 0, 0.35, 1)` | 面板展开收起：对称缓入缓出 |
+| `--ease-panel` | `cubic-bezier(0.2, 0, 0, 1)` | 面板展开收起：起手快、平滑落位 |
 
 时长只认这四个变量、曲线只认这五条，别处不写裸值——`transition` 的写死值由门禁盯着。
 
@@ -228,6 +228,7 @@
 | 通用锚点弹层 | `Popover` | `packages/ui/src/common/Popover.tsx` | 统一封装 Portal 到 `body`、`useOverlayPresence` 退场动画、`mountPageLayer` 层级栈、外点关闭（排除触发器）与 CSS Anchor `positionAnchor` |
 | 状态提示段落 | `StateNote` | `packages/ui/src/common/StateNote.tsx` | 统一面板与列表里的空态、读取与错误提示（`tone="muted" \| "error"`、`align="start" \| "center"`、可选行内 `action`） |
 | 通用文案上下文 | `UiLabelsProvider` / `useUiLabels` | `packages/ui/src/common/ui-labels.tsx` | 为 `ConfirmDialog` 等通用原语注入最小文案（无 Provider 时缺省回退英文，`I18nProvider` 内自动桥接当前语言） |
+| 延迟加载条 | `LoadingBar` / `useDelayedBusy` | `packages/ui/src/common/LoadingBar.tsx` | 内置 `160ms`（`DEFAULT_BUSY_DELAY_MS`）防瞬闪门限，纯动效贴齐容器顶缘，不渲染状态文字、不占布局高度；慢请求超过阈值才平滑展示 |
 | 选区动作条 | `SelectionActionPill` | `packages/ui/src/common/SelectionActionPill.tsx` | 编辑器/Diff 选区附近动作入口，保留底层选区不因点击失焦 |
 | 文件行内评论浮层 | `FileCommentPopover` | `packages/ui/src/common/FileCommentPopover.tsx` | 提交结构化 `FileCommentRef`（路径、行号与评论正文），接入 `mountPageLayer` |
 

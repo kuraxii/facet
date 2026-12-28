@@ -40,7 +40,7 @@
    .app.is-panel-hidden { --col-panel: 0px; }
    ```
 
-   拖动仍然只写偏好宽，实占宽由 CSS 跟着算，**拖动期间不经过 React 渲染**（`PaneResizer` 的既有前提）。非拖拽状态下的显隐切换（左右栏开合、宽展开、`narrow` 抽屉）走 `--dur-structural`（`320ms`）配 `--ease-panel`：左侧栏与顶带头部通过贴齐右缘的固定宽在外层裁剪中滑出并用 `allow-discrete` 延迟 `visibility: hidden`；右栏顶格与本体跨列 2/4 右贴齐并持有不继承的 `--panel-box-width`，开关时沿右缘平移滑入/滑出（`usePanelPresence()` 等关闭过渡结束再卸载），`⤢` 宽展开时第 2 列保持原宽不被挤压，右栏直接从右往左扩宽覆盖主区并在结束后以 `allow-discrete` 隐藏主区，拖拽与窗口缩放期间由 `data-window-resizing` 将四档时长清零冻结。
+   拖动仍然只写偏好宽，实占宽由 CSS 跟着算，**拖动期间不经过 React 渲染**（`PaneResizer` 的既有前提）。非拖拽状态下的显隐切换（左右栏开合、宽展开、`narrow` 抽屉）走 `--dur-structural`（`200ms`）配 `--ease-panel`：左侧栏与顶带头部通过贴齐右缘的固定宽在外层裁剪中滑出并用 `allow-discrete` 延迟 `visibility: hidden`；右栏顶格与本体跨列 2/4 右贴齐并持有不继承的 `--panel-box-width`，开关时沿右缘平移滑入/滑出（`usePanelPresence()` 等关闭过渡结束再卸载），`⤢` 宽展开时第 2 列保持原宽不被挤压，右栏直接从右往左扩宽覆盖主区并在结束后以 `allow-discrete` 隐藏主区，拖拽与窗口缩放期间由 `data-window-resizing` 将四档时长清零冻结。
 
 3. **档位与折叠单处判定**：两个纯模块，都不读窗口：
    - `apps/desktop/src/renderer/src/resolve-layout.ts`：阈值常量（`LAYOUT_BREAKPOINT_PX = 880`、`LAYOUT_WIDE_BREAKPOINT_PX = 1216`、`MAIN_MIN_WIDTH = 520`）、`resolveLayout()`、`paneMaxWidth()` 与 `clampDragMax()`，全程纯函数，单测在 `resolve-layout.test.ts`。

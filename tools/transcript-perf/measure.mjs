@@ -89,7 +89,7 @@ const metrics = async () => {
 const delta = (before, after) => {
 	const out = {};
 	for (const key of KEYS)
-		out[key] = Math.round((after[key] - before[key]) * ("Duration" in key ? 1000 : 1) * 100) / 100;
+		out[key] = Math.round((after[key] - before[key]) * (key.includes("Duration") ? 1000 : 1) * 100) / 100;
 	return out;
 };
 
@@ -127,7 +127,10 @@ window.__p = {
   },
   async jump(tickIndex, ceiling, waitMs) {
     const sc = this.sc();
-    const ticks = Array.from(document.querySelectorAll('.outline-tick'));
+    const ticks = Array.from(document.querySelectorAll('.outline-dot'));
+    if (ticks.length === 0 || !ticks[tickIndex]) {
+      return { 跳过: '无大纲圆点' };
+    }
     const samples = []; const gaps = []; let running = true; let last = performance.now();
     const long = []; let obs = null;
     try { obs = new PerformanceObserver((l) => { for (const e of l.getEntries()) long.push(Math.round(e.duration)); });
@@ -154,7 +157,8 @@ window.__p = {
       longTasks: long.length, longTaskMax: long.length ? Math.max(...long) : 0 }, this.stats(gaps.slice(1), ceiling));
   },
   async rapid(gapMs) {
-    const sc = this.sc(); const ticks = Array.from(document.querySelectorAll('.outline-tick'));
+    const sc = this.sc(); const ticks = Array.from(document.querySelectorAll('.outline-dot'));
+    if (ticks.length === 0) return { 点击: 0, 途中高度变化: 0 };
     let hChanges = 0, lastH = sc.scrollHeight;
     const timer = setInterval(() => { if (sc.scrollHeight !== lastH) { hChanges++; lastH = sc.scrollHeight; } }, 16);
     for (let i = ticks.length - 1; i >= 0; i--) { ticks[i].click(); await new Promise((r) => setTimeout(r, gapMs)); }
@@ -190,21 +194,38 @@ console.log(
 	`实测帧间隔 p50 = ${ceiling}ms（约 ${Math.round(1000 / ceiling)}Hz）；刷新率异常时先确认窗口在前台可见。`,
 );
 
-const sessionIndex = await ev(
-	`Array.from(document.querySelectorAll('.sb-row-item')).findIndex(function (el) {
-		var n = el.querySelector('.sb-row-title');
-		return n && n.textContent.indexOf(${JSON.stringify(SESSION)}) >= 0; })`,
-);
-if (sessionIndex < 0) throw new Error(`没找到标题含 "${SESSION}" 的会话`);
+const sessionInfo = await ev(`(() => {
+	const cards = Array.from(document.querySelectorAll('.inbox-card'));
+	const titles = cards.map((el) => (el.querySelector('.inbox-card-title')?.textContent ?? '').trim());
+	const matched = titles.findIndex((t) => t.indexOf(${JSON.stringify(SESSION)}) >= 0);
+	return { titles, matched };
+})()`);
+if (sessionInfo.titles.length === 0) throw new Error("侧栏没有会话行：先把左侧栏展开再跑");
+const sessionIndex = Math.max(sessionInfo.matched, 0);
+if (sessionInfo.matched < 0) {
+	console.log(`未找到标题含 "${SESSION}" 的会话，回退到列表第一条：${sessionInfo.titles[sessionIndex]}`);
+} else {
+	console.log(`打开会话：${sessionInfo.titles[sessionIndex]}`);
+}
 const openSession = async () => {
-	await ev(`document.querySelectorAll('.sb-row-item')[${sessionIndex}].querySelector('button').click()`);
+	await ev(`document.querySelectorAll('.inbox-card')[${sessionIndex}].click()`);
 	await sleep(2000);
 };
 const paginate = async (target) => {
+	let prev = -1;
+	let stagnant = 0;
 	for (let i = 0; i < 18; i += 1) {
-		if ((await ev("__p.rows().length")) >= target) return;
+		const count = await ev("__p.rows().length");
+		if (count >= target) return;
+		if (count === prev) {
+			stagnant += 1;
+			if (stagnant >= 2) return;
+		} else {
+			stagnant = 0;
+			prev = count;
+		}
 		await ev(
-			"(() => { const sc = __p.sc(); sc.scrollTop = 0; sc.dispatchEvent(new Event('scroll')); return 1; })()",
+			"(() => { const sc = __p.sc(); if (sc) { sc.scrollTop = 0; sc.dispatchEvent(new Event('scroll')); } return 1; })()",
 		);
 		await sleep(1500);
 	}
@@ -214,24 +235,26 @@ const results = [];
 const measureScale = async (label, target) => {
 	await openSession();
 	await paginate(target);
-	const size = await ev(`({rows: __p.rows().length, ticks: document.querySelectorAll('.outline-tick').length,
+	const size = await ev(`({rows: __p.rows().length, ticks: document.querySelectorAll('.outline-dot').length,
 		elements: document.querySelectorAll('.scroll *').length, h: Math.round(__p.sc().scrollHeight)})`);
 	const scan = await ev("__p.fullScan()");
 	const lock = await ev("__p.lockCheck()");
 	const table = { label, size, 全量扫描ms: scan.ms, 高度锁定: lock };
 
-	for (const [name, tickIndex] of [
-		["底→顶", 0],
-		["顶→底", size.ticks - 1],
-	]) {
-		await ev(
-			"(() => { const sc = __p.sc(); sc.scrollTop = Math.round(sc.scrollHeight * 0.5); sc.dispatchEvent(new Event('scroll')); return 1; })()",
-		);
-		await sleep(800);
-		const before = await metrics();
-		const jump = await ev(`__p.jump(${tickIndex}, ${ceiling}, 3500)`);
-		const after = await metrics();
-		table[name] = { ...jump, 净增量: delta(before, after) };
+	if (size.ticks > 0) {
+		for (const [name, tickIndex] of [
+			["底→顶", 0],
+			["顶→底", size.ticks - 1],
+		]) {
+			await ev(
+				"(() => { const sc = __p.sc(); sc.scrollTop = Math.round(sc.scrollHeight * 0.5); sc.dispatchEvent(new Event('scroll')); return 1; })()",
+			);
+			await sleep(800);
+			const before = await metrics();
+			const jump = await ev(`__p.jump(${tickIndex}, ${ceiling}, 3500)`);
+			const after = await metrics();
+			table[name] = { ...jump, 净增量: delta(before, after) };
+		}
 	}
 
 	const scroll = await ev("__p.wheel(200)");

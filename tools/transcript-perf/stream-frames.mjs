@@ -110,17 +110,20 @@ console.log(
 
 /* ---- 打开目标会话（侧栏必须展开，否则会话列表不在 DOM 里） ---- */
 const titles = await evaluate(
-	"Array.from(document.querySelectorAll('.sb-row-item')).map((el) => (el.querySelector('.sb-row-title')?.textContent ?? '').trim())",
+	"Array.from(document.querySelectorAll('.inbox-card')).map((el) => (el.querySelector('.inbox-card-title')?.textContent ?? '').trim())",
 );
 if (titles.length === 0) {
 	console.error("侧栏没有会话行：先把左侧栏展开再跑。");
 	ws.close();
 	process.exit(1);
 }
-const index = SESSION === "" ? 0 : titles.findIndex((title) => title.includes(SESSION));
-if (index < 0) throw new Error(`没找到标题含 "${SESSION}" 的会话`);
+const matched = SESSION === "" ? 0 : titles.findIndex((title) => title.includes(SESSION));
+const index = Math.max(matched, 0);
+if (matched < 0) {
+	console.log(`未找到标题含 "${SESSION}" 的会话，回退到列表第一条：${titles[index]}`);
+}
 console.log(`打开会话：${titles[index]}`);
-await evaluate(`document.querySelectorAll('.sb-row-item')[${index}].querySelector('button').click()`);
+await evaluate(`document.querySelectorAll('.inbox-card')[${index}].click()`);
 await sleep(6000);
 
 /** 等正在跑的那一轮结束，避免两个流式重叠。 */
@@ -133,17 +136,28 @@ const waitIdle = async (rounds = 90) => {
 };
 await waitIdle();
 
-/* ---- 补足历史：竖轨顶端的「…」逐页补，直到够行数或没有更早的了 ---- */
+/* ---- 补足历史：滚到顶部触发自动向上翻页，直到够行数或连续 2 轮无新增 ---- */
+let prevRows = -1;
+let stagnantRounds = 0;
 for (let i = 0; i < 24; i += 1) {
-	const state = await evaluate(`({
-		rows: document.querySelectorAll('.scroll .row').length,
-		more: document.querySelector('.outline-more')?.disabled === false,
-	})`);
-	if (state.rows >= TARGET_ROWS || !state.more) {
-		console.log(`历史行数 ${state.rows}（还可补：${state.more}）`);
+	const rows = await evaluate("document.querySelectorAll('.scroll .row').length");
+	if (rows >= TARGET_ROWS) {
+		console.log(`历史行数 ${rows}（已达目标 ${TARGET_ROWS}）`);
 		break;
 	}
-	await evaluate("document.querySelector('.outline-more')?.click()");
+	if (rows === prevRows) {
+		stagnantRounds += 1;
+		if (stagnantRounds >= 2) {
+			console.log(`历史行数 ${rows}（已无更多更早历史）`);
+			break;
+		}
+	} else {
+		stagnantRounds = 0;
+		prevRows = rows;
+	}
+	await evaluate(
+		"(() => { const sc = document.querySelector('.scroll'); if (sc) { sc.scrollTop = 0; sc.dispatchEvent(new Event('scroll')); } return 1; })()",
+	);
 	await sleep(1600);
 }
 const size = await evaluate(`({

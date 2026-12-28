@@ -77,7 +77,7 @@ export function WorkspacePanelControls({
 					aria-pressed={shell.isPanelExpanded}
 					onClick={shell.togglePanelExpanded}
 				>
-					<ExpandIcon size={ICON_SIZE.md} />
+					<ExpandIcon size={ICON_SIZE.lg} />
 				</ChromeIconButton>
 			) : null}
 		</>

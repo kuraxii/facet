@@ -38,8 +38,6 @@ import {
 	deriveDraftWorktreeOptions,
 	deriveReviewOverviewStats,
 	EmptyState,
-	ExternalOpenButton,
-	type ExternalOpenTarget,
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
@@ -52,7 +50,6 @@ import {
 	type QuoteSelectionInput,
 	RightPanel,
 	readDraftContextStore,
-	readExternalOpenTarget,
 	resolveComposerFilePath,
 	resolveEffectiveWorktreeIntent,
 	resolveMentionOpenTarget,
@@ -70,7 +67,6 @@ import {
 	WorkspaceOverviewButton,
 	type WorkspaceTabId,
 	writeDraftContextStore,
-	writeExternalOpenTarget,
 } from "@facet/ui";
 import { RotateCw, X } from "lucide-react";
 import {
@@ -89,7 +85,6 @@ import { isComposerBlocked } from "../hooks/composer-commands.ts";
 import { pickDraftModel } from "../hooks/draft-model.ts";
 import { useAutomationsData } from "../hooks/useAutomationsData.ts";
 import type { Composer } from "../hooks/useComposer.ts";
-import { useExternalOpenCapabilities } from "../hooks/useExternalOpenCapabilities.ts";
 import type { GlobalTerminals } from "../hooks/useGlobalTerminals.ts";
 import { formatHostFailure, formatHostStage, type HostConnection } from "../hooks/useHostConnection.ts";
 import type { Hosts } from "../hooks/useHosts.ts";
@@ -992,18 +987,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					},
 				}),
 	});
-	const [externalOpenTarget, setExternalOpenTarget] = useState<ExternalOpenTarget>(() =>
-		readExternalOpenTarget(appStorage),
-	);
-	const externalOpenCapabilities = useExternalOpenCapabilities(bridge);
-	const externalOpenCwd = sessionCwd ?? draftCwd;
-	const canOpenVsCode =
-		runtime.isLocal &&
-		bridge.externalOpen !== undefined &&
-		externalOpenCapabilities.vscode &&
-		externalOpenCwd !== undefined &&
-		externalOpenCwd.length > 0;
-	const canRevealWorkspace = externalOpenCwd !== undefined && externalOpenCwd.length > 0;
 	// 仅桌面端本地主机允许选本地文件与把拖入的 OS 文件转为路径引用；远程会话与 Web 端统一关闭
 	const activeLocalCwd = sessionView === undefined ? draftCwd : sessionCwd;
 	const isLocalComposerTarget = sessionView === undefined ? draftEndpoint === LOCAL_TARGET : runtime.isLocal;
@@ -1026,26 +1009,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				: undefined,
 		[activeLocalCwd, isLocalComposerTarget],
 	);
-	const handleOpenWorkspaceExternal = useCallback(
-		(target: ExternalOpenTarget) => {
-			setExternalOpenTarget(target);
-			writeExternalOpenTarget(appStorage, target);
-			if (externalOpenCwd === undefined || externalOpenCwd.length === 0) {
-				return;
-			}
-			if (target === "vscode") {
-				void bridge.externalOpen?.vscode(externalOpenCwd).catch(() => undefined);
-				return;
-			}
-			if (runtime.isLocal && bridge.externalOpen !== undefined) {
-				void bridge.externalOpen.reveal(externalOpenCwd).catch(() => undefined);
-				return;
-			}
-			void client.revealPath(externalOpenCwd).catch(() => undefined);
-		},
-		[client, externalOpenCwd, runtime.isLocal],
-	);
-
 	const activeHostFailure =
 		activeTarget === undefined ? undefined : host.hostStates.get(activeTarget.endpoint)?.failure;
 	const offlineTargetBanner =
@@ -1288,12 +1251,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								</>
 							)}
 							<span className="chrome-spacer" />
-							<ExternalOpenButton
-								target={externalOpenTarget}
-								canOpenVsCode={canOpenVsCode}
-								canReveal={canRevealWorkspace}
-								onOpen={handleOpenWorkspaceExternal}
-							/>
 							{overviewItems.some((item) => item.disabled !== true) ? (
 								<WorkspaceOverviewButton
 									items={overviewItems}

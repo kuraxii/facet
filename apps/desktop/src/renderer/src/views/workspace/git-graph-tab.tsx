@@ -15,6 +15,7 @@
  */
 import type { FileCommentRef, FileRef, GitCommit, GitStatus } from "@facet/protocol";
 import { ChangesDocument, GitGraphList, ICON_SIZE, IconButton, useHoverTip, useI18n } from "@facet/ui";
+import { StateNote } from "@facet/ui/primitives";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
@@ -130,7 +131,7 @@ export function GitGraphTab({
 	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
 		return (
 			<div className="git-graph-view">
-				<p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>
+				<StateNote align="center">{t("panel.directoryMissing", { path: sessionCwd })}</StateNote>
 			</div>
 		);
 	}

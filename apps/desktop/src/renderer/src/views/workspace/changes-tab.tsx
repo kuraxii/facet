@@ -10,6 +10,7 @@ import {
 	resolveGitToolbarState,
 	useI18n,
 } from "@facet/ui";
+import { StateNote } from "@facet/ui/primitives";
 import { type ReactNode, useCallback, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
 import { useHostClient } from "../../host-context.tsx";
@@ -101,7 +102,7 @@ export function ChangesTab({
 
 	const toolbarState = resolveGitToolbarState(docs.changes.status, { canWrite, busyAction });
 	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
-		return <p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>;
+		return <StateNote align="center">{t("panel.directoryMissing", { path: sessionCwd })}</StateNote>;
 	}
 
 	return (

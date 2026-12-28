@@ -28,6 +28,7 @@ import {
 	writeFileTreeWidth,
 	writeFileWordWrap,
 } from "@facet/ui";
+import { StateNote } from "@facet/ui/primitives";
 import { FileEditorBody, FileHeaderBar, useFileDocument } from "@facet/ui-editor";
 import { FolderTree } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -152,7 +153,7 @@ export function FilesTab({
 	if (docs.isDirectoryMissing && sessionCwd !== undefined) {
 		return (
 			<div className="workspace-files" ref={filesRef}>
-				<p className="panel-empty">{t("panel.directoryMissing", { path: sessionCwd })}</p>
+				<StateNote align="center">{t("panel.directoryMissing", { path: sessionCwd })}</StateNote>
 			</div>
 		);
 	}
@@ -168,12 +169,16 @@ export function FilesTab({
 	let fileDetail: ReactNode;
 	if (docs.fileError !== undefined) {
 		fileDetail = (
-			<p className="chg-note is-error">
+			<StateNote
+				tone="error"
+				action={
+					<Button variant="secondary" size="xs" onClick={docs.clearFileError}>
+						{t("editor.backToDirectory")}
+					</Button>
+				}
+			>
 				{docs.fileError}
-				<Button variant="secondary" size="xs" className="chg-retry" onClick={docs.clearFileError}>
-					{t("editor.backToDirectory")}
-				</Button>
-			</p>
+			</StateNote>
 		);
 	} else if (hasOpenFile) {
 		fileDetail = (

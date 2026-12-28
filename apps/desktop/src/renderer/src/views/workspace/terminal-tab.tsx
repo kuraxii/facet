@@ -6,6 +6,7 @@
  * 卸载实例、不丢 PTY 与回滚。只有点内层终端标签的 `×` 才真正终止对应终端进程。
  */
 import { type QuoteSelectionInput, TerminalTabBar, type TerminalTabItem, useI18n } from "@facet/ui";
+import { StateNote } from "@facet/ui/primitives";
 import { TerminalView, type TerminalViewHandle } from "@facet/ui-terminal";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { GlobalTerminals } from "../../hooks/useGlobalTerminals.ts";
@@ -90,11 +91,11 @@ export function TerminalTab({
 			/>
 			<div className="workspace-term-stage">
 				{terminals.entries.length === 0 ? (
-					<p className="panel-empty">
+					<StateNote align="center">
 						{directoryMissingPath === undefined
 							? t("terminal.empty")
 							: t("panel.directoryMissing", { path: directoryMissingPath })}
-					</p>
+					</StateNote>
 				) : (
 					<TerminalPaneLayout
 						layout={layout}

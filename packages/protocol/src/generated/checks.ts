@@ -234,7 +234,7 @@ const checkRequestContextDetails = buildRequestContextDetails();
  */
 function buildRequestEntries(): (value: unknown) => boolean {
 	// @ts-ignore
-	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionId" in value && ((typeof value.sessionId === "string" && (value.cursor === undefined || (!("cursor" in value) || typeof value.cursor === "string"))) && (value.limit === undefined || (!("limit" in value) || Number.isFinite(value.limit)))))));
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionId" in value && (((typeof value.sessionId === "string" && (value.cursor === undefined || (!("cursor" in value) || typeof value.cursor === "string"))) && (value.limit === undefined || (!("limit" in value) || Number.isFinite(value.limit)))) && (value.direction === undefined || (!("direction" in value) || ((typeof value.direction === "string" && value.direction === "older") || (typeof value.direction === "string" && value.direction === "newer"))))))));
 	return (value: unknown): boolean => {
 		if (!check_0(value)) return false;
 		const source = value as Record<string, unknown>;
@@ -245,6 +245,45 @@ function buildRequestEntries(): (value: unknown) => boolean {
 }
 
 const checkRequestEntries = buildRequestEntries();
+
+/**
+ * entriesWindow 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestEntriesWindow(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && (("sessionId" in value && "anchorEntryId" in value) && (((typeof value.sessionId === "string" && typeof value.anchorEntryId === "string") && (value.before === undefined || (!("before" in value) || Number.isFinite(value.before)))) && (value.after === undefined || (!("after" in value) || Number.isFinite(value.after)))))));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionId === "string" && source.sessionId.length > 0 &&
+			typeof source.anchorEntryId === "string" && source.anchorEntryId.length > 0
+		);
+	};
+}
+
+const checkRequestEntriesWindow = buildRequestEntriesWindow();
+
+/**
+ * sessionOutline 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestSessionOutline(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionId" in value && typeof value.sessionId === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionId === "string" && source.sessionId.length > 0
+		);
+	};
+}
+
+const checkRequestSessionOutline = buildRequestSessionOutline();
 
 /**
  * entriesAfter 的参数判断。
@@ -2372,6 +2411,8 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"snapshot": { auth: "public", check: checkRequestSnapshot },
 	"contextDetails": { auth: "public", check: checkRequestContextDetails },
 	"entries": { auth: "public", check: checkRequestEntries },
+	"entriesWindow": { auth: "public", check: checkRequestEntriesWindow },
+	"sessionOutline": { auth: "public", check: checkRequestSessionOutline },
 	"entriesAfter": { auth: "public", check: checkRequestEntriesAfter },
 	"subscribe": { auth: "public", check: checkRequestSubscribe },
 	"unsubscribe": { auth: "public", check: checkRequestUnsubscribe },

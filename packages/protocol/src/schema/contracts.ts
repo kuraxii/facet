@@ -326,7 +326,23 @@ export const REQUEST_SCHEMAS = {
 			sessionId: SessionId,
 			cursor: Type.Optional(Type.String()),
 			limit: Type.Optional(Type.Number()),
+			direction: Type.Optional(Type.Union([Type.Literal("older"), Type.Literal("newer")])),
 		}),
+		nonEmpty: ["sessionId"],
+	},
+	entriesWindow: {
+		auth: "public",
+		params: Type.Object({
+			sessionId: SessionId,
+			anchorEntryId: Id,
+			before: Type.Optional(Type.Number()),
+			after: Type.Optional(Type.Number()),
+		}),
+		nonEmpty: ["sessionId", "anchorEntryId"],
+	},
+	sessionOutline: {
+		auth: "public",
+		params: Type.Object({ sessionId: SessionId }),
 		nonEmpty: ["sessionId"],
 	},
 	entriesAfter: {

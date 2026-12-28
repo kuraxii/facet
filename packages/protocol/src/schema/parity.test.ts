@@ -68,7 +68,7 @@ interface FrozenRequestParams {
 	 * 点对点请求,不广播:一个端点拉历史不影响到其他端点,主机侧也不必为此增长状态。
 	 * nextCursor 缺省表示已经到最早。limit 缺省由主机决定。
 	 */
-	entries: { sessionId: string; cursor?: string; limit?: number };
+	entries: { sessionId: string; cursor?: string; limit?: number; direction?: "older" | "newer" };
 	/**
 	 * 取 afterEntryId 之后到叶子的条目,按从早到晚排列。
 	 *

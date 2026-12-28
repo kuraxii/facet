@@ -370,6 +370,20 @@ export type DispatchActionMap = {
 export type DispatchAction = DispatchActionMap[keyof DispatchActionMap];
 
 /** 每条请求的应答数据。 */
+/** 会话大纲里的单轮轻量索引项（按用户消息分轮，不含完整正文与工具输出）。 */
+export interface SessionOutlineTurn {
+	/** 该轮用户消息的稳定条目 id */
+	readonly entryId: string;
+	/** 从 1 开始的轮次序号 */
+	readonly index: number;
+	/** 用户提问摘要（纯文本，截断） */
+	readonly prompt: string;
+	/** 该轮助手首条文本回复摘要（纯文本，截断） */
+	readonly reply?: string;
+	/** 该轮用户消息的时间戳（毫秒） */
+	readonly timestamp?: number;
+}
+
 export interface RequestResults {
 	respondUi: { accepted: boolean };
 	/** 每条带上主机侧此刻的状态，重连后一次往返就能把本地的状态对齐 */
@@ -388,6 +402,10 @@ export interface RequestResults {
 	snapshot: SessionSnapshot;
 	contextDetails: ContextBreakdown;
 	entries: { entries: Entry[]; nextCursor: string | undefined };
+	/** 按锚点拉取双向历史窗口（`olderCursor` / `newerCursor` 为空表示对应方向已到边界） */
+	entriesWindow: { entries: Entry[]; olderCursor: string | undefined; newerCursor: string | undefined };
+	/** 轻量会话大纲索引 */
+	sessionOutline: { turns: SessionOutlineTurn[]; total: number };
 	/** 末端为当前叶子,按从早到晚排列 */
 	entriesAfter: { entries: Entry[]; leafId: string | null };
 	subscribe: SubscribeResult;

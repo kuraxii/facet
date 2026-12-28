@@ -53,10 +53,8 @@ export const en = {
 		resizePanel: "Resize panel",
 		projectFiles: "Project files",
 		refreshFiles: "Refresh files",
-		loadingDirectory: "Reading directory…",
 		emptyDirectory: "This directory is empty.",
 		readFailed: "Failed to read",
-		loadingChanges: "Reading changes…",
 		refreshChanges: "Refresh changes",
 		notRepo: "This project is not a Git repository.",
 		clean: "The working tree is clean.",
@@ -72,7 +70,6 @@ export const en = {
 		backToFileList: "Back to files",
 		noCommits: "No commits yet.",
 		noCommitChanges: "This commit has no file changes.",
-		loadingCommits: "Reading commits…",
 		commitFiles_one: "{{count}} file changed",
 		commitFiles_other: "{{count}} files changed",
 		commitInsertions_one: "{{count}} insertion(+)",
@@ -379,7 +376,6 @@ export const en = {
 	},
 	providers: {
 		configured: "Configured providers",
-		loading: "Reading providers…",
 		readFailed: "Could not read providers: {{error}}",
 		credential: "API key configured",
 		credentialMissing: "No API key",
@@ -576,7 +572,6 @@ export const en = {
 		},
 		retention: "Retention for settled sessions (days)",
 		uiScale: "Interface scale",
-		loading: "Reading settings…",
 		readFailed: "Could not read settings: {{error}}",
 		saveFailed: "Could not save settings: {{error}}",
 		generalPage: {
@@ -687,7 +682,6 @@ export const en = {
 			runPending: "Queued",
 		},
 		modelsPage: {
-			loading: "Reading models…",
 			readFailed: "Could not read models: {{error}}",
 			defaultModel: "Default model",
 			defaultThinking: "Default thinking level",
@@ -756,7 +750,6 @@ export const en = {
 		skillsPage: {
 			builtin: "Built-in skills",
 			user: "User skills",
-			loading: "Reading skills…",
 			empty: "No skills found",
 			readFailed: "Could not list skills: {{error}}",
 			packages: "Packages",
@@ -789,7 +782,6 @@ export const en = {
 			cancelled: "Cancelled",
 		},
 		mcpPage: {
-			loading: "Reading MCP configuration…",
 			readFailed: "Could not read MCP configuration: {{error}}",
 			scopeLabel: "Configuration scope",
 			globalScope: "Global (Host)",
@@ -935,7 +927,6 @@ export const en = {
 		permissions: "Permissions",
 		source: "Source",
 		reload: "Reload",
-		loading: "Loading…",
 		confirm: "Confirm",
 		invalidView: "Invalid plugin view document",
 		update: "Update",
@@ -994,10 +985,8 @@ export const zhCN = {
 		resizePanel: "调整右侧栏宽度",
 		projectFiles: "项目文件",
 		refreshFiles: "刷新文件树",
-		loadingDirectory: "正在读取目录…",
 		emptyDirectory: "这个目录是空的。",
 		readFailed: "读取失败",
-		loadingChanges: "正在读取改动…",
 		refreshChanges: "刷新改动",
 		notRepo: "这个项目不是 Git 仓库，看不到改动。",
 		clean: "工作树干净，没有未提交的改动。",
@@ -1013,7 +1002,6 @@ export const zhCN = {
 		backToFileList: "返回文件列表",
 		noCommits: "还没有提交。",
 		noCommitChanges: "这次提交没有文件改动。",
-		loadingCommits: "正在读取提交…",
 		commitFiles_other: "{{count}} 个文件",
 		commitInsertions_other: "新增 {{count}} 行",
 		commitDeletions_other: "删除 {{count}} 行",
@@ -1316,7 +1304,6 @@ export const zhCN = {
 	},
 	providers: {
 		configured: "已配置的提供方",
-		loading: "正在读取提供方…",
 		readFailed: "读取提供方失败:{{error}}",
 		credential: "已配置密钥",
 		credentialMissing: "未配置密钥",
@@ -1506,7 +1493,6 @@ export const zhCN = {
 		retention: "已收起会话的保留天数",
 		language: "语言",
 		uiScale: "界面缩放",
-		loading: "正在读取设置…",
 		readFailed: "读取设置失败:{{error}}",
 		saveFailed: "保存失败:{{error}}",
 		generalPage: {
@@ -1617,7 +1603,6 @@ export const zhCN = {
 			runPending: "排队中",
 		},
 		modelsPage: {
-			loading: "正在读取模型…",
 			readFailed: "读取模型失败:{{error}}",
 			defaultModel: "默认模型",
 			defaultThinking: "默认思考档位",
@@ -1686,7 +1671,6 @@ export const zhCN = {
 		skillsPage: {
 			builtin: "内置技能",
 			user: "用户技能",
-			loading: "正在读取技能…",
 			empty: "没有可用的技能",
 			readFailed: "读取技能列表失败：{{error}}",
 			packages: "扩展与技能包",
@@ -1719,7 +1703,6 @@ export const zhCN = {
 			cancelled: "已取消",
 		},
 		mcpPage: {
-			loading: "正在读取 MCP 配置…",
 			readFailed: "读取 MCP 配置失败：{{error}}",
 			scopeLabel: "配置作用域",
 			globalScope: "全局（主机）",
@@ -1861,7 +1844,6 @@ export const zhCN = {
 		permissions: "权限",
 		source: "来源",
 		reload: "重新加载",
-		loading: "加载中…",
 		confirm: "确认",
 		invalidView: "插件视图描述格式无效",
 		update: "更新",

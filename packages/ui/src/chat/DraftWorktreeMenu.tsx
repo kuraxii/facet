@@ -11,6 +11,7 @@ import type { GitBranchesResult } from "@facet/protocol";
 import { Check, Folder, GitBranch, GitFork } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -262,18 +263,17 @@ export function DraftWorktreeMenu({
 						{branches.branches.map((branch) => {
 							const active = intent.kind !== "existing-worktree" && branch.name === selectedBranchName;
 							return (
-								<button
-									type="button"
+								<MenuItem
 									key={branch.name}
 									disabled={disabled}
-									className={active ? "chip-pop-item is-on" : "chip-pop-item"}
+									selected={active}
 									onClick={() => void handleBranchClick(branch.name)}
 								>
 									<span className="chip-pop-row">
 										<GitBranch size={ICON_SIZE.sm} />
 										<span className="ell">{branch.name}</span>
 									</span>
-								</button>
+								</MenuItem>
 							);
 						})}
 					</div>
@@ -281,10 +281,9 @@ export function DraftWorktreeMenu({
 					<hr className="chip-pop-divider" />
 
 					<div className="chip-pop-section">
-						<button
-							type="button"
+						<MenuItem
 							disabled={disabled}
-							className={intent.kind === "new-worktree" ? "chip-pop-item is-on" : "chip-pop-item"}
+							selected={intent.kind === "new-worktree"}
 							onClick={handleToggleNewWorktree}
 						>
 							<span className="chip-pop-row">
@@ -292,7 +291,7 @@ export function DraftWorktreeMenu({
 								<span>{t("empty.newWorktree")}</span>
 							</span>
 							{intent.kind === "new-worktree" ? <Check size={ICON_SIZE.sm} /> : null}
-						</button>
+						</MenuItem>
 					</div>
 
 					{menuError !== undefined ? <p className="chip-pop-error">{menuError}</p> : null}

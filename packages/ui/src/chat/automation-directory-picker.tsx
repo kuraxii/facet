@@ -9,6 +9,7 @@ import { Check, Folder, Plus, Search } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { mountPageLayer } from "../layer-dom.ts";
@@ -205,27 +206,21 @@ export function AutomationDirectoryPicker({
 
 					<div className="chip-pop-section chip-pop-list">
 						{hasCustomPath ? (
-							<button
-								type="button"
-								title={normalized}
-								className="chip-pop-item is-on"
-								onClick={() => pickProject(normalized)}
-							>
+							<MenuItem title={normalized} selected onClick={() => pickProject(normalized)}>
 								<span className="chip-pop-row">
 									<Folder size={ICON_SIZE.sm} aria-hidden="true" />
 									<span className="ell">{normalized}</span>
 								</span>
 								<Check size={ICON_SIZE.sm} aria-hidden="true" />
-							</button>
+							</MenuItem>
 						) : null}
 						{filtered.map((project) => {
 							const selected = normalized.length > 0 && samePath(project.path, normalized);
 							return (
-								<button
+								<MenuItem
 									key={project.path}
-									type="button"
 									title={project.path}
-									className={selected ? "chip-pop-item is-on" : "chip-pop-item"}
+									selected={selected}
 									onClick={() => pickProject(project.path)}
 								>
 									<span className="chip-pop-row">
@@ -233,7 +228,7 @@ export function AutomationDirectoryPicker({
 										<span className="ell">{project.name ?? project.path}</span>
 									</span>
 									{selected ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}
-								</button>
+								</MenuItem>
 							);
 						})}
 						{!hasCustomPath && filtered.length === 0 ? (
@@ -275,17 +270,12 @@ export function AutomationDirectoryPicker({
 								</IconButton>
 							</form>
 						) : (
-							<button
-								type="button"
-								className="chip-pop-item"
-								disabled={busy}
-								onClick={() => void handleAddProject()}
-							>
+							<MenuItem disabled={busy} onClick={() => void handleAddProject()}>
 								<span className="chip-pop-row">
 									<Plus size={ICON_SIZE.sm} aria-hidden="true" />
 									<span className="ell">{t("settings.automationsPage.addProject")}</span>
 								</span>
-							</button>
+							</MenuItem>
 						)}
 					</div>
 

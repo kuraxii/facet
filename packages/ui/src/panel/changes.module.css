@@ -380,43 +380,10 @@
 	min-width: 168px;
 }
 
-.popoverMenuItem,
-.popoverActionItem {
-	display: flex;
-	align-items: center;
-	gap: var(--space-4);
-	width: 100%;
-	min-height: var(--control-md);
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-default);
-	font-size: var(--text-ui);
-	text-align: left;
-	cursor: pointer;
-	transition: background-color var(--dur-fast) var(--ease-standard);
-}
-
 .popoverMenuItem {
-	padding: var(--space-3) var(--space-4);
-}
-
-.popoverActionItem {
-	gap: var(--space-3);
-	height: var(--control-sm);
-	padding: 0 var(--space-4);
-}
-
-.popoverMenuItem:hover:not(:disabled),
-.popoverActionItem:hover:not(:disabled) {
-	background: var(--bg-hover);
-}
-
-.popoverMenuItem:disabled,
-.popoverActionItem:disabled {
-	color: var(--fg-subtle);
-	opacity: 0.55;
-	cursor: default;
+	height: auto;
+	min-height: var(--control-md);
+	padding-block: var(--space-3);
 }
 
 .popoverItemText {

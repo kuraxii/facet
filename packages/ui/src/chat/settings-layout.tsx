@@ -4,7 +4,9 @@
  * 参考 Orca 设置面板的分层与行分割设计：组标题与右侧动作置于卡片外部上方，卡片内各行
  * 之间用 1px 细线分隔；并补充分段控件以承载少量互斥选项。
  */
-import { type KeyboardEvent, type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
+import { Button } from "../common/Button.tsx";
+import { Segmented } from "../common/Segmented.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 
 export interface SettingsGroupProps {
@@ -82,7 +84,7 @@ export interface SettingsSegmentedControlProps<T extends string> {
 	disabled?: boolean;
 }
 
-/** 分段切换控件：用于 2～4 项高频互斥设置，支持方向键移动焦点与选择。 */
+/** 分段切换控件：用于 2～4 项高频互斥设置，委托 `Segmented` 原语实现方向键 roving focus。 */
 export function SettingsSegmentedControl<T extends string>({
 	value,
 	options,
@@ -90,68 +92,17 @@ export function SettingsSegmentedControl<T extends string>({
 	ariaLabel,
 	disabled = false,
 }: SettingsSegmentedControlProps<T>): React.JSX.Element {
-	const refs = useRef<(HTMLButtonElement | null)[]>([]);
-	const activeIndex = Math.max(
-		0,
-		options.findIndex((item) => item.value === value),
-	);
-
-	const handleKeyDown = (index: number, event: KeyboardEvent<HTMLButtonElement>): void => {
-		if (disabled || options.length === 0) {
-			return;
-		}
-		let nextIndex: number | undefined;
-		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-			nextIndex = (index + 1) % options.length;
-		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-			nextIndex = (index - 1 + options.length) % options.length;
-		} else if (event.key === "Home") {
-			nextIndex = 0;
-		} else if (event.key === "End") {
-			nextIndex = options.length - 1;
-		}
-		if (nextIndex === undefined) {
-			return;
-		}
-		event.preventDefault();
-		const target = options[nextIndex];
-		if (target !== undefined) {
-			if (target.value !== value) {
-				onChange(target.value);
-			}
-			refs.current[nextIndex]?.focus();
-		}
-	};
-
 	return (
-		<div className="set-seg" role="radiogroup" aria-label={ariaLabel} aria-disabled={disabled || undefined}>
-			{options.map((option, index) => {
-				const selected = option.value === value;
-				return (
-					// biome-ignore lint/a11y/useSemanticElements: 分段控件用按钮实现方向键 roving focus，与 Orca 一致
-					<button
-						key={option.value}
-						ref={(el) => {
-							refs.current[index] = el;
-						}}
-						type="button"
-						role="radio"
-						aria-checked={selected}
-						tabIndex={index === activeIndex ? 0 : -1}
-						disabled={disabled}
-						className={selected ? "set-seg-btn is-active" : "set-seg-btn"}
-						onClick={() => {
-							if (!disabled && option.value !== value) {
-								onChange(option.value);
-							}
-						}}
-						onKeyDown={(event) => handleKeyDown(index, event)}
-					>
-						{option.label}
-					</button>
-				);
-			})}
-		</div>
+		<Segmented
+			value={value}
+			options={options}
+			onChange={onChange}
+			ariaLabel={ariaLabel}
+			disabled={disabled}
+			className="set-seg"
+			itemClassName="set-seg-btn"
+			activeItemClassName="is-active"
+		/>
 	);
 }
 
@@ -171,9 +122,9 @@ export function StatusNote({ message, tone = "error", onRetry }: StatusNoteProps
 		<div className={tone === "error" ? "set-note is-error" : "set-note"}>
 			<span>{message}</span>
 			{onRetry === undefined ? null : (
-				<button type="button" className="set-note-action" onClick={onRetry}>
+				<Button variant="ghost" size="xs" className="set-note-action" onClick={onRetry}>
 					{t("common.retry")}
-				</button>
+				</Button>
 			)}
 		</div>
 	);

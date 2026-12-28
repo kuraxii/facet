@@ -17,6 +17,7 @@ import {
 import { FolderOpen, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { Switch } from "../common/Switch.tsx";
@@ -375,15 +376,16 @@ export function AutomationEditor({
 											onProjectsChanged={refreshProjects}
 										/>
 										{pickFolder === undefined ? null : (
-											<button
-												type="button"
+											<Button
+												variant="secondary"
+												size="sm"
 												className="auto-dir-browse"
 												disabled={isSubmitting || isPicking}
 												onClick={() => void handlePickPath()}
 											>
 												<FolderOpen size={ICON_SIZE.sm} aria-hidden="true" />
 												<span>{t("settings.automationsPage.pickPath")}</span>
-											</button>
+											</Button>
 										)}
 									</div>
 								) : (
@@ -446,15 +448,15 @@ export function AutomationEditor({
 						</div>
 
 						<div className="auto-advanced">
-							<button
-								type="button"
+							<Disclosure
+								open={advancedOpen}
+								indicator={false}
 								className="auto-advanced-toggle"
-								aria-expanded={advancedOpen}
 								onClick={() => setAdvancedOpen((open) => !open)}
 							>
 								<ChevronIcon isOpen={advancedOpen} />
 								<span>{t("settings.automationsPage.advanced")}</span>
-							</button>
+							</Disclosure>
 
 							{advancedOpen ? (
 								<>

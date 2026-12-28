@@ -23,6 +23,7 @@ import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { ListRow } from "../common/ListRow.tsx";
 import { StatusDot, type StatusDotTone } from "../common/StatusDot.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -344,9 +345,11 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 										summary.lastRun === undefined ? undefined : runStatusView(summary.lastRun.status);
 									const subtitle = automation.prompt.trim() || pathTail(automation.cwd);
 									return (
-										<button
+										<ListRow
 											key={automation.id}
-											type="button"
+											as="button"
+											interactive
+											selected={isSelected}
 											className={`auto-item-btn${isSelected ? " is-selected" : ""}${automation.enabled ? "" : " is-disabled"}`}
 											onClick={() => setSelectedId(automation.id)}
 										>
@@ -369,7 +372,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 												<span className="ell">{subtitle}</span>
 												<span className="auto-item-next mono">{formatRunMoment(automation.nextRunAt)}</span>
 											</span>
-										</button>
+										</ListRow>
 									);
 								})}
 							</div>

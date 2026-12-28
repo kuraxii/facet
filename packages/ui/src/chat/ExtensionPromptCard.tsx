@@ -2,6 +2,7 @@
 import type { UiFormAnswer, UiFormQuestion, UiPrompt, UiResponse } from "@facet/protocol";
 import { ArrowRight, Check, X } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";
 import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -542,8 +543,9 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 			)}
 			<div className={s.footer}>
 				<div className={s.actions} data-extension-actions>
-					<button
-						type="button"
+					<Button
+						variant="ghost"
+						size="sm"
 						className={s.action}
 						disabled={busy}
 						onClick={() => {
@@ -552,10 +554,11 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 					>
 						<X size={ICON_SIZE.md} aria-hidden="true" />
 						<span>{t("extension.close")}</span>
-					</button>
-					<button
+					</Button>
+					<Button
 						ref={submitRef}
-						type="button"
+						variant="primary"
+						size="sm"
 						className={`${s.action} ${s.actionPrimary}`}
 						data-extension-submit
 						disabled={!canSubmit}
@@ -567,7 +570,7 @@ export function ExtensionPromptCard({ prompt, canRespond, onRespond }: Extension
 							<Check size={ICON_SIZE.md} aria-hidden="true" />
 						)}
 						<span>{hasNextQuestion ? t("extension.next") : t("extension.submit")}</span>
-					</button>
+					</Button>
 				</div>
 			</div>
 		</section>

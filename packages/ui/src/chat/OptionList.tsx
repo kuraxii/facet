@@ -10,6 +10,7 @@
  * 与目录。
  */
 import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { scrollChildIntoView, scrollTopToReveal } from "../common/scroll-reveal.ts";
 
 export { scrollTopToReveal };
@@ -87,18 +88,18 @@ export function OptionList<T>({
 			{items.map((item, index) => {
 				const isActive = index === activeIndex;
 				return (
-					<button
+					<MenuItem
 						{...(rowProps?.(item, { index, isActive }) ?? {})}
 						key={keyOf(item)}
-						type="button"
 						role="option"
 						aria-selected={isActive}
+						selected={isActive}
 						className={isActive ? "cmd-row is-on" : "cmd-row"}
 						onMouseEnter={() => onHighlight?.(index)}
 						onClick={() => onPick(item, index)}
 					>
 						{renderRow(item, { index, isActive })}
-					</button>
+					</MenuItem>
 				);
 			})}
 		</div>

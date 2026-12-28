@@ -8,6 +8,7 @@
  */
 
 import type { ReactNode } from "react";
+import { ListRow } from "../common/ListRow.tsx";
 import type { WorkspaceTabId, WorkspaceTabItem } from "./workspace-tab-bar.tsx";
 
 /** 启动清单的参数。 */
@@ -23,9 +24,10 @@ export function WorkspaceLauncher({ items, onPick }: WorkspaceLauncherProps): Re
 		<div className="workspace-launcher">
 			<div className="workspace-launcher-list">
 				{items.map((item) => (
-					<button
+					<ListRow
 						key={item.id}
-						type="button"
+						as="button"
+						interactive
 						className="workspace-launcher-item"
 						disabled={item.disabled === true}
 						onClick={() => onPick(item.id)}
@@ -35,7 +37,7 @@ export function WorkspaceLauncher({ items, onPick }: WorkspaceLauncherProps): Re
 						{item.badge === undefined || item.badge === 0 || item.badge === "" ? null : (
 							<span className="workspace-launcher-badge">{item.badge}</span>
 						)}
-					</button>
+					</ListRow>
 				))}
 			</div>
 		</div>

@@ -8,6 +8,7 @@ import type { AcpConfigOption, AcpModeState, ModelInfo, ThinkingLevel } from "@f
 import { ChevronLeft, ChevronRight, FilePlus, ImagePlus, MoreHorizontal } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { groupConfigChoices } from "./agents-model.ts";
@@ -139,9 +140,8 @@ export function ComposerOverflowMenu({
 	const renderRoot = (): ReactNode => (
 		<>
 			{onPickImages !== undefined && canAddImages ? (
-				<button
-					type="button"
-					className="chip-pop-item is-row"
+				<MenuItem
+					className="is-row"
 					onClick={() => {
 						onClose();
 						onPickImages();
@@ -149,12 +149,11 @@ export function ComposerOverflowMenu({
 				>
 					<ImagePlus size={ICON_SIZE.md} />
 					<span className="ell">{t("composer.addImage")}</span>
-				</button>
+				</MenuItem>
 			) : null}
 			{onPickFiles !== undefined && canAddFiles ? (
-				<button
-					type="button"
-					className="chip-pop-item is-row"
+				<MenuItem
+					className="is-row"
 					onClick={() => {
 						onClose();
 						void Promise.resolve(onPickFiles()).then((paths) => {
@@ -164,14 +163,13 @@ export function ComposerOverflowMenu({
 				>
 					<FilePlus size={ICON_SIZE.md} />
 					<span className="ell">{t("composer.addFile")}</span>
-				</button>
+				</MenuItem>
 			) : null}
 			{isAcp ? (
 				<>
 					{hasMode ? (
-						<button
-							type="button"
-							className="chip-pop-item is-row"
+						<MenuItem
+							className="is-row"
 							disabled={onAcpModeChange === undefined}
 							aria-label={t("composer.acpChooseMode")}
 							onClick={() => setPanel("acp-mode")}
@@ -180,58 +178,55 @@ export function ComposerOverflowMenu({
 								{currentMode?.name ?? acpMode.currentModeId ?? t("composer.acpMode")}
 							</span>
 							<ChevronRight size={ICON_SIZE.md} />
-						</button>
+						</MenuItem>
 					) : null}
 					{visibleConfigOptions.map((option) => {
 						const activeChoice = option.options.find((choice) => choice.value === option.currentValue);
 						const canEdit = onAcpConfigOptionChange !== undefined && option.options.length > 0;
 						return (
-							<button
-								type="button"
+							<MenuItem
 								key={option.id}
-								className="chip-pop-item is-row"
+								className="is-row"
 								disabled={!canEdit}
 								aria-label={option.name}
 								onClick={() => setPanel(`acp-opt:${option.id}`)}
 							>
 								<span className="ell">{activeChoice?.name ?? option.currentValue}</span>
 								<ChevronRight size={ICON_SIZE.md} />
-							</button>
+							</MenuItem>
 						);
 					})}
 				</>
 			) : (
 				<>
-					<button
-						type="button"
-						className="chip-pop-item is-row"
+					<MenuItem
+						className="is-row"
 						disabled={!canPickModel}
 						aria-label={t("composer.chooseModel")}
 						onClick={() => setPanel("model")}
 					>
 						<span className="ell">{modelText}</span>
 						<ChevronRight size={ICON_SIZE.md} />
-					</button>
-					<button
-						type="button"
-						className="chip-pop-item is-row"
+					</MenuItem>
+					<MenuItem
+						className="is-row"
 						disabled={!canPickLevel}
 						aria-label={t("composer.chooseThinking")}
 						onClick={() => setPanel("level")}
 					>
 						<span className="ell">{levelText}</span>
 						<ChevronRight size={ICON_SIZE.md} />
-					</button>
+					</MenuItem>
 				</>
 			)}
 		</>
 	);
 
 	const renderBack = (title: string): ReactNode => (
-		<button type="button" className="chip-pop-item is-row" onClick={() => setPanel("root")}>
+		<MenuItem className="is-row" onClick={() => setPanel("root")}>
 			<ChevronLeft size={ICON_SIZE.md} />
 			<span className="ell">{title}</span>
-		</button>
+		</MenuItem>
 	);
 
 	const renderModel = (): ReactNode => (
@@ -249,10 +244,9 @@ export function ComposerOverflowMenu({
 						const usable = providerAuth?.[item.provider] !== false;
 						const isCurrent = model !== undefined && composerModelKey(model) === composerModelKey(item);
 						return (
-							<button
-								type="button"
+							<MenuItem
 								key={composerModelKey(item)}
-								className={isCurrent ? "chip-pop-item is-on" : "chip-pop-item"}
+								selected={isCurrent}
 								disabled={!usable}
 								onClick={() => {
 									onModelChange?.(item);
@@ -260,7 +254,7 @@ export function ComposerOverflowMenu({
 								}}
 							>
 								<span className="ell">{composerModelLabel(item, item.id)}</span>
-							</button>
+							</MenuItem>
 						);
 					})}
 				</div>
@@ -273,17 +267,16 @@ export function ComposerOverflowMenu({
 		<>
 			{renderBack(t("composer.chooseThinking"))}
 			{levels.map((level) => (
-				<button
-					type="button"
+				<MenuItem
 					key={level}
-					className={level === thinkingLevel ? "chip-pop-item is-on" : "chip-pop-item"}
+					selected={level === thinkingLevel}
 					onClick={() => {
 						onThinkingLevelChange?.(level);
 						onClose();
 					}}
 				>
 					<span>{THINKING_LEVEL_LABELS[level]}</span>
-				</button>
+				</MenuItem>
 			))}
 		</>
 	);
@@ -292,17 +285,16 @@ export function ComposerOverflowMenu({
 		<>
 			{renderBack(t("composer.acpChooseMode"))}
 			{acpMode?.availableModes.map((mode) => (
-				<button
-					type="button"
+				<MenuItem
 					key={mode.id}
-					className={mode.id === acpMode.currentModeId ? "chip-pop-item is-on" : "chip-pop-item"}
+					selected={mode.id === acpMode.currentModeId}
 					onClick={() => {
 						onAcpModeChange?.(mode.id);
 						onClose();
 					}}
 				>
 					<span className="ell">{mode.name}</span>
-				</button>
+				</MenuItem>
 			))}
 		</>
 	);
@@ -314,17 +306,16 @@ export function ComposerOverflowMenu({
 				<div key={groupName ?? "__default"} className="chip-pop-group">
 					{groupName === undefined ? null : <p className="chip-pop-head">{groupName}</p>}
 					{items.map((choice) => (
-						<button
-							type="button"
+						<MenuItem
 							key={choice.value}
-							className={choice.value === option.currentValue ? "chip-pop-item is-on" : "chip-pop-item"}
+							selected={choice.value === option.currentValue}
 							onClick={() => {
 								onAcpConfigOptionChange?.(option.id, choice.value);
 								onClose();
 							}}
 						>
 							<span className="ell">{choice.name}</span>
-						</button>
+						</MenuItem>
 					))}
 				</div>
 			))}

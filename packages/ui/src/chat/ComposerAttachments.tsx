@@ -55,14 +55,15 @@ export function ComposerAttachments({
 								<img src={item.previewUrl} alt={item.name} />
 							</button>
 							{onRemove === undefined ? null : (
-								<button
-									type="button"
+								<IconButton
+									size="xs"
+									radius="pill"
 									className="att-x"
 									aria-label={t("composer.removeImage", { name: item.name })}
 									onClick={() => onRemove(item.id)}
 								>
 									<X size={ICON_SIZE.sm} />
-								</button>
+								</IconButton>
 							)}
 						</figure>
 					))}

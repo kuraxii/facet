@@ -6,6 +6,7 @@
  */
 import type { AcpConfigOption, AcpModeState } from "@facet/protocol";
 import { type ReactNode, useEffect } from "react";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import { groupConfigChoices } from "./agents-model.ts";
@@ -74,17 +75,16 @@ export function AcpConfigChips({
 						// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组选项按钮
 						<div className="chip-pop" role="group" aria-label={t("composer.acpChooseMode")}>
 							{acpMode.availableModes.map((mode) => (
-								<button
-									type="button"
+								<MenuItem
 									key={mode.id}
-									className={mode.id === acpMode.currentModeId ? "chip-pop-item is-on" : "chip-pop-item"}
+									selected={mode.id === acpMode.currentModeId}
 									onClick={() => {
 										onAcpModeChange?.(mode.id);
 										onToggleMenu(undefined);
 									}}
 								>
 									<span className="ell">{mode.name}</span>
-								</button>
+								</MenuItem>
 							))}
 						</div>
 					) : null}
@@ -115,19 +115,16 @@ export function AcpConfigChips({
 									<div key={groupName ?? "__default"} className="chip-pop-group">
 										{groupName === undefined ? null : <p className="chip-pop-head">{groupName}</p>}
 										{items.map((choice) => (
-											<button
-												type="button"
+											<MenuItem
 												key={choice.value}
-												className={
-													choice.value === option.currentValue ? "chip-pop-item is-on" : "chip-pop-item"
-												}
+												selected={choice.value === option.currentValue}
 												onClick={() => {
 													onAcpConfigOptionChange?.(option.id, choice.value);
 													onToggleMenu(undefined);
 												}}
 											>
 												<span className="ell">{choice.name}</span>
-											</button>
+											</MenuItem>
 										))}
 									</div>
 								))}

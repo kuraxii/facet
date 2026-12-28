@@ -21,6 +21,7 @@ import { useModalDepth } from "../modal.tsx";
 import { useOverlayPresence } from "../overlay-presence.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { IconButton } from "./IconButton.tsx";
+import { MenuItem } from "./MenuItem.tsx";
 
 /** 弹出菜单里的单个动作项。 */
 export interface ActionMenuItem {
@@ -133,11 +134,9 @@ export function ActionMenu({ anchorKey, ariaLabel, items, menuClassName }: Actio
 			{items.map((item, index) => (
 				<Fragment key={item.id}>
 					{item.dividerBefore && index > 0 ? <hr className="ui-action-menu-divider" /> : null}
-					<button
-						type="button"
-						role="menuitem"
+					<MenuItem
+						tone={item.tone === "danger" ? "danger" : "default"}
 						disabled={item.disabled}
-						className={item.tone === "danger" ? "ui-action-menu-item is-danger" : "ui-action-menu-item"}
 						onClick={() => {
 							close(false);
 							item.onSelect();
@@ -145,7 +144,7 @@ export function ActionMenu({ anchorKey, ariaLabel, items, menuClassName }: Actio
 					>
 						{item.icon}
 						<span className="ui-action-menu-label">{item.label}</span>
-					</button>
+					</MenuItem>
 				</Fragment>
 			))}
 		</div>

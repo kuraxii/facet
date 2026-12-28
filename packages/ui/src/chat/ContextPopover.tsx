@@ -5,6 +5,7 @@
  * 扩展与压缩摘要）与手动压缩入口。
  */
 import type { ContextBreakdown, ContextUsage } from "@facet/protocol";
+import { Button } from "../common/Button.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { formatTokens, usageDetailText, usagePercentText } from "./ContextRing.tsx";
 import {
@@ -142,14 +143,15 @@ export function ContextPopover({
 			) : null}
 
 			{onCompact === undefined ? null : (
-				<button
-					type="button"
+				<Button
+					variant="ghost"
+					size="xs"
 					className="ctx-pop-action"
 					onClick={onCompact}
 					disabled={!canCompact || isCompacting}
 				>
 					{t("composer.compact")}
-				</button>
+				</Button>
 			)}
 		</div>
 	);

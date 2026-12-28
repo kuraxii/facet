@@ -20,6 +20,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { Button } from "../common/Button.tsx";
 import { FileSymbolIcon, FolderSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { FACET_FILE_DRAG_MIME } from "../common/file-drag.ts";
 import { IconButton } from "../common/IconButton.tsx";
@@ -223,9 +224,9 @@ export function FilesPane({ loadDirectory, onOpenFile, selectedPath }: FilesPane
 				{header}
 				<p className="chg-note is-error">
 					{root.error}
-					<button type="button" className="chg-retry" onClick={() => void load("")}>
+					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void load("")}>
 						{t("common.retry")}
-					</button>
+					</Button>
 				</p>
 			</>
 		);

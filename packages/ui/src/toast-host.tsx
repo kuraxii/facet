@@ -8,6 +8,7 @@ import { Check, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./common/Button.tsx";
+import { IconButton } from "./common/IconButton.tsx";
 import { useI18n } from "./i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "./styles/visual-contract.ts";
 import type { Toast, ToastLevel } from "./toast.ts";
@@ -68,14 +69,14 @@ export function ToastHost({ toasts, onDismiss, onPauseChange }: ToastHostProps):
 								{toast.action.label}
 							</Button>
 						)}
-						<button
-							type="button"
+						<IconButton
+							size="xs"
 							className="toast-close"
 							aria-label={t("app.closeNotice")}
 							onClick={() => onDismiss(toast.id)}
 						>
 							<X size={ICON_SIZE.sm} />
-						</button>
+						</IconButton>
 					</div>
 				);
 			})}

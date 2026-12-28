@@ -6,6 +6,7 @@
  */
 import { Clock } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -178,32 +179,34 @@ export function AutomationTimeField({
 					? TIME_PRESETS.map((preset) => {
 							const active = safeHour === preset.hour && safeMinute === preset.minute;
 							return (
-								<button
+								<Button
 									key={preset.label}
-									type="button"
+									variant="ghost"
+									size="xs"
 									className={active ? "auto-time-preset is-active" : "auto-time-preset"}
 									aria-pressed={active}
 									disabled={disabled}
 									onClick={() => onChange(preset.hour, preset.minute)}
 								>
 									{preset.label}
-								</button>
+								</Button>
 							);
 						})
 					: MINUTE_PRESETS.map((presetMinute) => {
 							const active = safeMinute === presetMinute;
 							const label = `:${pad2(presetMinute)}`;
 							return (
-								<button
+								<Button
 									key={label}
-									type="button"
+									variant="ghost"
+									size="xs"
 									className={active ? "auto-time-preset is-active" : "auto-time-preset"}
 									aria-pressed={active}
 									disabled={disabled}
 									onClick={() => onChange(safeHour, presetMinute)}
 								>
 									{label}
-								</button>
+								</Button>
 							);
 						})}
 			</div>

@@ -12,6 +12,8 @@ import { type ContextRef, type TextMention, trimTextWithMentions } from "@facet/
 import { CircleAlert, ListCollapse, Split, Undo2, Wrench } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import { ContextRefChips } from "../chat/ContextRefChips.tsx";
+import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Markdown } from "../markdown/Markdown.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -212,20 +214,26 @@ export const RowView = memo(function RowView({
 						{!canRetry && onCopyDetails === undefined ? null : (
 							<div className="error-actions">
 								{canRetry ? (
-									<button
-										type="button"
+									<Button
+										variant="secondary"
+										size="xs"
 										className="error-btn"
 										onClick={() =>
 											onRetryTurn(retryEntryId as string, retryText, retryImages, retryRefs, retryMentions)
 										}
 									>
 										{t("transcript.retry")}
-									</button>
+									</Button>
 								) : null}
 								{onCopyDetails === undefined ? null : (
-									<button type="button" className="error-btn" onClick={() => onCopyDetails(message)}>
+									<Button
+										variant="secondary"
+										size="xs"
+										className="error-btn"
+										onClick={() => onCopyDetails(message)}
+									>
 										{t("transcript.copyDetails")}
-									</button>
+									</Button>
 								)}
 							</div>
 						)}
@@ -295,11 +303,11 @@ export const RowView = memo(function RowView({
 		return (
 			<Shell className="is-process" isStreaming={row.isStreaming}>
 				<div className="group">
-					<button
-						type="button"
+					<Disclosure
+						open={!isCollapsed}
+						indicator={false}
 						className={isCollapsed ? "group-head" : "group-head is-open"}
 						onClick={() => onToggle(row)}
-						aria-expanded={!isCollapsed}
 						aria-label={t("transcript.process")}
 					>
 						<span className="group-icon">
@@ -308,7 +316,7 @@ export const RowView = memo(function RowView({
 						<span className={row.isStreaming ? "group-label is-live" : "group-label"}>
 							{groupLabel(row, t)}
 						</span>
-					</button>
+					</Disclosure>
 					<Fold isOpen={!isCollapsed} className="group-fold">
 						<div className="group-body" data-quote-source="message" data-quote-ref={row.id}>
 							{row.items.flatMap((item) =>

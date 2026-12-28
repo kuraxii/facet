@@ -15,6 +15,9 @@ import type { GitCommit } from "@facet/protocol";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
+import { Button } from "../common/Button.tsx";
+import { IconButton } from "../common/IconButton.tsx";
+import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -157,14 +160,14 @@ export function GitGraphList({
 	const bar = (
 		<div className={styles.graphBar}>
 			<span className={styles.graphBranch}>{branch ?? "…"}</span>
-			<button
-				type="button"
+			<IconButton
+				size="xs"
 				className={styles.graphRefresh}
 				aria-label={t("panel.refreshCommits")}
 				onClick={onRefresh}
 			>
 				<RefreshCw size={ICON_SIZE.md} data-spinning={isLoading} />
-			</button>
+			</IconButton>
 		</div>
 	);
 
@@ -174,9 +177,9 @@ export function GitGraphList({
 				{bar}
 				<p className={`${styles.note} ${styles.noteError}`}>
 					{error}
-					<button type="button" className={styles.retry} onClick={onRefresh}>
+					<Button variant="secondary" size="xs" className={styles.retry} onClick={onRefresh}>
 						{t("common.retry")}
-					</button>
+					</Button>
 				</p>
 			</div>
 		);
@@ -235,8 +238,10 @@ export function GitGraphList({
 									transform: `translateY(${item.start}px)`,
 								}}
 							>
-								<button
-									type="button"
+								<ListRow
+									as="button"
+									interactive
+									selected={selectedSha === commit.sha}
 									className={styles.graphRow}
 									data-selected={selectedSha === commit.sha}
 									data-sha={commit.sha}
@@ -253,7 +258,7 @@ export function GitGraphList({
 									</span>
 									{/* 引用贴右端：泳道与说明在左，分支与 Tag 在右，扫视时各看一边 */}
 									<GitRefs refs={commit.refs ?? []} />
-								</button>
+								</ListRow>
 							</li>
 						);
 					})}

@@ -19,6 +19,7 @@ import {
 	useRef,
 } from "react";
 import { Badge } from "../common/Badge.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import type { RightPanelTab } from "./panel-state.ts";
@@ -247,15 +248,15 @@ export function WorkspaceTabBar({
 							)}
 						</button>
 						{onClose === undefined ? null : (
-							<button
-								type="button"
+							<IconButton
+								size="xs"
 								className="workspace-tab-close"
 								aria-label={closeLabel}
 								tabIndex={-1}
 								onClick={() => onClose(item.id)}
 							>
 								<X size={ICON_SIZE.sm} />
-							</button>
+							</IconButton>
 						)}
 					</div>
 				);

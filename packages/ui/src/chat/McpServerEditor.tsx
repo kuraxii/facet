@@ -9,6 +9,7 @@ import type { McpConfigScope, McpExposure, McpServerConfig, McpServerRecord } fr
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { Input } from "../common/Input.tsx";
 import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -282,15 +283,15 @@ export function McpServerEditor({
 
 				{isBuiltin ? null : (
 					<div className="mcp-editor-advanced">
-						<button
-							type="button"
+						<Disclosure
+							open={showAdvanced}
+							indicator={false}
 							className="mcp-editor-advanced-toggle"
-							aria-expanded={showAdvanced}
 							onClick={() => setShowAdvanced((open) => !open)}
 						>
 							{showAdvanced ? <ChevronDown size={ICON_SIZE.sm} /> : <ChevronRight size={ICON_SIZE.sm} />}
 							<span>{t("settings.mcpPage.advancedSettings")}</span>
-						</button>
+						</Disclosure>
 
 						{showAdvanced ? (
 							<div className="mcp-editor-advanced-body">

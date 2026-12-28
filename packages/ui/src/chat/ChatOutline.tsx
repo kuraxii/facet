@@ -22,6 +22,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { Button } from "../common/Button.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { scrollBehavior } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
@@ -374,8 +375,9 @@ export function ChatOutline({ items, container, canLoadOlder, onLoadOlder }: Cha
 
 	return (
 		<div className="outline">
-			<button
-				type="button"
+			<Button
+				variant="ghost"
+				size="xs"
 				className="outline-more"
 				aria-label={t("outline.more")}
 				disabled={!canLoadOlder}
@@ -386,7 +388,7 @@ export function ChatOutline({ items, container, canLoadOlder, onLoadOlder }: Cha
 					<i />
 					<i />
 				</span>
-			</button>
+			</Button>
 			<div
 				className="outline-rail"
 				role="tablist"

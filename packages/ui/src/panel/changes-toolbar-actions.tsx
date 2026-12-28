@@ -19,6 +19,7 @@ import {
 import { createPortal } from "react-dom";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
@@ -140,10 +141,10 @@ export function ChangesScopeMenu({ scope, originBase, onSelect }: ChangesScopeMe
 			style={menuStyle}
 			onKeyDown={popup.handleKeyDown}
 		>
-			<button
-				type="button"
+			<MenuItem
 				role="menuitemradio"
 				aria-checked={scope === "uncommitted"}
+				selected={scope === "uncommitted"}
 				className={styles.popoverMenuItem}
 				onClick={() => {
 					popup.close(false);
@@ -159,12 +160,12 @@ export function ChangesScopeMenu({ scope, originBase, onSelect }: ChangesScopeMe
 				{scope === "uncommitted" ? (
 					<Check size={ICON_SIZE.sm} className={styles.popoverCheck} aria-hidden="true" />
 				) : null}
-			</button>
+			</MenuItem>
 
-			<button
-				type="button"
+			<MenuItem
 				role="menuitemradio"
 				aria-checked={scope === "branch"}
+				selected={scope === "branch"}
 				disabled={originBase === undefined}
 				className={styles.popoverMenuItem}
 				onClick={() => {
@@ -181,7 +182,7 @@ export function ChangesScopeMenu({ scope, originBase, onSelect }: ChangesScopeMe
 				{scope === "branch" ? (
 					<Check size={ICON_SIZE.sm} className={styles.popoverCheck} aria-hidden="true" />
 				) : null}
-			</button>
+			</MenuItem>
 		</div>
 	) : null;
 
@@ -245,11 +246,8 @@ export function ChangesGitSplitButton({
 			style={menuStyle}
 			onKeyDown={popup.handleKeyDown}
 		>
-			<button
-				type="button"
-				role="menuitem"
+			<MenuItem
 				disabled={!toolbar.canCommit}
-				className={styles.popoverActionItem}
 				onClick={() => {
 					popup.close(false);
 					onOpenCommit();
@@ -257,12 +255,9 @@ export function ChangesGitSplitButton({
 			>
 				<GitCommitHorizontal size={ICON_SIZE.sm} aria-hidden="true" />
 				<span>{t("panel.gitCommit")}</span>
-			</button>
-			<button
-				type="button"
-				role="menuitem"
+			</MenuItem>
+			<MenuItem
 				disabled={!toolbar.canAmend}
-				className={styles.popoverActionItem}
 				onClick={() => {
 					popup.close(false);
 					onAmend();
@@ -270,7 +265,7 @@ export function ChangesGitSplitButton({
 			>
 				<History size={ICON_SIZE.sm} aria-hidden="true" />
 				<span>{t("panel.gitAmend")}</span>
-			</button>
+			</MenuItem>
 		</div>
 	) : null;
 

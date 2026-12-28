@@ -256,7 +256,7 @@ describe("收起区", () => {
 
 		expect(document.body.querySelector(".settled-menu")?.textContent).toContain("删除后会话文件不可恢复");
 		const confirmDelete = document.body.querySelector<HTMLButtonElement>(
-			".settled-menu .sb-confirm-actions button.is-danger",
+			".settled-menu .sb-confirm-actions button[data-variant='danger']",
 		);
 		await act(async () => {
 			confirmDelete?.click();

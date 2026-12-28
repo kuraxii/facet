@@ -13,6 +13,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE, VISUAL_PX } from "../styles/visual-contract.ts";
@@ -150,8 +151,8 @@ export function ExternalOpenButton({
 	return (
 		<>
 			<div className={showMenu ? "chrome-open-split" : "chrome-open-split is-single"}>
-				<button
-					type="button"
+				<IconButton
+					size="sm"
 					className="chrome-open-btn is-main"
 					aria-label={mainLabel}
 					{...tip.handlers(mainLabel)}
@@ -162,11 +163,11 @@ export function ExternalOpenButton({
 					) : (
 						<FolderOpen size={ICON_SIZE.md} />
 					)}
-				</button>
+				</IconButton>
 				{showMenu ? (
-					<button
+					<IconButton
 						ref={caretRef}
-						type="button"
+						size="sm"
 						className="chrome-open-btn is-caret"
 						aria-haspopup="menu"
 						aria-expanded={menuOpen}
@@ -181,7 +182,7 @@ export function ExternalOpenButton({
 						}}
 					>
 						<ChevronDown size={ICON_SIZE.sm} />
-					</button>
+					</IconButton>
 				) : null}
 			</div>
 

@@ -3,6 +3,7 @@
  */
 import { Monitor, Server } from "lucide-react";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -81,10 +82,9 @@ export function DraftHostMenu({
 					{hosts.map((item) => {
 						const active = item.endpoint === (selectedEndpoint ?? item.endpoint);
 						return (
-							<button
-								type="button"
+							<MenuItem
 								key={item.endpoint}
-								className={active ? "chip-pop-item is-on" : "chip-pop-item"}
+								selected={active}
 								onClick={() => {
 									onSelect?.(item.endpoint);
 									onClose();
@@ -95,7 +95,7 @@ export function DraftHostMenu({
 									<span className="ell">{item.name}</span>
 								</span>
 								{!item.isLocal ? <span className={dotClassFor(item.phase)} aria-hidden="true" /> : null}
-							</button>
+							</MenuItem>
 						);
 					})}
 				</div>

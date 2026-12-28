@@ -3,6 +3,7 @@
  */
 import type { AgentAvailability } from "@facet/protocol";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
@@ -64,11 +65,10 @@ export function DraftAgentMenu({
 					onKeyDown={onKeyDown}
 				>
 					{agents.map((agent) => (
-						<button
-							type="button"
+						<MenuItem
 							key={agent.id}
 							disabled={!agent.enabled || !agent.available}
-							className={agent.id === selectedAgentId ? "chip-pop-item is-on" : "chip-pop-item"}
+							selected={agent.id === selectedAgentId}
 							onClick={() => {
 								onSelect(agent.id);
 								onClose();
@@ -76,7 +76,7 @@ export function DraftAgentMenu({
 						>
 							<BackendIcon agentId={agent.id} icon={agent.icon} size={ICON_SIZE.sm} />
 							<span className="ell">{agent.name}</span>
-						</button>
+						</MenuItem>
 					))}
 				</div>
 			) : null}

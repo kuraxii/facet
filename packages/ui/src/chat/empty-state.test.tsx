@@ -132,11 +132,11 @@ describe("空状态页", () => {
 		const pop = container.querySelector<HTMLElement>(".chip-pop.is-project");
 		expect(pop).not.toBeNull();
 		expect(pop?.querySelectorAll("hr.chip-pop-divider")).toHaveLength(2);
-		const labels = [...(pop?.querySelectorAll(".chip-pop-item") ?? [])].map((el) => el.textContent?.trim());
+		const labels = [...(pop?.querySelectorAll(".ui-menu-item") ?? [])].map((el) => el.textContent?.trim());
 		expect(labels).toEqual(["CLI Project", "other", "新建项目", "无项目"]);
 		expect(pop?.querySelector("svg.lucide-folder-plus-corner")).not.toBeNull();
 		expect(pop?.querySelector('button[aria-label="重命名"]')).toBeNull();
-		const projectRows = pop?.querySelectorAll(".chip-pop-row-wrap .chip-pop-item") ?? [];
+		const projectRows = pop?.querySelectorAll(".chip-pop-row-wrap .ui-menu-item") ?? [];
 		expect(projectRows[0]?.querySelector("svg.lucide-check")).toBeNull();
 
 		// 移除项目
@@ -150,7 +150,7 @@ describe("空状态页", () => {
 		expect(onRemoveProject).toHaveBeenCalledWith("/work/app");
 
 		// 点击无项目
-		const noProjectBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
+		const noProjectBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".ui-menu-item") ?? [])].find((btn) =>
 			btn.textContent?.includes("无项目"),
 		);
 		expect(noProjectBtn?.querySelector("svg.lucide-folder-x-corner")).not.toBeNull();
@@ -217,14 +217,14 @@ describe("空状态页", () => {
 		expect(pop).not.toBeNull();
 		expect(pop?.querySelector(".chip-pop-head")?.textContent).not.toContain("未提交");
 		expect(pop?.querySelector(".chip-pop-dirty")).toBeNull();
-		const branchRows = pop?.querySelectorAll(".chip-pop-list:not(.is-worktree-list) .chip-pop-item") ?? [];
-		expect(branchRows[0]?.classList.contains("is-on")).toBe(true);
+		const branchRows = pop?.querySelectorAll(".chip-pop-list:not(.is-worktree-list) .ui-menu-item") ?? [];
+		expect(branchRows[0]?.getAttribute("data-selected")).toBe("true");
 		expect(branchRows[0]?.querySelector("svg.lucide-check")).toBeNull();
 		expect(pop?.textContent).toContain("2 条会话");
 		expect(pop?.textContent).not.toContain("facet-1 · main");
 
 		// 切换到本地已有分支 feat/acp（处于 new-worktree 模式时更新基准分支）
-		const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
+		const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".ui-menu-item") ?? [])].find((btn) =>
 			btn.textContent?.includes("feat/acp"),
 		);
 		await act(async () => {
@@ -315,7 +315,7 @@ describe("空状态页", () => {
 			return container.querySelector<HTMLElement>(".chip-pop.is-worktree");
 		};
 		const clickFeatBranch = async (pop: HTMLElement | null): Promise<void> => {
-			const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".chip-pop-item") ?? [])].find((btn) =>
+			const featBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".ui-menu-item") ?? [])].find((btn) =>
 				btn.textContent?.includes("feat/acp"),
 			);
 			await act(async () => {

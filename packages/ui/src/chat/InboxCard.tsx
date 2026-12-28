@@ -8,6 +8,7 @@
  */
 import { Check, MessageCircle, Monitor, Pin, Server } from "lucide-react";
 import { type MouseEvent, memo, type ReactNode } from "react";
+import { Button } from "../common/Button.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { BackendIcon } from "./AgentsIcon.tsx";
@@ -98,8 +99,9 @@ export const InboxCard = memo(function InboxCard({
 							<span className="inbox-card-status">
 								<span className="inbox-time mono">{card.timeText}</span>
 							</span>
-							<button
-								type="button"
+							<Button
+								variant="ghost"
+								size="xs"
 								className="inbox-settle-btn"
 								aria-label={t("inbox.settle")}
 								onClick={(event) => {
@@ -109,7 +111,7 @@ export const InboxCard = memo(function InboxCard({
 							>
 								<Check size={ICON_SIZE.sm} />
 								<span>{t("inbox.settle")}</span>
-							</button>
+							</Button>
 						</>
 					)}
 				</span>

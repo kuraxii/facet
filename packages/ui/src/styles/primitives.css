@@ -46,6 +46,14 @@
 }
 
 /* 档位：高度 + 横向内边距 + 字号，三样一起给，免得有人只改其中一样 */
+.ui-btn:where([data-size="xs"]) {
+	height: var(--control-xs);
+	padding-inline: var(--space-3);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
 .ui-btn:where([data-size="sm"]) {
 	height: var(--control-sm);
 	padding-inline: var(--space-5);
@@ -582,18 +590,22 @@
 	position-try-fallbacks: flip-block;
 }
 
-.ui-action-menu-item {
+/* ============================ 弹出菜单项 ============================ */
+
+.ui-menu-item {
 	display: flex;
 	align-items: center;
 	gap: var(--space-3);
 	width: 100%;
 	height: var(--control-sm);
-	padding: 0 var(--space-4);
+	padding-inline: var(--space-4);
 	border: 0;
 	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--fg-default);
+	font-family: var(--font-sans);
 	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	text-align: left;
 	cursor: pointer;
 	transition:
@@ -601,15 +613,154 @@
 		color var(--dur-fast) var(--ease-standard);
 }
 
-.ui-action-menu-item:hover:not(:disabled) {
+.ui-menu-item:hover:not(:disabled) {
 	background: var(--bg-hover);
 }
 
-.ui-action-menu-item.is-danger {
+.ui-menu-item:where([data-selected="true"]) {
+	background: var(--bg-active);
+	color: var(--fg-default);
+	font-weight: 500;
+}
+
+.ui-menu-item:where([data-tone="danger"]) {
 	color: var(--status-err-fg);
 }
 
-.ui-action-menu-item:disabled {
+.ui-menu-item:where([data-tone="danger"]):hover:not(:disabled) {
+	background: var(--status-err-bg);
+}
+
+.ui-menu-item:disabled {
+	color: var(--fg-subtle);
+	cursor: default;
+}
+
+/* ============================ 折叠触发头 ============================ */
+
+.ui-disclosure {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding-inline: var(--space-2);
+	border: 0;
+	border-radius: var(--radius-md);
+	background: transparent;
+	color: var(--fg-muted);
+	font-family: var(--font-sans);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	text-align: left;
+	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-disclosure:where([data-size="sm"]) {
+	min-height: var(--control-xs);
+}
+
+.ui-disclosure:where([data-size="md"]) {
+	min-height: var(--control-sm);
+}
+
+.ui-disclosure:hover:not(:disabled) {
+	background: var(--bg-hover);
+	color: var(--fg-default);
+}
+
+.ui-disclosure:disabled {
+	color: var(--fg-subtle);
+	cursor: default;
+}
+
+.ui-disclosure-chevron {
+	flex: none;
+	color: var(--fg-subtle);
+	transition: transform var(--dur-fast) var(--ease-standard);
+}
+
+.ui-disclosure:where([data-open="true"]) .ui-disclosure-chevron {
+	transform: rotate(90deg);
+}
+
+/* ============================ 分段选择器 ============================ */
+
+.ui-segmented {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.ui-segmented:where([data-variant="bar"]) {
+	padding: var(--space-1);
+	border-radius: var(--radius-md);
+	background: var(--seg-track-bg);
+}
+
+.ui-segmented:where([data-variant="pill"]) {
+	gap: var(--space-2);
+}
+
+.ui-segmented-item {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--fg-muted);
+	font-family: var(--font-sans);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+	white-space: nowrap;
+	cursor: pointer;
+	transition:
+		background-color var(--dur-fast) var(--ease-standard),
+		border-color var(--dur-fast) var(--ease-standard),
+		color var(--dur-fast) var(--ease-standard);
+}
+
+.ui-segmented:where([data-size="sm"]) .ui-segmented-item {
+	height: var(--control-xs);
+	padding-inline: var(--space-4);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
+}
+
+.ui-segmented:where([data-size="md"]) .ui-segmented-item {
+	height: var(--control-sm);
+	padding-inline: var(--space-5);
+	border-radius: var(--radius-md);
+}
+
+.ui-segmented:where([data-variant="pill"]) .ui-segmented-item {
+	border-color: var(--border-subtle);
+	border-radius: var(--radius-pill);
+}
+
+.ui-segmented-item:hover:not(:disabled) {
+	color: var(--fg-default);
+}
+
+.ui-segmented:where([data-variant="bar"]) .ui-segmented-item:where([data-selected="true"]) {
+	background: var(--seg-active-bg);
+	color: var(--fg-default);
+	font-weight: 500;
+	box-shadow: var(--shadow-control);
+}
+
+.ui-segmented:where([data-variant="pill"]) .ui-segmented-item:where([data-selected="true"]) {
+	border-color: var(--border-default);
+	background: var(--bg-active);
+	color: var(--fg-default);
+	font-weight: 500;
+}
+
+.ui-segmented-item:disabled {
 	color: var(--fg-subtle);
 	cursor: default;
 }

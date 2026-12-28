@@ -15,6 +15,8 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useImagePreview } from "../image/image-preview.tsx";
 import type { ImagePreviewItem } from "../image/image-preview-types.ts";
@@ -170,11 +172,11 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 
 	return (
 		<div className={`tr is-${part.status}`}>
-			<button
-				type="button"
+			<Disclosure
+				open={isOpen}
+				indicator={false}
 				className="tr-head"
 				onClick={() => setOpen((open) => !open)}
-				aria-expanded={isOpen}
 			>
 				<span className="tr-icon">{categoryIcon(kind.category)}</span>
 				{/* 运行中由短名上的动效表示，参数保持静态，行尾不加状态标记 */}
@@ -187,7 +189,7 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 						{target}
 					</span>
 				)}
-			</button>
+			</Disclosure>
 			{/* 图片是结果的主体，不折在展开区里；点开是全局预览，同一行的几张可以左右翻 */}
 			{part.images.length === 0 ? null : (
 				<div className="tr-images">
@@ -236,11 +238,16 @@ const ToolRow = memo(function ToolRow({ part }: { part: ToolCallPart }) {
 					<div className="tr-out">
 						<pre>{shown}</pre>
 						{isLong ? (
-							<button type="button" className="tr-more" onClick={() => setExpanded((prev) => !prev)}>
+							<Button
+								variant="ghost"
+								size="xs"
+								className="tr-more"
+								onClick={() => setExpanded((prev) => !prev)}
+							>
 								{isExpanded
 									? t("transcript.collapseOutput")
 									: t("transcript.folded", { count: folded.hiddenLines })}
-							</button>
+							</Button>
 						) : null}
 					</div>
 				</Fold>
@@ -296,12 +303,12 @@ function ThinkingRow({ text, isStreaming }: { text: string; isStreaming: boolean
 
 	return (
 		<div className="tr is-think">
-			<button type="button" className="tr-head" onClick={() => setOpen(!isOpen)} aria-expanded={isOpen}>
+			<Disclosure open={isOpen} indicator={false} className="tr-head" onClick={() => setOpen(!isOpen)}>
 				<span className="tr-icon">
 					<Brain size={ICON_SIZE.md} />
 				</span>
 				<span className="tr-name">Thinking</span>
-			</button>
+			</Disclosure>
 			<Fold isOpen={isOpen}>
 				<pre
 					ref={preRef}

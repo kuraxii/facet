@@ -11,9 +11,12 @@ import { describe, expect, it } from "vitest";
 import { Badge } from "./Badge.tsx";
 import { Button, type ButtonProps } from "./Button.tsx";
 import { Checkbox } from "./Checkbox.tsx";
+import { Disclosure } from "./Disclosure.tsx";
 import { IconButton } from "./IconButton.tsx";
 import { Input } from "./Input.tsx";
 import { ListRow } from "./ListRow.tsx";
+import { MenuItem } from "./MenuItem.tsx";
+import { Segmented } from "./Segmented.tsx";
 import { StatusDot } from "./StatusDot.tsx";
 import { Switch } from "./Switch.tsx";
 import { Textarea } from "./Textarea.tsx";
@@ -60,6 +63,11 @@ describe("Button", () => {
 	it("表单提交按钮可以显式要回 type=submit", () => {
 		const html = renderToStaticMarkup(createElement(Button, { type: "submit" }, "提交"));
 		expect(html).toContain('type="submit"');
+	});
+
+	it("支持 xs 紧凑档位", () => {
+		const html = renderToStaticMarkup(createElement(Button, { size: "xs" }, "重试"));
+		expect(html).toContain('data-size="xs"');
 	});
 });
 
@@ -221,5 +229,67 @@ describe("Badge", () => {
 		const html = renderToStaticMarkup(createElement(Badge, { variant: "accent", shape: "tag" }, "自定义"));
 		expect(html).toContain('data-variant="accent"');
 		expect(html).toContain('data-shape="tag"');
+	});
+});
+
+describe("MenuItem", () => {
+	it("缺省 menuitem / default / type=button", () => {
+		const html = renderToStaticMarkup(createElement(MenuItem, null, "复制"));
+		expect(html).toContain('class="ui-menu-item"');
+		expect(html).toContain('type="button"');
+		expect(html).toContain('role="menuitem"');
+		expect(html).toContain('data-tone="default"');
+	});
+
+	it("支持 danger 语义色与 selected 态", () => {
+		const html = renderToStaticMarkup(
+			createElement(MenuItem, { tone: "danger", selected: true, className: "extra" }, "删除"),
+		);
+		expect(html).toContain('class="ui-menu-item extra"');
+		expect(html).toContain('data-tone="danger"');
+		expect(html).toContain('data-selected="true"');
+	});
+});
+
+describe("Disclosure", () => {
+	it("默认渲染旋转箭头并同步 aria-expanded 与 data-open", () => {
+		const closedHtml = renderToStaticMarkup(createElement(Disclosure, { open: false }, "高级选项"));
+		expect(closedHtml).toContain('class="ui-disclosure"');
+		expect(closedHtml).toContain('aria-expanded="false"');
+		expect(closedHtml).toContain('data-size="sm"');
+		expect(closedHtml).toContain("ui-disclosure-chevron");
+		expect(closedHtml).not.toContain('data-open="true"');
+
+		const openHtml = renderToStaticMarkup(
+			createElement(Disclosure, { open: true, size: "md", indicator: false }, "展开"),
+		);
+		expect(openHtml).toContain('aria-expanded="true"');
+		expect(openHtml).toContain('data-open="true"');
+		expect(openHtml).toContain('data-size="md"');
+		expect(openHtml).not.toContain("ui-disclosure-chevron");
+	});
+});
+
+describe("Segmented", () => {
+	it("渲染 radiogroup 与各选项的选中状态", () => {
+		const html = renderToStaticMarkup(
+			createElement(Segmented<"day" | "week">, {
+				ariaLabel: "周期",
+				variant: "pill",
+				size: "md",
+				value: "week",
+				onChange: () => {},
+				options: [
+					{ value: "day", label: "每天" },
+					{ value: "week", label: "每周" },
+				],
+			}),
+		);
+		expect(html).toContain('role="radiogroup"');
+		expect(html).toContain('aria-label="周期"');
+		expect(html).toContain('data-variant="pill"');
+		expect(html).toContain('data-size="md"');
+		expect(html).toContain('aria-checked="true"');
+		expect(html).toContain('data-selected="true"');
 	});
 });

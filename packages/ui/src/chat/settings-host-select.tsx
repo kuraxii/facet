@@ -7,6 +7,7 @@
 import { ChevronDown } from "lucide-react";
 import { type CSSProperties, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
@@ -124,11 +125,11 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 			{hosts.map((item) => {
 				const isSelected = item.endpoint === active.endpoint;
 				return (
-					<button
+					<MenuItem
 						key={item.endpoint}
-						type="button"
 						role="option"
 						aria-selected={isSelected}
+						selected={isSelected}
 						className={isSelected ? "set-host-option is-on" : "set-host-option"}
 						onClick={() => {
 							onSelect(item.endpoint);
@@ -137,7 +138,7 @@ export function SettingsHostSelect({ hosts, selected, onSelect }: SettingsHostSe
 					>
 						<i className={optionDotClass(item)} aria-hidden="true" />
 						<span className="set-host-option-name ell">{item.label}</span>
-					</button>
+					</MenuItem>
 				);
 			})}
 		</div>

@@ -1112,7 +1112,12 @@ button.composer-mention.is-clickable {
 	overflow-x: hidden;
 }
 
-.chip-pop-item.is-row {
+.chip-pop .ui-menu-item {
+	justify-content: space-between;
+	gap: var(--space-5);
+}
+
+.chip-pop .ui-menu-item.is-row {
 	justify-content: flex-start;
 	gap: var(--space-4);
 }
@@ -1136,37 +1141,6 @@ button.composer-mention.is-clickable {
 
 .chip-pop-note {
 	color: var(--status-warn-fg);
-}
-
-.chip-pop-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-5);
-	height: 26px;
-	padding: 0 var(--space-4);
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-	text-align: left;
-}
-
-.chip-pop-item:hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.chip-pop-item:disabled {
-	opacity: 0.45;
-	color: var(--fg-subtle);
-	cursor: default;
-}
-
-.chip-pop-item.is-on {
-	background: var(--bg-active);
-	color: var(--fg-default);
 }
 
 .chip-pop-meta {
@@ -1223,7 +1197,7 @@ button.composer-mention.is-clickable {
 	min-width: 0;
 }
 
-.chip-pop-row-wrap > .chip-pop-item {
+.chip-pop-row-wrap > .ui-menu-item {
 	flex: 1;
 	min-width: 0;
 }
@@ -1244,12 +1218,12 @@ button.composer-mention.is-clickable {
 	position: relative;
 }
 
-.chip-pop.is-project .chip-pop-row-wrap:hover > .chip-pop-item:not(:disabled) {
+.chip-pop.is-project .chip-pop-row-wrap:hover > .ui-menu-item:not(:disabled) {
 	background: var(--bg-hover);
 	color: var(--fg-default);
 }
 
-.chip-pop.is-project .chip-pop-row-wrap:hover > .chip-pop-item.is-on:not(:disabled) {
+.chip-pop.is-project .chip-pop-row-wrap:hover > .ui-menu-item[data-selected="true"]:not(:disabled) {
 	background: var(--bg-active);
 }
 
@@ -1311,7 +1285,7 @@ button.composer-mention.is-clickable {
 	display: flex;
 }
 
-.chip-pop.is-model .chip-pop-item {
+.chip-pop.is-model .ui-menu-item {
 	min-width: 0;
 	overflow: hidden;
 	white-space: nowrap;

@@ -8,6 +8,7 @@ import { CircleAlert, CircleCheck, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";
+import { Segmented } from "../common/Segmented.tsx";
 import { Textarea } from "../common/Textarea.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -200,25 +201,16 @@ export function AutomationSchedulePicker({
 		<div className="auto-schedule-block">
 			<div className="set-field">
 				<span className="set-label">{t("settings.automationsPage.schedule")}</span>
-				<div className="auto-seg" role="radiogroup" aria-label={t("settings.automationsPage.schedule")}>
-					{SCHEDULE_MODES.map((item) => {
-						const active = draft.mode === item.value;
-						return (
-							// biome-ignore lint/a11y/useSemanticElements: 分段控件用按钮实现单选切换
-							<button
-								key={item.value}
-								type="button"
-								role="radio"
-								aria-checked={active}
-								disabled={disabled}
-								className={active ? "auto-seg-btn is-active" : "auto-seg-btn"}
-								onClick={() => selectMode(item.value)}
-							>
-								{t(item.labelKey)}
-							</button>
-						);
-					})}
-				</div>
+				<Segmented
+					value={draft.mode}
+					options={SCHEDULE_MODES.map((item) => ({ value: item.value, label: t(item.labelKey) }))}
+					ariaLabel={t("settings.automationsPage.schedule")}
+					disabled={disabled}
+					className="auto-seg"
+					itemClassName="auto-seg-btn"
+					activeItemClassName="is-active"
+					onChange={selectMode}
+				/>
 			</div>
 
 			{draft.mode === "custom" ? (
@@ -241,25 +233,17 @@ export function AutomationSchedulePicker({
 			{draft.mode === "weekly" ? (
 				<div className="set-field">
 					<span className="set-label">{t("settings.automationsPage.day")}</span>
-					<div className="auto-weekdays" role="radiogroup" aria-label={t("settings.automationsPage.day")}>
-						{WEEKDAY_OPTIONS.map((item) => {
-							const active = draft.dayOfWeek === item.value;
-							return (
-								// biome-ignore lint/a11y/useSemanticElements: 星期胶囊用按钮实现单选切换
-								<button
-									key={item.value}
-									type="button"
-									role="radio"
-									aria-checked={active}
-									disabled={disabled}
-									className={active ? "auto-weekday-btn is-active" : "auto-weekday-btn"}
-									onClick={() => patch({ dayOfWeek: item.value })}
-								>
-									{t(item.labelKey)}
-								</button>
-							);
-						})}
-					</div>
+					<Segmented
+						value={String(draft.dayOfWeek)}
+						options={WEEKDAY_OPTIONS.map((item) => ({ value: String(item.value), label: t(item.labelKey) }))}
+						ariaLabel={t("settings.automationsPage.day")}
+						variant="pill"
+						disabled={disabled}
+						className="auto-weekdays"
+						itemClassName="auto-weekday-btn"
+						activeItemClassName="is-active"
+						onChange={(nextDay) => patch({ dayOfWeek: Number(nextDay) })}
+					/>
 				</div>
 			) : null}
 

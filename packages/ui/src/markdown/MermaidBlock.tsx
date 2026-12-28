@@ -13,6 +13,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
@@ -138,8 +139,8 @@ function CopyButton({ code }: { code: string }) {
 		return () => clearTimeout(timer);
 	}, [copied]);
 	return (
-		<button
-			type="button"
+		<IconButton
+			size="xs"
 			className="code-copy"
 			aria-label={copied ? t("markdown.copied") : t("markdown.copyDefinition")}
 			onClick={() => {
@@ -150,7 +151,7 @@ function CopyButton({ code }: { code: string }) {
 			}}
 		>
 			{copied ? <Check size={ICON_SIZE.md} /> : <Copy size={ICON_SIZE.md} />}
-		</button>
+		</IconButton>
 	);
 }
 
@@ -322,43 +323,43 @@ export function MermaidBlock({ node }: MermaidBlockProps) {
 				<span className="code-lang">mermaid</span>
 				{svg === undefined || showSource ? null : (
 					<>
-						<button
-							type="button"
+						<IconButton
+							size="xs"
 							className="code-copy"
 							aria-label={t("markdown.zoomOut")}
 							disabled={view.scale <= MIN_SCALE}
 							onClick={() => zoomBy(1 / ZOOM_STEP)}
 						>
 							<ZoomOut size={ICON_SIZE.md} />
-						</button>
-						<button
-							type="button"
+						</IconButton>
+						<IconButton
+							size="xs"
 							className="code-copy"
 							aria-label={t("markdown.zoomIn")}
 							disabled={view.scale >= MAX_SCALE}
 							onClick={() => zoomBy(ZOOM_STEP)}
 						>
 							<ZoomIn size={ICON_SIZE.md} />
-						</button>
-						<button
-							type="button"
+						</IconButton>
+						<IconButton
+							size="xs"
 							className="code-copy"
 							aria-label={t("markdown.fitWidth")}
 							onClick={() => setView({ scale: 1, x: 0, y: 0 })}
 						>
 							<Maximize2 size={ICON_SIZE.md} />
-						</button>
+						</IconButton>
 					</>
 				)}
 				{svg === undefined ? null : (
-					<button
-						type="button"
+					<IconButton
+						size="xs"
 						className="code-copy"
 						aria-label={showSource ? t("markdown.showDiagram") : t("markdown.showSource")}
 						onClick={() => setShowSource((shown) => !shown)}
 					>
 						{showSource ? <Workflow size={ICON_SIZE.md} /> : <Code2 size={ICON_SIZE.md} />}
-					</button>
+					</IconButton>
 				)}
 				<CopyButton code={code} />
 			</div>

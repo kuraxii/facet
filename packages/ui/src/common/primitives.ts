@@ -12,6 +12,8 @@ export type { ButtonProps, ButtonSize, ButtonVariant } from "./Button.tsx";
 export { Button } from "./Button.tsx";
 export type { CheckboxProps } from "./Checkbox.tsx";
 export { Checkbox } from "./Checkbox.tsx";
+export type { DisclosureProps, DisclosureSize } from "./Disclosure.tsx";
+export { Disclosure } from "./Disclosure.tsx";
 export type { IconButtonProps, IconButtonSize, IconButtonVariant } from "./IconButton.tsx";
 export { IconButton } from "./IconButton.tsx";
 export type { InputProps, InputSize, InputVariant } from "./Input.tsx";
@@ -26,6 +28,10 @@ export type {
 	ListRowVariant,
 } from "./ListRow.tsx";
 export { ListRow } from "./ListRow.tsx";
+export type { MenuItemProps, MenuItemTone } from "./MenuItem.tsx";
+export { MenuItem } from "./MenuItem.tsx";
+export type { SegmentedOption, SegmentedProps, SegmentedSize, SegmentedVariant } from "./Segmented.tsx";
+export { Segmented } from "./Segmented.tsx";
 export type { StatusDotProps, StatusDotTone } from "./StatusDot.tsx";
 export { StatusDot } from "./StatusDot.tsx";
 export type { SwitchProps } from "./Switch.tsx";

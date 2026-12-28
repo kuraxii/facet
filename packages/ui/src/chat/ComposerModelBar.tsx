@@ -3,6 +3,7 @@
  */
 import type { ModelInfo, ThinkingLevel } from "@facet/protocol";
 import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 
@@ -169,10 +170,9 @@ export function ComposerModelBar({
 									const usable = providerAuth?.[item.provider] !== false;
 									const isCurrent = model !== undefined && composerModelKey(model) === composerModelKey(item);
 									return (
-										<button
-											type="button"
+										<MenuItem
 											key={composerModelKey(item)}
-											className={isCurrent ? "chip-pop-item is-on" : "chip-pop-item"}
+											selected={isCurrent}
 											disabled={!usable}
 											onClick={() => {
 												onModelChange?.(item);
@@ -180,7 +180,7 @@ export function ComposerModelBar({
 											}}
 										>
 											<span className="ell">{composerModelLabel(item, item.id)}</span>
-										</button>
+										</MenuItem>
 									);
 								})}
 							</div>
@@ -209,17 +209,16 @@ export function ComposerModelBar({
 					// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
 					<div className="chip-pop" role="group" aria-label={t("composer.chooseThinking")}>
 						{levels.map((level) => (
-							<button
-								type="button"
+							<MenuItem
 								key={level}
-								className={level === thinkingLevel ? "chip-pop-item is-on" : "chip-pop-item"}
+								selected={level === thinkingLevel}
 								onClick={() => {
 									onThinkingLevelChange?.(level);
 									onToggleMenu(undefined);
 								}}
 							>
 								<span>{THINKING_LEVEL_LABELS[level]}</span>
-							</button>
+							</MenuItem>
 						))}
 					</div>
 				) : null}

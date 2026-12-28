@@ -10,6 +10,7 @@ import { Check, createLucideIcon, Folder, Trash2, X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -167,10 +168,9 @@ export function DraftProjectMenu({
 									const label = project.name ?? (baseName(project.path) || project.path);
 									return (
 										<div key={project.path} className="chip-pop-row-wrap">
-											<button
-												type="button"
+											<MenuItem
 												title={project.path}
-												className={isSelected ? "chip-pop-item is-on" : "chip-pop-item"}
+												selected={isSelected}
 												onClick={() => {
 													onSelectCwd(project.path);
 													onClose();
@@ -180,7 +180,7 @@ export function DraftProjectMenu({
 													<Folder size={ICON_SIZE.sm} aria-hidden="true" />
 													<span className="ell">{label}</span>
 												</span>
-											</button>
+											</MenuItem>
 											{onRemoveProject === undefined ? null : (
 												<div className="chip-pop-row-actions">
 													<IconButton
@@ -246,9 +246,7 @@ export function DraftProjectMenu({
 								</IconButton>
 							</form>
 						) : (
-							<button
-								type="button"
-								className="chip-pop-item"
+							<MenuItem
 								onClick={() => {
 									if (!isLocalHost && onAddProjectPath !== undefined) {
 										setMenuError(undefined);
@@ -263,16 +261,15 @@ export function DraftProjectMenu({
 									<FolderPlusCorner size={ICON_SIZE.sm} aria-hidden="true" />
 									<span className="ell">{t("empty.newProject")}</span>
 								</span>
-							</button>
+							</MenuItem>
 						)}
 					</div>
 
 					<hr className="chip-pop-divider" />
 
 					<div className="chip-pop-section">
-						<button
-							type="button"
-							className={cwd === undefined ? "chip-pop-item is-on" : "chip-pop-item"}
+						<MenuItem
+							selected={cwd === undefined}
 							onClick={() => {
 								onSelectCwd(undefined);
 								onClose();
@@ -283,7 +280,7 @@ export function DraftProjectMenu({
 								<span className="ell">{t("empty.noProject")}</span>
 							</span>
 							{cwd === undefined ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}
-						</button>
+						</MenuItem>
 					</div>
 
 					{menuError === undefined ? null : <p className="chip-pop-error">{menuError}</p>}

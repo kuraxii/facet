@@ -287,26 +287,6 @@
 	gap: var(--space-1);
 }
 
-.sb-menu-item {
-	height: 24px;
-	padding: 0 var(--space-3);
-	border: 0;
-	border-radius: var(--radius-sm);
-	background: transparent;
-	color: var(--fg-muted);
-	font-size: var(--text-xs);
-	text-align: left;
-}
-
-.sb-menu-item:hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
-}
-
-.sb-menu-item.is-danger:hover:not(:disabled) {
-	color: var(--status-err-fg);
-}
-
 .sb-rename {
 	display: flex;
 	align-items: center;

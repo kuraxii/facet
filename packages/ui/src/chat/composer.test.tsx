@@ -642,7 +642,7 @@ describe("双层排队展示", () => {
 
 		chips[0]?.click();
 		await Promise.resolve();
-		const planItem = [...container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")].find((btn) =>
+		const planItem = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")].find((btn) =>
 			btn.textContent?.includes("Plan"),
 		);
 		planItem?.click();
@@ -650,7 +650,7 @@ describe("双层排队展示", () => {
 
 		chips[1]?.click();
 		await Promise.resolve();
-		const modelItem = [...container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")].find((btn) =>
+		const modelItem = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")].find((btn) =>
 			btn.textContent?.includes("Claude Sonnet"),
 		);
 		modelItem?.click();
@@ -1539,8 +1539,8 @@ describe("@文件胶囊的双向联动", () => {
 		await act(async () => {
 			addButton.click();
 		});
-		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")).find(
-			(item) => item.getAttribute("role") === "menuitem",
+		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")).find(
+			(item) => item.textContent?.includes("添加文件"),
 		);
 		expect(addFileItem?.disabled).toBe(false);
 		await act(async () => {
@@ -1612,8 +1612,8 @@ describe("@文件胶囊的双向联动", () => {
 		await act(async () => {
 			addButton?.click();
 		});
-		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".chip-pop-item")).find(
-			(item) => item.getAttribute("role") === "menuitem",
+		const addFileItem = Array.from(container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")).find(
+			(item) => item.textContent?.includes("添加文件"),
 		);
 		expect(addFileItem?.disabled).toBe(true);
 

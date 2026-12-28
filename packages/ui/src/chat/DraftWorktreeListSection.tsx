@@ -4,6 +4,7 @@
 import { Check, GitFork, Trash2, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import {
@@ -67,10 +68,9 @@ export function DraftWorktreeListSection({
 						const needsForce = forceRemovePath === wt.path;
 						return (
 							<div key={wt.id} className="chip-pop-row-wrap">
-								<button
-									type="button"
+								<MenuItem
 									disabled={disabled}
-									className={active ? "chip-pop-item is-on" : "chip-pop-item"}
+									selected={active}
 									title={wt.path}
 									onClick={() => onSelectWorktree(wt.path)}
 								>
@@ -87,7 +87,7 @@ export function DraftWorktreeListSection({
 										) : null}
 										{active ? <Check size={ICON_SIZE.sm} /> : null}
 									</span>
-								</button>
+								</MenuItem>
 								{canRemove ? (
 									confirming ? (
 										<div className="chip-pop-row-actions is-visible">

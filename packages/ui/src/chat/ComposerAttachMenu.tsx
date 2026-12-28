@@ -4,6 +4,7 @@
 import { FilePlus, ImagePlus, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useDismiss } from "./useDismiss.ts";
@@ -47,9 +48,8 @@ export function ComposerAttachMenu({
 			{isOpen ? (
 				// biome-ignore lint/a11y/useSemanticElements: 浮层里是一组按钮，用不到 fieldset 的表单语义
 				<div className="chip-pop is-attach" role="group" aria-label={t("composer.addContent")}>
-					<button
-						type="button"
-						className="chip-pop-item is-row"
+					<MenuItem
+						className="is-row"
 						disabled={onPickImages === undefined || !canAddImages}
 						onClick={() => {
 							if (onPickImages === undefined || !canAddImages) {
@@ -61,11 +61,9 @@ export function ComposerAttachMenu({
 					>
 						<ImagePlus size={ICON_SIZE.md} />
 						<span className="ell">{t("composer.addImage")}</span>
-					</button>
-					<button
-						type="button"
-						className="chip-pop-item is-row"
-						role="menuitem"
+					</MenuItem>
+					<MenuItem
+						className="is-row"
 						disabled={onPickFiles === undefined || !canAddFiles}
 						onClick={() => {
 							if (onPickFiles === undefined || !canAddFiles) {
@@ -79,7 +77,7 @@ export function ComposerAttachMenu({
 					>
 						<FilePlus size={ICON_SIZE.md} />
 						<span className="ell">{t("composer.addFile")}</span>
-					</button>
+					</MenuItem>
 				</div>
 			) : null}
 		</div>

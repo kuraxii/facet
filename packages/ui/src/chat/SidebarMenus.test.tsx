@@ -63,7 +63,7 @@ describe("SessionMenu", () => {
 			vi.runAllTimers();
 		});
 
-		const renameButton = container.querySelector<HTMLButtonElement>(".sb-menu-item");
+		const renameButton = container.querySelector<HTMLButtonElement>(".ui-menu-item");
 		expect(renameButton).not.toBeNull();
 		act(() => {
 			renameButton?.click();
@@ -97,7 +97,7 @@ describe("SessionMenu", () => {
 			expect(onClose).not.toHaveBeenCalled();
 
 			// 进入改名状态后，侧栏滚动也不关闭菜单
-			const renameButton = container.querySelector<HTMLButtonElement>(".sb-menu-item");
+			const renameButton = container.querySelector<HTMLButtonElement>(".ui-menu-item");
 			act(() => {
 				renameButton?.click();
 			});

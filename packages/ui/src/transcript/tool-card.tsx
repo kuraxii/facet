@@ -6,6 +6,7 @@
  */
 import { Check, Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { IconButton } from "../common/IconButton.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -29,8 +30,8 @@ function CardCopyButton({ text }: { text: string }) {
 	}, [copied]);
 
 	return (
-		<button
-			type="button"
+		<IconButton
+			size="xs"
 			className={copied ? "tr-card-copy is-done" : "tr-card-copy"}
 			aria-label={copied ? t("transcript.copied") : t("transcript.copy")}
 			onClick={() => {
@@ -41,7 +42,7 @@ function CardCopyButton({ text }: { text: string }) {
 			}}
 		>
 			{copied ? <Check size={ICON_SIZE.md} /> : <Copy size={ICON_SIZE.md} />}
-		</button>
+		</IconButton>
 	);
 }
 

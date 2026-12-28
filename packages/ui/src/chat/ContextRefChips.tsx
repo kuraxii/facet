@@ -7,6 +7,7 @@ import type { ContextRef } from "@facet/protocol";
 import { StickyNote, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -90,14 +91,14 @@ export function ContextRefChips({ refs, cwd, onRemove, align = "start" }: Contex
 								<span className="ref-chip-detail">{formatted.detail}</span>
 							)}
 							{onRemove === undefined ? null : (
-								<button
-									type="button"
+								<IconButton
+									size="xs"
 									className="ref-chip-x"
 									aria-label={`${t("composer.removeRef")}: ${formatted.label}`}
 									onClick={() => onRemove(originalIndex)}
 								>
 									<X size={ICON_SIZE.sm} />
-								</button>
+								</IconButton>
 							)}
 						</span>
 					);

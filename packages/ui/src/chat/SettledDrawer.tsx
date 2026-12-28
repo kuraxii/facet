@@ -18,8 +18,11 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
+import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { mountPageLayer } from "../layer-dom.ts";
 import { pageLayerStack, shouldHandleLayerEscape } from "../layer-stack.ts";
@@ -136,7 +139,7 @@ function SettledRowMenu({ item, position, onClose, onArchive, onDelete }: Settle
 			onClose(false);
 		};
 		const frame = requestAnimationFrame(() => {
-			menuRef.current?.querySelector<HTMLButtonElement>(".sb-menu-item")?.focus();
+			menuRef.current?.querySelector<HTMLButtonElement>(".ui-menu-item")?.focus();
 		});
 		document.addEventListener("pointerdown", onDocumentPointerDown);
 		window.addEventListener("scroll", onScroll, { passive: true, capture: true });
@@ -184,44 +187,33 @@ function SettledRowMenu({ item, position, onClose, onArchive, onDelete }: Settle
 				<div className="sb-confirm">
 					<span className="sb-confirm-text">{t("sidebar.deleteSessionHint")}</span>
 					<div className="sb-confirm-actions">
-						<button
-							type="button"
-							className="sb-opt-action is-danger"
+						<Button
+							variant="danger"
+							size="xs"
+							className="sb-opt-action"
 							disabled={isBusy}
 							onClick={() => void run(async () => await onDelete(item))}
 						>
 							{t("common.delete")}
-						</button>
-						<button type="button" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
+						</Button>
+						<Button variant="ghost" size="xs" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
 							{t("common.cancel")}
-						</button>
+						</Button>
 					</div>
 				</div>
 			) : (
 				<div className="sb-menu-actions">
 					{onArchive === undefined ? null : (
-						<button
-							type="button"
-							role="menuitem"
-							className="sb-menu-item settled-menu-item"
-							disabled={isBusy}
-							onClick={() => void run(async () => await onArchive(item))}
-						>
+						<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(item))}>
 							<Archive size={ICON_SIZE.sm} aria-hidden="true" />
 							<span>{t("inbox.archive")}</span>
-						</button>
+						</MenuItem>
 					)}
 					{onDelete === undefined ? null : (
-						<button
-							type="button"
-							role="menuitem"
-							className="sb-menu-item settled-menu-item is-danger"
-							disabled={isBusy}
-							onClick={() => setIsDeleting(true)}
-						>
+						<MenuItem tone="danger" disabled={isBusy} onClick={() => setIsDeleting(true)}>
 							<Trash2 size={ICON_SIZE.sm} aria-hidden="true" />
 							<span>{t("common.delete")}</span>
-						</button>
+						</MenuItem>
 					)}
 				</div>
 			)}
@@ -330,17 +322,17 @@ export const SettledDrawer = memo(function SettledDrawer({
 					label={t("sidebar.resizeSettled")}
 				/>
 			) : null}
-			<button
-				type="button"
+			<Disclosure
+				open={isOpen}
+				indicator={false}
 				className="settled-toggle"
-				aria-expanded={isOpen}
 				onClick={() => setIsOpen((open) => !open)}
 			>
 				<Archive size={ICON_SIZE.sm} />
 				<span className="settled-label">{t("inbox.settled")}</span>
 				<span className="settled-count mono">{items.length}</span>
 				<ChevronIcon isOpen={isOpen} />
-			</button>
+			</Disclosure>
 			<div className="settled-body">
 				<ul className="scroll-y settled-list">
 					{items.map((item) => (

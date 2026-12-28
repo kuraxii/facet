@@ -6,7 +6,9 @@
  * 就把原话显示在菜单里）。
  */
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";
+import { MenuItem } from "../common/MenuItem.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { isComposingKey } from "../keys.ts";
 import type { SidebarSession } from "./sidebar-model.ts";
@@ -57,7 +59,7 @@ function useMenuDismiss(
 		const frame = requestAnimationFrame(() => {
 			const menu = document.querySelector<HTMLElement>(selector);
 			if (menu === null || menu.contains(document.activeElement)) return;
-			menu.querySelector<HTMLButtonElement>(".sb-menu-item")?.focus();
+			menu.querySelector<HTMLButtonElement>(".ui-menu-item")?.focus();
 		});
 		document.addEventListener("pointerdown", onPointerDown);
 		document.addEventListener("keydown", onKeyDown);
@@ -174,9 +176,15 @@ export function SessionMenu({
 						placeholder={t("sidebar.sessionName")}
 						aria-label={t("sidebar.sessionName")}
 					/>
-					<button type="button" className="sb-opt-action" disabled={isBusy} onClick={() => void submit()}>
+					<Button
+						variant="ghost"
+						size="xs"
+						className="sb-opt-action"
+						disabled={isBusy}
+						onClick={() => void submit()}
+					>
 						{t("common.save")}
-					</button>
+					</Button>
 				</label>
 			)}
 
@@ -184,51 +192,38 @@ export function SessionMenu({
 				<div className="sb-confirm">
 					<span className="sb-confirm-text">{t("sidebar.deleteSessionHint")}</span>
 					<div className="sb-confirm-actions">
-						<button
-							type="button"
-							className="sb-opt-action is-danger"
+						<Button
+							variant="danger"
+							size="xs"
+							className="sb-opt-action"
 							disabled={isBusy}
 							onClick={() => void run(async () => await onDelete(session.path))}
 						>
 							{t("common.delete")}
-						</button>
-						<button type="button" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
+						</Button>
+						<Button variant="ghost" size="xs" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
 							{t("common.cancel")}
-						</button>
+						</Button>
 					</div>
 				</div>
 			) : (
 				<div className="sb-menu-actions">
-					<button type="button" className="sb-menu-item" onClick={() => setRenameValue(session.title)}>
-						{t("common.rename")}
-					</button>
-					<button
-						type="button"
-						className="sb-menu-item"
-						disabled={isBusy}
-						onClick={() => void run(async () => await onReveal(session.cwd))}
-					>
+					<MenuItem onClick={() => setRenameValue(session.title)}>{t("common.rename")}</MenuItem>
+					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onReveal(session.cwd))}>
 						{t("sidebar.revealSessionFolder")}
-					</button>
-					<button
-						type="button"
-						className="sb-menu-item"
+					</MenuItem>
+					<MenuItem
 						disabled={isBusy}
 						onClick={() => void run(async () => await onPin(session.path, !session.isPinned))}
 					>
 						{session.isPinned ? t("sidebar.unpinSession") : t("sidebar.pinSession")}
-					</button>
-					<button
-						type="button"
-						className="sb-menu-item"
-						disabled={isBusy}
-						onClick={() => void run(async () => await onArchive(session.path))}
-					>
+					</MenuItem>
+					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(session.path))}>
 						{t("sidebar.archiveSession")}
-					</button>
-					<button type="button" className="sb-menu-item is-danger" onClick={() => setIsDeleting(true)}>
+					</MenuItem>
+					<MenuItem tone="danger" onClick={() => setIsDeleting(true)}>
 						{t("common.delete")}
-					</button>
+					</MenuItem>
 				</div>
 			)}
 

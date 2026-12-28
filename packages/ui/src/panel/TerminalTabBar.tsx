@@ -293,8 +293,8 @@ export function TerminalTabBar({
 								<span className="term-tab-name">{tab.label}</span>
 								{tab.exitCode === undefined ? null : <Badge>{tab.exitCode}</Badge>}
 							</button>
-							<button
-								type="button"
+							<IconButton
+								size="xs"
 								className="workspace-tab-close"
 								aria-label={t("panel.closeTab", { name: tab.label })}
 								onClick={(event) => {
@@ -303,7 +303,7 @@ export function TerminalTabBar({
 								}}
 							>
 								<X size={ICON_SIZE.sm} aria-hidden="true" />
-							</button>
+							</IconButton>
 						</div>
 					);
 				})}

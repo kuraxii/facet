@@ -15,7 +15,10 @@ import type {
 } from "@facet/protocol";
 import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Button } from "../common/Button.tsx";
+import { Disclosure } from "../common/Disclosure.tsx";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { GitPatch } from "../git/git-patch.tsx";
 import { ChangeMark, changeStatusLabelKey } from "../git/git-status-mark.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -272,10 +275,10 @@ function ChangesFileSection({
 	return (
 		<section ref={sectionRef} className={styles.section} data-focused={isFocused} data-path={file.path}>
 			<div className={styles.fileHeader}>
-				<button
-					type="button"
+				<Disclosure
+					open={!isCollapsed}
+					indicator={false}
 					className={styles.fileHeaderButton}
-					aria-expanded={!isCollapsed}
 					onClick={toggle}
 				>
 					<ChevronRight className={styles.chevron} size={ICON_SIZE.md} data-open={!isCollapsed} />
@@ -293,7 +296,7 @@ function ChangesFileSection({
 					<span className={styles.change} data-status={file.status} role="img" aria-label={statusLabel}>
 						<ChangeMark status={file.status} />
 					</span>
-				</button>
+				</Disclosure>
 			</div>
 			{isCollapsed ? null : <div className={styles.fileBody}>{renderDiff()}</div>}
 		</section>
@@ -310,9 +313,14 @@ function ChangesFileSection({
 			return (
 				<p className={`${styles.note} ${styles.noteError}`}>
 					{state.error}
-					<button type="button" className={styles.retry} onClick={() => setState({ kind: "idle" })}>
+					<Button
+						variant="secondary"
+						size="xs"
+						className={styles.retry}
+						onClick={() => setState({ kind: "idle" })}
+					>
 						{t("common.retry")}
-					</button>
+					</Button>
 				</p>
 			);
 		}
@@ -496,14 +504,14 @@ export function ChangesDocument({
 				</>
 			)}
 			{files.length === 0 ? null : (
-				<button
-					type="button"
+				<IconButton
+					size="xs"
 					className={styles.iconButton}
 					aria-label={allCollapsed ? t("panel.expandAllFiles") : t("panel.collapseAllFiles")}
 					onClick={toggleAll}
 				>
 					{allCollapsed ? <ChevronsUpDown size={ICON_SIZE.md} /> : <ChevronsDownUp size={ICON_SIZE.md} />}
-				</button>
+				</IconButton>
 			)}
 			{gitControls !== undefined && toolbarState?.isRepo === true ? (
 				<ChangesGitSplitButton
@@ -524,9 +532,9 @@ export function ChangesDocument({
 				{header}
 				<p className={`${styles.note} ${styles.noteError}`}>
 					{error}
-					<button type="button" className={styles.retry} onClick={refresh}>
+					<Button variant="secondary" size="xs" className={styles.retry} onClick={refresh}>
 						{t("common.retry")}
-					</button>
+					</Button>
 				</p>
 			</div>
 		);

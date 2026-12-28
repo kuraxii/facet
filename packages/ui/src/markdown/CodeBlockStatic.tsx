@@ -9,6 +9,7 @@
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import type { CodeBlockNode } from "stream-markdown-parser";
+import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { shouldShowCodeBlock } from "./code-block-state.ts";
@@ -86,8 +87,8 @@ function CopyButton({ code }: { code: string }) {
 		return () => clearTimeout(timer);
 	}, [copied]);
 	return (
-		<button
-			type="button"
+		<IconButton
+			size="xs"
 			className="code-copy"
 			aria-label={copied ? t("markdown.copied") : t("markdown.copyCode")}
 			onClick={() => {
@@ -98,7 +99,7 @@ function CopyButton({ code }: { code: string }) {
 			}}
 		>
 			{copied ? <Check size={ICON_SIZE.md} /> : <Copy size={ICON_SIZE.md} />}
-		</button>
+		</IconButton>
 	);
 }
 

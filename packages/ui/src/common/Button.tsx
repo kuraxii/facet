@@ -13,8 +13,8 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 /** 按钮的视觉变体。 */
 export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 
-/** 按钮的高度档位。 */
-export type ButtonSize = "sm" | "md" | "lg";
+/** 按钮的高度档位：24 / 28 / 32 / 40。 */
+export type ButtonSize = "xs" | "sm" | "md" | "lg";
 
 /** 文本按钮的参数：原生按钮属性加变体与档位。 */
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

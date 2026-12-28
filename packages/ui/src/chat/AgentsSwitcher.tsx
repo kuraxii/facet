@@ -7,6 +7,7 @@
 import { type AgentAvailability, PI_AGENT_ID } from "@facet/protocol";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ListRow } from "../common/ListRow.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { useHoverTip } from "../tip.tsx";
@@ -73,8 +74,9 @@ export function AgentsSwitcher({ agents, selectedAgentId, onSelect }: AgentsSwit
 									: undefined;
 							return (
 								<li key={agent.id} className={isSelected ? "host-row is-on" : "host-row"}>
-									<button
-										type="button"
+									<ListRow
+										as="button"
+										interactive
 										className="host-main"
 										onClick={() => {
 											onSelect(agent.id);
@@ -84,7 +86,7 @@ export function AgentsSwitcher({ agents, selectedAgentId, onSelect }: AgentsSwit
 										<i className={agent.available ? "dot" : "dot is-off"} />
 										<span className="host-name">{agent.name}</span>
 										{statusText === undefined ? null : <span className="host-addr mono">{statusText}</span>}
-									</button>
+									</ListRow>
 								</li>
 							);
 						})}

@@ -7,6 +7,7 @@ import type { PluginSummary } from "@facet/protocol";
 import type { ReactNode } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
+import { ListRow } from "../common/ListRow.tsx";
 import { StatusDot } from "../common/StatusDot.tsx";
 import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -43,7 +44,7 @@ export function PluginListCard({
 	const primaryPage = plugin.pages[0];
 	return (
 		<div className="plugin-card">
-			<button type="button" className="plugin-card-main" onClick={() => onSelect(plugin.id)}>
+			<ListRow as="button" interactive className="plugin-card-main" onClick={() => onSelect(plugin.id)}>
 				<div className="plugin-icon-box">
 					<PluginIcon name={plugin.icon} size={ICON_SIZE.lg} />
 				</div>
@@ -62,7 +63,7 @@ export function PluginListCard({
 						<span className="plugin-card-desc ell">{plugin.description}</span>
 					) : null}
 				</div>
-			</button>
+			</ListRow>
 			<div className="plugin-card-actions">
 				{plugin.enabled && plugin.status !== "error" && primaryPage !== undefined ? (
 					<Button variant="secondary" size="sm" onClick={() => onOpenPage?.(plugin.id, primaryPage.id)}>

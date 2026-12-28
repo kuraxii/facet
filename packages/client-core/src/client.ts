@@ -58,6 +58,7 @@ import type {
 	RequestParams,
 	RequestResults,
 	SessionListItem,
+	SessionOutlineTurn,
 	SessionSnapshot,
 	SessionSummary,
 	SkillInfo,
@@ -158,12 +159,16 @@ interface SessionRuntime {
 	readonly opened: OpenedSession;
 	/** 下一页更早历史的游标，为空表示已经到最早 */
 	olderCursor: string | undefined;
+	/** 下一页更新历史的游标，非空表示处于历史跳段窗口模式 */
+	newerCursor: string | undefined;
 	/** 串行执行历史重载，避免同一会话并发请求 */
 	reloadChain: Promise<void>;
 	/** 历史视图的代次，重载或释放后旧响应不再写入 */
 	historyEpoch: number;
 	/** 正在进行的向前翻页请求 */
 	olderTask: Promise<{ loaded: number; hasMore: boolean }> | undefined;
+	/** 正在进行的向后翻页请求 */
+	newerTask: Promise<{ loaded: number; hasMore: boolean }> | undefined;
 	/** 缺口补齐进行中的通道 */
 	resyncing: { session: boolean; chat: boolean };
 	/**
@@ -251,9 +256,11 @@ export class SessionClient {
 		return {
 			opened,
 			olderCursor: undefined,
+			newerCursor: undefined,
 			reloadChain: Promise.resolve(),
 			historyEpoch: 0,
 			olderTask: undefined,
+			newerTask: undefined,
 			resyncing: { session: false, chat: false },
 			pendingSend: new Map(),
 			commands: undefined,
@@ -341,7 +348,8 @@ export class SessionClient {
 	 */
 	trimOlderHistory(): { trimmed: number } {
 		const runtime = this.active;
-		if (runtime === undefined) {
+		// 历史跳段窗口期间不做裁剪，避免干扰双向游标
+		if (runtime === undefined || runtime.newerCursor !== undefined) {
 			return { trimmed: 0 };
 		}
 		const cut = this.state.historyTrimCut(runtime.opened.chatChannel, this.historyWatermark);
@@ -414,6 +422,11 @@ export class SessionClient {
 		return this.olderCursor !== undefined;
 	}
 
+	/** 是否处于历史跳段窗口（底部还有更新的历史未回到实时流）。 */
+	get hasNewer(): boolean {
+		return this.active?.newerCursor !== undefined;
+	}
+
 	sessionView(): SessionView | undefined {
 		return this.opened ? this.state.sessionView(this.opened.sessionChannel) : undefined;
 	}
@@ -437,7 +450,17 @@ export class SessionClient {
 			}
 			const isNewFrame = frame.serverSeq > this.state.lastSeq(frame.channel);
 			const runtime = this.runtimeForChannel(frame.channel);
-			this.state.apply(frame);
+			// 浏览历史跳段窗口时不把新实时消息混入当前历史视图；只推进序号避免误判缺口
+			const freezeHistoricalChat =
+				runtime !== undefined &&
+				frame.channel === runtime.opened.chatChannel &&
+				runtime.newerCursor !== undefined &&
+				frame.action.type !== "chat/branchMoved";
+			if (freezeHistoricalChat) {
+				this.state.advanceChatSeq(frame.channel, frame.serverSeq);
+			} else {
+				this.state.apply(frame);
+			}
 			if (isNewFrame && runtime !== undefined) {
 				this.observe(frame, runtime);
 			}
@@ -1504,6 +1527,108 @@ export class SessionClient {
 		return { loaded: page.entries.length, hasMore: runtime.olderCursor !== undefined };
 	}
 
+	/** 往更新的方向再加载一页；到最新叶子时自动恢复实时流。 */
+	async loadNewer(): Promise<{ loaded: number; hasMore: boolean }> {
+		const runtime = this.active;
+		if (runtime === undefined) {
+			return { loaded: 0, hasMore: false };
+		}
+		if (runtime.newerTask !== undefined) {
+			return await runtime.newerTask;
+		}
+		const cursor = runtime.newerCursor;
+		if (cursor === undefined) {
+			return { loaded: 0, hasMore: false };
+		}
+		const epoch = runtime.historyEpoch;
+		const task = this.loadNewerPage(runtime, cursor, epoch);
+		runtime.newerTask = task;
+		try {
+			return await task;
+		} finally {
+			if (runtime.newerTask === task) {
+				runtime.newerTask = undefined;
+			}
+		}
+	}
+
+	private async loadNewerPage(
+		runtime: SessionRuntime,
+		cursor: string,
+		epoch: number,
+	): Promise<{ loaded: number; hasMore: boolean }> {
+		const opened = runtime.opened;
+		const page = await this.transport.request("entries", {
+			sessionId: opened.sessionId,
+			cursor,
+			limit: this.pageSize,
+			direction: "newer",
+		});
+		if (
+			this.runtimes.get(opened.sessionId) !== runtime ||
+			runtime.historyEpoch !== epoch ||
+			runtime.newerCursor !== cursor
+		) {
+			return { loaded: 0, hasMore: runtime.newerCursor !== undefined };
+		}
+		this.state.appendHistory(opened.chatChannel, page.entries);
+		runtime.newerCursor = page.nextCursor;
+		return { loaded: page.entries.length, hasMore: runtime.newerCursor !== undefined };
+	}
+
+	/** 跳到指定条目所在的双向历史窗口；若已在当前视图里则直接返回 `true`。 */
+	async jumpToEntry(entryId: string): Promise<boolean> {
+		const runtime = this.active;
+		if (runtime === undefined) {
+			return false;
+		}
+		const currentItems = this.state.chatView(runtime.opened.chatChannel)?.items ?? [];
+		if (currentItems.some((item) => item.entry?.id === entryId || item.id === entryId)) {
+			return true;
+		}
+		const opened = runtime.opened;
+		const epoch = ++runtime.historyEpoch;
+		const half = Math.max(1, Math.floor(this.pageSize / 2));
+		const result = await this.transport.request("entriesWindow", {
+			sessionId: opened.sessionId,
+			anchorEntryId: entryId,
+			before: half,
+			after: half,
+		});
+		if (this.runtimes.get(opened.sessionId) !== runtime || runtime.historyEpoch !== epoch) {
+			return false;
+		}
+		this.state.replaceChat(opened.chatChannel, result.entries);
+		runtime.olderCursor = result.olderCursor;
+		runtime.newerCursor = result.newerCursor;
+		return result.entries.some((entry) => entry.id === entryId);
+	}
+
+	/** 退出历史跳段窗口，回到最新实时流。 */
+	async returnToLive(): Promise<void> {
+		const runtime = this.active;
+		if (runtime === undefined || runtime.newerCursor === undefined) {
+			return;
+		}
+		await this.reloadRecent(runtime, true);
+	}
+
+	/** 读取当前激活会话的轻量大纲索引。 */
+	async loadOutline(): Promise<readonly SessionOutlineTurn[]> {
+		const runtime = this.active;
+		if (runtime === undefined) {
+			return [];
+		}
+		try {
+			const result = await this.transport.request("sessionOutline", {
+				sessionId: runtime.opened.sessionId,
+			});
+			return result.turns;
+		} catch {
+			return [];
+		}
+	}
+
 	/** 重取会话状态与最近的历史。 */
 	async refresh(): Promise<void> {
 		const runtime = this.requireRuntime();
@@ -1636,6 +1761,11 @@ export class SessionClient {
 	 */
 	send(text: string, options: SendOptions = {}): number {
 		const runtime = this.requireRuntime();
+		// 历史跳段窗口里发消息时立即切回实时流，确保新消息可见
+		if (runtime.newerCursor !== undefined) {
+			runtime.newerCursor = undefined;
+			void this.reloadRecent(runtime, true).catch(() => undefined);
+		}
 		const clientSeq = this.transport.dispatch(runtime.opened.chatChannel, {
 			type: "chat/turnStarted",
 			text,
@@ -2128,6 +2258,7 @@ export class SessionClient {
 	): void {
 		this.state.replaceChat(runtime.opened.chatChannel, page.entries);
 		runtime.olderCursor = page.nextCursor;
+		runtime.newerCursor = undefined;
 	}
 
 	/**

@@ -196,6 +196,8 @@ export class SideSessionClient implements ChatSessionHandle {
 		return { loaded: 0, hasMore: false };
 	}
 
+	readonly hasNewer = false;
+
 	hasPendingSend(): boolean {
 		return this.pending.size > 0;
 	}

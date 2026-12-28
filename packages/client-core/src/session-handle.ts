@@ -5,7 +5,14 @@
  * 不强行合并成同一个容器类；但输入区、对话历史与通知桥只需面向同一组通道动作与视图读取，
  * 由这个契约统一对齐，避免界面层为旁路会话另写一套残缺交互。
  */
-import type { ContextBreakdown, ModelRef, SlashCommand, ThinkingLevel, UiResponse } from "@facet/protocol";
+import type {
+	ContextBreakdown,
+	ModelRef,
+	SessionOutlineTurn,
+	SlashCommand,
+	ThinkingLevel,
+	UiResponse,
+} from "@facet/protocol";
 import type { OpenedSession, ReclaimedQueueItem, SendOptions } from "./client.ts";
 import type { HistoryTrimCut } from "./history-trim.ts";
 import type { ChatView, SessionView } from "./state.ts";
@@ -15,11 +22,17 @@ export interface ChatSessionHandle {
 	readonly historyWatermark: number;
 	/** 是否还有更早的历史可向前翻页 */
 	readonly hasMore: boolean;
+	/** 是否处于历史跳段窗口（底部还有更新的历史未回到实时流） */
+	readonly hasNewer?: boolean;
 	sessionView(): SessionView | undefined;
 	chatView(): ChatView | undefined;
 	historyTrimCut(): HistoryTrimCut | undefined;
 	trimOlderHistory(): { trimmed: number };
 	loadOlder(): Promise<{ loaded: number; hasMore: boolean }>;
+	loadNewer?(): Promise<{ loaded: number; hasMore: boolean }>;
+	jumpToEntry?(entryId: string): Promise<boolean>;
+	returnToLive?(): Promise<void>;
+	loadOutline?(): Promise<readonly SessionOutlineTurn[]>;
 	hasPendingSend(file?: string): boolean;
 	send(text: string, options?: SendOptions): number;
 	cancel(): number;

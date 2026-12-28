@@ -184,8 +184,23 @@ class FakeTransport implements SessionTransport {
 					return { entries: this.entries.slice(index + 1), leafId: leaf?.id ?? null };
 				}
 				case "entries": {
-					const { cursor, limit } = params as { cursor?: string; limit?: number };
+					const { cursor, limit, direction } = params as {
+						cursor?: string;
+						limit?: number;
+						direction?: "older" | "newer";
+					};
 					const size = limit ?? 50;
+					if (direction === "newer") {
+						const index = this.entries.findIndex((entry) => entry.id === cursor);
+						const start = index + 1;
+						const end = Math.min(this.entries.length, start + size);
+						const window = this.entries.slice(start, end);
+						const last = window[window.length - 1];
+						return {
+							entries: window,
+							nextCursor: end < this.entries.length && last ? last.id : undefined,
+						};
+					}
 					let end = this.entries.length;
 					if (cursor !== undefined) {
 						const index = this.entries.findIndex((entry) => entry.id === cursor);
@@ -195,6 +210,33 @@ class FakeTransport implements SessionTransport {
 					const window = this.entries.slice(start, end);
 					const first = window[0];
 					return { entries: window, nextCursor: start > 0 && first ? first.id : undefined };
+				}
+				case "entriesWindow": {
+					const { anchorEntryId, before, after } = params as {
+						anchorEntryId: string;
+						before?: number;
+						after?: number;
+					};
+					const index = this.entries.findIndex((entry) => entry.id === anchorEntryId);
+					if (index < 0) {
+						return { entries: [], olderCursor: undefined, newerCursor: undefined };
+					}
+					const start = Math.max(0, index - (before ?? 2));
+					const end = Math.min(this.entries.length, index + (after ?? 2) + 1);
+					const window = this.entries.slice(start, end);
+					return {
+						entries: window,
+						olderCursor: start > 0 ? window[0]?.id : undefined,
+						newerCursor: end < this.entries.length ? window[window.length - 1]?.id : undefined,
+					};
+				}
+				case "sessionOutline": {
+					const turns = this.entries.map((entry, idx) => ({
+						entryId: entry.id,
+						index: idx + 1,
+						prompt: `turn ${idx + 1}`,
+					}));
+					return { turns, total: turns.length };
 				}
 				default:
 					return {};
@@ -1586,5 +1628,46 @@ describe("扩展交互状态", () => {
 
 		await client.listCommands();
 		expect(transport.calls.filter((call) => call.method === "listCommands")).toHaveLength(2);
+	});
+
+	it("jumpToEntry 切到历史窗口后隔离实时消息，loadNewer 到末尾恢复实时流", async () => {
+		const { client, transport } = createClient(12, { initialPages: 1, pageSize: 4 });
+		await client.openSession("/tmp/s1.jsonl");
+		expect(client.hasNewer).toBe(false);
+
+		const outline = await client.loadOutline();
+		expect(outline).toHaveLength(12);
+
+		const jumped = await client.jumpToEntry("e3");
+		expect(jumped).toBe(true);
+		expect(client.hasNewer).toBe(true);
+		const windowIds = client.chatView()?.items.map((item) => item.entry?.id);
+		expect(windowIds).toContain("e3");
+
+		// 历史窗口里收到实时聊天消息不污染当前窗口视图
+		transport.emit(CHAT, {
+			type: "chat/turnStarted",
+			text: "实时新消息",
+			images: [],
+		});
+		expect(client.chatView()?.items.map((item) => item.entry?.id)).toEqual(windowIds);
+
+		// 连续向更新方向续载直到回到末尾
+		while (client.hasNewer) {
+			await client.loadNewer();
+		}
+		expect(client.hasNewer).toBe(false);
+		expect(client.chatView()?.items.at(-1)?.entry?.id).toBe("e12");
+	});
+
+	it("历史窗口调用 returnToLive 后清空 newerCursor 并回到最新页", async () => {
+		const { client } = createClient(12, { initialPages: 1, pageSize: 4 });
+		await client.openSession("/tmp/s1.jsonl");
+		await client.jumpToEntry("e2");
+		expect(client.hasNewer).toBe(true);
+
+		await client.returnToLive();
+		expect(client.hasNewer).toBe(false);
+		expect(client.chatView()?.items.at(-1)?.entry?.id).toBe("e12");
 	});
 });

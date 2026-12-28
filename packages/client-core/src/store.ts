@@ -702,6 +702,41 @@ export class SessionStore {
 		return slot.view;
 	}
 
+	/** 仅推进对话通道序号而不改动当前视图（浏览历史跳段窗口时避免触发假缺口补齐）。 */
+	advanceChatSeq(channel: Channel, serverSeq: number): void {
+		const slot = this.chats.get(channel);
+		if (slot === undefined || serverSeq <= slot.lastSeq) {
+			return;
+		}
+		slot.lastSeq = serverSeq;
+	}
+
+	/** 往更新的方向补一页历史，已存在的标识跳过。 */
+	appendHistory(channel: Channel, entries: readonly Entry[]): ChatView {
+		const slot = this.chats.get(channel) ?? this.createChatSlot(channel);
+		const known = new Set<string>();
+		for (const item of slot.view.items) {
+			known.add(item.id);
+			if (item.entry !== undefined) {
+				known.add(historyMessageId(item.entry.id));
+			}
+		}
+		const newer: EntryView[] = [];
+		for (const entry of entries) {
+			const view = toEntryView(entry);
+			if (known.has(view.id)) {
+				continue;
+			}
+			newer.push(view);
+		}
+		if (newer.length === 0) {
+			return slot.view;
+		}
+		slot.view = { ...slot.view, items: [...slot.view.items, ...newer] };
+		this.markChanged();
+		return slot.view;
+	}
+
 	/** 往更早的方向补一页历史,已存在的标识跳过。 */
 	prependHistory(channel: Channel, entries: readonly Entry[]): ChatView {
 		const slot = this.chats.get(channel) ?? this.createChatSlot(channel);

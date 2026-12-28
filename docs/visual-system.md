@@ -225,6 +225,9 @@
 | 键盘跟随候选列表 | `OptionList` / `scrollTopToReveal` | `packages/ui/src/chat/OptionList.tsx` | `listbox` 候选上下键切换时只滚列表容器自身，不调 `scrollIntoView` |
 | 折叠与状态指示 | `ChevronIcon` / `TreeChevron`、`SessionStatusMark`、`ChangeMark` | `transcript/chevron.tsx`、`chat/session-status-mark.tsx`、`git/git-status-mark.tsx` | 折叠箭头、会话运行态与 Git 文件状态统一复用，不用文字代替状态 |
 | 悬浮动作菜单 | `FloatingActionMenu` | `packages/ui/src/common/FloatingActionMenu.tsx` | 贴光标右键动作菜单，Portal 到 `body` 并接入 `mountPageLayer`；复用 `.text-menu` 与 `ListRow`（`variant="menu"`） |
+| 通用锚点弹层 | `Popover` | `packages/ui/src/common/Popover.tsx` | 统一封装 Portal 到 `body`、`useOverlayPresence` 退场动画、`mountPageLayer` 层级栈、外点关闭（排除触发器）与 CSS Anchor `positionAnchor` |
+| 状态提示段落 | `StateNote` | `packages/ui/src/common/StateNote.tsx` | 统一面板与列表里的空态、读取与错误提示（`tone="muted" \| "error"`、`align="start" \| "center"`、可选行内 `action`） |
+| 通用文案上下文 | `UiLabelsProvider` / `useUiLabels` | `packages/ui/src/common/ui-labels.tsx` | 为 `ConfirmDialog` 等通用原语注入最小文案（无 Provider 时缺省回退英文，`I18nProvider` 内自动桥接当前语言） |
 | 选区动作条 | `SelectionActionPill` | `packages/ui/src/common/SelectionActionPill.tsx` | 编辑器/Diff 选区附近动作入口，保留底层选区不因点击失焦 |
 | 文件行内评论浮层 | `FileCommentPopover` | `packages/ui/src/common/FileCommentPopover.tsx` | 提交结构化 `FileCommentRef`（路径、行号与评论正文），接入 `mountPageLayer` |
 

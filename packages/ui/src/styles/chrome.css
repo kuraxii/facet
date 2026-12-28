@@ -270,16 +270,17 @@
 	white-space: nowrap;
 }
 
-/* 顶带里的图标按钮：开与关同一个亮度，展开与否由面板本身看得出来 */
+/* 顶带里的图标按钮：开与关同一个亮度，展开与否由面板本身看得出来；禁用过渡避免拖拽区逐帧重算闪烁 */
 .chrome-toggle {
 	color: var(--fg-muted);
+	transition: none;
 	-webkit-app-region: no-drag;
 }
 
-/* 顶带图标悬停底色比通用 ghost 略深一档，与窗口按钮的悬停反馈一致 */
+/* 顶带图标悬停底色改为实色混合，避免与静态同色底之间发生 alpha 过渡闪变 */
 .chrome-toggle:hover:not(:disabled),
 .chrome-overview-btn:hover:not(:disabled) {
-	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
+	background: color-mix(in srgb, var(--fg-default) 12%, var(--bg-subtle));
 }
 
 /* 双态开关按住时只换颜色：宽展开是否生效由它自己看得出来 */
@@ -401,13 +402,13 @@
 /* 左上角常驻「Facet + 左栏开关」组合：字样本身透传指针给 `.app-drag` 拖窗，开关自己拦截点击 */
 .app-chrome > .chrome-brand {
 	position: absolute;
-	top: 50%;
+	top: 0;
 	left: var(--sidebar-edge);
 	z-index: var(--z-chrome);
 	display: flex;
 	align-items: center;
 	gap: var(--space-2);
-	transform: translateY(-50%);
+	height: 100%;
 	pointer-events: none;
 }
 
@@ -418,10 +419,9 @@
 /* 右栏开关固定锚在窗口按钮簇左侧：收起、展开、宽展开与拖拽态都不位移，只平滑形变内部竖线；角标绝对定位以它为参照 */
 .app-chrome > .chrome-toggle.is-panel {
 	position: absolute;
-	top: 50%;
+	top: calc((var(--chrome-height) - var(--control-sm)) / 2);
 	right: var(--chrome-panel-toggle-right);
 	z-index: var(--z-chrome);
-	transform: translateY(-50%);
 }
 
 /* 静态下铺同色底遮住侧栏滑出经过时的文字，0 权重不压过 .ui-icon-btn 的悬停底色 */
@@ -496,6 +496,7 @@
 
 .window-btn {
 	color: var(--fg-muted);
+	transition: none;
 }
 
 .window-btn-icon {
@@ -513,7 +514,7 @@
 }
 
 .window-btn:hover:not(.is-close) {
-	background: color-mix(in srgb, var(--fg-default) 12%, transparent);
+	background: color-mix(in srgb, var(--fg-default) 12%, var(--bg-subtle));
 }
 
 .window-btn.is-close:hover {

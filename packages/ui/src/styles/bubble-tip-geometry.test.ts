@@ -96,7 +96,7 @@ describe("悬浮提示的内边距归属", () => {
 		const source = readFileSync(join(here, "..", "git", "git-graph-list.tsx"), "utf8");
 		expect(source).toContain("useHoverTip({ holdOnLeave: true, flush: true })");
 
-		const tipSource = readFileSync(join(here, "..", "tip.tsx"), "utf8");
+		const tipSource = readFileSync(join(here, "..", "..", "..", "ui-primitives", "src", "tip.tsx"), "utf8");
 		// 修饰态由参数决定，没有写死在某条路径上
 		expect(tipSource).toContain('className={flush ? "pop-tip is-flush" : "pop-tip"}');
 	});

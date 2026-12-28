@@ -554,7 +554,7 @@ describe("原生按钮必须自带样式底", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
 			// 原语自己那几份是样式来源，按钮元素在里面本来就不写 className；用例与常量文件不渲染界面
-			if (file.includes(".test.") || file.includes("ui/src/common/")) {
+			if (file.includes(".test.") || file.includes("ui/src/common/") || file.includes("ui-primitives/src/")) {
 				continue;
 			}
 			const source = readAny(file);
@@ -624,7 +624,7 @@ describe("已有原语的表单控件与容器禁止裸写", () => {
 	it("业务代码不裸写 `<textarea>`，统一走 `Textarea` 原语", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
-			if (file.includes(".test.") || file === "ui/src/common/Textarea.tsx") {
+			if (file.includes(".test.") || file === "ui-primitives/src/Textarea.tsx") {
 				continue;
 			}
 			const source = stripComments(readAny(file));
@@ -638,7 +638,7 @@ describe("已有原语的表单控件与容器禁止裸写", () => {
 	it("业务代码不裸写 `<select>`，统一走 `Select` 原语", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
-			if (file.includes(".test.") || file === "ui/src/common/select.tsx") {
+			if (file.includes(".test.") || file === "ui-primitives/src/select.tsx") {
 				continue;
 			}
 			const source = stripComments(readAny(file));
@@ -652,9 +652,9 @@ describe("已有原语的表单控件与容器禁止裸写", () => {
 	it("业务代码不裸写文本类 / 开关 / 复选 `<input>`，统一走 `Input` / `Switch` / `Checkbox` 原语", () => {
 		const offenders: string[] = [];
 		const primitiveFiles = new Set([
-			"ui/src/common/Input.tsx",
-			"ui/src/common/Switch.tsx",
-			"ui/src/common/Checkbox.tsx",
+			"ui-primitives/src/Input.tsx",
+			"ui-primitives/src/Switch.tsx",
+			"ui-primitives/src/Checkbox.tsx",
 		]);
 		for (const file of TSX_FILES) {
 			if (file.includes(".test.") || primitiveFiles.has(file)) {
@@ -690,7 +690,7 @@ describe("已有原语的表单控件与容器禁止裸写", () => {
 	it("业务代码不裸写 `<dialog>` 或调用原生 `.showModal()`，统一走 `Modal` 原语", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
-			if (file.includes(".test.") || file === "ui/src/modal.tsx") {
+			if (file.includes(".test.") || file === "ui-primitives/src/modal.tsx") {
 				continue;
 			}
 			const source = stripComments(readAny(file));
@@ -810,10 +810,10 @@ describe("滚动容器必须接入统一细滚动条", () => {
 		expect(hexColors).toEqual([]);
 	});
 
-	it("业务代码禁止裸写 `<button>`，全仓统一走 `ui/src/common/` 原语（零豁免）", () => {
+	it("业务代码禁止裸写 `<button>`，全仓统一走 `ui-primitives/src/` 原语（零豁免）", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
-			if (file.includes(".test.") || file.includes("ui/src/common/")) {
+			if (file.includes(".test.") || file.includes("ui/src/common/") || file.includes("ui-primitives/src/")) {
 				continue;
 			}
 			const count = [...readAny(file).matchAll(/<button\b/g)].length;
@@ -876,35 +876,41 @@ describe("滚动容器必须接入统一细滚动条", () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it("通用 UI 原语与浮层基础设施禁止依赖 `@facet/*`、`i18n` 或业务目录", () => {
+	it("通用 UI 原语包与浮层基础设施禁止依赖 `@facet/*`、`i18n` 或业务目录", () => {
 		const DOMAIN_EXCLUDED = new Set([
 			"ui/src/common/FileSelectionOverlays.tsx",
 			"ui/src/common/FileCommentPopover.tsx",
 			"ui/src/common/selection.ts",
 		]);
-		const INFRA_FILES = [
-			"ui/src/modal.tsx",
-			"ui/src/modal-presence.ts",
-			"ui/src/layer-dom.ts",
-			"ui/src/layer-stack.ts",
-			"ui/src/overlay-presence.ts",
-			"ui/src/tip.tsx",
-			"ui/src/toast.ts",
-			"ui/src/toast-host.tsx",
-		];
-		const FORBIDDEN_IMPORT = /\bfrom\s+["'](@facet\/|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
+		const PRIMITIVE_IMPORT_FORBIDDEN =
+			/\bfrom\s+["'](@facet\/|electron(?:\b|\/)|node:|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
+		const UI_COMMON_FORBIDDEN =
+			/\bfrom\s+["'](@facet\/|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
+		const primitivesDir = join(PACKAGES, "ui-primitives/src");
 		const uiCommonDir = join(PACKAGES, "ui/src/common");
-		const candidates = [
-			...readdirSync(uiCommonDir)
-				.filter((name) => (name.endsWith(".ts") || name.endsWith(".tsx")) && !name.includes(".test."))
-				.map((name) => `ui/src/common/${name}`)
-				.filter((rel) => !DOMAIN_EXCLUDED.has(rel)),
-			...INFRA_FILES,
-		];
+		const primitiveFiles = readdirSync(primitivesDir)
+			.filter((name) => (name.endsWith(".ts") || name.endsWith(".tsx")) && !name.includes(".test."))
+			.map((name) => `ui-primitives/src/${name}`);
+		const uiCommonFiles = readdirSync(uiCommonDir)
+			.filter((name) => (name.endsWith(".ts") || name.endsWith(".tsx")) && !name.includes(".test."))
+			.map((name) => `ui/src/common/${name}`)
+			.filter((rel) => !DOMAIN_EXCLUDED.has(rel));
 		const offenders: string[] = [];
-		for (const file of candidates) {
+		for (const file of primitiveFiles) {
 			const source = read(file);
-			for (const match of source.matchAll(FORBIDDEN_IMPORT)) {
+			for (const match of source.matchAll(PRIMITIVE_IMPORT_FORBIDDEN)) {
+				offenders.push(`${file}: ${match[0]}`);
+			}
+		}
+		for (const file of uiCommonFiles) {
+			const source = read(file);
+			if (
+				source.includes('from "@facet/ui-primitives"') &&
+				/^export \* from "@facet\/ui-primitives";$/m.test(source)
+			) {
+				continue;
+			}
+			for (const match of source.matchAll(UI_COMMON_FORBIDDEN)) {
 				offenders.push(`${file}: ${match[0]}`);
 			}
 		}

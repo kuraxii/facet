@@ -103,7 +103,7 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
      - `listSessions()`：列出对侧栏可见的普通活跃会话；
      - `listOwnedSessions(scope?)`：只列出当前插件（或子 scope `plugin:<id>:<scope>`）名下会话；
      - `createSession({ cwd?, name?, agentId?, model?, thinkingLevel?, scope?, hidden = true })`：创建会话，默认对侧栏隐藏且保留完整交互工具；
-     - `openSession(sessionFile, { cwd?, scope?, hidden? })`：打开已有会话继续对话；
+     - `openSession(sessionFile, { cwd?, scope?, hidden? })`：打开已有会话继续对话；仅对尚无归属的新记录或本插件自有会话更新归属，不改写既有非本插件会话（如用户普通可见会话）；`hidden` 未传时保留既有可见性，新记录默认 `false`；
      - `sendMessage(sessionId, text, { streamingBehavior? })`：发送消息（支持 `steer` / `followUp`）；
      - `abortSession(sessionId)`：中止当前回合与排队任务；
      - `subscribeSession(sessionId, listener)`：同时订阅 `chat:/<id>` 与 `session:/<id>` 通道（含 `chat/delta`、`chat/messageUpdated`、`chat/turnFinished` 等流式动作），插件停用/卸载时自动兜底退订；
@@ -128,7 +128,7 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
 | `listPlugins` | public | 列出本机全部已安装插件摘要 |
 | `getPluginDetail` | public | 读取插件详情、`README.md` 与权限声明 |
 | `installPlugin` | admin | 从本地目录或 Git 地址安装插件 |
-| `checkPluginUpdates` | public | 并发检测全部 Git 托管插件是否存在远端新提交 |
+| `checkPluginUpdates` | public | 并发检测全部 GitHub Release 与 Git 托管插件是否存在远端新版本 |
 | `updatePlugin` | admin | 更新指定/全部可更新插件，或热重载本地直挂插件 |
 | `removePlugin` | admin | 停用并卸载插件 |
 | `setPluginEnabled` | admin | 启用或停用插件 |

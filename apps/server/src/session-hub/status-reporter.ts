@@ -21,8 +21,9 @@ export class SessionStatusReporter {
 	/**
 	 * 由运行态推活动状态。
 	 *
-	 * 压缩中优先于运行中；其余按 agent 是否在忙分两档，它与界面的活动状态同构：
-	 * 初始化中、等重试、等待扩展交互都算在忙。
+	 * 压缩中优先于运行中；其余按 agent 是否在忙分两档。例外是首次冷打开的静默后台初始化：
+	 * 只要没有待答扩展交互、维护动作或活跃轮次，侧栏仍上报 `idle`，避免查看历史会话时被
+	 * 临时置顶成「运行中」再弹回原位。
 	 */
 	activityOf<A extends HubAgent>(row: SessionState<A>): SessionActivity {
 		const agent = row.agent;
@@ -32,7 +33,18 @@ export class SessionStatusReporter {
 		if (agent.currentMaintenance?.kind === "compaction") {
 			return "compacting";
 		}
-		return agent.isBusy ? "running" : "idle";
+		if (!agent.isBusy) {
+			return "idle";
+		}
+		if (
+			row.initializing === true &&
+			agent.pendingPromptCount === 0 &&
+			agent.currentMaintenance === undefined &&
+			agent.snapshot().phase === "idle"
+		) {
+			return "idle";
+		}
+		return "running";
 	}
 
 	/** 一行的完整状态，供推送与 `statusOf` 共用。 */

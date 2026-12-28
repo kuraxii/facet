@@ -126,7 +126,7 @@ describe("设置读取", () => {
 				version: 1,
 				appearance: {
 					theme: "dark",
-					darkTheme: "orca-github-dark-dimmed",
+					darkTheme: "orca-github-dark-default",
 					lightTheme: "orca-github-dark-default",
 					darkEditorTheme: "orca-vs-code-dark",
 					lightEditorTheme: "nope",
@@ -136,7 +136,7 @@ describe("设置读取", () => {
 		);
 		const settings = (await SettingsStore.open({ file })).get();
 		expect(settings.appearance.theme).toBe("dark");
-		expect(settings.appearance.darkTheme).toBe("orca-github-dark-dimmed");
+		expect(settings.appearance.darkTheme).toBe("orca-github-dark-default");
 		expect(settings.appearance.lightTheme).toBe("builtin-light");
 		expect(settings.appearance.darkEditorTheme).toBe("orca-vs-code-dark");
 		expect(settings.appearance.lightEditorTheme).toBe("same");

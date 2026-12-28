@@ -145,6 +145,8 @@ export interface SessionState<A extends HubAgent> {
 	phase: SessionPhase;
 	/** 建立中的单飞句柄,建立结束即清空 */
 	opening: Promise<void> | undefined;
+	/** 是否正处于首次装载的后台初始化阶段 */
+	initializing?: boolean;
 	/** 待关闭的倒计时 */
 	closeTimer: ReturnType<typeof setTimeout> | undefined;
 	/**

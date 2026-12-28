@@ -1329,20 +1329,29 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 
 	/** 会话先登记再初始化，session_start 等待交互期间订阅与应答均可访问。 */
 	private startInitialization(row: SessionState<A>): void {
-		void row.agent?.initialize().catch((error: unknown) => {
-			errorLog("sessions", "Session initialization failed", {
-				sessionId: row.sessionId,
-				file: row.file,
-				error,
+		row.initializing = true;
+		void row.agent
+			?.initialize()
+			.catch((error: unknown) => {
+				errorLog("sessions", "Session initialization failed", {
+					sessionId: row.sessionId,
+					file: row.file,
+					error,
+				});
+				if (this.table.get(row.sessionId) !== row) return;
+				this.publish(row, row.projector.chatChannelFor(), {
+					type: "chat/notice",
+					level: "error",
+					message: error instanceof Error ? error.message : String(error),
+				});
+				this.syncIdlePhase(row);
+			})
+			.finally(() => {
+				row.initializing = false;
+				if (this.table.get(row.sessionId) === row) {
+					this.status.note(row);
+				}
 			});
-			if (this.table.get(row.sessionId) !== row) return;
-			this.publish(row, row.projector.chatChannelFor(), {
-				type: "chat/notice",
-				level: "error",
-				message: error instanceof Error ? error.message : String(error),
-			});
-			this.syncIdlePhase(row);
-		});
 	}
 
 	/** 把 pi 事件转成动作推给订阅者,并按事件重新判断寿命。 */

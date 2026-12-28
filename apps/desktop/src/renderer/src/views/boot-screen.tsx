@@ -4,7 +4,7 @@
  * 只摆事实：失败原因、当前端点与可选的主机。重试与换主机都交给连接域。
  */
 
-import { endpointLabel, SshPasswordDialog, useI18n } from "@facet/ui";
+import { Button, endpointLabel, SshPasswordDialog, useI18n } from "@facet/ui";
 import type { ReactNode } from "react";
 import { AppFrame } from "../app-frame.tsx";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
@@ -34,30 +34,32 @@ export function BootScreen({ host }: BootScreenProps): ReactNode {
 					<p>{host.failure}</p>
 					<p>{host.endpoint}</p>
 					<div className="boot-hosts">
-						<button
-							type="button"
+						<Button
+							variant="secondary"
+							size="sm"
 							className="boot-host"
 							onClick={() => void host.selectHost(LOCAL_TARGET)}
 							disabled={host.endpoint === LOCAL_TARGET}
 						>
 							{t("app.localHost")} · {endpointLabel(LOCAL_TARGET)}
-						</button>
+						</Button>
 						{host.hostList.hosts.map((entry) => (
-							<button
+							<Button
 								key={entry.id}
-								type="button"
+								variant="secondary"
+								size="sm"
 								className="boot-host"
 								onClick={() => void host.selectHost(entry.endpoint)}
 								disabled={host.endpoint === entry.endpoint}
 							>
 								{entry.name} · {endpointLabel(entry.endpoint)}
-							</button>
+							</Button>
 						))}
 					</div>
 					{host.failureCode === "incompatible_protocol" ? null : (
-						<button type="button" className="boot-retry" onClick={host.reconnectNow}>
+						<Button variant="primary" size="md" className="boot-retry" onClick={host.reconnectNow}>
 							{t("common.retry")}
-						</button>
+						</Button>
 					)}
 				</main>
 				{passwordDialog}

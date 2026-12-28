@@ -368,14 +368,15 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 
 			<div className="footer" data-outline-active={outlineAttr}>
 				{transcript.isPinned ? null : (
-					<button
-						type="button"
+					<IconButton
+						size="sm"
+						radius="pill"
 						className="to-bottom"
 						aria-label={t("app.backToBottom")}
 						onClick={() => transcript.scrollToBottom("smooth")}
 					>
 						<ArrowDownIcon size={ICON_SIZE.lg} />
-					</button>
+					</IconButton>
 				)}
 				<div className="footer-column chat-grid">
 					{errorBar}

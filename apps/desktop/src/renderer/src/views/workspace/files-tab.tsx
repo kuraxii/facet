@@ -9,6 +9,7 @@
  */
 import type { FileCommentRef, FileRef } from "@facet/protocol";
 import {
+	Button,
 	baseName,
 	clampFileTreeWidth,
 	FILE_TREE_MIN_WIDTH,
@@ -169,9 +170,9 @@ export function FilesTab({
 		fileDetail = (
 			<p className="chg-note is-error">
 				{docs.fileError}
-				<button type="button" className="chg-retry" onClick={docs.clearFileError}>
+				<Button variant="secondary" size="xs" className="chg-retry" onClick={docs.clearFileError}>
 					{t("editor.backToDirectory")}
-				</button>
+				</Button>
 			</p>
 		);
 	} else if (hasOpenFile) {

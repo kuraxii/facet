@@ -6,7 +6,11 @@
 		"useIgnoreFile": true
 	},
 	"files": {
-		"includes": ["**/*.{ts,tsx,js,jsx,mjs,cjs,json,html,css}", "!plugins/skills"]
+		"includes": [
+			"**/*.{ts,tsx,js,jsx,mjs,cjs,json,html,css}",
+			"!plugins/skills",
+			"!packages/protocol/src/schema/snapshots/v3.json"
+		]
 	},
 	"formatter": {
 		"enabled": true,

@@ -100,40 +100,6 @@ export const PLUGIN_THEME_TOKEN_NAMES: readonly string[] = [
 	"--radius-pill",
 ];
 
-/** 宿主未传某变量时写入 `:root` 的安全兜底值。 */
-const FALLBACK_ROOT_VARS = `\t--ring: var(--accent-fill, #1f6feb);
-\t--focus-ring: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
-\t--selection-bg: color-mix(in srgb, var(--accent-fill, #1f6feb) 30%, transparent);
-\t--seg-active-bg: var(--bg-elevated, #212830);
-\t--set-button-bg: color-mix(in srgb, var(--border-default, #3d444d) 30%, transparent);
-\t--set-input-bg: color-mix(in srgb, var(--border-default, #3d444d) 30%, transparent);
-\t--shadow-settings: 0 1px 2px 0 rgb(0 0 0 / 5%);
-\t--shadow-settings-thumb: 0 1px 3px 0 rgb(0 0 0 / 10%), 0 1px 2px -1px rgb(0 0 0 / 10%);
-\t--dur-fast: 120ms;
-\t--dur-slow: 180ms;
-\t--ease-standard: cubic-bezier(0.2, 0.6, 0.3, 1);
-\t--ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
-\t--status-dot: 6px;
-\t--scrollbar-width: 8px;
-\t--scrollbar-thumb: 4px;
-\t--scrollbar-thumb-idle: transparent;
-\t--scrollbar-thumb-color: color-mix(in srgb, var(--fg-subtle, #767e88) 40%, transparent);
-\t--scrollbar-thumb-color-hover: var(--fg-muted, #9198a1);
-\t--scrollbar-track-color: transparent;
-\t--set-control-height: var(--control-md, 32px);
-\t--set-switch-width: 36px;
-\t--set-switch-height: 20px;
-\t--set-switch-thumb: 14px;
-\t--set-switch-inset: 2px;
-\t--set-select-inset: 12px;
-\t--set-select-icon-slot: 30px;
-\t--set-select-icon: 14px;
-\t--set-select-icon-inset: 10px;
-\t--set-select-min-width: 180px;
-\t--set-select-max-width: 240px;
-\t--set-select-menu-min-width: 168px;
-\t--set-input-width: 220px;`;
-
 /** 下拉箭头 SVG 遮罩（与 `settings.css` 的 `select.ui-input::picker-icon` 保持一致）。 */
 const CHEVRON_DOWN_MASK = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")`;
 
@@ -191,8 +157,8 @@ input[type="radio"] {
 /* 细滚动条：对齐 base.css，去掉系统白轨与两端箭头 */
 ::-webkit-scrollbar,
 select::picker(select)::-webkit-scrollbar {
-	width: var(--scrollbar-width, 8px);
-	height: var(--scrollbar-width, 8px);
+	width: var(--scrollbar-width);
+	height: var(--scrollbar-width);
 	background: transparent;
 }
 
@@ -212,8 +178,8 @@ select::picker(select)::-webkit-scrollbar-corner {
 
 ::-webkit-scrollbar-thumb,
 select::picker(select)::-webkit-scrollbar-thumb {
-	border: calc((var(--scrollbar-width, 8px) - var(--scrollbar-thumb, 4px)) / 2) solid transparent;
-	border-radius: var(--radius-pill, 999px);
+	border: calc((var(--scrollbar-width) - var(--scrollbar-thumb)) / 2) solid transparent;
+	border-radius: var(--radius-pill);
 	background: var(--scrollbar-thumb-color);
 	background-clip: content-box;
 }
@@ -228,16 +194,16 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 :where(input:not([type="checkbox"]):not([type="radio"]), textarea),
 .facet-input {
 	min-width: 0;
-	height: var(--set-control-height, var(--control-md, 32px));
-	padding: 0 var(--space-5, 10px);
+	height: var(--set-control-height);
+	padding: 0 var(--space-5);
 	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg, 8px);
-	background: var(--set-input-bg, var(--bg-elevated));
+	border-radius: var(--radius-lg);
+	background: var(--set-input-bg);
 	box-shadow: var(--shadow-settings);
 	color: var(--fg-default);
 	font-family: var(--font-sans);
-	font-size: var(--text-ui, 13px);
-	line-height: var(--leading-ui, 20px);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	transition:
 		border-color var(--dur-fast) var(--ease-standard),
 		background-color var(--dur-fast) var(--ease-standard);
@@ -245,7 +211,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 :where(textarea) {
 	height: auto;
-	padding: var(--space-4, 8px) var(--space-5, 10px);
+	padding: var(--space-4) var(--space-5);
 	resize: vertical;
 }
 
@@ -278,18 +244,18 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	align-items: center;
 	justify-content: flex-start;
 	width: auto;
-	height: var(--set-control-height, var(--control-md, 32px));
-	min-width: var(--set-select-min-width, 180px);
-	max-width: var(--set-select-max-width, 240px);
-	padding: 0 var(--set-select-icon-slot, 30px) 0 var(--set-select-inset, 12px);
+	height: var(--set-control-height);
+	min-width: var(--set-select-min-width);
+	max-width: var(--set-select-max-width);
+	padding: 0 var(--set-select-icon-slot) 0 var(--set-select-inset);
 	border: 1px solid var(--border-default);
-	border-radius: var(--radius-lg, 8px);
-	background: var(--set-input-bg, var(--bg-elevated));
+	border-radius: var(--radius-lg);
+	background: var(--set-input-bg);
 	box-shadow: var(--shadow-settings);
 	color: var(--fg-default);
 	font-family: var(--font-sans);
-	font-size: var(--text-ui, 13px);
-	line-height: var(--leading-ui, 20px);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	text-align: left;
 	white-space: nowrap;
 	cursor: pointer;
@@ -315,11 +281,11 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 :where(select)::picker-icon {
 	content: "";
 	position: absolute;
-	right: var(--set-select-icon-inset, 10px);
+	right: var(--set-select-icon-inset);
 	top: 50%;
 	translate: 0 -50%;
-	width: var(--set-select-icon, 14px);
-	height: var(--set-select-icon, 14px);
+	width: var(--set-select-icon);
+	height: var(--set-select-icon);
 	background-color: var(--fg-subtle);
 	mask-image: ${CHEVRON_DOWN_MASK};
 	mask-repeat: no-repeat;
@@ -327,23 +293,23 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 :where(select)::picker(select) {
-	margin-block: var(--space-2, 4px);
+	margin-block: var(--space-2);
 	inset-inline-end: anchor(right);
 	inset-inline-start: auto;
 	position-try-fallbacks: flip-block, flip-inline;
-	min-width: max(anchor-size(width), var(--set-select-menu-min-width, 168px));
+	min-width: max(anchor-size(width), var(--set-select-menu-min-width));
 	max-width: min(420px, calc(100vw - 32px));
 	max-height: 280px;
 	overflow-y: auto;
-	padding: var(--space-2, 4px);
+	padding: var(--space-2);
 	border: 0;
-	border-radius: var(--radius-xl, 12px);
+	border-radius: var(--radius-xl);
 	background: var(--bg-elevated);
 	box-shadow: var(--shadow-popover);
 	outline: none;
 	scrollbar-gutter: auto;
 	opacity: 0;
-	transform: translateY(calc(var(--space-2, 4px) * -1)) scale(0.97);
+	transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
 	transform-origin: top right;
 	transition:
 		display var(--dur-fast) var(--ease-standard),
@@ -361,7 +327,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 @starting-style {
 	:where(select):open::picker(select) {
 		opacity: 0;
-		transform: translateY(calc(var(--space-2, 4px) * -1)) scale(0.97);
+		transform: translateY(calc(var(--space-2) * -1)) scale(0.97);
 	}
 }
 
@@ -369,11 +335,11 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-4, 8px);
-	padding: var(--space-3, 6px) var(--space-5, 10px);
-	border-radius: var(--radius-md, 6px);
+	gap: var(--space-4);
+	padding: var(--space-3) var(--space-5);
+	border-radius: var(--radius-md);
 	color: var(--fg-default);
-	font-size: var(--text-ui, 13px);
+	font-size: var(--text-ui);
 	cursor: pointer;
 }
 
@@ -391,14 +357,14 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	order: 1;
 	margin-left: auto;
 	color: var(--fg-muted);
-	font-size: var(--text-xs, 12px);
+	font-size: var(--text-xs);
 }
 
 /* 同格叠放：原生 <select> 文字透明仅撑宽度，上层标签走 .ell 单行省略 */
 .facet-select {
 	display: grid;
-	min-width: var(--set-select-min-width, 180px);
-	max-width: var(--set-select-max-width, 240px);
+	min-width: var(--set-select-min-width);
+	max-width: var(--set-select-max-width);
 }
 
 .facet-select > * {
@@ -416,10 +382,10 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	position: relative;
 	z-index: 1;
 	align-self: center;
-	padding: 0 var(--set-select-icon-slot, 30px) 0 var(--set-select-inset, 12px);
+	padding: 0 var(--set-select-icon-slot) 0 var(--set-select-inset);
 	color: var(--fg-default);
-	font-size: var(--text-ui, 13px);
-	line-height: var(--leading-ui, 20px);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	text-align: left;
 	pointer-events: none;
 }
@@ -434,17 +400,17 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-3, 6px);
-	height: var(--control-md, 32px);
-	padding-inline: var(--space-6, 12px);
+	gap: var(--space-3);
+	height: var(--control-md);
+	padding-inline: var(--space-6);
 	border: 1px solid transparent;
-	border-radius: var(--radius-lg, 8px);
+	border-radius: var(--radius-lg);
 	background: transparent;
 	color: var(--fg-default);
 	font-family: var(--font-sans);
-	font-size: var(--text-ui, 13px);
+	font-size: var(--text-ui);
 	font-weight: 400;
-	line-height: var(--leading-ui, 20px);
+	line-height: var(--leading-ui);
 	white-space: nowrap;
 	cursor: pointer;
 	transition:
@@ -454,17 +420,17 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-btn:where([data-size="sm"]) {
-	height: var(--control-sm, 28px);
-	padding-inline: var(--space-5, 10px);
-	border-radius: var(--radius-md, 6px);
-	font-size: var(--text-ui, 13px);
+	height: var(--control-sm);
+	padding-inline: var(--space-5);
+	border-radius: var(--radius-md);
+	font-size: var(--text-ui);
 }
 
 .facet-btn:where([data-size="md"]) {
-	height: var(--control-md, 32px);
-	padding-inline: var(--space-6, 12px);
-	border-radius: var(--radius-lg, 8px);
-	font-size: var(--text-ui, 13px);
+	height: var(--control-md);
+	padding-inline: var(--space-6);
+	border-radius: var(--radius-lg);
+	font-size: var(--text-ui);
 }
 
 .facet-btn:where([data-variant="primary"]) {
@@ -483,7 +449,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 .facet-btn:where([data-variant="secondary"]) {
 	border-color: var(--border-default);
-	background: var(--set-button-bg, var(--seg-active-bg));
+	background: var(--set-button-bg);
 	color: var(--fg-default);
 	font-weight: 500;
 	box-shadow: var(--shadow-settings);
@@ -556,12 +522,12 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
-	width: var(--set-switch-width, 36px);
-	height: var(--set-switch-height, 20px);
+	width: var(--set-switch-width);
+	height: var(--set-switch-height);
 	margin: 0;
-	padding: 0 var(--set-switch-inset, 2px);
+	padding: 0 var(--set-switch-inset);
 	border: 1px solid transparent;
-	border-radius: var(--radius-pill, 999px);
+	border-radius: var(--radius-pill);
 	background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
 	cursor: pointer;
 	transition:
@@ -571,9 +537,9 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 .facet-switch::before {
 	content: "";
-	width: var(--set-switch-thumb, 14px);
-	height: var(--set-switch-thumb, 14px);
-	border-radius: var(--radius-pill, 999px);
+	width: var(--set-switch-thumb);
+	height: var(--set-switch-thumb);
+	border-radius: var(--radius-pill);
 	background: var(--accent-on-fill);
 	box-shadow: var(--shadow-settings-thumb);
 	translate: 0;
@@ -590,7 +556,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 .facet-switch:checked::before,
 .facet-switch[aria-checked="true"]::before {
-	translate: calc(var(--set-switch-width, 36px) - var(--set-switch-thumb, 14px) - var(--set-switch-inset, 2px) * 2 - 2px);
+	translate: calc(var(--set-switch-width) - var(--set-switch-thumb) - var(--set-switch-inset) * 2 - 2px);
 	background: var(--accent-on-fill);
 }
 
@@ -607,9 +573,9 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 .facet-card {
 	display: flex;
 	flex-direction: column;
-	padding: 0 var(--space-10, 20px);
+	padding: 0 var(--space-10);
 	border: 1px solid var(--border-subtle);
-	border-radius: var(--radius-xl, 12px);
+	border-radius: var(--radius-xl);
 	background: var(--bg-surface);
 	box-shadow: var(--shadow-settings);
 }
@@ -618,9 +584,9 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-8, 16px);
-	min-height: calc(var(--set-control-height, var(--control-md, 32px)) + var(--space-12, 24px));
-	padding: var(--space-6, 12px) 0;
+	gap: var(--space-8);
+	min-height: calc(var(--set-control-height) + var(--space-12));
+	padding: var(--space-6) 0;
 }
 
 .facet-card > .facet-row + .facet-row {
@@ -631,9 +597,9 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 .facet-dot {
 	display: inline-block;
 	flex: none;
-	width: var(--status-dot, 6px);
-	height: var(--status-dot, 6px);
-	border-radius: var(--radius-pill, 999px);
+	width: var(--status-dot);
+	height: var(--status-dot);
+	border-radius: var(--radius-pill);
 	background: var(--status-ok-fg);
 }
 
@@ -668,17 +634,17 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	flex: none;
 	align-items: center;
 	justify-content: center;
-	min-height: var(--leading-ui, 20px);
-	padding-inline: var(--space-3, 6px);
+	min-height: var(--leading-ui);
+	padding-inline: var(--space-3);
 	border: 0;
-	border-radius: var(--radius-pill, 999px);
+	border-radius: var(--radius-pill);
 	background: var(--bg-active);
 	color: var(--fg-muted);
 	font-family: var(--font-mono);
-	font-size: var(--text-xs, 12px);
+	font-size: var(--text-xs);
 	font-weight: 500;
 	font-variant-numeric: tabular-nums;
-	line-height: var(--leading-tight, 16px);
+	line-height: var(--leading-tight);
 	white-space: nowrap;
 }
 
@@ -702,5 +668,5 @@ export function buildPluginHostCss(tokens: Readonly<Record<string, string>>, bas
 		.filter(([key, value]) => key.startsWith("--") && value.trim().length > 0)
 		.map(([key, value]) => `\t${key}: ${value};`);
 	const colorScheme = base === "light" ? "light" : "dark";
-	return `:root {\n\tcolor-scheme: ${colorScheme};\n${FALLBACK_ROOT_VARS}\n${lines.join("\n")}\n}\n${HOST_BASE_AND_PRIMITIVES_CSS}`;
+	return `:root {\n\tcolor-scheme: ${colorScheme};\n${lines.join("\n")}\n}\n${HOST_BASE_AND_PRIMITIVES_CSS}`;
 }

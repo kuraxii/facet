@@ -198,4 +198,38 @@ describe("PluginsPage", () => {
 		await flush();
 		expect(data.updatePlugin).toHaveBeenCalledWith("local-err");
 	});
+
+	it("在列表卡片与详情标题行渲染 plugin.badge 数字与状态点", async () => {
+		const counted = makePlugin({
+			id: "counted-plugin",
+			name: "Counted",
+			badge: { count: 7, tone: "accent" },
+		});
+		const warned = makePlugin({
+			id: "warn-plugin",
+			name: "Warned",
+			badge: { tone: "warn" },
+		});
+		const data = makeData([counted, warned]);
+
+		await act(async () => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<PluginsPage data={data} />
+				</I18nProvider>,
+			);
+		});
+		await flush();
+
+		const cards = [...container.querySelectorAll(".plugin-card")];
+		expect(cards[0]?.textContent).toContain("7");
+		expect(cards[1]?.querySelector(".ui-status-dot[data-tone='warn']")).toBeTruthy();
+
+		// 进入 Counted 详情页仍能看到角标数字 7
+		await act(async () => {
+			cards[0]?.querySelector<HTMLButtonElement>(".plugin-card-main")?.click();
+		});
+		await flush();
+		expect(container.querySelector(".plugin-detail-titles")?.textContent).toContain("7");
+	});
 });

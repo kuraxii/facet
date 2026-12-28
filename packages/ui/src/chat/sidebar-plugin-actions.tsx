@@ -9,9 +9,10 @@ import { LayoutGrid, Puzzle } from "lucide-react";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ListRow } from "../common/ListRow.tsx";
-import { StatusDot, type StatusDotTone } from "../common/StatusDot.tsx";
+import { StatusDot } from "../common/StatusDot.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { PluginBadgeIndicator } from "./plugin-badge.tsx";
 import { PluginIcon } from "./plugin-icon.tsx";
 import { partitionSidebarPlugins, type SidebarPluginPageItem } from "./plugins-model.ts";
 
@@ -37,22 +38,8 @@ export interface SidebarPluginActionsProps {
 	onOpenPluginPage?: (pluginId: string, pageId: string) => void;
 }
 
-function badgeDotTone(tone?: "accent" | "ok" | "warn" | "err"): StatusDotTone {
-	if (tone === "err") return "err";
-	if (tone === "warn") return "warn";
-	if (tone === "ok") return "ok";
-	return "accent";
-}
-
 function renderItemTrailing(item: SidebarPluginPageItem): ReactNode {
-	const count = item.badge?.count;
-	if (count !== undefined && count > 0) {
-		return <span className="sb-plugin-count mono">{count}</span>;
-	}
-	if (item.badge?.tone !== undefined && item.badge.tone !== "ok") {
-		return <StatusDot tone={badgeDotTone(item.badge.tone)} />;
-	}
-	return null;
+	return <PluginBadgeIndicator badge={item.badge} compact />;
 }
 
 /** 渲染侧栏中的插件入口、固定快捷项与「更多」溢出菜单。 */

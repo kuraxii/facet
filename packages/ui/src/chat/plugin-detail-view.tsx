@@ -14,6 +14,7 @@ import { Switch } from "../common/Switch.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Markdown } from "../markdown/Markdown.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { PluginBadgeIndicator } from "./plugin-badge.tsx";
 import { PluginIcon } from "./plugin-icon.tsx";
 import { StatusNote } from "./settings-layout.tsx";
 
@@ -76,7 +77,11 @@ export function PluginDetailView({
 										: t("plugins.updateAvailable")}
 								</Badge>
 							) : null}
-							{plugin.status === "error" ? <StatusDot tone="err" /> : null}
+							{plugin.status === "error" ? (
+								<StatusDot tone="err" />
+							) : (
+								<PluginBadgeIndicator badge={plugin.badge} />
+							)}
 						</div>
 						<span className="plugin-meta mono">{plugin.id}</span>
 					</div>

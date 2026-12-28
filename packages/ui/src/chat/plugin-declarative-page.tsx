@@ -1,21 +1,10 @@
 /**
  * 声明式原生插件页宿主容器。
  *
- * 通过插件 RPC 获取纯 JSON 描述的 `PluginViewDocument`，由 Facet 原生组件直接渲染：
- * - 单顶栏整合标题、副标、动作按钮与刷新；
- * - 若文档声明 `nav`，自动呈现左导航 + 右内容双栏布局；
- * - 统一承载 `ConfirmDialog`、`PluginDeclarativeModal`、`plugins/changed` 自动刷新与受控轮询。
+ * 状态加载、轮询与动作调度已拆至 `use-plugin-declarative.ts`，本文件负责顶栏、导航与区块渲染。
  */
-import {
-	type ModelInfo,
-	type PluginViewAction,
-	type PluginViewDocument,
-	type PluginViewModalSpec,
-	type PluginViewRpcCall,
-	parsePluginViewDocument,
-} from "@facet/protocol";
 import { RotateCw } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
@@ -26,11 +15,11 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { PluginDeclarativeBlockView } from "./plugin-declarative-blocks.tsx";
 import { PluginDeclarativeModal } from "./plugin-declarative-modal.tsx";
-import { extractRpcActionFeedback } from "./plugin-declarative-model.ts";
 import { PluginViewActionButton } from "./plugin-declarative-rows.tsx";
 import { PluginIcon } from "./plugin-icon.tsx";
 import type { PluginsDataSource } from "./plugins-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
+import { usePluginDeclarative } from "./use-plugin-declarative.ts";
 
 /** 声明式原生插件页参数。 */
 export interface PluginDeclarativePageProps {
@@ -46,18 +35,6 @@ export interface PluginDeclarativePageProps {
 	onOpenSession?: (file: string) => void;
 }
 
-interface PendingConfirmState {
-	action: PluginViewAction;
-	title: string;
-	description: string;
-	confirmLabel?: string;
-	tone: "default" | "caution" | "danger";
-}
-
-function errorText(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
-
 /** 渲染由宿主原生组件驱动的声明式插件页面。 */
 export function PluginDeclarativePage({
 	pluginId,
@@ -67,166 +44,14 @@ export function PluginDeclarativePage({
 	onOpenSession,
 }: PluginDeclarativePageProps): ReactNode {
 	const { t } = useI18n();
-	const [doc, setDoc] = useState<PluginViewDocument | undefined>(undefined);
-	const [navId, setNavId] = useState<string | undefined>(undefined);
-	const [models, setModels] = useState<readonly ModelInfo[]>([]);
-	const [loadError, setLoadError] = useState<string | undefined>(undefined);
-	const [actionError, setActionError] = useState<string | undefined>(undefined);
-	const [busy, setBusy] = useState(false);
-	const [modalSpec, setModalSpec] = useState<PluginViewModalSpec | undefined>(undefined);
-	const [modalError, setModalError] = useState<string | undefined>(undefined);
-	const [pendingConfirm, setPendingConfirm] = useState<PendingConfirmState | undefined>(undefined);
-	const navIdRef = useRef<string | undefined>(undefined);
-	const reqSeq = useRef(0);
+	const state = usePluginDeclarative({ pluginId, pageId, viewRpc, data, onOpenSession });
+	const { doc } = state;
 
-	navIdRef.current = navId;
-
-	const loadView = useCallback(
-		async (nextNavId?: string): Promise<void> => {
-			const seq = ++reqSeq.current;
-			const targetNav = nextNavId ?? navIdRef.current;
-			try {
-				const raw = await data.invokeRpc(pluginId, viewRpc, {
-					pageId,
-					...(targetNav === undefined ? {} : { navId: targetNav }),
-				});
-				if (seq !== reqSeq.current) return;
-				const parsed = parsePluginViewDocument(raw);
-				if (parsed === undefined) {
-					setLoadError(t("plugins.invalidView"));
-					return;
-				}
-				setDoc(parsed);
-				setLoadError(undefined);
-				if (parsed.activeNavId !== undefined) {
-					setNavId(parsed.activeNavId);
-				}
-			} catch (error) {
-				if (seq === reqSeq.current) setLoadError(errorText(error));
-			}
-		},
-		[data, pageId, pluginId, t, viewRpc],
-	);
-
-	useEffect(() => {
-		setDoc(undefined);
-		setNavId(undefined);
-		navIdRef.current = undefined;
-		setLoadError(undefined);
-		void loadView(undefined);
-	}, [loadView]);
-
-	useEffect(() => {
-		let cancelled = false;
-		void data
-			.loadModels?.()
-			.then((loaded) => {
-				if (!cancelled) setModels(loaded);
-			})
-			.catch(() => undefined);
-		return () => {
-			cancelled = true;
-		};
-	}, [data]);
-
-	useEffect(() => {
-		return data.subscribe(() => {
-			void loadView();
-		});
-	}, [data, loadView]);
-
-	const pollIntervalMs = doc?.pollIntervalMs;
-	const pollRpc = doc?.pollRpc;
-	useEffect(() => {
-		if (pollIntervalMs === undefined) return;
-		const delay = Math.max(1000, pollIntervalMs);
-		let active = true;
-		const timer = setInterval(() => {
-			if (!active) return;
-			const work = pollRpc
-				? data.invokeRpc(pluginId, pollRpc.method, pollRpc.params).then(() => loadView())
-				: loadView();
-			void work.catch(() => undefined);
-		}, delay);
-		return () => {
-			active = false;
-			clearInterval(timer);
-		};
-	}, [data, loadView, pluginId, pollIntervalMs, pollRpc]);
-
-	const invokeRpc = useCallback(
-		async (call: PluginViewRpcCall, patch?: Record<string, unknown>, fromModal = false): Promise<boolean> => {
-			setBusy(true);
-			if (fromModal) setModalError(undefined);
-			else setActionError(undefined);
-			try {
-				const params = { ...(call.params ?? {}), ...(patch ?? {}) };
-				const result = await data.invokeRpc(pluginId, call.method, params);
-				const feedback = extractRpcActionFeedback(result);
-				if (feedback.toast !== undefined) {
-					data.showToast?.(feedback.toast.message, feedback.toast.tone);
-				}
-				if (feedback.openSessionFile !== undefined) {
-					onOpenSession?.(feedback.openSessionFile);
-				}
-				if (feedback.openUrl !== undefined) {
-					window.open(feedback.openUrl, "_blank", "noopener");
-				}
-				await loadView();
-				return true;
-			} catch (error) {
-				const msg = errorText(error);
-				if (fromModal) setModalError(msg);
-				else setActionError(msg);
-				return false;
-			} finally {
-				setBusy(false);
-			}
-		},
-		[data, loadView, onOpenSession, pluginId],
-	);
-
-	const handleAction = (action: PluginViewAction): void => {
-		if (action.openSessionFile !== undefined) {
-			onOpenSession?.(action.openSessionFile);
-			return;
-		}
-		if (action.openUrl !== undefined) {
-			window.open(action.openUrl, "_blank", "noopener");
-			return;
-		}
-		if (action.copyText !== undefined) {
-			void navigator.clipboard?.writeText(action.copyText);
-			data.showToast?.(t("common.copy"), "ok");
-			return;
-		}
-		if (action.openModal !== undefined) {
-			setModalError(undefined);
-			setModalSpec(action.openModal);
-			return;
-		}
-		if (action.rpc === undefined) return;
-		if (action.confirm !== undefined) {
-			setPendingConfirm({
-				action,
-				title: action.confirm.title,
-				description: action.confirm.description,
-				confirmLabel: action.confirm.confirmLabel,
-				tone: action.confirm.tone ?? "caution",
-			});
-			return;
-		}
-		void invokeRpc(action.rpc);
-	};
-
-	const activeNavId = navId ?? doc?.activeNavId ?? doc?.nav?.[0]?.id;
-	const hasNav = (doc?.nav?.length ?? 0) > 0;
-
-	if (loadError !== undefined && doc === undefined) {
+	if (state.loadError !== undefined && doc === undefined) {
 		return (
 			<div className="plugin-page">
 				<div className="plugin-errors">
-					<StatusNote message={loadError} onRetry={() => void loadView()} />
+					<StatusNote message={state.loadError} onRetry={() => void state.loadView()} />
 				</div>
 			</div>
 		);
@@ -242,20 +67,23 @@ export function PluginDeclarativePage({
 		);
 	}
 
+	const hasNav = (doc.nav?.length ?? 0) > 0;
 	const blocksNode = (
 		<div className="plugin-decl-content">
-			{loadError !== undefined ? <StatusNote message={loadError} onRetry={() => void loadView()} /> : null}
-			{actionError !== undefined ? <StatusNote message={actionError} /> : null}
+			{state.loadError !== undefined ? (
+				<StatusNote message={state.loadError} onRetry={() => void state.loadView()} />
+			) : null}
+			{state.actionError !== undefined ? <StatusNote message={state.actionError} /> : null}
 			{doc.notice !== undefined ? <StatusNote message={doc.notice.message} /> : null}
 			{doc.blocks.map((block) => (
 				<PluginDeclarativeBlockView
 					key={block.id}
 					block={block}
-					models={models}
-					busy={busy}
+					models={state.models}
+					busy={state.busy}
 					pickFolder={data.pickFolder}
-					onRpc={invokeRpc}
-					onAction={handleAction}
+					onRpc={state.invokeRpc}
+					onAction={state.handleAction}
 				/>
 			))}
 		</div>
@@ -270,14 +98,19 @@ export function PluginDeclarativePage({
 				</div>
 				<div className="plugin-head-actions">
 					{doc.headerActions?.map((action) => (
-						<PluginViewActionButton key={action.id} action={action} busy={busy} onAction={handleAction} />
+						<PluginViewActionButton
+							key={action.id}
+							action={action}
+							busy={state.busy}
+							onAction={state.handleAction}
+						/>
 					))}
 					<IconButton
 						variant="ghost"
 						size="sm"
 						aria-label={t("plugins.reload")}
-						disabled={busy}
-						onClick={() => void loadView()}
+						disabled={state.busy}
+						onClick={() => void state.loadView()}
 					>
 						<RotateCw size={ICON_SIZE.sm} />
 					</IconButton>
@@ -294,12 +127,9 @@ export function PluginDeclarativePage({
 										key={item.id}
 										size="md"
 										interactive
-										selected={item.id === activeNavId}
+										selected={item.id === state.activeNavId}
 										className="set-nav-item plugin-decl-nav-item"
-										onClick={() => {
-											setNavId(item.id);
-											void loadView(item.id);
-										}}
+										onClick={() => state.selectNav(item.id)}
 									>
 										{item.icon === undefined ? null : (
 											<PluginIcon name={item.icon} size={ICON_SIZE.md} className="set-nav-icon" />
@@ -323,37 +153,31 @@ export function PluginDeclarativePage({
 			)}
 
 			<PluginDeclarativeModal
-				spec={modalSpec}
-				models={models}
-				busy={busy}
-				error={modalError}
+				spec={state.modalSpec}
+				models={state.models}
+				busy={state.busy}
+				error={state.modalError}
 				pickFolder={data.pickFolder}
-				onClose={() => {
-					setModalSpec(undefined);
-					setModalError(undefined);
-				}}
+				onClose={state.closeModal}
 				onSubmit={async (values) => {
-					if (modalSpec === undefined) return;
-					const ok = await invokeRpc(modalSpec.rpc, values, true);
-					if (ok) {
-						setModalSpec(undefined);
-						setModalError(undefined);
-					}
+					if (state.modalSpec === undefined) return;
+					const ok = await state.invokeRpc(state.modalSpec.rpc, values, true);
+					if (ok) state.closeModal();
 				}}
 			/>
 
 			<ConfirmDialog
-				open={pendingConfirm !== undefined}
-				title={pendingConfirm?.title ?? ""}
-				description={pendingConfirm?.description ?? ""}
-				confirmLabel={pendingConfirm?.confirmLabel ?? t("plugins.confirm")}
-				tone={pendingConfirm?.tone ?? "caution"}
-				busy={busy}
-				onCancel={() => setPendingConfirm(undefined)}
+				open={state.pendingConfirm !== undefined}
+				title={state.pendingConfirm?.title ?? ""}
+				description={state.pendingConfirm?.description ?? ""}
+				confirmLabel={state.pendingConfirm?.confirmLabel ?? t("plugins.confirm")}
+				tone={state.pendingConfirm?.tone ?? "caution"}
+				busy={state.busy}
+				onCancel={() => state.setPendingConfirm(undefined)}
 				onConfirm={() => {
-					const target = pendingConfirm?.action.rpc;
-					setPendingConfirm(undefined);
-					if (target !== undefined) void invokeRpc(target);
+					const target = state.pendingConfirm?.action.rpc;
+					state.setPendingConfirm(undefined);
+					if (target !== undefined) void state.invokeRpc(target);
 				}}
 			/>
 		</div>

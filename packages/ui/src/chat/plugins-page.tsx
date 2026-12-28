@@ -1,24 +1,21 @@
 /**
  * 宿主插件中心页面（列表 + 详情编排 + 安装弹窗）。
  *
- * 借鉴 DSH 插件闭环：列表页负责安装、刷新、启停与快捷打开；点击条目切入 `PluginDetailView`
- * 查看权限声明与 README 原文并执行固定/卸载等管理动作。
+ * 列表卡片与安装弹窗已拆至 `plugin-list-card.tsx` / `plugin-install-modal.tsx`，
+ * 本文件只负责数据编排与视图切换。
  */
 import type { PluginDetail, PluginSummary } from "@facet/protocol";
-import { ArrowLeft, FolderOpen, Plus, Puzzle, RefreshCw } from "lucide-react";
+import { ArrowLeft, Plus, Puzzle, RefreshCw } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
-import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
-import { Input } from "../common/Input.tsx";
-import { StatusDot } from "../common/StatusDot.tsx";
-import { Switch } from "../common/Switch.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
-import { Modal, useModalPresence } from "../modal.tsx";
+import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { PluginDetailView } from "./plugin-detail-view.tsx";
-import { PluginIcon } from "./plugin-icon.tsx";
+import { PluginInstallModal } from "./plugin-install-modal.tsx";
+import { PluginListCard } from "./plugin-list-card.tsx";
 import type { PluginsDataSource } from "./plugins-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
 
@@ -259,93 +256,33 @@ export function PluginsPage({ data, canManage = true, onOpenPluginPage }: Plugin
 						</div>
 					) : (
 						<div className="plugin-list">
-							{plugins.map((plugin) => {
-								const primaryPage = plugin.pages[0];
-								return (
-									<div key={plugin.id} className="plugin-card">
-										<button
-											type="button"
-											className="plugin-card-main"
-											onClick={() => setSelectedId(plugin.id)}
-										>
-											<div className="plugin-icon-box">
-												<PluginIcon name={plugin.icon} size={ICON_SIZE.lg} />
-											</div>
-											<div className="plugin-card-copy">
-												<div className="plugin-row-head">
-													<span className="plugin-card-name">{plugin.name}</span>
-													<Badge>{`v${plugin.version}`}</Badge>
-													{plugin.updateAvailable ? (
-														<Badge variant="accent">{t("plugins.updateAvailable")}</Badge>
-													) : null}
-													{plugin.status === "error" ? <StatusDot tone="err" /> : null}
-												</div>
-												{plugin.description.length > 0 ? (
-													<span className="plugin-card-desc ell">{plugin.description}</span>
-												) : null}
-											</div>
-										</button>
-										<div className="plugin-card-actions">
-											{plugin.enabled && plugin.status !== "error" && primaryPage !== undefined ? (
-												<Button
-													variant="secondary"
-													size="sm"
-													onClick={() => onOpenPluginPage?.(plugin.id, primaryPage.id)}
-												>
-													{t("plugins.open")}
-												</Button>
-											) : null}
-											<Switch
-												checked={plugin.enabled}
-												disabled={!canManage || isBusy}
-												aria-label={plugin.name}
-												onCheckedChange={(checked) => handleToggleEnabled(plugin, checked)}
-											/>
-										</div>
-									</div>
-								);
-							})}
+							{plugins.map((plugin) => (
+								<PluginListCard
+									key={plugin.id}
+									plugin={plugin}
+									canManage={canManage}
+									busy={isBusy}
+									onSelect={setSelectedId}
+									onOpenPage={onOpenPluginPage}
+									onToggleEnabled={handleToggleEnabled}
+								/>
+							))}
 						</div>
 					)}
 				</div>
 			</ScrollArea>
 
 			{installMounted ? (
-				<Modal open={installOpen} onClose={() => setInstallOpen(false)} label={t("plugins.addTitle")}>
-					<form className="plugin-install-form" onSubmit={(event) => void handleInstall(event)}>
-						<h2 className="plugin-dialog-title">{t("plugins.addTitle")}</h2>
-						<label className="plugin-field">
-							<span className="plugin-meta-label">{t("plugins.sourceLabel")}</span>
-							<div className="plugin-source-row">
-								<Input
-									size="md"
-									value={installSource}
-									placeholder={t("plugins.sourcePlaceholder")}
-									onChange={(event) => setInstallSource(event.target.value)}
-								/>
-								{data.pickFolder === undefined ? null : (
-									<Button type="button" variant="secondary" size="md" onClick={() => void handlePickFolder()}>
-										<FolderOpen size={ICON_SIZE.md} />
-										<span>{t("plugins.pickFolder")}</span>
-									</Button>
-								)}
-							</div>
-						</label>
-						<div className="plugin-dialog-actions">
-							<Button type="button" variant="ghost" size="md" onClick={() => setInstallOpen(false)}>
-								{t("common.cancel")}
-							</Button>
-							<Button
-								type="submit"
-								variant="primary"
-								size="md"
-								disabled={isBusy || installSource.trim().length === 0}
-							>
-								{t("plugins.install")}
-							</Button>
-						</div>
-					</form>
-				</Modal>
+				<PluginInstallModal
+					open={installOpen}
+					source={installSource}
+					busy={isBusy}
+					canPickFolder={data.pickFolder !== undefined}
+					onSourceChange={setInstallSource}
+					onPickFolder={() => void handlePickFolder()}
+					onSubmit={(event) => void handleInstall(event)}
+					onClose={() => setInstallOpen(false)}
+				/>
 			) : null}
 
 			<ConfirmDialog

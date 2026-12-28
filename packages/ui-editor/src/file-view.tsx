@@ -10,6 +10,7 @@
 import type { FileCommentRef, FileContent, FileRef } from "@facet/protocol";
 import { useI18n } from "@facet/ui/i18n";
 import { Markdown } from "@facet/ui/markdown";
+import { Button } from "@facet/ui/primitives";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CodeSurface } from "./code-surface.tsx";
 import { FileHeaderBar } from "./file-header.tsx";
@@ -270,12 +271,12 @@ export function FileEditorBody({
 			{doc.hasConflict ? (
 				<p className="chg-note is-error">
 					文件已在磁盘上改动。
-					<button type="button" className="chg-retry" onClick={() => void doc.reload()}>
+					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void doc.reload()}>
 						重新加载
-					</button>
-					<button type="button" className="chg-retry" onClick={() => void doc.overwrite()}>
+					</Button>
+					<Button variant="secondary" size="xs" className="chg-retry" onClick={() => void doc.overwrite()}>
 						覆盖
-					</button>
+					</Button>
 				</p>
 			) : null}
 			{doc.saveError === undefined ? null : <p className="chg-note is-error">{doc.saveError}</p>}

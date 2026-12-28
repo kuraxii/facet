@@ -196,6 +196,7 @@ const WORKSPACE_RULES = [
 				pkg === "@facet/client-core" ||
 				pkg === "@facet/transport" ||
 				pkg === "@facet/ui" ||
+				pkg === "@facet/ui-primitives" ||
 				pkg === "@facet/ui-editor" ||
 				pkg === "@facet/ui-terminal" ||
 				pkg === "@facet/server" ||
@@ -231,6 +232,7 @@ const WORKSPACE_RULES = [
 			"react-dom",
 			"electron",
 			"@facet/ui",
+			"@facet/ui-primitives",
 			"@facet/ui-editor",
 			"@facet/ui-terminal",
 		],
@@ -241,6 +243,7 @@ const WORKSPACE_RULES = [
 				pkg === "react-dom" ||
 				pkg === "electron" ||
 				pkg === "@facet/ui" ||
+				pkg === "@facet/ui-primitives" ||
 				pkg === "@facet/ui-editor" ||
 				pkg === "@facet/ui-terminal" ||
 				pkg === "@facet/server" ||
@@ -252,8 +255,23 @@ const WORKSPACE_RULES = [
 		},
 	},
 	{
+		dir: "packages/ui-primitives",
+		allowedWorkspaceDeps: [],
+		forbiddenPackages: ["electron"],
+		importRule({ specifier }) {
+			if (isNodeBuiltin(specifier)) {
+				return `packages/ui-primitives 禁止引入 Node 内置模块 "${specifier}"`;
+			}
+			const pkg = packageNameOf(specifier);
+			if (pkg === "electron" || pkg?.startsWith("@facet/")) {
+				return `packages/ui-primitives 禁止引入 "${specifier}"`;
+			}
+			return undefined;
+		},
+	},
+	{
 		dir: "packages/ui",
-		allowedWorkspaceDeps: ["@facet/protocol", "@facet/client-core", "@facet/i18n"],
+		allowedWorkspaceDeps: ["@facet/protocol", "@facet/client-core", "@facet/i18n", "@facet/ui-primitives"],
 		importRule({ specifier, typeOnly }) {
 			if (isNodeBuiltin(specifier)) {
 				return `packages/ui 禁止引入 Node 内置模块 "${specifier}"`;
@@ -276,7 +294,7 @@ const WORKSPACE_RULES = [
 	},
 	{
 		dir: "packages/ui-editor",
-		allowedWorkspaceDeps: ["@facet/protocol", "@facet/ui"],
+		allowedWorkspaceDeps: ["@facet/protocol", "@facet/ui", "@facet/ui-primitives"],
 		importRule({ specifier }) {
 			if (isNodeBuiltin(specifier)) {
 				return `packages/ui-editor 禁止引入 Node 内置模块 "${specifier}"`;
@@ -297,7 +315,7 @@ const WORKSPACE_RULES = [
 	},
 	{
 		dir: "packages/ui-terminal",
-		allowedWorkspaceDeps: ["@facet/protocol", "@facet/client-core", "@facet/ui"],
+		allowedWorkspaceDeps: ["@facet/protocol", "@facet/client-core", "@facet/ui", "@facet/ui-primitives"],
 		importRule({ specifier, typeOnly }) {
 			if (isNodeBuiltin(specifier)) {
 				return `packages/ui-terminal 禁止引入 Node 内置模块 "${specifier}"`;
@@ -330,6 +348,7 @@ const WORKSPACE_RULES = [
 				pkg === "react" ||
 				pkg === "react-dom" ||
 				pkg === "@facet/ui" ||
+				pkg === "@facet/ui-primitives" ||
 				pkg === "@facet/ui-editor" ||
 				pkg === "@facet/ui-terminal" ||
 				pkg === "@facet/client-core" ||

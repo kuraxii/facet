@@ -343,6 +343,8 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 					<div className="column chat-grid" data-quote-source>
 						<ChatTranscript
 							items={transcript.items}
+							sessionKey={sessionView.state.file ?? sessionView.channel}
+							mutation={transcript.mutation}
 							canFork={canFork && capabilities.canFork && session !== undefined && client.fork !== undefined}
 							onFork={(beforeEntryId) => {
 								const fork = client.fork;

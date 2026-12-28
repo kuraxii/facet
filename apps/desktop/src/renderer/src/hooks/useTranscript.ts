@@ -4,7 +4,7 @@
  * 屏幕上的对话由主区域的投影得到；这一层管滚动位置、自动双向续载历史窗口、
  * 轻量大纲索引与已读标记。
  */
-import type { ChatSessionHandle, SessionClient } from "@facet/client-core";
+import type { ChatMutation, ChatSessionHandle, SessionClient } from "@facet/client-core";
 import { createTranscriptCache, toTranscript } from "@facet/client-core";
 import type { SessionOutlineTurn } from "@facet/protocol";
 import type { ScrollEdges, ScrollRestore } from "@facet/ui";
@@ -28,6 +28,8 @@ export interface TranscriptOptions {
 export interface Transcript {
 	/** 投影后的对话条目 */
 	items: ReturnType<typeof toTranscript>;
+	/** 最近一次结构性变更；流式原地更新文本时引用不变 */
+	mutation: ChatMutation | undefined;
 	/** 服务端返回的轻量全量大纲索引 */
 	outlineTurns: readonly SessionOutlineTurn[];
 	/** 滚动容器的引用与元素 */
@@ -96,23 +98,11 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 
 	const loadingOlder = useRef(false);
 	const loadingNewer = useRef(false);
-	const prependAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
 	const [isLoadingOlder, setIsLoadingOlder] = useState(false);
 	const [isLoadingNewer, setIsLoadingNewer] = useState(false);
-	const [hasMore, setHasMore] = useState(() => client.hasMore);
-	const [hasNewer, setHasNewer] = useState(() => client.hasNewer === true);
+	const hasMore = client.hasMore;
+	const hasNewer = client.hasNewer === true;
 	const [outlineTurns, setOutlineTurns] = useState<readonly SessionOutlineTurn[]>([]);
-
-	useEffect(() => {
-		const nextMore = client.hasMore;
-		const nextNewer = client.hasNewer === true;
-		if (hasMore !== nextMore) {
-			setHasMore(nextMore);
-		}
-		if (hasNewer !== nextNewer) {
-			setHasNewer(nextNewer);
-		}
-	});
 
 	useEffect(() => {
 		if (openedSessionId === undefined) {
@@ -121,7 +111,6 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		}
 		loadingOlder.current = false;
 		loadingNewer.current = false;
-		prependAnchorRef.current = null;
 	}, [openedSessionId]);
 
 	// 轻量大纲：打开会话或用户消息轮次变化时刷新索引
@@ -150,46 +139,21 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		};
 	}, [client, openedSessionId, userTurnCount, branchEpoch]);
 
-	// 顶部续载完成插入更早历史后按 scrollHeight 差值补偿 scrollTop，防止视口跳动
-	// biome-ignore lint/correctness/useExhaustiveDependencies: 依赖 `items` 在前插条目渲染后执行滚动补偿
-	useLayoutEffect(() => {
-		const anchor = prependAnchorRef.current;
-		if (anchor === null || scrollElement === null) {
-			return;
-		}
-		const delta = scrollElement.scrollHeight - anchor.scrollHeight;
-		if (delta !== 0) {
-			scrollElement.scrollTop = anchor.scrollTop + delta;
-			prependAnchorRef.current = null;
-		}
-	}, [items, scrollElement]);
-
 	const loadOlderNow = useCallback((): void => {
 		if (loadingOlder.current || !client.hasMore) return;
 		loadingOlder.current = true;
-		if (scrollElement !== null) {
-			prependAnchorRef.current = {
-				scrollHeight: scrollElement.scrollHeight,
-				scrollTop: scrollElement.scrollTop,
-			};
-		}
 		setIsLoadingOlder(true);
 		void client.loadOlder().then(
-			(result) => {
+			() => {
 				loadingOlder.current = false;
 				setIsLoadingOlder(false);
-				setHasMore(result.hasMore);
-				if (result.loaded === 0) {
-					prependAnchorRef.current = null;
-				}
 			},
 			() => {
 				loadingOlder.current = false;
-				prependAnchorRef.current = null;
 				setIsLoadingOlder(false);
 			},
 		);
-	}, [client, scrollElement]);
+	}, [client]);
 
 	const loadNewerNow = useCallback((): void => {
 		const loader = client.loadNewer;
@@ -197,10 +161,9 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		loadingNewer.current = true;
 		setIsLoadingNewer(true);
 		void loader.call(client).then(
-			(result) => {
+			() => {
 				loadingNewer.current = false;
 				setIsLoadingNewer(false);
-				setHasNewer(result.hasMore);
 			},
 			() => {
 				loadingNewer.current = false;
@@ -215,11 +178,7 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 			if (jumper === undefined) {
 				return false;
 			}
-			prependAnchorRef.current = null;
-			const ok = await jumper.call(client, entryId);
-			setHasMore(client.hasMore);
-			setHasNewer(client.hasNewer === true);
-			return ok;
+			return await jumper.call(client, entryId);
 		},
 		[client],
 	);
@@ -229,10 +188,7 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		if (back === undefined) {
 			return;
 		}
-		prependAnchorRef.current = null;
 		await back.call(client);
-		setHasMore(client.hasMore);
-		setHasNewer(client.hasNewer === true);
 	}, [client]);
 
 	// 记住滚动位置，并在接近顶/底边界时自动无缝双向续载
@@ -267,6 +223,7 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 
 	return {
 		items,
+		mutation: chat?.mutation,
 		outlineTurns,
 		scrollRef,
 		scrollElement,

@@ -146,7 +146,7 @@ describe("分支指针移动后的滚动位置", () => {
 		if (element === undefined || element === null) {
 			return;
 		}
-		expect(element.scrollTop).toBe(1200);
+		expect(element.scrollTop).toBe(800);
 		// 上滚离开底部
 		element.scrollTop = 500;
 		act(() => {
@@ -155,7 +155,7 @@ describe("分支指针移动后的滚动位置", () => {
 		expect(sink.current?.isPinned).toBe(false);
 		// 分支指针移动：历史整段重载，代次递增
 		render({ ...base, branchEpoch: 1 });
-		expect(element.scrollTop).toBe(1200);
+		expect(element.scrollTop).toBe(800);
 		expect(sink.current?.isPinned).toBe(true);
 	});
 });

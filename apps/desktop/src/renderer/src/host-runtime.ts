@@ -156,7 +156,7 @@ export class HostRuntime {
 		this.isLocal = options.isLocal;
 		this.password = options.readPassword?.();
 		this.transport = makeTransport(options.bridge, options.endpoint, () => this.password);
-		this.client = new SessionClient({ transport: this.transport, pageSize: 200, initialPages: 2 });
+		this.client = new SessionClient({ transport: this.transport, pageSize: 50, initialPages: 1 });
 		this.terminalClient = new TerminalClient({ transport: this.transport });
 		this.sideSessions = new SideSessionPool({
 			transport: this.transport,

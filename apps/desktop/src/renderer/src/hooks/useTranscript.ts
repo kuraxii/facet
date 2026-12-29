@@ -191,6 +191,31 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		await back.call(client);
 	}, [client]);
 
+	// 首屏切片若全是收起的过程组导致内容短于视口，自动补一页避免无法触发滚动续载
+	useEffect(() => {
+		const element = scrollElement;
+		if (
+			element === null ||
+			items.length === 0 ||
+			!hasMore ||
+			hasNewer ||
+			isLoadingOlder ||
+			loadingOlder.current ||
+			isScrollSettling(element)
+		) {
+			return;
+		}
+		const frame = requestAnimationFrame(() => {
+			if (!client.hasMore || client.hasNewer === true || loadingOlder.current || isScrollSettling(element)) {
+				return;
+			}
+			if (element.scrollHeight <= element.clientHeight + AUTO_PAGE_THRESHOLD_PX) {
+				loadOlderNow();
+			}
+		});
+		return () => cancelAnimationFrame(frame);
+	}, [client, hasMore, hasNewer, isLoadingOlder, items.length, loadOlderNow, scrollElement]);
+
 	// 记住滚动位置，并在接近顶/底边界时自动无缝双向续载；合并进 rAF 避免原生 scroll 里同步读 scrollHeight
 	useEffect(() => {
 		const element = scrollElement;

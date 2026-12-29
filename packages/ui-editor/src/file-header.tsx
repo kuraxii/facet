@@ -6,7 +6,7 @@ import { useI18n } from "@facet/ui/i18n";
 import { IconButton } from "@facet/ui/primitives";
 import { useHoverTip } from "@facet/ui/tip";
 import { ICON_SIZE } from "@facet/ui/visual-contract";
-import { Check, ChevronRight, Code, Copy, Eye, Save, WrapText } from "lucide-react";
+import { Check, ChevronRight, Code, Copy, Eye, Save, WrapText } from "@facet/ui-primitives/icons";
 import { Fragment, type ReactNode, useEffect, useState } from "react";
 import { buildFileBreadcrumbs } from "./file-breadcrumbs.ts";
 

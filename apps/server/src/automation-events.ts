@@ -32,6 +32,7 @@ export interface AutomationEventProbe {
 	observe: (
 		automation: AutomationDefinition,
 		previousKey: string | undefined,
+		fallbackCwd?: string,
 	) => Promise<EventDetection | undefined>;
 }
 
@@ -81,24 +82,32 @@ async function commandFailedKey(cwd: string, command: string): Promise<string | 
 }
 
 /** 按触发源读当前签名。 */
-async function readEventKey(event: AutomationEventTrigger, cwd: string): Promise<string | undefined> {
+async function readEventKey(
+	event: AutomationEventTrigger,
+	cwd: string,
+	fallbackCwd: string | undefined,
+): Promise<string | undefined> {
 	switch (event.kind) {
 		case "git-commit":
-			return await gitCommitKey(cwd);
+			return cwd.length === 0 ? undefined : await gitCommitKey(cwd);
 		case "file-change":
-			return await fileChangeKey(cwd, event.path);
-		case "command-failed":
-			return await commandFailedKey(cwd, event.command);
+			return cwd.length === 0 ? undefined : await fileChangeKey(cwd, event.path);
+		case "command-failed": {
+			const target = cwd.length > 0 ? cwd : fallbackCwd;
+			return target === undefined || target.length === 0
+				? undefined
+				: await commandFailedKey(target, event.command);
+		}
 	}
 }
 
 /** 默认探测器：真实读盘 / 跑 git / 跑 shell。 */
 export const defaultEventProbe: AutomationEventProbe = {
-	async observe(automation, previousKey) {
+	async observe(automation, previousKey, fallbackCwd) {
 		if (automation.event === undefined) {
 			return undefined;
 		}
-		const key = await readEventKey(automation.event, automation.cwd);
+		const key = await readEventKey(automation.event, automation.cwd, fallbackCwd);
 		if (key === undefined) {
 			return undefined;
 		}

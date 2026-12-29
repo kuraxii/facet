@@ -100,6 +100,8 @@ export interface AutomationServiceOptions {
 	eventProbe?: AutomationEventProbe;
 	/** 本地事件轮询间隔（毫秒） */
 	eventPollMs?: number;
+	/** 无目录任务的默认临时工作目录（与无项目会话共用的 `scratchDir`） */
+	scratchDir?: string;
 	/** 删除任务名下会话（会话文件、记录与归属）的回调；删除任务时调用 */
 	deleteAutomationSessions?: (automationId: string) => void | Promise<void>;
 }
@@ -159,6 +161,8 @@ export class AutomationService {
 	private readonly precheck: PrecheckRunner;
 	private readonly eventProbe: AutomationEventProbe;
 	private readonly eventPollMs: number;
+	/** 无目录任务的默认临时工作目录 */
+	private readonly scratchDir: string | undefined;
 	/** 删除任务名下会话的回调 */
 	private readonly deleteAutomationSessions: ((automationId: string) => void | Promise<void>) | undefined;
 	/** 全局并发上限；可经 saveSettings 运行期调整 */
@@ -178,6 +182,7 @@ export class AutomationService {
 		this.channel = options.channel;
 		this.channelUri = options.channelUri;
 		this.now = options.now ?? (() => Date.now());
+		this.scratchDir = options.scratchDir;
 		this.tickMs = options.tickMs ?? AUTOMATION_TICK_MS;
 		this.graceMs = options.graceMs ?? AUTOMATION_MISSED_GRACE_MS;
 		this.maxConcurrent = options.maxConcurrent ?? this.store.readMaxConcurrent() ?? AUTOMATION_MAX_CONCURRENT;
@@ -268,7 +273,11 @@ export class AutomationService {
 				}
 				let detection: Awaited<ReturnType<AutomationEventProbe["observe"]>>;
 				try {
-					detection = await this.eventProbe.observe(automation, this.eventKeys.get(automation.id));
+					detection = await this.eventProbe.observe(
+						automation,
+						this.eventKeys.get(automation.id),
+						this.scratchDir,
+					);
 				} catch (error) {
 					warnLog("automations", "Event probe failed", {
 						automationId: automation.id,
@@ -337,8 +346,8 @@ export class AutomationService {
 			rawAgentId === undefined || rawAgentId.length === 0 || rawAgentId === PI_AGENT_ID
 				? undefined
 				: rawAgentId;
-		if (name.length === 0 || prompt.length === 0 || cwd.length === 0) {
-			throw new AutomationServiceError("Name, prompt and directory are required");
+		if (name.length === 0 || prompt.length === 0) {
+			throw new AutomationServiceError("Name and prompt are required");
 		}
 		const parsed = parseScheduleExpression(draft.rrule);
 		if (!parsed.ok) {
@@ -573,9 +582,17 @@ export class AutomationService {
 			try {
 				const precheckCommand = automation.precheckCommand?.trim();
 				if (precheckCommand !== undefined && precheckCommand.length > 0) {
+					const precheckCwd = automation.cwd.length > 0 ? automation.cwd : this.scratchDir;
+					if (precheckCwd === undefined || precheckCwd.length === 0) {
+						this.finishRun(run.id, {
+							status: "failed",
+							error: "No working directory configured",
+						});
+						return;
+					}
 					let outcome: PrecheckOutcome;
 					try {
-						outcome = await this.precheck(precheckCommand, automation.cwd);
+						outcome = await this.precheck(precheckCommand, precheckCwd);
 					} catch (error) {
 						const cancelled = entry.cancelRequested;
 						this.finishRun(run.id, {

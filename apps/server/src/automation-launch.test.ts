@@ -364,6 +364,27 @@ describe("createAutomationLauncher", () => {
 		expect(failingPrompt.release).toHaveBeenCalledTimes(1);
 	});
 
+	it("无目录任务省略 createSession 的 cwd（交由 SessionHub 回落到 scratchDir），且不允许启用 worktree", async () => {
+		const fake = fakeHub();
+		await createAutomationLauncher({ hub: fake.hub }).launch({
+			automation: automation({ cwd: "" }),
+			run: run(),
+		});
+		expect(fake.createSession).toHaveBeenCalledTimes(1);
+		expect(fake.createSession.mock.calls[0]?.[0]).not.toHaveProperty("cwd");
+
+		const wtFake = fakeHub();
+		const wtLaunched = await createAutomationLauncher({ hub: wtFake.hub }).launch({
+			automation: automation({ cwd: "", worktree: true }),
+			run: run(),
+		});
+		expect(wtFake.createSession).not.toHaveBeenCalled();
+		await expect(wtLaunched.done).resolves.toEqual({
+			status: "failed",
+			error: "Worktree requires a target directory",
+		});
+	});
+
 	it("会话展示名带上本地时间的触发时刻", () => {
 		const moment = new Date(2026, 0, 5, 9, 5, 0, 0).getTime();
 		expect(automationRunSessionName("Nightly", moment)).toBe("Nightly · 01-05 09:05");

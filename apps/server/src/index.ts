@@ -341,6 +341,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		}),
 		channel: automationsLog,
 		channelUri: automationsChannelFor(hostId),
+		scratchDir: config.scratchDir,
 		deleteAutomationSessions: async (automationId) => {
 			await deleteSessionFiles(sessionStore.automationSessionFiles(automationId));
 		},

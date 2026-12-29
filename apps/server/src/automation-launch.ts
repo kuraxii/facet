@@ -91,10 +91,14 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 				isAcpLocator(previousSessionFile) === (automation.agentId !== undefined);
 			if (automation.reuseSession === true && reuseMatchesAgent) {
 				try {
-					snapshot = await hub.openSession(previousSessionFile as string, automation.cwd, {
-						automation: true,
-						automationId: automation.id,
-					});
+					snapshot = await hub.openSession(
+						previousSessionFile as string,
+						automation.cwd.length === 0 ? undefined : automation.cwd,
+						{
+							automation: true,
+							automationId: automation.id,
+						},
+					);
 				} catch {
 					// 上次会话已删除、归档或被交互方式占用：退回新建会话，不让本次运行失败
 					snapshot = undefined;
@@ -104,6 +108,12 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 				let sessionCwd = automation.cwd;
 				let preparedWorktree: Awaited<ReturnType<AutomationWorktreeManager["create"]>> | undefined;
 				if (automation.worktree === true) {
+					if (automation.cwd.length === 0) {
+						return {
+							done: Promise.resolve({ status: "failed", error: "Worktree requires a target directory" }),
+							abort: async () => {},
+						};
+					}
 					if (worktree === undefined) {
 						return {
 							done: Promise.resolve({ status: "failed", error: "Worktree directory is not configured" }),
@@ -122,7 +132,7 @@ export function createAutomationLauncher(options: AutomationLauncherOptions): Au
 				}
 				try {
 					snapshot = await hub.createSession({
-						cwd: sessionCwd,
+						...(sessionCwd.length === 0 ? {} : { cwd: sessionCwd }),
 						name: automationRunSessionName(automation.name, run.scheduledFor),
 						...(automation.agentId === undefined ? {} : { agentId: automation.agentId }),
 						...(automation.model === undefined ? {} : { model: automation.model }),

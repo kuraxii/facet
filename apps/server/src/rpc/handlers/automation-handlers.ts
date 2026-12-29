@@ -89,7 +89,8 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 		}
 		const drafts: AutomationDraft[] = [];
 		for (const item of parsed.transfer.automations) {
-			const cwd = await resolveProjectDirectory(item.cwd);
+			const trimmedCwd = item.cwd.trim();
+			const cwd = trimmedCwd.length === 0 ? "" : await resolveProjectDirectory(trimmedCwd);
 			drafts.push({
 				name: item.name,
 				prompt: item.prompt,
@@ -119,7 +120,8 @@ export const automationHandlers: Pick<RequestHandlerMap, AutomationMethod> = {
 		if (!parsed.ok) {
 			throw new RequestError("rejected", `Invalid schedule (${parsed.reason})`);
 		}
-		const cwd = await resolveProjectDirectory(draft.cwd);
+		const trimmedCwd = draft.cwd.trim();
+		const cwd = trimmedCwd.length === 0 ? "" : await resolveProjectDirectory(trimmedCwd);
 		const automation = translate(() => serviceOf(context).save({ ...draft, rrule: parsed.rrule, cwd }));
 		return { automation };
 	},

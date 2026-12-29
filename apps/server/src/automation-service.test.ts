@@ -500,6 +500,20 @@ describe("AutomationService 保存与运行控制", () => {
 		expect(harness.launcher.launches[1]?.input.previousSessionFile).toBe(`/sessions/${first.id}.jsonl`);
 	});
 
+	it("允许保存无目录任务（cwd 为空串）", async () => {
+		const harness = await createHarness();
+		const saved = harness.service.save({
+			name: "NoDir",
+			prompt: "Check news",
+			rrule: "FREQ=HOURLY;BYMINUTE=0",
+			dtstart: START,
+			enabled: true,
+			cwd: "   ",
+		});
+		expect(saved.cwd).toBe("");
+		expect(harness.store.getAutomation(saved.id)?.cwd).toBe("");
+	});
+
 	it("并发上限可配置：保存立即生效并写库，范围外或非整数被拒绝", async () => {
 		const harness = await createHarness();
 		expect(harness.service.getSettings()).toEqual({ maxConcurrent: 4 });

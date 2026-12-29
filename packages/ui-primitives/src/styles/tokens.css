@@ -1,0 +1,88 @@
+/*
+ * @facet/ui-primitives 通用视觉刻度与层级 Token（与具体主题配色解耦，无裸颜色字面量）。
+ *
+ * 配套三层色彩语义 Token 由宿主主题层提供（`--ui-surface-0..3`、`--ui-ink-primary/secondary/tertiary/disabled`、
+ * `--ui-alpha-1..4`、`--ui-fill-*`、`--ui-border-subtle/default`、`--ui-seg-*`）。
+ * 真值与 `visual-contract.ts` 一一对齐，由 `visual-contract.test.ts` 校验。
+ */
+
+:root {
+	/* 通用字体回退栈：宿主应用可在其基础样式表中覆盖为随包分发的字体 */
+	--font-sans: ui-sans-serif, system-ui, sans-serif;
+	--font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+	/* 字号阶梯（6 档） */
+	--text-xs: 12px; /* 辅助信息、元数据、徽标、代码 */
+	--text-ui: 13px; /* 界面外壳：按钮、侧栏行、标签、表头、表单 */
+	--text-body: 14px; /* 内容正文：对话消息、描述、输入区 */
+	--text-title-sm: 16px; /* 小标题、弹窗标题 */
+	--text-title-md: 20px; /* 设置页与区块标题 */
+	--text-title-lg: 26px; /* 主展示标题（空态等） */
+
+	/* 行高：13px 外壳与 14px 正文共用 20px 基线，同一行上的文字底边对齐 */
+	--leading-tight: 16px; /* 紧凑计数、脚注 */
+	--leading-ui: 20px; /* 控件、菜单、侧栏、普通正文 */
+	--leading-prose: 24px; /* 长文阅读区 */
+	--leading-display: 32px; /* 主标题 */
+	/* 代码区行高倍数：用户改字号时代码块同步呼吸 */
+	--leading-code-block: 1.6667;
+	/* 行内代码相对正文的缩放 */
+	--text-code-inline: 0.9285em;
+
+	/* 间距刻度（4px 网格，2px / 6px / 10px 为对齐到像素的半步） */
+	--space-1: 2px;
+	--space-2: 4px;
+	--space-3: 6px;
+	--space-4: 8px;
+	--space-5: 10px;
+	--space-6: 12px;
+	--space-8: 16px;
+	--space-10: 20px;
+	--space-12: 24px;
+	--space-16: 32px;
+
+	/* 控件高度 */
+	--control-xs: 24px;
+	--control-sm: 28px;
+	--control-md: 32px;
+	--control-lg: 40px;
+
+	/* 控件聚焦环：3px 半透明主题环 */
+	--focus-ring: 3px solid color-mix(in srgb, var(--ring) 50%, transparent);
+
+	/* 圆角分档（5 档）：按钮与图标按钮统一取 --radius-lg（8px），与 12px 外容器形成同心圆角 */
+	--radius-sm: 4px;
+	--radius-md: 6px;
+	--radius-lg: 8px;
+	--radius-xl: 12px;
+	--radius-pill: 999px;
+
+	/* 图标尺寸（3 档）与描边宽度 */
+	--icon-sm: 12px;
+	--icon-md: 14px;
+	--icon-lg: 16px;
+	--icon-stroke-width: 1.5px;
+
+	/* 动效曲线与四档时长 */
+	--ease-standard: cubic-bezier(0.2, 0.6, 0.3, 1);
+	--dur-fast: 120ms;
+	--dur-slow: 180ms;
+	--dur-enter: 220ms;
+	--dur-structural: 200ms;
+	--ease-out: cubic-bezier(0, 0, 0.2, 1);
+	--ease-in: cubic-bezier(0.4, 0, 1, 1);
+	--ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-panel: cubic-bezier(0.2, 0, 0, 1);
+
+	/* 层级刻度：全仓只认这组名字，禁止裸 z-index */
+	--z-content: 0;
+	--z-content-local: 3;
+	--z-chrome: 10;
+	--z-window-controls: 40;
+	--z-popup: 60;
+	--z-drag-overlay: 95;
+	--z-modal: 110;
+	--z-modal-popup: 130;
+	--z-tip: 160;
+	--z-toast: 200;
+}

@@ -35,7 +35,7 @@ export type IconButtonProps = Omit<
 		size?: IconButtonSize;
 		/** 圆角档位：`lg` 放到 `--radius-xl`，`pill` 收到正圆 `--radius-pill`（输入区发送 / 停止按钮） */
 		radius?: "lg" | "pill";
-		/** 选中 / 激活态：底色取 `--bg-active`，替代过去零散的 `is-on` */
+		/** 选中 / 激活态：底色取 `--ui-fill-active`，替代过去零散的 `is-on` */
 		active?: boolean;
 		/** 额外的业务类名 */
 		className?: string;

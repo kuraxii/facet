@@ -1,8 +1,8 @@
 /**
  * 文本按钮。
  *
- * 四种变体 × 三档高度，几何全部来自 `styles/primitives.css`（读 `--control-*` / `--radius-*` /
- * `--space-*` 这些刻度）。业务层需要额外外边距、固定宽度或领域配色时，用自己的类盖在
+ * 五种变体 × 四档高度，几何全部来自 `@facet/ui-primitives/styles/primitives.css`（读 `--control-*` /
+ * `--radius-*` / `--space-*` 这些刻度）。业务层需要额外外边距、固定宽度或领域配色时，用自己的类盖在
  * `className` 上即可——`primitives.css` 排在最前面，同优先级就够覆盖，不必 `!important`。
  *
  * `type` 缺省是 `button`：界面里的按钮大多不提交表单，不写这一条的话放进 `<form>` 里点一下
@@ -11,7 +11,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 /** 按钮的视觉变体。 */
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "secondary" | "soft" | "ghost" | "danger";
 
 /** 按钮的高度档位：24 / 28 / 32 / 40。 */
 export type ButtonSize = "xs" | "sm" | "md" | "lg";

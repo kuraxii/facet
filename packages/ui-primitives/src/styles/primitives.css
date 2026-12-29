@@ -139,19 +139,21 @@
 	color: var(--ui-ink-primary);
 }
 
-/* 危险操作：文字取错误色，底纹只在悬停与确认态出现 */
+/* 危险操作：常态带柔和红底与描边，悬停与按下逐级加深 */
 .ui-btn:where([data-variant="danger"]) {
-	border-color: color-mix(in srgb, var(--status-err-fg) 40%, transparent);
+	border-color: color-mix(in srgb, var(--status-err-fg) 45%, transparent);
+	background: var(--status-err-bg);
 	color: var(--status-err-fg);
+	font-weight: 500;
 }
 
 .ui-btn:where([data-variant="danger"]):hover:not(:disabled) {
 	border-color: var(--status-err-fg);
-	background: var(--status-err-bg);
+	background: color-mix(in srgb, var(--status-err-fg) 20%, transparent);
 }
 
 .ui-btn:where([data-variant="danger"]):active:not(:disabled) {
-	background: color-mix(in srgb, var(--status-err-fg) 24%, transparent);
+	background: color-mix(in srgb, var(--status-err-fg) 28%, transparent);
 }
 
 /* 两步确认的"已经按过一次"：整块染成错误底色，再按一次才真的执行 */

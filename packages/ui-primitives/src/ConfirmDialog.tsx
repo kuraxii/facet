@@ -2,10 +2,10 @@
  * 标准二次确认弹窗。
  *
  * 复用 `Modal` 与 `useModalPresence` 接入全局层级栈与退场动画；无头部关闭图标，统一由取消
- * 按钮、`Esc` 与遮罩点击收起。提供三种语义档位：
- * - `caution`（默认）：左确认（`secondary`）、右取消（`primary` 高亮并自动聚焦），避免风险操作误触；
- * - `danger`：左取消（`secondary` 并自动聚焦）、右危险确认（`danger`）；
- * - `default`：左取消（`secondary`）、右确认（`primary` 并自动聚焦）。
+ * 按钮、`Esc` 与遮罩点击收起。三档统一为左取消（`ghost`）、右确认：
+ * - `caution`（默认）：左取消（`ghost` 并自动聚焦）、右确认（`secondary`），避免风险操作误触；
+ * - `danger`：左取消（`ghost` 并自动聚焦）、右危险确认（`danger`）；
+ * - `default`：左取消（`ghost`）、右确认（`primary` 并自动聚焦）。
  */
 import { type ReactNode, useRef } from "react";
 import { Button, type ButtonVariant } from "./Button.tsx";
@@ -42,27 +42,23 @@ export interface ConfirmDialogProps {
 interface ButtonSpec {
 	cancelVariant: ButtonVariant;
 	confirmVariant: ButtonVariant;
-	confirmFirst: boolean;
 	focusTarget: "cancel" | "confirm";
 }
 
 const TONE_LAYOUT: Record<ConfirmDialogTone, ButtonSpec> = {
 	caution: {
-		cancelVariant: "primary",
+		cancelVariant: "ghost",
 		confirmVariant: "secondary",
-		confirmFirst: true,
 		focusTarget: "cancel",
 	},
 	danger: {
-		cancelVariant: "secondary",
+		cancelVariant: "ghost",
 		confirmVariant: "danger",
-		confirmFirst: false,
 		focusTarget: "cancel",
 	},
 	default: {
-		cancelVariant: "secondary",
+		cancelVariant: "ghost",
 		confirmVariant: "primary",
-		confirmFirst: false,
 		focusTarget: "confirm",
 	},
 };
@@ -104,7 +100,7 @@ export function ConfirmDialog({
 		<Button
 			key="cancel"
 			variant={layout.cancelVariant}
-			size="sm"
+			size="md"
 			data-autofocus={layout.focusTarget === "cancel" ? "" : undefined}
 			disabled={busy}
 			onClick={handleClose}
@@ -117,7 +113,7 @@ export function ConfirmDialog({
 		<Button
 			key="confirm"
 			variant={layout.confirmVariant}
-			size="sm"
+			size="md"
 			data-autofocus={layout.focusTarget === "confirm" ? "" : undefined}
 			disabled={busy}
 			onClick={onConfirm}
@@ -132,7 +128,8 @@ export function ConfirmDialog({
 			<p className="dialog-body">{display.description}</p>
 			{error === undefined ? null : <p className="dialog-error">{error}</p>}
 			<div className="dialog-actions">
-				{layout.confirmFirst ? [confirmButton, cancelButton] : [cancelButton, confirmButton]}
+				{cancelButton}
+				{confirmButton}
 			</div>
 		</Modal>
 	);

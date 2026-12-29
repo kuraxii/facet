@@ -69,7 +69,7 @@ import {
 	type WorkspaceTabId,
 	writeDraftContextStore,
 } from "@facet/ui";
-import { RotateCw, X } from "lucide-react";
+import { RotateCw, X } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type ReactNode,

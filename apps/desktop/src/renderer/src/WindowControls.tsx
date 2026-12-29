@@ -8,25 +8,40 @@
 import { ICON_SIZE, IconButton, useI18n } from "@facet/ui";
 import { useEffect, useState } from "react";
 
-/** 三个窗口按钮共用的统一字形，视觉包围盒都对齐到同一方块，避免 lucide 图标粗细/大小不一。 */
+/** 三个窗口按钮共用的 20x20 实心路径字形，视觉线宽（1.5u）与顶栏图标完全一致。 */
 function WindowControlGlyph({ kind }: { kind: "minimize" | "maximize" | "restore" | "close" }) {
 	return (
 		<svg
 			className="window-btn-icon"
-			width={ICON_SIZE.sm}
-			height={ICON_SIZE.sm}
-			viewBox="0 0 14 14"
+			width={ICON_SIZE.md}
+			height={ICON_SIZE.md}
+			viewBox="0 0 20 20"
+			fill="currentColor"
 			aria-hidden="true"
 		>
-			{kind === "minimize" ? <path d="M3 7h8" /> : null}
-			{kind === "maximize" ? <rect x="2.5" y="2.5" width="9" height="9" rx="1" /> : null}
+			{kind === "minimize" ? (
+				<path d="M5 10a.75.75 0 0 1 .75-.75h8.5a.75.75 0 0 1 0 1.5h-8.5A.75.75 0 0 1 5 10Z" />
+			) : null}
+			{kind === "maximize" ? (
+				<path
+					fillRule="evenodd"
+					clipRule="evenodd"
+					d="M6.5 4.75h7a1.75 1.75 0 0 1 1.75 1.75v7a1.75 1.75 0 0 1-1.75 1.75h-7A1.75 1.75 0 0 1 4.75 13.5v-7A1.75 1.75 0 0 1 6.5 4.75Zm0 1.5a.25.25 0 0 0-.25.25v7c0 .14.11.25.25.25h7a.25.25 0 0 0 .25-.25v-7a.25.25 0 0 0-.25-.25h-7Z"
+				/>
+			) : null}
 			{kind === "restore" ? (
 				<>
-					<path d="M4.5 2.5h5a2 2 0 0 1 2 2v5" />
-					<rect x="2.5" y="4.5" width="7" height="7" rx="1" />
+					<path d="M7.5 4.75h5.25A2.5 2.5 0 0 1 15.25 7.25v5.25a.75.75 0 0 1-1.5 0V7.25a1 1 0 0 0-1-1H7.5a.75.75 0 0 1 0-1.5Z" />
+					<path
+						fillRule="evenodd"
+						clipRule="evenodd"
+						d="M6.25 7.5h4.5a1.75 1.75 0 0 1 1.75 1.75v4.5a1.75 1.75 0 0 1-1.75 1.75h-4.5A1.75 1.75 0 0 1 4.5 13.75v-4.5A1.75 1.75 0 0 1 6.25 7.5Zm0 1.5a.25.25 0 0 0-.25.25v4.5c0 .14.11.25.25.25h4.5a.25.25 0 0 0 .25-.25v-4.5a.25.25 0 0 0-.25-.25h-4.5Z"
+					/>
 				</>
 			) : null}
-			{kind === "close" ? <path d="m3 3 8 8M11 3l-8 8" /> : null}
+			{kind === "close" ? (
+				<path d="M5.47 5.47a.75.75 0 0 1 1.06 0L10 8.94l3.47-3.47a.75.75 0 1 1 1.06 1.06L11.06 10l3.47 3.47a.75.75 0 1 1-1.06 1.06L10 11.06l-3.47 3.47a.75.75 0 0 1-1.06-1.06L8.94 10 5.47 6.53a.75.75 0 0 1 0-1.06Z" />
+			) : null}
 		</svg>
 	);
 }

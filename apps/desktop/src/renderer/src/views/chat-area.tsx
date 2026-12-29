@@ -28,7 +28,7 @@ import {
 	SteeringMessages,
 	useI18n,
 } from "@facet/ui";
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { type ReactNode, type RefObject, useMemo, useState } from "react";
 import type { Composer as ComposerState } from "../hooks/useComposer.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";

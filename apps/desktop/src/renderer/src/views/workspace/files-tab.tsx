@@ -30,7 +30,7 @@ import {
 } from "@facet/ui";
 import { StateNote } from "@facet/ui/primitives";
 import { FileEditorBody, FileHeaderBar, useFileDocument } from "@facet/ui-editor";
-import { FolderTree } from "lucide-react";
+import { FolderTree } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type WorkspaceDocs, workspaceFileKey } from "../../hooks/useWorkspaceDocs.ts";
 import { useHostClient } from "../../host-context.tsx";

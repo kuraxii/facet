@@ -11,7 +11,7 @@
 
 import type { WorkspaceTabId, WorkspaceTabItem } from "@facet/ui";
 import { ChromeIconButton, ICON_SIZE, useI18n, WorkspaceTabBar, WorkspaceTabMenu } from "@facet/ui";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Maximize2, Minimize2 } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import type { WorkspaceShell } from "../hooks/useWorkspaceShell.ts";
 

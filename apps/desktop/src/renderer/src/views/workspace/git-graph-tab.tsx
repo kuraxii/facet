@@ -16,7 +16,7 @@
 import type { FileCommentRef, FileRef, GitCommit, GitStatus } from "@facet/protocol";
 import { ChangesDocument, GitGraphList, ICON_SIZE, IconButton, useHoverTip, useI18n } from "@facet/ui";
 import { StateNote } from "@facet/ui/primitives";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { WorkspaceDocs } from "../../hooks/useWorkspaceDocs.ts";
 import { workspaceCommitKey } from "../../hooks/useWorkspaceDocs.ts";

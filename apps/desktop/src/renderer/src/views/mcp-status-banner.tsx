@@ -6,7 +6,7 @@
  */
 import type { McpSessionServerStatus } from "@facet/protocol";
 import { Button, ICON_SIZE, IconButton, useI18n } from "@facet/ui";
-import { AlertTriangle, KeyRound, X } from "lucide-react";
+import { AlertTriangle, KeyRound, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 
 export interface McpStatusBannerProps {

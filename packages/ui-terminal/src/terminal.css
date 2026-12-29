@@ -6,7 +6,7 @@
 	flex-direction: column;
 	flex: none;
 	min-height: 0;
-	border-top: 1px solid var(--border-subtle);
+	border-top: 1px solid var(--ui-border-subtle);
 	background: transparent;
 	/* 按自身宽度响应，不认外壳的档位类名：停靠栏可能出现在任何宽的列里 */
 	container-type: inline-size;
@@ -36,7 +36,7 @@
 	flex: none;
 	height: 34px;
 	padding: 0 var(--space-4) 0 var(--space-5);
-	border-bottom: 1px solid var(--border-default);
+	border-bottom: 1px solid var(--ui-border-default);
 }
 
 .term-dock-tabs {
@@ -60,18 +60,18 @@
 	height: 24px;
 	padding: 0 var(--space-1);
 	border-radius: var(--radius-md);
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 }
 
 .term-tab:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .term-tab.is-active {
-	background: var(--bg-active);
-	color: var(--fg-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .term-tab-main {
@@ -96,7 +96,7 @@
 
 .term-tab-exit {
 	flex: none;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-variant-numeric: tabular-nums;
 	font-size: var(--text-xs);
 }
@@ -112,13 +112,13 @@
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	cursor: pointer;
 }
 
 .term-tab-close:hover {
-	background: var(--bg-active);
-	color: var(--fg-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .term-dock-actions {
@@ -138,13 +138,13 @@
 	border: 0;
 	border-radius: var(--radius-md);
 	background: transparent;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	cursor: pointer;
 }
 
 .term-tool:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .term-tool:disabled {
@@ -196,7 +196,7 @@
 	flex: none;
 	margin: 0;
 	padding: var(--space-3) var(--space-6);
-	border-top: 1px solid var(--border-default);
+	border-top: 1px solid var(--ui-border-default);
 	background: var(--status-err-bg);
 	color: var(--status-err-fg);
 	font-size: var(--text-xs);
@@ -205,7 +205,7 @@
 .term-empty {
 	margin: 0;
 	padding: var(--space-6) var(--space-2);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 

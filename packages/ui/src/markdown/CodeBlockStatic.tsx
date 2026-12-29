@@ -1,26 +1,34 @@
 /**
  * 代码块渲染。
  *
- * 库自带的代码卡把正文渲染在 shadow root 里,字号、折行、配色都无法用样式覆盖,
- * 也不便按行上色,所以这里换成自绘卡片:shiki 分词、按行输出,长行折行不横向滚动。
- * 标题栏常态隐身,悬浮或聚焦时才出现复制按钮。
+ * 自绘卡片：shiki 经 Web Worker 分词、按行输出，首帧命中 LRU 缓存时直接上色，
+ * 未命中时先以纯文本立即上屏再渐进回填，长行折行不横向滚动。
+ * 标题栏常态隐身，悬浮或聚焦时才出现复制按钮。
  */
 
 import { Check, Copy } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useState } from "react";
-import type { CodeBlockNode } from "stream-markdown-parser";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { shouldShowCodeBlock } from "./code-block-state.ts";
 import { resolveCodeLang } from "./code-lang.ts";
 import { useCodeTheme } from "./code-theme.tsx";
-import { getHighlighterFor, type HighlightLine, highlightLines } from "./highlighter.ts";
+import { getCachedHighlight, type HighlightLine, requestHighlight } from "./highlighter.ts";
 
-/** 自定义组件从库里拿到的参数,只取用得到的部分。 */
+/** 代码块节点形状（兼容直接传入或由解析器构造）。 */
+export interface CodeBlockNodeLike {
+	readonly code?: string | undefined;
+	readonly raw?: string | undefined;
+	readonly language?: string | undefined;
+	readonly diff?: boolean | undefined;
+	readonly loading?: boolean | undefined;
+}
+
+/** 外部调用参数。 */
 export interface CodeBlockStaticProps {
 	/** 解析出来的代码块节点 */
-	node: CodeBlockNode;
+	node: CodeBlockNodeLike;
 	/** 是否仍在流式写入 */
 	stream?: boolean;
 }
@@ -116,30 +124,27 @@ function lineRows(lines: readonly HighlightLine[]): ReactNode[] {
 }
 
 /** 代码块卡片。 */
-function CodeCard({ code, language }: { code: string; language: string }) {
+export function CodeCard({ code, language }: { code: string; language: string }): ReactNode {
 	const codeTheme = useCodeTheme();
-	const [lines, setLines] = useState<readonly HighlightLine[] | undefined>(undefined);
+	const source = trimTrailingNewline(code);
+	const [lines, setLines] = useState<readonly HighlightLine[] | undefined>(() =>
+		getCachedHighlight(source, language, codeTheme.editorThemeId),
+	);
 
 	useEffect(() => {
-		let cancelled = false;
-		void getHighlighterFor(codeTheme.editorThemeId).then(
-			({ instance, themeName }) => {
-				if (cancelled) {
-					return;
-				}
-				const source = trimTrailingNewline(code);
-				setLines(highlightLines(instance, source, language, themeName) ?? plainLines(code));
-			},
-			() => {
-				if (!cancelled) {
-					setLines(plainLines(code));
-				}
-			},
-		);
-		return () => {
-			cancelled = true;
-		};
-	}, [code, language, codeTheme.editorThemeId]);
+		const cached = getCachedHighlight(source, language, codeTheme.editorThemeId);
+		if (cached !== undefined) {
+			setLines(cached);
+			return;
+		}
+		setLines(undefined);
+		return requestHighlight({
+			code: source,
+			language,
+			editorThemeId: codeTheme.editorThemeId,
+			onUpdate: (next) => setLines(next),
+		});
+	}, [source, language, codeTheme.editorThemeId]);
 
 	const body = lines ?? plainLines(code);
 	return (
@@ -156,9 +161,8 @@ function CodeCard({ code, language }: { code: string; language: string }) {
 /**
  * 代码块入口。围栏未写完且无正文时不出卡片,diff 围栏固定用 diff 语法。
  */
-export function CodeBlockStatic({ node }: CodeBlockStaticProps) {
+export function CodeBlockStatic({ node }: CodeBlockStaticProps): ReactNode {
 	const isDiff = node.diff === true;
-	// diff 围栏用统一文本,去掉围栏行之后的内容才能按行着色
 	const code = (isDiff ? node.raw : node.code) ?? "";
 	if (!shouldShowCodeBlock({ loading: node.loading, code })) {
 		return null;

@@ -2,49 +2,6 @@
 
 /* Markdown 正文 */
 
-/*
- * 关掉 markstream 给渲染器根节点加的视口裁剪。
- *
- * 它按 800×600 给屏幕外的答复占位，滚进视口才换成真实高度：滚动总高跟着跳，拖选跨过时
- * 还要重新渲染才能算选区，与 .row 上那层裁剪是同一类问题。库只有在传入 nodes 走虚拟化时
- * 才自己关掉它，本项目传的是 content，用不到那套。
- */
-.md .markdown-renderer {
-	content-visibility: visible;
-	contain-intrinsic-size: none;
-}
-
-/*
- * markstream 自己的变量换成本项目的配色。
- *
- * 库把这一整套也定义在自己的根节点上（`.dark .markstream-react`），不带 `.markdown-renderer`
- * 就只有同一档权重，产物里谁的规则靠后谁生效——覆盖会被整段顶掉，代码块退回库里的近黑色。
- * 色板那边叫 `--code-block-*`：同一个元素上写 `--code-bg: var(--code-bg)` 是自我引用，
- * 计算出来是无效值。
- */
-.md .markstream-react.markdown-renderer,
-.md .markstream-react.markdown-renderer.dark {
-	--background: var(--ui-surface-2);
-	--foreground: var(--ui-ink-primary);
-	--border: var(--ui-border-subtle);
-	--secondary: var(--ui-surface-3);
-	--muted: var(--ui-surface-3);
-	--muted-foreground: var(--ui-ink-secondary);
-	--code-bg: var(--code-block-bg);
-	--code-fg: var(--code-block-fg);
-	--code-border: var(--ui-border-subtle);
-	--code-header-bg: var(--code-block-bg);
-	--code-action-fg: var(--ui-ink-tertiary);
-	--code-action-hover-bg: var(--ui-surface-3);
-	--code-action-hover-fg: var(--ui-ink-primary);
-	--code-line-number: var(--ui-ink-tertiary);
-	--ms-font-sans: var(--font-sans);
-	--ms-size-code-max-height: 360px;
-	/* 字号跟着 `.md` 走：这里再写一个固定值就会把正文的字号定在它上面 */
-	font-size: inherit;
-	line-height: var(--leading-prose);
-}
-
 /* 代码块:细描边悬浮卡,标题栏常态隐身,悬浮或聚焦时出现复制按钮 */
 .code-card {
 	position: relative;
@@ -201,10 +158,9 @@
 	font-size: var(--text-xs);
 }
 
-.md .markstream-react .math-block {
+.md .katex-display {
 	overflow-x: auto;
-	border: 0;
-	background: transparent;
+	margin: 0 0 var(--space-6);
 }
 
 /* 公式跟随正文颜色，长公式在块内滚动 */
@@ -229,26 +185,20 @@
 
 /*
  * 竖向节奏只走下边距：每一块自带的下边距就是它与下一块的距离，相邻两块不再上下相加。
- * 首尾两块贴住容器边缘，正文进入消息与收尾时都不会多出半格空白。
- *
- * 注意 markstream 会把每个顶层块包在 `.node-slot > .node-content` 里，块元素本身永远
- * 是 `.node-content` 唯一的 `:last-child`；不能写 `.md p:last-child`（否则所有段落
- * 的下边距都会被清零），必须沿着最后一条 `.node-slot` 或直接子元素收口。
+ * 正文按 `.md-block` 独立分块渲染，首尾两块各自收口上下边缘，不给消息留多余空白。
  */
 .md > :first-child,
-.md > .markstream-react > .node-slot:first-child > .node-content > :first-child {
+.md > .md-block:first-child > :first-child {
 	margin-top: 0;
 }
 
 .md > :last-child,
-.md > .markstream-react > :last-child,
-.md > .markstream-react > .node-slot:last-child > .node-content > :last-child,
-.md blockquote > .markstream-react > .node-slot:last-child > .node-content > :last-child {
+.md blockquote > :last-child,
+.md > .md-block:last-child > :last-child {
 	margin-bottom: 0;
 }
 
-.md :not(pre) > code,
-.md .markstream-react .inline-code {
+.md :not(pre) > code {
 	padding: 0 var(--space-2);
 	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-sm);
@@ -262,8 +212,8 @@
 	color: var(--accent-fg);
 }
 
-/* 表格卡片化：外框圆角与水平行分隔，去掉四周全网格的 HTML 默认感；压过 markstream `.my-8` 的上下留白 */
-.md .table-node-wrapper {
+/* 表格卡片化：外框圆角与水平行分隔，去掉四周全网格的 HTML 默认感 */
+.md .md-table-wrap {
 	margin: 0 0 var(--space-6);
 	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
@@ -274,14 +224,14 @@
 	scrollbar-gutter: auto;
 }
 
-.md :is(.markstream-react .table-node, table) {
+.md table {
 	width: 100%;
 	margin: 0;
 	border-collapse: collapse;
 	font-size: var(--text-ui);
 }
 
-.md :is(.markstream-react th, .markstream-react td, th, td) {
+.md :is(th, td) {
 	padding: var(--space-4) var(--space-6);
 	border: 0;
 	border-bottom: 1px solid var(--ui-border-subtle);
@@ -289,14 +239,14 @@
 	vertical-align: top;
 }
 
-.md :is(.markstream-react th, th) {
+.md th {
 	background: color-mix(in srgb, var(--ui-surface-3) 55%, var(--ui-surface-2));
 	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 	font-weight: 600;
 }
 
-.md :is(.markstream-react tr:last-child td, tr:last-child td) {
+.md tr:last-child td {
 	border-bottom: 0;
 }
 
@@ -308,8 +258,7 @@
 }
 
 .md ul,
-.md ol,
-.md .markstream-react .list-node {
+.md ol {
 	margin: 0 0 var(--space-6);
 	padding-left: var(--space-10);
 }

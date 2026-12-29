@@ -7,12 +7,21 @@
  */
 import type { TranscriptItem } from "@facet/client-core";
 import type { SessionOutlineTurn } from "@facet/protocol";
-import { memo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+	memo,
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
-import { markScrollJumpAway } from "../transcript/scroll-settle.ts";
+import { markScrollJumpAway, markScrollSettling } from "../transcript/scroll-settle.ts";
 import {
 	activeOutlineIndex,
 	groupOutlineTurns,
@@ -57,6 +66,8 @@ function scrollContainerToKey(container: HTMLElement, key: string): boolean {
 	}
 	const top = offsetInContainer(target, container);
 	markScrollJumpAway(container);
+	// 短暂标记程序化跳转窗口，避免落点触发的 scroll 事件立刻拉起自动续载造成二次跳动
+	markScrollSettling(container, 400);
 	container.scrollTop = Math.max(0, container.scrollTop + top - JUMP_OFFSET);
 	return true;
 }
@@ -131,6 +142,8 @@ export const ChatOutline = memo(function ChatOutline({
 		let frame = 0;
 		const measure = (): void => {
 			frame = 0;
+			// 跨段跳转尚未落位期间不覆盖 activeKey，避免先闪成窗口首轮再跳回目标轮
+			if (pendingJumpRef.current !== null) return;
 			const currentLoaded = loadedTurnsRef.current;
 			if (currentLoaded.length === 0) return;
 			const containerTop = container.getBoundingClientRect().top;
@@ -142,7 +155,8 @@ export const ChatOutline = memo(function ChatOutline({
 					const el = resolveElement(turn.key);
 					return el === null ? undefined : el.getBoundingClientRect().top - containerTop;
 				},
-				JUMP_OFFSET,
+				// 留 2px 容差：scrollTop 落盘后存在亚像素舍入，避免点击第 N 轮却高亮到第 N-1 轮
+				JUMP_OFFSET + 2,
 				activeLoadedHintRef.current,
 			);
 			activeLoadedHintRef.current = index;
@@ -163,9 +177,9 @@ export const ChatOutline = memo(function ChatOutline({
 		};
 	}, [container, loadedKeyFingerprint]);
 
-	// 跨段跳转加载完成后立即瞬时定位到目标条目
+	// 跨段跳转加载完成后在绘制前瞬时定位到目标条目，避免先以旧 scrollTop 闪一帧
 	// biome-ignore lint/correctness/useExhaustiveDependencies: 依赖 `items` 在目标行挂载后重新尝试定位
-	useEffect(() => {
+	useLayoutEffect(() => {
 		const targetKey = pendingJumpRef.current;
 		if (targetKey === null || container === null) {
 			return;

@@ -540,19 +540,10 @@
 	.tr-think,
 	.code-card-body,
 	.mermaid-source,
-	.math-block,
+	.md .katex-display,
+	.md .md-table-wrap,
 	dialog.dialog,
 	.cm-scroller,
-	/* markstream 渲染器内部的滚动容器：类名在依赖里，改不了 DOM，只能按选择器列 */
-	.markstream-react .table-node-wrapper,
-	.markstream-react .code-block-node,
-	.markstream-react .code-block-content,
-	.markstream-react .code-editor-fallback-surface,
-	.markstream-react .code-fallback-plain,
-	.markstream-react pre[data-markstream-pre="1"],
-	.markstream-react .mermaid-modal-body,
-	.markstream-react .overflow-auto,
-	.markstream-react .overflow-x-auto,
 	.xterm-viewport
 ) {
 	--scrollbar-thumb-current: var(--scrollbar-thumb-idle);

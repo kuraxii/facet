@@ -465,4 +465,5 @@ export { formatDuration, groupLabel, groupRows, turnDurationText } from "./trans
 export { ArrowDownIcon } from "./transcript/icons.tsx";
 export type { ChatTranscriptProps, TranscriptReclaimOptions } from "./transcript/rows.tsx";
 export { ChatTranscript } from "./transcript/rows.tsx";
+export { isScrollSettling, markScrollSettling } from "./transcript/scroll-settle.ts";
 export { foldOutput, toolStatusText, toolTarget } from "./transcript/tool-text.ts";

@@ -33,8 +33,11 @@
 		"@react-symbols/icons": "^1.4.1",
 		"@tanstack/react-virtual": "^3.14.28",
 		"katex": "^0.19.1",
-		"markstream-react": "^2.0.24",
 		"mermaid": "^12.3.0",
+		"react-markdown": "^10.1.0",
+		"rehype-katex": "^7.0.1",
+		"remark-gfm": "^4.0.1",
+		"remark-math": "^6.0.0",
 		"shiki": "^4.6.0",
 		"stream-diffs": "^0.0.2",
 		"zustand": "^5.0.14"

@@ -51,8 +51,8 @@ describe("自带字体", () => {
 		expect(index).toContain('@import "./fonts.css";');
 		expect(base).toMatch(/--font-sans: Inter,/);
 		expect(base).toContain(`"${MONO_FONT_FAMILY}",`);
-		// markstream 的字体走同一个变量,不再单独写一份字体列表
-		expect(markdown).toContain("--ms-font-sans: var(--font-sans);");
+		// Markdown 正文与代码字体走同一套变量
+		expect(markdown).toContain("font-family: var(--font-mono);");
 	});
 
 	it("字体包只有 Inter 与 noto-sans-sc", () => {

@@ -11,7 +11,7 @@ import { IconButton, TabButton } from "@facet/ui/primitives";
 import type { QuoteSelectionInput } from "@facet/ui/selection";
 import { useHoverTip } from "@facet/ui/tip";
 import { ICON_SIZE } from "@facet/ui/visual-contract";
-import { Plus, SquareTerminal, X } from "lucide-react";
+import { Plus, SquareTerminal, X } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useRef } from "react";
 import { clampDockHeight } from "./dock-state.ts";
 import { type TerminalAppearance, TerminalView, type TerminalViewHandle } from "./terminal-view.tsx";

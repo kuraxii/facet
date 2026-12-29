@@ -175,9 +175,12 @@ export function parseAutomationTransfer(text: string): AutomationTransferParseRe
 		}
 		const name = typeof raw.name === "string" ? raw.name.trim() : "";
 		const prompt = typeof raw.prompt === "string" ? raw.prompt.trim() : "";
+		if (raw.cwd !== undefined && typeof raw.cwd !== "string") {
+			return { ok: false, reason: "invalid-shape", index };
+		}
 		const cwd = typeof raw.cwd === "string" ? raw.cwd.trim() : "";
 		const rruleInput = typeof raw.rrule === "string" ? raw.rrule : "";
-		if (name.length === 0 || prompt.length === 0 || cwd.length === 0 || rruleInput.trim().length === 0) {
+		if (name.length === 0 || prompt.length === 0 || rruleInput.trim().length === 0) {
 			return { ok: false, reason: "invalid-shape", index };
 		}
 		if (typeof raw.enabled !== "boolean") {

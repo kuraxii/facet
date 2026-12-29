@@ -129,7 +129,7 @@ const AutomationDraftSchema = Unsafe<AutomationDraft>(
 		rrule: Type.String(),
 		dtstart: Type.Number(),
 		enabled: Type.Boolean(),
-		cwd: Id,
+		cwd: Type.String(),
 		precheckCommand: Type.Optional(Type.String()),
 		reuseSession: Type.Optional(Type.Boolean()),
 		worktree: Type.Optional(Type.Boolean()),

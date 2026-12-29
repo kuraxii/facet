@@ -59,7 +59,7 @@ export interface AutomationDefinition {
 	enabled: boolean;
 	/** 下一次定时运行的时刻（epoch ms）；停用任务也维护 */
 	nextRunAt: number;
-	/** 目标目录（主机上的绝对路径，已通过主机磁盘校验） */
+	/** 目标目录（主机上的绝对路径，空串表示无目录，运行时落入主机 `scratchDir`） */
 	cwd: string;
 	/** 运行前校验命令（shell）；退出码非 0 时跳过本次运行，不建会话 */
 	precheckCommand?: string;
@@ -97,7 +97,7 @@ export interface AutomationDraft {
 	dtstart: number;
 	/** 是否启用 */
 	enabled: boolean;
-	/** 目标目录（主机上的绝对路径） */
+	/** 目标目录（主机上的绝对路径，空串表示无目录，运行时落入主机 `scratchDir`） */
 	cwd: string;
 	/** 运行前校验命令（shell）；缺省或空串表示不校验 */
 	precheckCommand?: string;

@@ -152,4 +152,30 @@ describe("自动化导出导入", () => {
 			),
 		).toEqual({ ok: false, reason: "invalid-shape", index: 0 });
 	});
+
+	it("允许导入留空或省略 cwd（无目录任务）", () => {
+		const empty = parseAutomationTransfer(
+			JSON.stringify({
+				version: 1,
+				automations: [{ name: "a", prompt: "p", rrule: "0 9 * * *", enabled: true, cwd: "" }],
+			}),
+		);
+		expect(empty.ok && empty.transfer.automations[0]?.cwd).toBe("");
+
+		const omitted = parseAutomationTransfer(
+			JSON.stringify({
+				version: 1,
+				automations: [{ name: "b", prompt: "p", rrule: "0 9 * * *", enabled: true }],
+			}),
+		);
+		expect(omitted.ok && omitted.transfer.automations[0]?.cwd).toBe("");
+
+		const badType = parseAutomationTransfer(
+			JSON.stringify({
+				version: 1,
+				automations: [{ name: "c", prompt: "p", rrule: "0 9 * * *", enabled: true, cwd: 123 }],
+			}),
+		);
+		expect(badType).toEqual({ ok: false, reason: "invalid-shape", index: 0 });
+	});
 });

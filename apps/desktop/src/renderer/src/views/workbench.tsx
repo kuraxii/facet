@@ -37,7 +37,6 @@ import {
 	type DraftWorktreeIntent,
 	deriveDraftWorktreeOptions,
 	deriveReviewOverviewStats,
-	EmptyState,
 	type HostNodeState,
 	ICON_SIZE,
 	IconButton,
@@ -45,6 +44,7 @@ import {
 	type McpProjectChoice,
 	type MentionDirEntry,
 	matchDraftContext,
+	NewSessionView,
 	normalizeEndpoint,
 	PanelToggle,
 	parseCommand,
@@ -1063,7 +1063,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		) : sessionView === undefined ? (
 			<div className="empty-wrap">
 				{errorBar}
-				<EmptyState
+				<NewSessionView
 					hostName={draftHostLabel}
 					hosts={draftHostOptions}
 					selectedHostEndpoint={draftEndpoint}

@@ -60,7 +60,7 @@ function readTerminalAppearance(local: TerminalLocalSettings): TerminalAppearanc
 		probe.remove();
 		return resolved;
 	};
-	const background = resolve(read("--bg-canvas", "#ffffff"));
+	const background = resolve(read("--ui-surface-1", "#ffffff"));
 	const ansi = Object.fromEntries(
 		TERMINAL_ANSI_SLOTS.map((slot) => [slot, resolve(read(TERMINAL_ANSI_CSS_VARS[slot], "#000000"))]),
 	) as TerminalAnsiPalette;

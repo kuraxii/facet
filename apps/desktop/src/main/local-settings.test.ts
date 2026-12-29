@@ -182,7 +182,7 @@ describe("读写本地设置", () => {
 			"#ffffff",
 		);
 		expect(resolveWindowBackgroundColor({ ...DEFAULT_SETTINGS.appearance, theme: "system" }, true)).toBe(
-			"#0d1117",
+			"#1a1a1a",
 		);
 
 		const areas = [{ x: 0, y: 0, width: 1920, height: 1080 }];

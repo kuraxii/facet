@@ -30,7 +30,7 @@
 | 图片块带 `id`/`name` 作为引用锚 | 给模型新的取图工具（按 id 读附件） |
 | 原始正文与 `refs` 分离存储/传输，发模型前动态编译 `<facet_context>` | 文件级 `rev`/两侧 diff 索引（facet 只有 unified patch） |
 | 文件与通用引用芯片 + 编辑区 `@` 偏移引擎 | 网页元素引用、Review 评论、终端引文、tool_call/skill 引用 |
-| 运行中排队、中止退回与 `EmptyState` 新建会话全程保留引用不丢 | 多端协同编辑同一条草稿 |
+| 运行中排队、中止退回与 `NewSessionView` 新建会话全程保留引用不丢 | 多端协同编辑同一条草稿 |
 
 ## 3. 数据模型
 
@@ -76,7 +76,7 @@ M0/M2 守卫约束：
 
 | 位置 | 用途 |
 | :--- | :--- |
-| `action.ts` 的 `chat/turnStarted` | 正常发送（含 `EmptyState` 首条消息 via `createSession` + `client.send`） |
+| `action.ts` 的 `chat/turnStarted` | 正常发送（含 `NewSessionView` 首条消息 via `createSession` + `client.send`） |
 | `action.ts` 的 `chat/queueReclaimed` | 中止时把未消费的排队内容（含原始 `text`、保留 `id`/`name` 的 `images` 与 `refs`）退回输入框 |
 | `PromptOptions` / `QueuedMessageItem` / `session-hub.reclaimQueue` | 运行中 `followUp` 队列与 `steering` 镜像保留未编译原文与 `refs` |
 | `UserMessage`（回放/实时展示可选元数据） | 让气泡展示结构化引用芯片、`revertTo`/`retryTurn` 原样恢复，而不混进 `content` 文本 |
@@ -213,8 +213,8 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 - **无视觉模型与空白文本兜底**：`Composer` 的 `canAddImages`（`draftModel?.input.includes("image")`）
   置灰图片入口。
 - **空正文发送**：只要有可见顶部引用芯片，哪怕用户未输入正文也没有附图，`Composer.canSend`、
-  `useComposer.send` 与 `EmptyState` 都允许发送（模型侧收到 `<facet_context>`，聊天行只展示引用芯片）。
-- **新会话（`EmptyState`）接通**：`EmptyState` 不再维护孤立的 `draft` 本地状态或强校验 `trimmed.length > 0`，
+  `useComposer.send` 与 `NewSessionView` 都允许发送（模型侧收到 `<facet_context>`，聊天行只展示引用芯片）。
+- **新会话（`NewSessionView`）接通**：`NewSessionView` 不再维护孤立的 `draft` 本地状态或强校验 `trimmed.length > 0`，
   改用 `useComposer` 的 `__new__` 草稿通道（带 `images` 与 `refs`）经 `createSession` + `client.send` 送出首轮。
 - **退回输入框**：`encodeImage` 与 `restoreImages` 保留图片原本的 `id`/`name`，`chat/queueReclaimed`
   与 `revertTo` / `retryTurn` 拿回来的 `{ text, images, refs }` 原样放回草稿，引用仍然对得上。
@@ -231,7 +231,7 @@ export function compileTurnContext(input: CompileTurnInput): CompiledTurn;
 | M0 | 协议：结构化引用、`ImageBlock.id/name`、三条路径同形状、入站守卫与用例 | `packages/protocol` | 完成 |
 | M1 | 编译层纯函数 + 用例（转义、截断、未知 kind、预算） | `apps/server/src/turn-context.ts` | 完成 |
 | M2 | 守卫收口与编译下沉；排队与 `reclaimQueue` 透传 `refs`；Pi(`context` 钩子) / ACP 分离注入并剥离 `ImageBlock.id/name` | `packages/protocol`、`packages/agent`、`apps/server`、`packages/client-core` | 完成 |
-| M3 | 拆分超长输入区模块；图片 `id/name` 保真、引用芯片、`EmptyState` 首轮带 `refs`、中止/回退还原（已移除右栏浏览器拾取及 `element`/`browser-comment`），补齐对话/终端/预览的结构化 `quote`、代码/Diff 选区引用 `file`（仅带路径与 `#L` 行段）与行内 `file-comment` 入口 | `apps/desktop`、`packages/ui`、`packages/ui-editor`、`packages/ui-terminal` | 完成 |
+| M3 | 拆分超长输入区模块；图片 `id/name` 保真、引用芯片、`NewSessionView` 首轮带 `refs`、中止/回退还原（已移除右栏浏览器拾取及 `element`/`browser-comment`），补齐对话/终端/预览的结构化 `quote`、代码/Diff 选区引用 `file`（仅带路径与 `#L` 行段）与行内 `file-comment` 入口 | `apps/desktop`、`packages/ui`、`packages/ui-editor`、`packages/ui-terminal` | 完成 |
 | M4 | 真机验证与定型：真模型跑一轮（含斜杠命令、多轮、排队中止与 ACP）；确认 `ImageContent` 与正文未落入标识/XML；补文档再合 `main` | 全仓 | 未开始 |
 
 M2 的几处必改明细：
@@ -255,7 +255,7 @@ M2 的几处必改明细：
 | 四种引用的入站守卫、未知 kind、缺字段、空串、超条数 | `packages/protocol/src/context.test.ts` |
 | 编译层：转义、截断、未知 kind 跳过、原子组预算裁剪、信封在前正文压轴 | `packages/agent/src/turn-context.test.ts` |
 | 派发与分离注入：Pi `context` 钩子、`UserMessage` 正文干净、斜杠命令兼容、`followUp`/`steer` 中止回收保 `refs`、ACP 重放剥离、`id`/`name` 没进模型载荷与图片块 | `packages/agent`、`apps/server/src/session-hub.test.ts`、`packages/client-core` |
-| 输入区草稿/`EmptyState` 发送、回填与胶囊编辑 | `apps/desktop`、`packages/ui` 纯函数与组件用例 |
+| 输入区草稿/`NewSessionView` 发送、回填与胶囊编辑 | `apps/desktop`、`packages/ui` 纯函数与组件用例 |
 
 改这个功能时按 `docs/testing.md` 跑：`packages/protocol` 改动跑 `mock:check` + `typecheck`；
 `apps/server` 与 `packages/agent` 改动加 `test`；动界面再按界面那一条。

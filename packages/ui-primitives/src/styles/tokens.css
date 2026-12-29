@@ -57,11 +57,11 @@
 	--radius-xl: 12px;
 	--radius-pill: 999px;
 
-	/* 图标尺寸（3 档）与描边宽度 */
-	--icon-sm: 12px;
-	--icon-md: 14px;
-	--icon-lg: 16px;
-	--icon-stroke-width: 1.5px;
+	/* 图标尺寸（4 档）：20x20 实心路径图标统一跟随 --ui-ink-* 着色，不再需要描边宽度变量 */
+	--icon-sm: 14px;
+	--icon-md: 16px;
+	--icon-lg: 18px;
+	--icon-xl: 20px;
 
 	/* 动效曲线与四档时长 */
 	--ease-standard: cubic-bezier(0.2, 0.6, 0.3, 1);

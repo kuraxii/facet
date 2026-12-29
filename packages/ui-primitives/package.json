@@ -7,6 +7,7 @@
 	"types": "./src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
+		"./icons": "./src/icons/index.ts",
 		"./visual-contract": "./src/visual-contract.ts",
 		"./styles/tokens.css": "./src/styles/tokens.css",
 		"./styles/primitives.css": "./src/styles/primitives.css"
@@ -16,8 +17,7 @@
 		"test": "vitest run --passWithNoTests"
 	},
 	"dependencies": {
-		"@tanstack/react-virtual": "^3.14.28",
-		"lucide-react": "^1.72.0"
+		"@tanstack/react-virtual": "^3.14.28"
 	},
 	"peerDependencies": {
 		"react": "^19.2.0",

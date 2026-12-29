@@ -4,6 +4,7 @@
  * 本包零 `@facet/*` 业务依赖，可单独被仓库内 `@facet/ui`、`@facet/ui-editor`、
  * `@facet/ui-terminal` 与各应用消费。
  */
+
 export * from "./ActionMenu.tsx";
 export * from "./Badge.tsx";
 export * from "./Button.tsx";
@@ -14,6 +15,7 @@ export * from "./Disclosure.tsx";
 export * from "./delayed-busy.ts";
 export * from "./IconButton.tsx";
 export * from "./Input.tsx";
+export * from "./icons/index.ts";
 export * from "./ListRow.tsx";
 export * from "./LoadingBar.tsx";
 export * from "./layer-dom.ts";

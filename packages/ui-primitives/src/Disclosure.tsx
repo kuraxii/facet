@@ -4,8 +4,9 @@
  * 统一承载所有展开 / 收起标题按钮（高级设置折叠、消息思考块、工具调用组、文件头等），
  * 自带 `type="button"`、`aria-expanded` 与旋转箭头指示器，外观由 `styles/primitives.css` 决定。
  */
-import { ChevronRight } from "lucide-react";
+
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { ChevronRight } from "./icons/index.ts";
 import { ICON_SIZE } from "./visual-contract.ts";
 
 /** 折叠触发头尺寸档位。 */

@@ -16,25 +16,19 @@
 /**
  * 界面图标的尺寸档位（px）。
  *
- * 既是 `--icon-sm/md/lg` 的真值，也是 lucide 图标 `size` 的取值表：界面里只许挑这三档，
- * 散落的 11 / 13 / 15 / 18 一律归到最近的档位（见 `visual-contract.test.ts` 的静态断言）。
+ * 既是 `--icon-sm/md/lg/xl` 的真值，也是 `@facet/ui-primitives/icons` 图标 `size` 的取值表：
+ * 界面里只许挑这四档，散落的 11 / 13 / 15 / 17 一律归到最近的档位（见 `visual-contract.test.ts` 的静态断言）。
  */
 export const ICON_SIZE = {
 	/** 徽标、行内状态点、紧凑关闭按钮 */
-	sm: 12,
-	/** 侧栏、密集工具条 */
-	md: 14,
-	/** 标准 28 / 32px 按钮里的图标 */
-	lg: 16,
+	sm: 14,
+	/** 侧栏入口、列表行、密集工具条、窗口控件 */
+	md: 16,
+	/** 标准 28px 图标按钮（占比约 64%） */
+	lg: 18,
+	/** 32px 主图标按钮与大号操作入口 */
+	xl: 20,
 } as const;
-
-/**
- * 界面图标的描边宽度（px），对应 `--icon-stroke-width`。
- *
- * 只作用在 `.lucide` 与界面自己的 `<Icon>` 包装上：Mermaid 渲染、Git 泳道、状态环这些自带
- * 描边的图形各管各的，不跟着这条走。
- */
-export const ICON_STROKE_WIDTH = 1.5;
 
 /**
  * 视觉刻度。

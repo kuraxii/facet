@@ -4,9 +4,10 @@
  * 统一承载卡片右上角的次级动作列表：通过 Portal 挂到 `document.body`、接入 `pageLayerStack`
  * 与 `useOverlayPresence` 进出场动效，使用 CSS Anchor Positioning 贴合触发器右缘并在下方不足时自动上翻。
  */
-import { MoreHorizontal } from "lucide-react";
+
 import { type CSSProperties, Fragment, type ReactNode, useCallback, useRef, useState } from "react";
 import { IconButton } from "./IconButton.tsx";
+import { MoreHorizontal } from "./icons/index.ts";
 import { MenuItem } from "./MenuItem.tsx";
 import { Popover } from "./Popover.tsx";
 import { ICON_SIZE } from "./visual-contract.ts";

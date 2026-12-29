@@ -4,11 +4,12 @@
  * 只管画：队列、计时、暂停都由调用方处理。整条提示行不抢焦点、不打断输入，`role="status"`
  * 让读屏在空闲时念一遍即可。等级靠图标与左侧色条表达，文字只写事实，提示本身不带操作按钮。
  */
-import { Check, CircleAlert, Info, TriangleAlert, X } from "lucide-react";
+
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./Button.tsx";
 import { IconButton } from "./IconButton.tsx";
+import { Check, CircleAlert, Info, TriangleAlert, X } from "./icons/index.ts";
 import type { Toast, ToastLevel } from "./toast.ts";
 import { useUiLabels } from "./ui-labels.tsx";
 import { ICON_SIZE } from "./visual-contract.ts";

@@ -9,6 +9,7 @@
 import { Plus } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
@@ -77,6 +78,7 @@ function RemoteHostGroupView({
 	addButtonLabel,
 	children,
 }: RemoteHostGroupViewProps): ReactNode {
+	const { t } = useI18n();
 	const tip = useHoverTip();
 	const {
 		hosts,
@@ -118,6 +120,7 @@ function RemoteHostGroupView({
 	}, [renaming]);
 
 	const [passwords, setPasswords] = useState<Readonly<Record<string, string>>>({});
+	const [pendingRemoveHost, setPendingRemoveHost] = useState<SavedHost | undefined>(undefined);
 
 	const commitRename = (hostId: string, draftName: string): void => {
 		onRenameHost(hostId, draftName);
@@ -162,7 +165,12 @@ function RemoteHostGroupView({
 								onCancelRename={() => setRenaming(undefined)}
 								onStartRename={(target) => setRenaming({ id: target.id, draft: target.name })}
 								onEditSsh={(target) => setDialogMode({ kind: "edit", host: target })}
-								onRemoveHost={onRemoveHost}
+								onRemoveHost={(hostId) => {
+									const target = visibleHosts.find((entry) => entry.id === hostId);
+									if (target !== undefined) {
+										setPendingRemoveHost(target);
+									}
+								}}
 								onToggleAutoConnect={onToggleAutoConnect}
 								onConnect={onConnect}
 								onReconnect={onReconnect}
@@ -191,6 +199,21 @@ function RemoteHostGroupView({
 					onUpdateHost={onUpdateHost}
 				/>
 			) : null}
+			<ConfirmDialog
+				open={pendingRemoveHost !== undefined}
+				tone="danger"
+				title={t("settings.hostsPage.removeConfirmTitle")}
+				description={t("settings.hostsPage.removeConfirmBody", { name: pendingRemoveHost?.name ?? "" })}
+				confirmLabel={t("common.delete")}
+				onCancel={() => setPendingRemoveHost(undefined)}
+				onConfirm={() => {
+					const target = pendingRemoveHost;
+					setPendingRemoveHost(undefined);
+					if (target !== undefined) {
+						onRemoveHost(target.id);
+					}
+				}}
+			/>
 			{tip.render()}
 		</section>
 	);

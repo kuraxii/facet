@@ -13,6 +13,7 @@ import type { CustomModelInfo, CustomProviderInfo, ModelInfo } from "@facet/prot
 import { X } from "@facet/ui-primitives/icons";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { Select } from "../common/select.tsx";
@@ -98,6 +99,7 @@ export function ProviderDialog({
 	const [isFetching, setIsFetching] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
 	const [error, setError] = useState<string | undefined>(undefined);
 
 	const shownId = isNew ? id : providerId;
@@ -208,13 +210,14 @@ export function ProviderDialog({
 
 	const removeProvider = async (): Promise<void> => {
 		setIsBusy(true);
-		setError(undefined);
+		setDeleteError(undefined);
 		try {
 			await data.removeCustomProvider(shownId);
+			setIsConfirmingDelete(false);
 			onChanged();
 			onClose();
 		} catch (removeError) {
-			setError(messageOf(removeError));
+			setDeleteError(messageOf(removeError));
 		} finally {
 			setIsBusy(false);
 		}
@@ -356,17 +359,15 @@ export function ProviderDialog({
 			</div>
 
 			<footer className="prov-foot">
-				{custom === undefined ? null : isConfirmingDelete ? (
-					<span className="prov-foot-danger">
-						<Button variant="danger" size="sm" disabled={isBusy} onClick={() => void removeProvider()}>
-							{t("providers.confirmDelete")}
-						</Button>
-						<Button variant="secondary" size="sm" onClick={() => setIsConfirmingDelete(false)}>
-							{t("common.cancel")}
-						</Button>
-					</span>
-				) : (
-					<Button variant="danger" size="sm" onClick={() => setIsConfirmingDelete(true)}>
+				{custom === undefined ? null : (
+					<Button
+						variant="danger"
+						size="sm"
+						onClick={() => {
+							setDeleteError(undefined);
+							setIsConfirmingDelete(true);
+						}}
+					>
 						{t("providerForm.deleteProvider")}
 					</Button>
 				)}
@@ -379,6 +380,20 @@ export function ProviderDialog({
 					</Button>
 				</span>
 			</footer>
+			<ConfirmDialog
+				open={isConfirmingDelete}
+				tone="danger"
+				title={t("providers.deleteConfirmTitle")}
+				description={t("providers.deleteConfirmBody", { name: shownName || shownId })}
+				confirmLabel={t("providerForm.deleteProvider")}
+				busy={isBusy}
+				error={deleteError}
+				onCancel={() => {
+					setIsConfirmingDelete(false);
+					setDeleteError(undefined);
+				}}
+				onConfirm={() => void removeProvider()}
+			/>
 		</Modal>
 	);
 }

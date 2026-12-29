@@ -73,7 +73,7 @@ describe("InboxCard 单双行与操作切换", () => {
 });
 
 describe("SessionHoverCard 悬停详情卡片", () => {
-	it("展示两段式结构：标题、项目名、来源（代理 / 主机）与时间，不显示路径", () => {
+	it("展示两段式结构：标题与项目 / 代理在上段，主机与时间在底栏，不显示路径", () => {
 		const withProject = renderToStaticMarkup(
 			<I18nProvider language="zh-CN">
 				<SessionHoverCard
@@ -86,15 +86,17 @@ describe("SessionHoverCard 悬停详情卡片", () => {
 				/>
 			</I18nProvider>,
 		);
-		expect(withProject).toContain("inbox-hover-main");
-		expect(withProject).toContain("inbox-hover-foot");
-		expect(withProject).toContain("完整会话标题测试");
-		expect(withProject).toContain("facet");
+		const [mainHtml = "", footHtml = ""] = withProject.split('<div class="inbox-hover-foot">');
+		expect(mainHtml).toContain("inbox-hover-main");
+		expect(mainHtml).toContain("完整会话标题测试");
+		expect(mainHtml).toContain("facet");
+		expect(mainHtml).toContain("pi");
+		expect(mainHtml.indexOf("facet")).toBeLessThan(mainHtml.indexOf("pi"));
 		expect(withProject).not.toContain("inbox-hover-cwd");
 		expect(withProject).not.toContain("/work/facet");
-		expect(withProject).toContain("pi");
-		expect(withProject).toContain("This computer");
-		expect(withProject).toContain("inbox-hover-time");
+		expect(footHtml).toContain("This computer");
+		expect(footHtml).not.toContain("pi");
+		expect(footHtml).toContain("inbox-hover-time");
 		expect(withProject).not.toContain("更新于");
 
 		const noProject = renderToStaticMarkup(

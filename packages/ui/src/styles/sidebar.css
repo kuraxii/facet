@@ -288,28 +288,6 @@
 	flex: 1;
 }
 
-.sb-confirm {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-3);
-}
-
-.sb-confirm-text {
-	color: var(--ui-ink-tertiary);
-	font-size: var(--text-xs);
-	line-height: var(--leading-ui);
-}
-
-.sb-confirm-actions {
-	display: flex;
-	gap: var(--space-3);
-}
-
-.sb-opt-action.is-danger {
-	border-color: var(--status-err-fg);
-	color: var(--status-err-fg);
-}
-
 .sb-menu-error {
 	margin: 0;
 	color: var(--status-err-fg);
@@ -750,13 +728,11 @@
 }
 
 .inbox-hover-project {
-	display: flex;
+	display: inline-flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-1);
 	min-width: 0;
 	color: var(--ui-ink-secondary);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
 }
 
 .inbox-hover-project.is-empty {
@@ -778,9 +754,11 @@
 .inbox-hover-source {
 	display: flex;
 	align-items: center;
-	gap: var(--space-2);
+	gap: var(--space-4);
 	min-width: 0;
 	color: var(--ui-ink-secondary);
+	font-size: var(--text-xs);
+	line-height: var(--leading-tight);
 }
 
 .inbox-hover-chip {
@@ -790,9 +768,9 @@
 	min-width: 0;
 }
 
-.inbox-hover-sep {
+/* 上段项目名过长时优先省略项目名，保证代理标识完整可见 */
+.inbox-hover-chip.is-agent {
 	flex: none;
-	color: var(--ui-border-default);
 }
 
 .inbox-hover-time {

@@ -48,7 +48,7 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		expect(document.body.querySelector("dialog.dialog")).toBeNull();
 	});
 
-	it("caution 档位默认高亮并聚焦右侧取消按钮，且不渲染关闭图标", () => {
+	it("caution 档位左取消自动聚焦、右次按钮确认，且不渲染关闭图标", () => {
 		const onCancel = vi.fn();
 		const onConfirm = vi.fn();
 		renderDialog({
@@ -64,18 +64,20 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		expect(dialog).not.toBeNull();
 		expect(dialog?.querySelector(".dialog-close")).toBeNull();
 		const buttons = [...(dialog?.querySelectorAll<HTMLButtonElement>(".dialog-actions button") ?? [])];
-		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "Cancel"]);
-		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
-		expect(buttons[1]?.getAttribute("data-variant")).toBe("primary");
-		expect(document.activeElement).toBe(buttons[1]);
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["Cancel", "继续切换"]);
+		expect(buttons[0]?.getAttribute("data-variant")).toBe("ghost");
+		expect(buttons[0]?.getAttribute("data-size")).toBe("md");
+		expect(buttons[1]?.getAttribute("data-variant")).toBe("secondary");
+		expect(buttons[1]?.getAttribute("data-size")).toBe("md");
+		expect(document.activeElement).toBe(buttons[0]);
 
 		act(() => buttons[0]?.click());
-		expect(onConfirm).toHaveBeenCalledTimes(1);
-		act(() => buttons[1]?.click());
 		expect(onCancel).toHaveBeenCalledTimes(1);
+		act(() => buttons[1]?.click());
+		expect(onConfirm).toHaveBeenCalledTimes(1);
 	});
 
-	it("danger 档位左取消自动聚焦、右危险按钮", () => {
+	it("danger 档位左幽灵取消自动聚焦、右危险按钮", () => {
 		renderDialog({
 			open: true,
 			tone: "danger",
@@ -90,12 +92,14 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
 		];
 		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["Cancel", "退出登录"]);
-		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
+		expect(buttons[0]?.getAttribute("data-variant")).toBe("ghost");
+		expect(buttons[0]?.getAttribute("data-size")).toBe("md");
 		expect(buttons[1]?.getAttribute("data-variant")).toBe("danger");
+		expect(buttons[1]?.getAttribute("data-size")).toBe("md");
 		expect(document.activeElement).toBe(buttons[0]);
 	});
 
-	it("default 档位左取消、右确认高亮并自动聚焦", () => {
+	it("default 档位左幽灵取消、右确认高亮并自动聚焦", () => {
 		renderDialog({
 			open: true,
 			tone: "default",
@@ -110,8 +114,10 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
 		];
 		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["Cancel", "确认"]);
-		expect(buttons[0]?.getAttribute("data-variant")).toBe("secondary");
+		expect(buttons[0]?.getAttribute("data-variant")).toBe("ghost");
+		expect(buttons[0]?.getAttribute("data-size")).toBe("md");
 		expect(buttons[1]?.getAttribute("data-variant")).toBe("primary");
+		expect(buttons[1]?.getAttribute("data-size")).toBe("md");
 		expect(document.activeElement).toBe(buttons[1]);
 	});
 
@@ -138,7 +144,7 @@ describe("ConfirmDialog 标准确认弹窗", () => {
 		const buttons = [
 			...(document.body.querySelectorAll<HTMLButtonElement>("dialog.dialog .dialog-actions button") ?? []),
 		];
-		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "取消"]);
+		expect(buttons.map((btn) => btn.textContent?.trim())).toEqual(["取消", "继续切换"]);
 	});
 
 	it("busy 状态禁用按钮并拦截 Esc 关闭，退场期间保留原文", () => {

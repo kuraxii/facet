@@ -26,7 +26,7 @@ import { EmptyComposer } from "./EmptyComposer.tsx";
 import type { MentionDirEntry } from "./mention-path.ts";
 
 /** 引导页参数。 */
-export interface EmptyStateProps {
+export interface NewSessionViewProps {
 	/** 当前选定 Host 展示名 */
 	hostName: string;
 	/** 可选 Host 节点清单（本机与已配置远端） */
@@ -152,7 +152,7 @@ export interface EmptyStateProps {
 	onAcpConfigOptionChange?: (configId: string, value: string) => void;
 }
 
-export function EmptyState({
+export function NewSessionView({
 	hostName,
 	hosts,
 	selectedHostEndpoint,
@@ -211,7 +211,7 @@ export function EmptyState({
 	acpConfigOptions,
 	onAcpModeChange,
 	onAcpConfigOptionChange,
-}: EmptyStateProps) {
+}: NewSessionViewProps) {
 	const { t } = useI18n();
 	const [localDraft, setLocalDraft] = useState("");
 	const [localMentions, setLocalMentions] = useState<readonly TextMention[]>([]);

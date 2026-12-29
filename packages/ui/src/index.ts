@@ -74,8 +74,6 @@ export {
 } from "./chat/draft-worktree-options.ts";
 export type { EmptyComposerProps } from "./chat/EmptyComposer.tsx";
 export { EmptyComposer } from "./chat/EmptyComposer.tsx";
-export type { EmptyStateProps } from "./chat/EmptyState.tsx";
-export { EmptyState } from "./chat/EmptyState.tsx";
 export { ExtensionPromptCard } from "./chat/ExtensionPromptCard.tsx";
 export {
 	ExtensionStatusBar,
@@ -114,6 +112,8 @@ export {
 	resolveRelativeDirectory,
 } from "./chat/mention-path.ts";
 export { createRefId, ensureContextRefId, sameTextMentions } from "./chat/mention-refs.ts";
+export type { NewSessionViewProps } from "./chat/NewSessionView.tsx";
+export { NewSessionView } from "./chat/NewSessionView.tsx";
 export type { ProviderDialogProps } from "./chat/ProviderDialog.tsx";
 export { ProviderDialog } from "./chat/ProviderDialog.tsx";
 export type { ParsedPairingLink } from "./chat/pairing-link.ts";

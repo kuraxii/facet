@@ -398,9 +398,29 @@ dialog.dialog.is-narrow .dialog-actions {
 	margin-top: var(--space-8);
 }
 
-/* 紧凑确认弹窗：无头部关闭图标，标题紧贴提示正文 */
+/* 紧凑确认弹窗：无头部关闭图标，宽裕留白，左取消右确认 */
+dialog.dialog.is-confirm {
+	width: 440px;
+	padding: var(--space-12);
+}
+
 .dialog.is-confirm .dialog-title {
-	margin-bottom: var(--space-3);
+	margin-bottom: var(--space-4);
+	font-size: var(--text-title-sm);
+	line-height: var(--leading-prose);
+}
+
+.dialog.is-confirm .dialog-body {
+	color: var(--ui-ink-secondary);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
+}
+
+dialog.dialog.is-confirm .dialog-actions {
+	justify-content: space-between;
+	align-items: center;
+	gap: var(--space-4);
+	margin-top: var(--space-12);
 }
 
 .ssh-password-input {

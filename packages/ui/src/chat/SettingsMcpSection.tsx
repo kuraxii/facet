@@ -15,6 +15,7 @@ import type {
 import { Plus, Upload } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { LoadingBar } from "../common/LoadingBar.tsx";
 import { Select } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -54,6 +55,9 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 		{ kind: "add" } | { kind: "edit"; record: McpServerRecord } | undefined
 	>(undefined);
 	const [importOpen, setImportOpen] = useState(false);
+	const [pendingRemove, setPendingRemove] = useState<McpServerRecord | undefined>(undefined);
+	const [isRemoving, setIsRemoving] = useState(false);
+	const [removeError, setRemoveError] = useState<string | undefined>(undefined);
 
 	const isImportMounted = useModalPresence(importOpen);
 
@@ -289,12 +293,11 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 								onProbe={() => void handleProbe(record.name)}
 								onEdit={() => setEditorMode({ kind: "edit", record })}
 								onRemove={() => {
-									const removeServer = data.removeMcpServer;
-									if (removeServer !== undefined) {
-										void runConfigMutation(() =>
-											removeServer(record.name, { scope: record.scope, cwd: activeCwd }),
-										);
+									if (data.removeMcpServer === undefined) {
+										return;
 									}
+									setRemoveError(undefined);
+									setPendingRemove(record);
 								}}
 								onStartOAuth={
 									data.mcpOAuthStart === undefined ? undefined : () => void handleStartOAuth(record.name)
@@ -362,6 +365,39 @@ export function SettingsMcpSection({ data, projects = [], initialCwd }: Settings
 					}}
 				/>
 			) : null}
+			<ConfirmDialog
+				open={pendingRemove !== undefined}
+				tone="danger"
+				title={t("settings.mcpPage.removeConfirmTitle")}
+				description={t("settings.mcpPage.removeConfirmBody", { name: pendingRemove?.name ?? "" })}
+				confirmLabel={t("common.delete")}
+				busy={isRemoving}
+				error={removeError}
+				onCancel={() => {
+					setPendingRemove(undefined);
+					setRemoveError(undefined);
+				}}
+				onConfirm={() => {
+					const target = pendingRemove;
+					const removeServer = data.removeMcpServer;
+					if (target === undefined || removeServer === undefined) {
+						return;
+					}
+					setIsRemoving(true);
+					setRemoveError(undefined);
+					void removeServer(target.name, { scope: target.scope, cwd: activeCwd })
+						.then((next) => {
+							setState(next);
+							setPendingRemove(undefined);
+						})
+						.catch((failure: unknown) => {
+							setRemoveError(failure instanceof Error ? failure.message : String(failure));
+						})
+						.finally(() => {
+							setIsRemoving(false);
+						});
+				}}
+			/>
 		</>
 	);
 }

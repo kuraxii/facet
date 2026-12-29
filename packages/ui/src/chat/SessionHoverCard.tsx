@@ -2,8 +2,8 @@
  * 侧栏会话行悬停详情卡片。
  *
  * 采用与 `CommitTip` 一致的两段式结构：
- * - 上段主体：完整折行标题与项目名（无项目时弱化显示占位）。
- * - 底栏元信息带：左侧来源（代理 / 主机），右侧格式化更新时间。
+ * - 上段主体：完整折行标题与项目名、代理来源（无项目时弱化显示占位）。
+ * - 底栏元信息带：左侧主机，右侧格式化更新时间。
  */
 import { Folder, Monitor, Server } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
@@ -30,24 +30,23 @@ export function SessionHoverCard({ card, agentIcon }: SessionHoverCardProps): Re
 		<div className="inbox-hover-card">
 			<div className="inbox-hover-main">
 				<div className="inbox-hover-title">{card.title}</div>
-				<div className={hasProject ? "inbox-hover-project" : "inbox-hover-project is-empty"}>
-					<span className="inbox-hover-icon" aria-hidden="true">
-						<Folder size={ICON_SIZE.sm} />
-					</span>
-					<span className="ell">{projectText}</span>
-				</div>
-			</div>
-			<div className="inbox-hover-foot">
 				<div className="inbox-hover-source">
-					<span className="inbox-hover-chip">
+					<span className={hasProject ? "inbox-hover-project" : "inbox-hover-project is-empty"}>
+						<span className="inbox-hover-icon" aria-hidden="true">
+							<Folder size={ICON_SIZE.sm} />
+						</span>
+						<span className="ell">{projectText}</span>
+					</span>
+					<span className="inbox-hover-chip is-agent">
 						<span className="inbox-hover-icon" aria-hidden="true">
 							<BackendIcon agentId={card.agentId} icon={agentIcon} size={ICON_SIZE.sm} />
 						</span>
 						<span className="ell">{card.agentId}</span>
 					</span>
-					<span className="inbox-hover-sep" aria-hidden="true">
-						/
-					</span>
+				</div>
+			</div>
+			<div className="inbox-hover-foot">
+				<div className="inbox-hover-source">
 					<span className="inbox-hover-chip">
 						<span className="inbox-hover-icon" aria-hidden="true">
 							{card.isLocal ? <Monitor size={ICON_SIZE.sm} /> : <Server size={ICON_SIZE.sm} />}

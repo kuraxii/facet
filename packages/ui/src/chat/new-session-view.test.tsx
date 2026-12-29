@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n/I18nProvider.tsx";
 import { pageLayerStack } from "../layer-stack.ts";
-import { EmptyState } from "./EmptyState.tsx";
+import { NewSessionView } from "./NewSessionView.tsx";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -23,7 +23,7 @@ const AGENTS = [
 
 function render(cwd: string | undefined, canCreate: boolean): string {
 	return renderToStaticMarkup(
-		createElement(EmptyState, {
+		createElement(NewSessionView, {
 			hostName: "Local",
 			cwd,
 			directories: DIRECTORIES,
@@ -77,7 +77,7 @@ describe("空状态页", () => {
 
 	it("多主机选择器按预期渲染", () => {
 		const html = renderToStaticMarkup(
-			createElement(EmptyState, {
+			createElement(NewSessionView, {
 				hostName: "laptop",
 				selectedHostEndpoint: "ssh://laptop",
 				hosts: [
@@ -105,7 +105,7 @@ describe("空状态页", () => {
 
 		act(() => {
 			root.render(
-				<EmptyState
+				<NewSessionView
 					hostName="Local"
 					cwd="/work/app"
 					projects={[
@@ -168,7 +168,7 @@ describe("空状态页", () => {
 
 		act(() => {
 			root.render(
-				<EmptyState
+				<NewSessionView
 					hostName="Local"
 					cwd="/work/facet"
 					directories={["/work/facet"]}
@@ -239,7 +239,7 @@ describe("空状态页", () => {
 		const onDraftChange = vi.fn();
 		act(() => {
 			root.render(
-				<EmptyState
+				<NewSessionView
 					hostName="Local"
 					cwd="/work/facet"
 					directories={["/work/facet"]}
@@ -292,7 +292,7 @@ describe("空状态页", () => {
 		act(() => {
 			root.render(
 				<I18nProvider language="zh-CN">
-					<EmptyState
+					<NewSessionView
 						hostName="Local"
 						cwd="/work/facet"
 						directories={["/work/facet"]}
@@ -344,12 +344,12 @@ describe("空状态页", () => {
 		expect(dialog?.textContent).toContain("feat/acp");
 
 		const actionButtons = [...(dialog?.querySelectorAll<HTMLButtonElement>(".dialog-actions button") ?? [])];
-		expect(actionButtons.map((btn) => btn.textContent?.trim())).toEqual(["继续切换", "取消"]);
-		expect(actionButtons[0]?.getAttribute("data-variant")).toBe("secondary");
-		expect(actionButtons[1]?.getAttribute("data-variant")).toBe("primary");
-		expect(document.activeElement).toBe(actionButtons[1]);
+		expect(actionButtons.map((btn) => btn.textContent?.trim())).toEqual(["取消", "继续切换"]);
+		expect(actionButtons[0]?.getAttribute("data-variant")).toBe("ghost");
+		expect(actionButtons[1]?.getAttribute("data-variant")).toBe("secondary");
+		expect(document.activeElement).toBe(actionButtons[0]);
 
-		const cancelBtn = actionButtons[1];
+		const cancelBtn = actionButtons[0];
 		act(() => cancelBtn?.click());
 		expect(document.body.querySelector("dialog.dialog")).toBeNull();
 		expect(onCheckoutBranch).toHaveBeenCalledTimes(1);
@@ -376,5 +376,83 @@ describe("空状态页", () => {
 		expect(onCheckoutBranch).toHaveBeenCalledTimes(3);
 		expect(document.body.querySelector("dialog.dialog")).toBeNull();
 		expect(onChangeWorktreeIntent).toHaveBeenCalledWith({ kind: "local" });
+	});
+
+	it("移除 worktree 走统一 ConfirmDialog，脏树错误时自动升级为强制移除", async () => {
+		let calls = 0;
+		const onRemoveWorktree = vi.fn(async (_path: string, _options?: { force?: boolean }) => {
+			calls += 1;
+			if (calls === 1) {
+				throw Object.assign(new Error("dirty worktree"), { code: "worktree_dirty" });
+			}
+		});
+
+		act(() => {
+			root.render(
+				<NewSessionView
+					hostName="Local"
+					cwd="/work/facet"
+					directories={["/work/facet"]}
+					agents={AGENTS}
+					selectedAgentId="pi"
+					onSelectCwd={() => {}}
+					onSelectAgent={() => {}}
+					canCreate={true}
+					value=""
+					onSend={async () => true}
+					onPickFolder={() => {}}
+					gitBranches={{
+						isRepo: true,
+						currentBranch: "main",
+						detached: false,
+						isDirty: false,
+						dirtyCount: 0,
+						branches: [{ name: "main", current: true }],
+					}}
+					worktrees={[
+						{
+							id: "wt1",
+							path: "/wt/facet-1",
+							branch: "feat/demo",
+							baseRef: "main",
+							managed: true,
+							runningCount: 0,
+							sessionCount: 0,
+						},
+					]}
+					worktreeIntent={{ kind: "local" }}
+					onChangeWorktreeIntent={() => {}}
+					onRemoveWorktree={onRemoveWorktree}
+				/>,
+			);
+		});
+
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="选择分支或工作树"]')?.click());
+		act(() => container.querySelector<HTMLButtonElement>('button[aria-label="移除工作树"]')?.click());
+		expect(container.querySelector(".chip-pop.is-worktree")).toBeNull();
+
+		const dialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog.is-confirm");
+		expect(dialog).not.toBeNull();
+		expect(dialog?.textContent).toContain("移除工作树？");
+		const confirmBtn = () =>
+			document.body.querySelector<HTMLButtonElement>(
+				'dialog.dialog.is-confirm button[data-variant="danger"]',
+			);
+
+		await act(async () => {
+			confirmBtn()?.click();
+			await Promise.resolve();
+		});
+		expect(onRemoveWorktree).toHaveBeenNthCalledWith(1, "/wt/facet-1", undefined);
+		expect(document.body.querySelector("dialog.dialog.is-confirm")?.textContent).toContain(
+			"强制移除工作树？",
+		);
+
+		await act(async () => {
+			confirmBtn()?.click();
+			await Promise.resolve();
+		});
+		expect(onRemoveWorktree).toHaveBeenNthCalledWith(2, "/wt/facet-1", { force: true });
+		expect(document.body.querySelector("dialog.dialog.is-confirm")).toBeNull();
 	});
 });

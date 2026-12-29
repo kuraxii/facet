@@ -91,8 +91,10 @@ export function DraftWorktreeMenu({
 	onRemoveWorktree,
 }: DraftWorktreeMenuProps): ReactNode {
 	const { t } = useI18n();
-	const [confirmRemovePath, setConfirmRemovePath] = useState<string | undefined>(undefined);
-	const [forceRemovePath, setForceRemovePath] = useState<string | undefined>(undefined);
+	const [pendingRemove, setPendingRemove] = useState<
+		{ worktree: DraftWorktreeOption; force: boolean } | undefined
+	>(undefined);
+	const [removeDialogError, setRemoveDialogError] = useState<string | undefined>(undefined);
 	const [pendingCheckout, setPendingCheckout] = useState<{ branch: string; dirtyCount: number } | undefined>(
 		undefined,
 	);
@@ -102,8 +104,6 @@ export function DraftWorktreeMenu({
 
 	useEffect(() => {
 		if (!isOpen) {
-			setConfirmRemovePath(undefined);
-			setForceRemovePath(undefined);
 			setMenuError(undefined);
 		}
 	}, [isOpen]);
@@ -171,26 +171,29 @@ export function DraftWorktreeMenu({
 		}
 	};
 
-	const handleRemoveWorktree = async (path: string, force = false): Promise<void> => {
-		if (onRemoveWorktree === undefined) {
+	const handleConfirmRemoveWorktree = async (): Promise<void> => {
+		const target = pendingRemove;
+		if (target === undefined || onRemoveWorktree === undefined) {
 			return;
 		}
 		setPendingAction(true);
-		setMenuError(undefined);
+		setRemoveDialogError(undefined);
 		try {
-			await onRemoveWorktree(path, force ? { force: true } : undefined);
-			if (intent.kind === "existing-worktree" && samePath(intent.worktreePath, path)) {
+			await onRemoveWorktree(target.worktree.path, target.force ? { force: true } : undefined);
+			if (intent.kind === "existing-worktree" && samePath(intent.worktreePath, target.worktree.path)) {
 				onChangeIntent({ kind: "local" });
 			}
-			setConfirmRemovePath(undefined);
-			setForceRemovePath(undefined);
+			setPendingRemove(undefined);
 		} catch (failure) {
 			const code =
 				typeof failure === "object" && failure !== null ? (failure as { code?: unknown }).code : undefined;
-			if (code === "worktree_dirty" && !force) {
-				setForceRemovePath(path);
+			if (code === "worktree_dirty" && !target.force) {
+				// 检测到未提交改动时在同一个弹窗内升级为强制移除警示，避免行内图标缺少风险说明
+				setPendingRemove({ worktree: target.worktree, force: true });
+				setRemoveDialogError(undefined);
+				return;
 			}
-			setMenuError(failure instanceof Error ? failure.message : String(failure));
+			setRemoveDialogError(failure instanceof Error ? failure.message : String(failure));
 		} finally {
 			setPendingAction(false);
 		}
@@ -233,23 +236,15 @@ export function DraftWorktreeMenu({
 						intent={intent}
 						disabled={disabled}
 						canRemove={onRemoveWorktree !== undefined}
-						confirmRemovePath={confirmRemovePath}
-						forceRemovePath={forceRemovePath}
 						onSelectWorktree={(path) => {
 							onChangeIntent({ kind: "existing-worktree", worktreePath: path });
 							onClose();
 						}}
-						onStartConfirmRemove={(path) => {
-							setConfirmRemovePath(path);
-							setForceRemovePath(undefined);
-							setMenuError(undefined);
+						onRequestRemove={(wt) => {
+							onClose();
+							setRemoveDialogError(undefined);
+							setPendingRemove({ worktree: wt, force: false });
 						}}
-						onCancelConfirmRemove={() => {
-							setConfirmRemovePath(undefined);
-							setForceRemovePath(undefined);
-							setMenuError(undefined);
-						}}
-						onConfirmRemove={(path, force) => void handleRemoveWorktree(path, force)}
 					/>
 
 					<hr className="chip-pop-divider" />
@@ -312,6 +307,28 @@ export function DraftWorktreeMenu({
 					setCheckoutDialogError(undefined);
 				}}
 				onConfirm={() => void handleConfirmDirtyCheckout()}
+			/>
+			<ConfirmDialog
+				open={pendingRemove !== undefined}
+				tone="danger"
+				title={pendingRemove?.force ? t("empty.forceRemoveWorktreeTitle") : t("empty.removeWorktreeTitle")}
+				description={
+					pendingRemove === undefined
+						? ""
+						: t(pendingRemove.force ? "empty.forceRemoveWorktreeBody" : "empty.removeWorktreeBody", {
+								name: formatWorktreeShortLabel(pendingRemove.worktree),
+							})
+				}
+				confirmLabel={
+					pendingRemove?.force ? t("empty.forceRemoveWorktreeConfirm") : t("empty.removeWorktree")
+				}
+				busy={pendingAction}
+				error={removeDialogError}
+				onCancel={() => {
+					setPendingRemove(undefined);
+					setRemoveDialogError(undefined);
+				}}
+				onConfirm={() => void handleConfirmRemoveWorktree()}
 			/>
 		</div>
 	);

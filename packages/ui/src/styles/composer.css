@@ -1288,10 +1288,6 @@ button.composer-mention.is-clickable {
 	gap: var(--space-2);
 }
 
-.chip-pop-row-actions.is-visible {
-	display: flex;
-}
-
 .chip-pop.is-model .ui-menu-item {
 	min-width: 0;
 	overflow: hidden;

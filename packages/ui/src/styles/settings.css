@@ -1880,12 +1880,6 @@ dialog.dialog.is-provider[open] {
 	margin-left: auto;
 }
 
-.prov-foot-danger {
-	display: flex;
-	align-items: center;
-	gap: var(--space-4);
-}
-
 /* 可用模型行里的测试结果：状态点加一次往返耗时 */
 .set-models-probe {
 	display: flex;

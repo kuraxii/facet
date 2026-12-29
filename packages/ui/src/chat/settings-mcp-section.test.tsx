@@ -214,8 +214,19 @@ describe("SettingsMcpSection MCP 管理", () => {
 			(item) => item.textContent?.trim() === "删除",
 		);
 		expect(removeItem).not.toBeUndefined();
-		await act(async () => {
+		act(() => {
 			removeItem?.click();
+		});
+		expect(data.removeMcpServer).not.toHaveBeenCalled();
+		const confirmDialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog.is-confirm");
+		expect(confirmDialog).not.toBeNull();
+		expect(confirmDialog?.textContent).toContain("删除 MCP 服务器？");
+		expect(confirmDialog?.textContent).toContain("docs");
+		const confirmDeleteBtn = confirmDialog?.querySelector<HTMLButtonElement>(
+			'.dialog-actions button[data-variant="danger"]',
+		);
+		await act(async () => {
+			confirmDeleteBtn?.click();
 			await Promise.resolve();
 		});
 		expect(data.removeMcpServer).toHaveBeenCalledWith("docs", { scope: "global", cwd: undefined });

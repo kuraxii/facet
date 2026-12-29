@@ -1,8 +1,8 @@
 /**
  * 侧栏会话行的右键菜单。
  *
- * 点外面、`Esc`、滚动都收起，打开后焦点落到第一个菜单项；改名与删除都就地展开输入框与
- * 二次确认。临时的编辑状态与忙碌/错误留在这里，真正做什么由调用方给（返回 Promise，抛错
+ * 点外面、`Esc`、滚动都收起，打开后焦点落到第一个菜单项；改名就地展开输入框，删除交给调用方
+ * 弹出统一确认框。临时的编辑状态与忙碌/错误留在这里，真正做什么由调用方给（返回 Promise，抛错
  * 就把原话显示在菜单里）。
  */
 import { type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -82,8 +82,8 @@ function useMenuDismiss(
 	onClose: () => void;
 	/** 改名 */
 	onRename: (path: string, name: string | undefined) => Promise<void>;
-	/** 删除会话 */
-	onDelete: (path: string) => Promise<void>;
+	/** 删除会话：由调用方弹出统一确认弹窗 */
+	onDelete: () => void;
 	/** 在系统里打开会话所在目录 */
 	onReveal: (cwd: string) => Promise<void>;
 	/** 归档：冻结并移出日常视野；恢复入口在设置里 */
@@ -105,7 +105,6 @@ export function SessionMenu({
 }: SessionMenuProps): ReactNode {
 	const { t } = useI18n();
 	const [renameValue, setRenameValue] = useState<string | undefined>(undefined);
-	const [isDeleting, setIsDeleting] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 	const renameInputRef = useRef<HTMLInputElement>(null);
@@ -188,45 +187,32 @@ export function SessionMenu({
 				</label>
 			)}
 
-			{isDeleting ? (
-				<div className="sb-confirm">
-					<span className="sb-confirm-text">{t("sidebar.deleteSessionHint")}</span>
-					<div className="sb-confirm-actions">
-						<Button
-							variant="danger"
-							size="xs"
-							className="sb-opt-action"
-							disabled={isBusy}
-							onClick={() => void run(async () => await onDelete(session.path))}
-						>
-							{t("common.delete")}
-						</Button>
-						<Button variant="ghost" size="xs" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
-							{t("common.cancel")}
-						</Button>
-					</div>
-				</div>
-			) : (
-				<div className="sb-menu-actions">
-					<MenuItem onClick={() => setRenameValue(session.title)}>{t("common.rename")}</MenuItem>
-					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onReveal(session.cwd))}>
-						{t("sidebar.revealSessionFolder")}
-					</MenuItem>
-					<MenuItem
-						disabled={isBusy}
-						onClick={() => void run(async () => await onPin(session.path, !session.isPinned))}
-					>
-						{session.isPinned ? t("sidebar.unpinSession") : t("sidebar.pinSession")}
-					</MenuItem>
-					<hr className="sb-menu-divider" />
-					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(session.path))}>
-						{t("sidebar.archiveSession")}
-					</MenuItem>
-					<MenuItem tone="danger" onClick={() => setIsDeleting(true)}>
-						{t("common.delete")}
-					</MenuItem>
-				</div>
-			)}
+			<div className="sb-menu-actions">
+				<MenuItem onClick={() => setRenameValue(session.title)}>{t("common.rename")}</MenuItem>
+				<MenuItem disabled={isBusy} onClick={() => void run(async () => await onReveal(session.cwd))}>
+					{t("sidebar.revealSessionFolder")}
+				</MenuItem>
+				<MenuItem
+					disabled={isBusy}
+					onClick={() => void run(async () => await onPin(session.path, !session.isPinned))}
+				>
+					{session.isPinned ? t("sidebar.unpinSession") : t("sidebar.pinSession")}
+				</MenuItem>
+				<hr className="sb-menu-divider" />
+				<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(session.path))}>
+					{t("sidebar.archiveSession")}
+				</MenuItem>
+				<MenuItem
+					tone="danger"
+					disabled={isBusy}
+					onClick={() => {
+						onClose();
+						onDelete();
+					}}
+				>
+					{t("common.delete")}
+				</MenuItem>
+			</div>
 
 			{error === undefined ? null : <p className="sb-menu-error">{error}</p>}
 		</div>

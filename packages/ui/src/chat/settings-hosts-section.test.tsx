@@ -251,6 +251,26 @@ describe("SettingsSshHostsSection SSH 主机卡片与弹窗", () => {
 			renameInput?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
 		});
 		expect(manager.onRenameHost).toHaveBeenCalledWith("h1", "prod");
+
+		// 删除主机走统一 ConfirmDialog 确认（退出改名后动作按钮已重新挂载，需重新查询）
+		const moreButtonAfterRename = container.querySelector<HTMLButtonElement>(
+			'button[aria-label="主机 dev 的操作"]',
+		);
+		act(() => moreButtonAfterRename?.click());
+		const removeTrigger = [
+			...(document.body.querySelectorAll<HTMLButtonElement>(".set-host-more-menu button") ?? []),
+		].find((item) => item.textContent?.includes("删除"));
+		act(() => removeTrigger?.click());
+		expect(manager.onRemoveHost).not.toHaveBeenCalled();
+		const confirmDialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog.is-confirm");
+		expect(confirmDialog).not.toBeNull();
+		expect(confirmDialog?.textContent).toContain("删除主机？");
+		expect(confirmDialog?.textContent).toContain("dev");
+		const confirmBtn = confirmDialog?.querySelector<HTMLButtonElement>(
+			'.dialog-actions button[data-variant="danger"]',
+		);
+		act(() => confirmBtn?.click());
+		expect(manager.onRemoveHost).toHaveBeenCalledWith("h1");
 	});
 
 	it("点击 + 添加主机直接弹出 SSH 表单（不显示模式切换），提交主机、用户名、端口与显示名", () => {

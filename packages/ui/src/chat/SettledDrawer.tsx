@@ -18,7 +18,7 @@ import {
 	useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -78,17 +78,22 @@ interface SettledRowMenuProps {
 	position: MenuPosition;
 	onClose: (restoreFocus: boolean) => void;
 	onArchive?: (item: SidebarSettledItem) => Promise<void> | void;
-	onDelete?: (item: SidebarSettledItem) => Promise<void> | void;
+	onRequestDelete?: () => void;
 }
 
-/** 收起区右键操作菜单：Portal 到 `document.body` 并接入 `pageLayerStack`，承接归档与删除确认。 */
-function SettledRowMenu({ item, position, onClose, onArchive, onDelete }: SettledRowMenuProps): ReactNode {
+/** 收起区右键操作菜单：Portal 到 `document.body` 并接入 `pageLayerStack`，承接归档与触发删除确认框。 */
+function SettledRowMenu({
+	item,
+	position,
+	onClose,
+	onArchive,
+	onRequestDelete,
+}: SettledRowMenuProps): ReactNode {
 	const { t } = useI18n();
 	const id = useId();
 	const depth = useModalDepth();
 	const menuRef = useRef<HTMLDivElement>(null);
 	const layerIdRef = useRef<symbol>(Symbol(`settled-menu-${id}`));
-	const [isDeleting, setIsDeleting] = useState(false);
 	const [isBusy, setIsBusy] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
 
@@ -183,40 +188,27 @@ function SettledRowMenu({ item, position, onClose, onArchive, onDelete }: Settle
 				}
 			}}
 		>
-			{isDeleting && onDelete !== undefined ? (
-				<div className="sb-confirm">
-					<span className="sb-confirm-text">{t("sidebar.deleteSessionHint")}</span>
-					<div className="sb-confirm-actions">
-						<Button
-							variant="danger"
-							size="xs"
-							className="sb-opt-action"
-							disabled={isBusy}
-							onClick={() => void run(async () => await onDelete(item))}
-						>
-							{t("common.delete")}
-						</Button>
-						<Button variant="ghost" size="xs" className="sb-opt-action" onClick={() => setIsDeleting(false)}>
-							{t("common.cancel")}
-						</Button>
-					</div>
-				</div>
-			) : (
-				<div className="sb-menu-actions">
-					{onArchive === undefined ? null : (
-						<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(item))}>
-							<Archive size={ICON_SIZE.sm} aria-hidden="true" />
-							<span>{t("inbox.archive")}</span>
-						</MenuItem>
-					)}
-					{onDelete === undefined ? null : (
-						<MenuItem tone="danger" disabled={isBusy} onClick={() => setIsDeleting(true)}>
-							<Trash2 size={ICON_SIZE.sm} aria-hidden="true" />
-							<span>{t("common.delete")}</span>
-						</MenuItem>
-					)}
-				</div>
-			)}
+			<div className="sb-menu-actions">
+				{onArchive === undefined ? null : (
+					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(item))}>
+						<Archive size={ICON_SIZE.sm} aria-hidden="true" />
+						<span>{t("inbox.archive")}</span>
+					</MenuItem>
+				)}
+				{onRequestDelete === undefined ? null : (
+					<MenuItem
+						tone="danger"
+						disabled={isBusy}
+						onClick={() => {
+							onClose(false);
+							onRequestDelete();
+						}}
+					>
+						<Trash2 size={ICON_SIZE.sm} aria-hidden="true" />
+						<span>{t("common.delete")}</span>
+					</MenuItem>
+				)}
+			</div>
 			{error === undefined ? null : <p className="sb-menu-error">{error}</p>}
 		</div>
 	);
@@ -235,6 +227,9 @@ export const SettledRow = memo(function SettledRow({
 	const { t } = useI18n();
 	const rowRef = useRef<HTMLButtonElement>(null);
 	const [menuPosition, setMenuPosition] = useState<MenuPosition | undefined>(undefined);
+	const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
 	const hasMenu = onArchive !== undefined || onDelete !== undefined;
 
 	const closeMenu = useCallback((restoreFocus: boolean): void => {
@@ -278,9 +273,47 @@ export const SettledRow = memo(function SettledRow({
 					position={menuPosition}
 					onClose={closeMenu}
 					onArchive={onArchive}
-					onDelete={onDelete}
+					onRequestDelete={
+						onDelete === undefined
+							? undefined
+							: () => {
+									setDeleteError(undefined);
+									setIsConfirmingDelete(true);
+								}
+					}
 				/>
 			) : null}
+			{onDelete === undefined ? null : (
+				<ConfirmDialog
+					open={isConfirmingDelete}
+					tone="danger"
+					title={t("sidebar.deleteSessionTitle")}
+					description={t("sidebar.deleteSessionBody", {
+						title: item.title || t("sidebar.untitled"),
+					})}
+					confirmLabel={t("common.delete")}
+					busy={isDeleting}
+					error={deleteError}
+					onCancel={() => {
+						setIsConfirmingDelete(false);
+						setDeleteError(undefined);
+					}}
+					onConfirm={() => {
+						setIsDeleting(true);
+						setDeleteError(undefined);
+						void Promise.resolve(onDelete(item))
+							.then(() => {
+								setIsConfirmingDelete(false);
+							})
+							.catch((failure: unknown) => {
+								setDeleteError(failure instanceof Error ? failure.message : String(failure));
+							})
+							.finally(() => {
+								setIsDeleting(false);
+							});
+					}}
+				/>
+			)}
 		</li>
 	);
 });

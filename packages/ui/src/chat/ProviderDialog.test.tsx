@@ -283,4 +283,50 @@ describe("提供方弹窗里的模型清单", () => {
 			{ id: "o3", name: "o3" },
 		]);
 	});
+
+	it("删除自定义提供方时弹出统一 ConfirmDialog 确认", async () => {
+		const removeCustomProvider = vi.fn(async () => []);
+		const onChanged = vi.fn();
+		const onClose = vi.fn();
+		const row: ProviderRow = {
+			custom: {
+				id: "demo",
+				name: "Demo Provider",
+				baseUrl: "https://example.com/v1",
+				api: "openai-completions",
+				models: [{ id: "m1", name: "M1" }],
+			},
+			provider: {
+				id: "demo",
+				name: "Demo Provider",
+				authenticated: false,
+				modelCount: 1,
+			},
+		};
+		const data = fakeData({ removeCustomProvider });
+		act(() => {
+			root.render(
+				<I18nProvider language="zh-CN">
+					<ProviderDialog row={row} models={[]} data={data} onChanged={onChanged} onClose={onClose} />
+				</I18nProvider>,
+			);
+		});
+
+		act(() => button("删除提供方")?.click());
+		expect(removeCustomProvider).not.toHaveBeenCalled();
+		const confirmDialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog.is-confirm");
+		expect(confirmDialog).not.toBeNull();
+		expect(confirmDialog?.textContent).toContain("删除提供方？");
+		expect(confirmDialog?.textContent).toContain("Demo Provider");
+		const confirmBtn = confirmDialog?.querySelector<HTMLButtonElement>(
+			'.dialog-actions button[data-variant="danger"]',
+		);
+		await act(async () => {
+			confirmBtn?.click();
+			await Promise.resolve();
+		});
+		expect(removeCustomProvider).toHaveBeenCalledWith("demo");
+		expect(onChanged).toHaveBeenCalledTimes(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
 });

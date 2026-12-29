@@ -245,7 +245,7 @@ describe("收起区", () => {
 		expect(document.body.querySelector(".settled-menu")).toBeNull();
 		expect(document.activeElement).toBe(rowButton);
 
-		// 右键菜单触发删除二次确认
+		// 右键菜单点击删除后收起菜单并弹出统一确认弹窗
 		act(() => {
 			rowButton?.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }));
 		});
@@ -254,16 +254,20 @@ describe("收起区", () => {
 		].find((button) => button.textContent?.trim() === "删除");
 		act(() => deleteTrigger?.click());
 
-		expect(document.body.querySelector(".settled-menu")?.textContent).toContain("删除后会话文件不可恢复");
-		const confirmDelete = document.body.querySelector<HTMLButtonElement>(
-			".settled-menu .sb-confirm-actions button[data-variant='danger']",
+		expect(document.body.querySelector(".settled-menu")).toBeNull();
+		const confirmDialog = document.body.querySelector<HTMLDialogElement>("dialog.dialog.is-confirm");
+		expect(confirmDialog).not.toBeNull();
+		expect(confirmDialog?.textContent).toContain("删除会话？");
+		expect(confirmDialog?.textContent).toContain(ITEM.title);
+		const confirmDelete = confirmDialog?.querySelector<HTMLButtonElement>(
+			".dialog-actions button[data-variant='danger']",
 		);
 		await act(async () => {
 			confirmDelete?.click();
 			await Promise.resolve();
 		});
 		expect(onDelete).toHaveBeenCalledWith(ITEM);
-		expect(document.body.querySelector(".settled-menu")).toBeNull();
+		expect(document.body.querySelector("dialog.dialog.is-confirm")).toBeNull();
 	});
 
 	it("未提供归档和删除回调时，右键不弹出菜单", () => {

@@ -40,7 +40,11 @@ describe("SessionMenu", () => {
 		vi.useRealTimers();
 	});
 
-	function renderMenu(onClose: () => void, session: SidebarSession = SESSION): void {
+	function renderMenu(
+		onClose: () => void,
+		session: SidebarSession = SESSION,
+		onDelete: () => void = () => {},
+	): void {
 		act(() => {
 			root.render(
 				createElement(SessionMenu, {
@@ -48,7 +52,7 @@ describe("SessionMenu", () => {
 					position: { x: 10, y: 10 },
 					onClose,
 					onRename: async () => {},
-					onDelete: async () => {},
+					onDelete,
 					onReveal: async () => {},
 					onArchive: async () => {},
 					onPin: async () => {},
@@ -108,5 +112,23 @@ describe("SessionMenu", () => {
 		} finally {
 			chatArea.remove();
 		}
+	});
+
+	it("closes the menu and delegates delete confirmation without rendering inline confirm", () => {
+		const onClose = vi.fn();
+		const onDelete = vi.fn();
+		renderMenu(onClose, SESSION, onDelete);
+
+		const deleteButton = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")].find(
+			(button) => button.getAttribute("data-tone") === "danger",
+		);
+		expect(deleteButton).not.toBeUndefined();
+		act(() => {
+			deleteButton?.click();
+		});
+
+		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(onDelete).toHaveBeenCalledTimes(1);
+		expect(container.querySelector(".sb-confirm")).toBeNull();
 	});
 });

@@ -1,7 +1,7 @@
 /**
- * 分支/worktree 菜单顶部的「已有活跃 worktree」列表分段，含运行态圆点、会话数与两段式删除确认。
+ * 分支/worktree 菜单顶部的「已有活跃 worktree」列表分段，含运行态圆点、会话数与移除入口。
  */
-import { Check, GitFork, Trash2, X } from "@facet/ui-primitives/icons";
+import { Check, GitFork, Trash2 } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";
@@ -24,18 +24,10 @@ export interface DraftWorktreeListSectionProps {
 	disabled: boolean;
 	/** 是否允许移除 worktree */
 	canRemove: boolean;
-	/** 正在一次确认移除的 worktree 路径 */
-	confirmRemovePath: string | undefined;
-	/** 因未提交改动等待强制二次确认移除的 worktree 路径 */
-	forceRemovePath: string | undefined;
+	/** 请求移除指定 worktree（由外层弹出统一确认框） */
+	onRequestRemove: (worktree: DraftWorktreeOption) => void;
 	/** 选中某个既有 worktree 复用 */
 	onSelectWorktree: (path: string) => void;
-	/** 开始确认删除 */
-	onStartConfirmRemove: (path: string) => void;
-	/** 取消确认删除 */
-	onCancelConfirmRemove: () => void;
-	/** 执行删除 */
-	onConfirmRemove: (path: string, force: boolean) => void;
 }
 
 /** 已有 worktree 列表分段。 */
@@ -44,12 +36,8 @@ export function DraftWorktreeListSection({
 	intent,
 	disabled,
 	canRemove,
-	confirmRemovePath,
-	forceRemovePath,
 	onSelectWorktree,
-	onStartConfirmRemove,
-	onCancelConfirmRemove,
-	onConfirmRemove,
+	onRequestRemove,
 }: DraftWorktreeListSectionProps): ReactNode {
 	const { t } = useI18n();
 	if (worktrees.length === 0) {
@@ -64,8 +52,6 @@ export function DraftWorktreeListSection({
 				<div className="chip-pop-list is-worktree-list">
 					{worktrees.map((wt) => {
 						const active = intent.kind === "existing-worktree" && samePath(wt.path, intent.worktreePath);
-						const confirming = confirmRemovePath === wt.path || forceRemovePath === wt.path;
-						const needsForce = forceRemovePath === wt.path;
 						return (
 							<div key={wt.id} className="chip-pop-row-wrap">
 								<MenuItem
@@ -89,42 +75,18 @@ export function DraftWorktreeListSection({
 									</span>
 								</MenuItem>
 								{canRemove ? (
-									confirming ? (
-										<div className="chip-pop-row-actions is-visible">
-											<IconButton
-												variant="ghost"
-												size="xs"
-												disabled={disabled || wt.runningCount > 0}
-												aria-label={t("empty.confirmRemoveWorktree")}
-												title={needsForce ? t("empty.confirmRemoveWorktree") : t("empty.removeWorktree")}
-												onClick={() => onConfirmRemove(wt.path, needsForce)}
-											>
-												<Check size={ICON_SIZE.sm} />
-											</IconButton>
-											<IconButton
-												variant="ghost"
-												size="xs"
-												disabled={disabled}
-												aria-label={t("common.cancel")}
-												onClick={onCancelConfirmRemove}
-											>
-												<X size={ICON_SIZE.sm} />
-											</IconButton>
-										</div>
-									) : (
-										<div className="chip-pop-row-actions">
-											<IconButton
-												variant="ghost"
-												size="xs"
-												disabled={disabled || wt.runningCount > 0}
-												aria-label={t("empty.removeWorktree")}
-												title={t("empty.removeWorktree")}
-												onClick={() => onStartConfirmRemove(wt.path)}
-											>
-												<Trash2 size={ICON_SIZE.sm} />
-											</IconButton>
-										</div>
-									)
+									<div className="chip-pop-row-actions">
+										<IconButton
+											variant="ghost"
+											size="xs"
+											disabled={disabled || wt.runningCount > 0}
+											aria-label={t("empty.removeWorktree")}
+											title={t("empty.removeWorktree")}
+											onClick={() => onRequestRemove(wt)}
+										>
+											<Trash2 size={ICON_SIZE.sm} />
+										</IconButton>
+									</div>
 								) : null}
 							</div>
 						);

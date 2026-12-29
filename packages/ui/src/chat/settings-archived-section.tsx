@@ -11,6 +11,7 @@ import { SESSION_RETENTION_DAYS } from "@facet/protocol";
 import { ArchiveRestore, FolderOpen, Trash2 } from "@facet/ui-primitives/icons";
 import { useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -64,7 +65,8 @@ export function ArchivedSection({
 	/** 正在跑的恢复或删除，按会话文件记 */
 	const [busyPath, setBusyPath] = useState<string | undefined>(undefined);
 	const [actionError, setActionError] = useState<string | undefined>(undefined);
-	const [pendingDelete, setPendingDelete] = useState<string | undefined>(undefined);
+	const [pendingDelete, setPendingDelete] = useState<ArchivedSessionRow | undefined>(undefined);
+	const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
 
 	const run = async (path: string, work: () => Promise<void>): Promise<void> => {
 		setBusyPath(path);
@@ -75,7 +77,23 @@ export function ArchivedSection({
 			setActionError(failure instanceof Error ? failure.message : String(failure));
 		} finally {
 			setBusyPath(undefined);
+		}
+	};
+
+	const confirmDelete = async (): Promise<void> => {
+		const target = pendingDelete;
+		if (target === undefined) {
+			return;
+		}
+		setBusyPath(target.path);
+		setDeleteError(undefined);
+		try {
+			await onDelete(target.path);
 			setPendingDelete(undefined);
+		} catch (failure) {
+			setDeleteError(failure instanceof Error ? failure.message : String(failure));
+		} finally {
+			setBusyPath(undefined);
 		}
 	};
 
@@ -154,47 +172,50 @@ export function ArchivedSection({
 									<span className="archived-title ell">{session.title ?? ""}</span>
 									<span className="archived-meta ell">{cwdLabel}</span>
 								</span>
-								{pendingDelete === session.path ? (
-									<span className="archived-actions">
-										<Button
-											variant="danger"
-											size="sm"
-											disabled={busyPath !== undefined}
-											onClick={() => void run(session.path, async () => await onDelete(session.path))}
-										>
-											{t("common.delete")}
-										</Button>
-										<Button variant="ghost" size="sm" onClick={() => setPendingDelete(undefined)}>
-											{t("common.cancel")}
-										</Button>
-									</span>
-								) : (
-									<span className="archived-actions">
-										<Button
-											variant="secondary"
-											size="sm"
-											disabled={busyPath !== undefined}
-											onClick={() => void run(session.path, async () => await onRestore(session.path))}
-										>
-											<ArchiveRestore size={ICON_SIZE.sm} />
-											{t("settings.archivedPage.restore")}
-										</Button>
-										<IconButton
-											size="sm"
-											aria-label={t("common.delete")}
-											disabled={busyPath !== undefined}
-											onClick={() => setPendingDelete(session.path)}
-										>
-											<Trash2 size={ICON_SIZE.sm} />
-										</IconButton>
-									</span>
-								)}
+								<span className="archived-actions">
+									<Button
+										variant="secondary"
+										size="sm"
+										disabled={busyPath !== undefined}
+										onClick={() => void run(session.path, async () => await onRestore(session.path))}
+									>
+										<ArchiveRestore size={ICON_SIZE.sm} />
+										{t("settings.archivedPage.restore")}
+									</Button>
+									<IconButton
+										size="sm"
+										aria-label={t("common.delete")}
+										disabled={busyPath !== undefined}
+										onClick={() => {
+											setDeleteError(undefined);
+											setPendingDelete(session);
+										}}
+									>
+										<Trash2 size={ICON_SIZE.sm} />
+									</IconButton>
+								</span>
 							</ListRow>
 						);
 					})}
 				</ul>
 			</SettingsGroup>
 			{actionError === undefined ? null : <StatusNote message={actionError} />}
+			<ConfirmDialog
+				open={pendingDelete !== undefined}
+				tone="danger"
+				title={t("sidebar.deleteSessionTitle")}
+				description={t("sidebar.deleteSessionBody", {
+					title: pendingDelete?.title || t("sidebar.untitled"),
+				})}
+				confirmLabel={t("common.delete")}
+				busy={busyPath !== undefined}
+				error={deleteError}
+				onCancel={() => {
+					setPendingDelete(undefined);
+					setDeleteError(undefined);
+				}}
+				onConfirm={() => void confirmDelete()}
+			/>
 		</>
 	);
 }

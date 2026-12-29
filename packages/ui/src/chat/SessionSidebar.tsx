@@ -9,6 +9,7 @@ import type { PluginSummary } from "@facet/protocol";
 import { AlarmClock, Plus, Settings } from "@facet/ui-primitives/icons";
 import { type MouseEvent, memo, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
+import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { ListRow } from "../common/ListRow.tsx";
 import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -126,6 +127,11 @@ export const SessionSidebar = memo(function SessionSidebar({
 	const [sessionMenu, setSessionMenu] = useState<
 		{ card: SidebarTaskCard; position: MenuPosition } | undefined
 	>(undefined);
+	const [pendingDelete, setPendingDelete] = useState<
+		{ endpoint: string; file: string; title: string } | undefined
+	>(undefined);
+	const [isDeleting, setIsDeleting] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
 	const filtered = useSidebarFilter(activeCards, settledItems);
 	const isFiltered = isSidebarFilterActive(filtered.state);
 	const showHostRow = hasRemoteHost || activeCards.some((card) => !card.isLocal);
@@ -333,9 +339,14 @@ export const SessionSidebar = memo(function SessionSidebar({
 					onRename={async (path, name) =>
 						await (onRenameSession?.(sessionMenu.card.endpoint, path, name) ?? Promise.resolve())
 					}
-					onDelete={async (path) =>
-						await (onDeleteSession?.(sessionMenu.card.endpoint, path) ?? Promise.resolve())
-					}
+					onDelete={() => {
+						setDeleteError(undefined);
+						setPendingDelete({
+							endpoint: sessionMenu.card.endpoint,
+							file: sessionMenu.card.file,
+							title: sessionMenu.card.title,
+						});
+					}}
 					onReveal={async () => {
 						if (sessionMenu.card.cwd !== undefined) {
 							await onRevealSessionFolder?.(sessionMenu.card.endpoint, sessionMenu.card.cwd);
@@ -349,6 +360,40 @@ export const SessionSidebar = memo(function SessionSidebar({
 					}
 				/>
 			)}
+
+			<ConfirmDialog
+				open={pendingDelete !== undefined}
+				tone="danger"
+				title={t("sidebar.deleteSessionTitle")}
+				description={t("sidebar.deleteSessionBody", {
+					title: pendingDelete?.title || t("sidebar.untitled"),
+				})}
+				confirmLabel={t("common.delete")}
+				busy={isDeleting}
+				error={deleteError}
+				onCancel={() => {
+					setPendingDelete(undefined);
+					setDeleteError(undefined);
+				}}
+				onConfirm={() => {
+					const target = pendingDelete;
+					if (target === undefined) {
+						return;
+					}
+					setIsDeleting(true);
+					setDeleteError(undefined);
+					void (onDeleteSession?.(target.endpoint, target.file) ?? Promise.resolve())
+						.then(() => {
+							setPendingDelete(undefined);
+						})
+						.catch((failure: unknown) => {
+							setDeleteError(failure instanceof Error ? failure.message : String(failure));
+						})
+						.finally(() => {
+							setIsDeleting(false);
+						});
+				}}
+			/>
 
 			<footer className="sb-foot">
 				<ListRow

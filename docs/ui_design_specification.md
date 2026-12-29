@@ -20,20 +20,21 @@
 每套主题通过 `data-theme` 提供输入色，`data-theme-base` 提供明暗共用的状态、阴影与派生变量；合起来填满同一组变量。变量按**角色**分组，不按颜色分组：同一个组件在所有主题下读同一批名字，换主题只换取值。
 
 *   **表面海拔 (Elevation)**：四档，越靠近用户越靠前一档。
-    *   `--bg-canvas`：最底层工作台与主区背景。dark `#0d1117` / light `#ffffff`
-    *   `--bg-subtle`：侧栏与次级结构区。dark `#151b23` / light `#f5f5f5`
-    *   `--bg-surface`：面板、卡片、输入区与气泡容器。dark `#151b23` / light `#ffffff`
-    *   `--bg-elevated`：弹层、下拉菜单、嵌套卡片，**必须不透明**。dark `#212830` / light `#f5f5f5`
-*   **交互态 (Interaction)**：全仓只有两个交互底色，由各主题自己的前景色按比例混出，不再为每处悬停各调一档。
-    *   `--bg-hover`：列表行与透明按钮的悬停底色（dark 7% / light 5%）
-    *   `--bg-active`：选中、按下与展开态（dark 14% / light 10%）；侧栏选中行、设置导航选中项、工具条 `is-on` 都用它
-*   **前景文本 (Foreground)**：
-    *   `--fg-default`：主文本（标题、正文）。dark `#f0f6fc` / light `#0a0a0a`
-    *   `--fg-muted`：次文本（描述、次要信息）。dark `#9198a1` / light `#595959`
-    *   `--fg-subtle`：弱文本（占位符、辅助时间/数据），由 `--fg-default` 混入 `--bg-canvas` 派生
+    *   `--ui-surface-0`：侧栏与顶栏外壳。dark `#111111` / light `#f9f9f9`
+    *   `--ui-surface-1`：主工作台与正文画布。dark `#1a1a1a` / light `#ffffff`
+    *   `--ui-surface-2`：面板、卡片、输入区与气泡容器。dark `#202020` / light `#ffffff`
+    *   `--ui-surface-3`：弹层、下拉菜单、嵌套卡片，**必须不透明**。dark `#262626` / light `#ffffff`
+*   **透明叠加阶梯 (Alpha Scale)**：基于各主题 `--ui-ink-primary` 派生（浅色叠黑 `5% / 9% / 14% / 22%`，暗色叠白 `7% / 11% / 16% / 26%`），由此统一派生交互态、柔和按钮底与边框：
+    *   `--ui-fill-hover` / `--ui-fill-active`：悬停与选中/按下底色（light `5% / 9%`，dark `7% / 16%`）
+    *   `--ui-fill-soft` / `--ui-fill-soft-hover` / `--ui-fill-soft-active`：无边框柔和按钮三态（如侧栏 `+ 新建会话`）
+*   **前景文本与图标 (Ink)**：
+    *   `--ui-ink-primary`：主文本与所有**可用图标**（顶栏、侧栏入口、筛选按钮、工具条）。dark `#efefef` / light `#141414`
+    *   `--ui-ink-secondary`：次文本（描述、次要信息）。dark `#b4b4b4` / light `#525252`
+    *   `--ui-ink-tertiary`：弱文本（占位符、辅助时间/数据），由 `--ui-ink-primary` 混入 `--ui-surface-1` 派生
+    *   `--ui-ink-disabled`：禁用态（35% 透明主墨色）
 *   **边框 (Borders)**：
-    *   `--border-subtle`：结构分割线、面板隔断，由 `--border-default` 混入 `--bg-canvas` 派生，永远比控件边框淡一档
-    *   `--border-default`：控件边框（按钮、输入框、卡片），浮层阴影里那条 1px 环也用它。dark `#3d444d` / light `#dcdcdc`
+    *   `--ui-border-subtle`：结构分割线、主区卡片圆角外框，取 `--ui-alpha-2`（light `9%` 黑 / dark `11%` 白）
+    *   `--ui-border-default`：控件边框（输入框、描边按钮、卡片），取 `--ui-alpha-3`（light `14%` 黑 / dark `16%` 白）
     *   边框只有上面两档，没有状态色：聚焦、选中、拖入都不靠描边表达（见 §1.4）
 *   **强调色 (Accent)**：
     *   `--accent-fg`：强调色的文字版（链接、强调图标、指示条）。dark `#4493f8` / light `#0969da`
@@ -60,7 +61,7 @@
 *   **编辑器主题 (Editor Theme)**：设置里的浅色/深色编辑器主题可跟应用主题相同，也可独立选择 8 套主题之一；Markdown 代码块走 Shiki，文件编辑器走 CodeMirror，两者共享同一份解析结果。差异视图仍跟随应用主题。
 
 ### 1.1.1 图标 (Icons)
-界面图标与 lucide 一致：`lucide-react` 的 24 栅格线性图标，尺寸只有 `12 / 14 / 16` 三档（`ICON_SIZE.sm/md/lg`，对应 `--icon-sm/md/lg`），描边宽度只有 `--icon-stroke-width`（`1.5`）一处真值，颜色跟随文字变量（`currentColor`）。只导入用到的图标，未用的不进入产物。侧栏页脚的设置入口即 `Settings`。
+界面图标全部由 `@facet/ui-primitives/icons` 自绘（121 枚 `viewBox="0 0 20 20"`、`fill="currentColor"` 实心路径图标，零 `stroke` 与 `lucide-react` 依赖），自带语义 `data-icon` 属性；尺寸为 `14 / 16 / 18 / 20` 四档（`ICON_SIZE.sm/md/lg/xl`，对应 `--icon-sm/md/lg/xl`），颜色默认跟随 `--ui-ink-primary`（禁用态 `--ui-ink-disabled`）。左右栏开关 `PanelEdgeGlyph` 采用 `20×20` 宽屏圆角矩形（`18px` 渲染，内部竖线走纯 GPU `transform`），窗口控制按钮 `WindowControlGlyph` 同为 `20×20` 实心路径（`16px` 渲染）。
 
 ### 1.2 排版规范 (Typography)
 *   **无衬线字体 (Sans-serif)**：`Inter` 与 `Noto Sans SC Variable`（都随构建打包）, 系统默认字体。Latin 与数字用 Inter，汉字与中文标点用 Noto Sans SC Variable。用于常规界面文本。
@@ -74,7 +75,7 @@
 *   **对话排版**：正文与气泡同字号同行高（`--text-body` / `--leading-prose`）。竖向节奏只走下边距：段落、列表、引用、表格卡片与代码卡一律 `margin-bottom: var(--space-6)`，容器首尾用 `> :first-child` / `> :last-child` 贴边，相邻两块不叠加。表格采用圆角卡片容器配水平行分隔线，不画四周全网格。行内代码 `0.8em`、`--bg-elevated` 底、`--radius-sm`、无边框；标题按 `1.6 / 1.4 / 1.2 / 1.1` 相对正文放大（保留 `em`，跟着正文缩放）。气泡 `--bg-surface` 底、四角统一 `--radius-xl` 对称圆角、`1px` 渐变边框 `--bubble-rim` 与柔和底影 `--shadow-bubble` 撑出轻微悬浮立体感、`--bubble-padding-y` / `--bubble-padding-x`（6px / 14px）。气泡的内边距不复用 `--space-8`，那个刻度是代码块与 Markdown 段落的留白。
 
 ### 1.3 尺寸与圆角 (Sizing & Shape)
-*   **全局圆角**：五档（`--radius-sm` `4px` / `--radius-md` `6px` / `--radius-lg` `8px` / `--radius-xl` `12px` / `--radius-pill` `999px`）的定义与用途见 `docs/visual-system.md` §1。按钮、输入框、列表行、代码块与侧栏行取 `--radius-md`；卡片、工具提示、内联表单取 `--radius-lg`；弹层容器（搜索层、设置窗、提供方窗、对话框）与输入区取 `--radius-xl`；胶囊徽标、状态点与整圆按钮取 `--radius-pill`。
+*   **全局圆角**：五档（`--radius-sm` `4px` / `--radius-md` `6px` / `--radius-lg` `8px` / `--radius-xl` `12px` / `--radius-pill` `999px`）的定义与用途见 `docs/visual-system.md` §1。输入框、代码块、侧栏行取 `--radius-md`；按钮（`sm/md/lg`）、图标按钮、卡片、工具提示、内联表单取 `--radius-lg`（`8px`，与 `12px` 外容器同心）；弹层容器（搜索层、设置窗、提供方窗、对话框）与输入区取 `--radius-xl`；胶囊徽标、状态点与整圆按钮取 `--radius-pill`。
 *   **标准行高 (Row Height)**：列表项（工具条、菜单项）标准高度为 `--control-sm`（`28px`）。
 *   **控件几何 (Controls)**：按钮、图标按钮、输入框、列表行与徽标的变体、档位与尺寸矩阵见 `docs/visual-system.md` §3；业务样式表只覆盖外边距、定位与领域配色。
 

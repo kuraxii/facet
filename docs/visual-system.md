@@ -9,13 +9,16 @@
 
 | 导出 | 位置 | 装什么 |
 | :--- | :--- | :--- |
-| `VISUAL_SCALE` | `packages/ui/src/styles/visual-contract.ts` | 刻度：字号、行高、间距、控件高度、圆角、图标、动效 |
+| `VISUAL_SCALE` | `packages/ui-primitives/src/visual-contract.ts` | 刻度：字号、行高、间距、控件高度、圆角、图标、动效 |
 | `VISUAL_PX` | 同上 | 具名长度：正文列宽、对话导航竖轨、浮层落点、编辑器标题行间距 |
-| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：由 `scripts/gen-themes.mjs` 生成的明暗基底块与 7 套主题输入色，外加阴影、遮罩与选区 |
+| `tokens.css` | `packages/ui-primitives/src/styles/tokens.css` | 通用刻度变量（`--text-*`、`--space-*`、`--control-*`、`--radius-*`、`--icon-*`、`--dur-*`、`--ease-*`、`--z-*`） |
+| `primitives.css` | `packages/ui-primitives/src/styles/primitives.css` | 通用控件原语样式（零裸颜色、零裸尺寸） |
+| `icons/` | `packages/ui-primitives/src/icons/` | 121 枚 `20×20` 实心路径（`fill="currentColor"`）自绘图标库，零 `lucide-react` 依赖 |
+| `theme.css` | `packages/ui/src/styles/theme.css` | 颜色：由 `scripts/gen-themes.mjs` 生成的三层语义 Token（基底块与 7 套主题输入色）、阴影、遮罩与选区 |
 
-样式表那头的对应物是 `packages/ui/src/styles/base.css` 的 `:root`（`--text-*` /
+样式表那头的对应物是 `packages/ui-primitives/src/styles/tokens.css` 的 `:root`（`--text-*` /
 `--leading-*` / `--space-*` / `--control-*` / `--radius-*` / `--icon-*` / `--dur-*` /
-`--ease-standard`）。两边由 `packages/ui/src/styles/visual-contract.test.ts` 读源码逐条比对，
+`--ease-standard` / `--z-*`），以及 `packages/ui/src/styles/base.css` 中的宿主具名长度与随包字体。两边由 `packages/ui/src/styles/visual-contract.test.ts` 读源码逐条比对，
 改一处不改另一处就红——与 `layout/layout-contract.ts` 同一套做法。
 
 ## 1. 刻度
@@ -77,15 +80,17 @@
 | 变量 | 值 | 用途 |
 | :--- | ---: | :--- |
 | `--radius-sm` | `4px` | 菜单项、小标签、行内高亮 |
-| `--radius-md` | `6px` | 按钮、输入框、代码块、侧栏行 |
-| `--radius-lg` | `8px` | 卡片、内联表单、大号按钮、工具提示 |
+| `--radius-md` | `6px` | 输入框、代码块、侧栏行、`xs` 文本按钮 |
+| `--radius-lg` | `8px` | 按钮（`sm/md/lg`）、图标按钮、卡片、内联表单、工具提示（与 12px 外容器形成同心圆角） |
 | `--radius-xl` | `12px` | 菜单容器、输入区、搜索层、对话框 |
 | `--radius-pill` | `999px` | 胶囊徽标、圆点 |
 
-### 1.6 图标（3 档）
+### 1.6 图标（4 档，20×20 实心路径）
 
-`--icon-sm` `12px`（徽标、行内状态点）· `--icon-md` `14px`（侧栏、密集工具条）·
-`--icon-lg` `16px`（标准 28 / 32px 图标按钮）。
+全部界面图标由 `packages/ui-primitives/src/icons/` 自绘（`viewBox="0 0 20 20"`、`fill="currentColor"`、零 `stroke`，自带语义 `data-icon` 属性），已彻底移除 `lucide-react` 依赖：
+
+`--icon-sm` `14px`（徽标、行内状态点、紧凑关闭按钮）· `--icon-md` `16px`（侧栏入口、列表行、密集工具条、窗口控件）·
+`--icon-lg` `18px`（标准 `28px` 图标按钮，占比约 `64%`）· `--icon-xl` `20px`（`32px` 主图标按钮与大号入口）。
 
 ### 1.7 动效
 
@@ -125,28 +130,31 @@
 
 | 组 | 变量 | 用法 |
 | :--- | :--- | :--- |
-| 表面海拔 | `--bg-canvas` `--bg-subtle` `--bg-surface` `--bg-elevated` | 从最底的工作台到浮在最上的弹层；`elevated` 必须不透明 |
-| 交互态 | `--bg-hover` `--bg-active` | 全仓只有这两个交互底色，由各主题自己的 `--fg-default` 按 7% / 14% 混出 |
-| 前景 | `--fg-default` `--fg-muted` `--fg-subtle` | 三档文字 |
-| 边框 | `--border-subtle` `--border-default` | 结构线与控件边框，没有状态色 |
+| 表面海拔 | `--ui-surface-0` `--ui-surface-1` `--ui-surface-2` `--ui-surface-3` | 侧栏/顶栏（`0`）、主画布（`1`）、卡片（`2`）、浮层（`3`，必须不透明） |
+| 透明叠加（Alpha） | `--ui-alpha-1` `--ui-alpha-2` `--ui-alpha-3` `--ui-alpha-4` | 基于 `--ui-ink-primary` 派生（浅色 `5% / 9% / 14% / 22%` 黑，暗色 `7% / 11% / 16% / 26%` 白） |
+| 交互与柔和填充 | `--ui-fill-hover` `--ui-fill-active` `--ui-fill-soft` `--ui-fill-soft-hover` `--ui-fill-soft-active` | 全仓统一交互叠加底色与无框 `soft` 按钮三态 |
+| 分段底色 | `--ui-seg-track` `--ui-seg-active` `--ui-seg-selected` | 分段选择器轨槽与激活块 |
+| 前景墨色 | `--ui-ink-primary` `--ui-ink-secondary` `--ui-ink-tertiary` `--ui-ink-disabled` | 主文字与可用图标（`primary`）、次要说明（`secondary`）、弱元数据（`tertiary`）、禁用态（`disabled`，35% 透明） |
+| 边框 | `--ui-border-subtle` `--ui-border-default` | 结构分割线（`--ui-alpha-2`）与控件边框（`--ui-alpha-3`），低对比度无硬框感 |
 | 语义 | `--accent-*` `--status-*` `--diff-*` `--editor-*` `--code-*` | 强调、状态、差异、编辑器与代码区 |
-| 终端 | `--term-*` | 前景、光标、选区底色与 16 个 ANSI 槽位；只有明暗基底一套（Orca 的 Ghostty Dark / Tango Light），主题不再带终端色板；终端画布底色跟随 `--bg-canvas` |
+| 终端 | `--term-*` | 前景、光标、选区底色与 16 个 ANSI 槽位；只有明暗基底一套（Orca 的 Ghostty Dark / Tango Light），主题不再带终端色板；终端画布底色跟随 `--ui-surface-1` |
 | 阴影与遮罩 | `--shadow-control` `--shadow-popover` `--shadow-modal` `--scrim-bg` `--selection-bg` | 明暗分治，组件不写 alpha |
 
 几条硬规矩：
 
 - **主按钮只有一个底色**：`--accent-fill` 配 `--accent-on-fill`。悬停与按下走
   `--accent-fill-hover` / `--accent-fill-active`（按各主题自身色相混出），不写 `filter`、
-  不用 `opacity` 临时提亮，也不拿 `--fg-default` 反色当主按钮。
-- **选中态只有一个底色**：`--bg-active`。侧栏选中行、设置导航、工具条 `is-on`、标签页当前项
+  不用 `opacity` 临时提亮，也不拿 `--ui-ink-primary` 反色当主按钮。
+- **选中态只有一个底色**：`--ui-fill-active`。侧栏选中行、设置导航、工具条 `is-on`、标签页当前项
   都是同一个值，不再各调一档。
+- **可用图标统一主墨色**：顶栏、侧栏入口、筛选按钮与工具栏图标默认跟随 `--ui-ink-primary`，禁用态降到 `--ui-ink-disabled`（35% 透明）。
 - **阴影只有三档**：内容卡片 `--shadow-control`、浮层 `--shadow-popover`、模态 `--shadow-modal`。
   组件里不写 `box-shadow` 的字面量。
 - **浮层的轮廓只有一圈**：带 `--shadow-popover` / `--shadow-modal` 的浮层由阴影里那条
   `0 0 0 1px` 环提供 1px 轮廓，规则里不再额外写 `border`——两者都画会叠成 2px，深色主题下
   还是同色双圈。需要单边状态条（`.toast` 的 3px 左条）时只写那一边。
 - **不画焦点环**：`:focus-visible` 统一 `outline: none`，只用来压掉浏览器默认的
-  `outline: auto`。状态一律靠已有的 `--bg-hover` / `--bg-active` 与文字色表达，不给聚焦、
+  `outline: auto`。状态一律靠已有的 `--ui-fill-hover` / `--ui-fill-active` 与文字色表达，不给聚焦、
   选中、拖入另画一圈强调色描边。
 
 - 每个主题块与对应基底块合起来的键集与 `:root` 完全一致（`theme.test.ts`）。
@@ -157,20 +165,20 @@
 
 ## 3. 控件原语与标准组件
 
-通用原语、视觉刻度与浮层基础设施已独立拆到 `packages/ui-primitives`（`@facet/ui-primitives`，零 `@facet/*` 依赖）；`packages/ui/src/common/` 与 `styles/visual-contract.ts` 等保留薄门面转发，样式仍在 `packages/ui/src/styles/primitives.css`（`index.css` 里紧跟 `base.css`、排在所有业务样式表之前），`@facet/ui/primitives` 与 `@facet/ui-primitives` 对外导出保持一致。
+通用原语、视觉刻度、图标库与基础样式已独立拆到 `packages/ui-primitives`（`@facet/ui-primitives`，零 `@facet/*` 依赖），导出 `./styles/tokens.css`、`./styles/primitives.css` 与 `./icons`；`packages/ui/src/styles/index.css` 按顺序引入 `tokens.css` → `theme.css` → `base.css` → `primitives.css`，`packages/ui/src/common/` 与 `styles/visual-contract.ts` 等保留薄门面转发，`@facet/ui/primitives` 与 `@facet/ui-primitives` 对外导出保持一致。
 
 原语只决定"哪一种、多大"，用 `data-*` 属性表达；业务层要的外边距、定位、领域配色用同优先级的
 类盖上去即可——`primitives.css` 排在最前，后面的规则天然赢，不需要 `!important`。
 
 | 原语 | 维度 | 取值 |
 | :--- | :--- | :--- |
-| `Button` | `variant` | `primary`（`--accent-fill` 三态 + `--accent-on-fill`）、`secondary`（描边 + `--bg-hover`）、`ghost`（无边框，`--fg-muted`）、`danger`（`--status-err-fg`）；`armed` 表示两步确认的第一步 |
-| | `size` | `xs` 24 / `sm` 28 / `md` 32 / `lg` 40（`--control-*`） |
-| `IconButton` | `variant` | `ghost` / `outline` / `primary`；`active` 走 `--bg-active` |
-| | `size` | `xs` 24 / `sm` 28 / `md` 32；图标建议配比：`xs` 配 `14px`（`ICON_SIZE.md`）、`sm` / `md` 配 `16px`（`ICON_SIZE.lg`），保证图标占热区约 55%–60%；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
-| `Input` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里） |
+| `Button` | `variant` | `primary`（`--accent-fill` 三态 + `--accent-on-fill`）、`secondary`（描边 + `--ui-fill-hover`）、`soft`（无边框柔和叠加 `--ui-fill-soft` 三态，字重 `400`）、`ghost`（无边框，`--ui-ink-primary`）、`danger`（`--status-err-fg`）；`armed` 表示两步确认的第一步 |
+| | `size` | `xs` 24（`--radius-md`）/ `sm` 28 / `md` 32 / `lg` 40（`--control-*`，`sm/md/lg` 统一 `--radius-lg` `8px`） |
+| `IconButton` | `variant` | `ghost` / `outline` / `primary`；常态跟随 `--ui-ink-primary`，`active` 走 `--ui-fill-active` |
+| | `size` | `xs` 24 / `sm` 28 / `md` 32（统一 `--radius-lg` `8px`）；图标建议配比：`xs` 配 `14px`（`ICON_SIZE.sm`）或 `16px`（`ICON_SIZE.md`）、`sm` 配 `18px`（`ICON_SIZE.lg`）、`md` 配 `20px`（`ICON_SIZE.xl`），图标占热区约 `60%–64%`；`radius="lg"` 放宽圆角，`radius="pill"` 为正圆（输入区的发送 / 停止按钮） |
+| `Input` | `variant` | `default`（`--ui-surface-3` + `--ui-border-default`）/ `ghost`（无边框，嵌在带框容器里） |
 | | `size` | `sm` 28 / `md` 32 / `lg` 40；`invalid` 转错误色并带 `aria-invalid` |
-| `Textarea` | `variant` | `default`（`--bg-elevated` + `--border-default`）/ `ghost`（无边框，嵌在带框容器里）；固定 `resize: none` 并自带 `scroll-y` 自定义细滚动条 |
+| `Textarea` | `variant` | `default`（`--ui-surface-3` + `--ui-border-default`）/ `ghost`（无边框，嵌在带框容器里）；固定 `resize: none` 并自带 `scroll-y` 自定义细滚动条 |
 | | `autoSize` | 缺省 `true`（`field-sizing: content` 自适应高度）；需由外层容器撑满时传 `false`；`invalid` 转错误色并带 `aria-invalid` |
 | `Switch` | `checked` | 胶囊拨钮开关（`role="switch"`、`aria-checked`），业务层不再裸写 `<input type="checkbox" role="switch">` |
 | `Checkbox` | `checked` | 标准复选框（`accent-color: var(--accent-fill)`），业务层不再裸写 `<input type="checkbox">` |
@@ -195,8 +203,7 @@
   `.kbd`、输入区胶囊 `.chip`、Git 图谱的引用 `.ref`——它们各自是一件事，塞进通用件反而要开
   一堆口子。
 - **不在原语里写死间距**：外边距一律留在业务样式表。原语只管自身的内边距、行高与圆角。
-- **禁用态**：底色 `--bg-active`、文字 `--fg-subtle`、不再有任何悬停反馈；幽灵按钮保持透明，
-  只压暗文字。
+- **禁用态**：底色 `--ui-fill-active`、文字/图标 `--ui-ink-disabled`（35% 透明）、不再有任何悬停反馈；幽灵按钮与图标按钮保持透明。
 - **可访问名**：`IconButton` 要求 `aria-label` / `aria-labelledby` / `title` 至少一个，漏写在
   编译期就红；`Button` 与 `ListRow`（`as="button"`）缺省 `type="button"`，不会误提交表单。
 

@@ -6,7 +6,7 @@
  */
 import type { Part } from "@facet/client-core";
 import { Check, Copy } from "@facet/ui-primitives/icons";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import type { DisplayRow } from "./group.ts";
@@ -127,8 +127,9 @@ export function Shell({
 /**
  * 折叠体容器：由样式表用 CSS Grid `0fr ↔ 1fr` 驱动展开与收起动画。
  *
- * 保留 DOM 节点而非条件渲染，使外层过程组收起再展开后，内部已经打开的单条工具输出
- * 与思考块仍维持各自的展开状态；收起稳态由 `visibility: hidden` 阻断焦点与指针命中。
+ * 首次展开前不挂载子节点，避免大会话里大量默认收起的过程组与工具卡片在切页首帧实例化；
+ * 展开过一次后再收起则保留 DOM 节点，使内部已经打开的单条工具输出与思考块维持各自状态
+ * 并保留折叠动画；收起稳态由 `visibility: hidden` 阻断焦点与指针命中。
  */
 export function Fold({
 	isOpen,
@@ -142,10 +143,14 @@ export function Fold({
 	/** 需要随折叠动画显隐的正文节点 */
 	children: ReactNode;
 }) {
+	const hasOpenedRef = useRef(isOpen);
+	if (isOpen) {
+		hasOpenedRef.current = true;
+	}
 	const stateClass = isOpen ? "fold is-open" : "fold";
 	return (
 		<div className={className === undefined ? stateClass : `${stateClass} ${className}`}>
-			<div className="fold-inner">{children}</div>
+			<div className="fold-inner">{hasOpenedRef.current ? children : null}</div>
 		</div>
 	);
 }

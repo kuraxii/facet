@@ -113,6 +113,7 @@ describe("工具结果里的图片", () => {
 				onRevert: () => {},
 			}),
 		);
+		click(container?.querySelector(".group-head"));
 		const thumb = container?.querySelector<HTMLButtonElement>(".tr-image");
 		expect(thumb?.tagName).toBe("BUTTON");
 		const inner = thumb?.querySelector("img");
@@ -135,6 +136,7 @@ describe("工具结果里的图片", () => {
 				onRevert: () => {},
 			}),
 		);
+		click(container?.querySelector(".group-head"));
 		const thumbs = [...(container?.querySelectorAll<HTMLButtonElement>(".tr-image") ?? [])];
 		click(thumbs[1]);
 		expect(shownImage()?.getAttribute("src")).toBe(`${PNG_PREFIX}BBBB`);

@@ -440,6 +440,7 @@ describe("工具结果里的图片", () => {
 					role: "assistant",
 					stopReason: "stop",
 					parts: [
+						{ kind: "text", partId: "text:0", text: "读取完成" },
 						{
 							kind: "toolCall",
 							partId: "tool:c11",

@@ -104,7 +104,8 @@ export function useRowMeasurement({
 
 		switch (kind) {
 			case "reset": {
-				measureStaleRows(scrollElement);
+				// 切会话或重置时不再同步全量测高，让 content-visibility: auto 在首帧跳过离屏行；
+				// 仅在后续 prepend / append 增量变化时测高并做滚动锚定补偿。
 				anchor.current = captureVisibleAnchor(scrollElement);
 				break;
 			}

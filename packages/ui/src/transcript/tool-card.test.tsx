@@ -66,6 +66,11 @@ function mount(items: TranscriptItem[]): HTMLElement {
 			</I18nProvider>,
 		);
 	});
+	// 独立的工具调用会归入默认收起的过程组，先展开外层再验证内部工具卡片
+	const groupHead = host.querySelector(".group-head");
+	if (groupHead !== null) {
+		click(groupHead);
+	}
 	return host;
 }
 
@@ -101,6 +106,7 @@ describe("CommandToolCard", () => {
 
 	it("bash 输出为空时仍渲染命令区，但不渲染 .tr-out", () => {
 		const host = mount([commandItem("bash", { command: "sleep 10" }, "")]);
+		click(host.querySelector(".tr-head"));
 		expect(host.querySelector(".tr-card-cmd")).not.toBeNull();
 		expect(host.querySelector(".tr-card-cmd-text")?.textContent).toBe("sleep 10");
 		expect(host.querySelector(".tr-out")).toBeNull();

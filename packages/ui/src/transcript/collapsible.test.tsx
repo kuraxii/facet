@@ -144,14 +144,17 @@ function click(button: Element | null): void {
 describe("折叠体的展开与收起", () => {
 	it("思考体默认收起，点击切换 `.fold.is-open` 与 `aria-expanded`", () => {
 		const host = mount([thinkingItem()]);
+		click(host.querySelector(".group-head"));
 		const head = host.querySelector(".tr.is-think .tr-head");
 		const fold = host.querySelector(".tr.is-think .fold");
 		expect(fold).not.toBeNull();
 		expect(fold?.classList.contains("is-open")).toBe(false);
+		expect(fold?.querySelector(".tr-think")).toBeNull();
 		expect(head?.getAttribute("aria-expanded")).toBe("false");
 
 		click(head);
 		expect(fold?.classList.contains("is-open")).toBe(true);
+		expect(fold?.querySelector(".tr-think")).not.toBeNull();
 		expect(head?.getAttribute("aria-expanded")).toBe("true");
 
 		click(head);
@@ -161,13 +164,16 @@ describe("折叠体的展开与收起", () => {
 
 	it("工具输出默认收起，点击切换 `.fold.is-open` 与 `aria-expanded`", () => {
 		const host = mount([toolItem()]);
+		click(host.querySelector(".group-head"));
 		const head = host.querySelector(".tr:not(.is-think) .tr-head");
 		const fold = host.querySelector(".tr:not(.is-think) .fold");
 		expect(fold?.classList.contains("is-open")).toBe(false);
+		expect(fold?.querySelector(".tr-out")).toBeNull();
 		expect(head?.getAttribute("aria-expanded")).toBe("false");
 
 		click(head);
 		expect(fold?.classList.contains("is-open")).toBe(true);
+		expect(fold?.querySelector(".tr-out")).not.toBeNull();
 		expect(head?.getAttribute("aria-expanded")).toBe("true");
 	});
 
@@ -176,19 +182,23 @@ describe("折叠体的展开与收起", () => {
 		const groupHead = host.querySelector(".group-head");
 		const groupFold = host.querySelector(".group-fold");
 		expect(groupFold?.classList.contains("is-open")).toBe(false);
+		expect(groupFold?.querySelector(".group-body")).toBeNull();
 		expect(groupHead?.classList.contains("is-open")).toBe(false);
 		expect(groupHead?.getAttribute("aria-expanded")).toBe("false");
 
 		click(groupHead);
 		expect(groupFold?.classList.contains("is-open")).toBe(true);
+		expect(groupFold?.querySelector(".group-body")).not.toBeNull();
 		expect(groupHead?.classList.contains("is-open")).toBe(true);
 		expect(groupHead?.getAttribute("aria-expanded")).toBe("true");
 
 		// 展开里面的工具输出后再收起外层过程组
 		const toolHead = host.querySelector(".group-body .tr-head");
 		const toolFold = host.querySelector(".group-body .fold");
+		expect(toolFold?.querySelector(".tr-out")).toBeNull();
 		click(toolHead);
 		expect(toolFold?.classList.contains("is-open")).toBe(true);
+		expect(toolFold?.querySelector(".tr-out")).not.toBeNull();
 
 		click(groupHead);
 		expect(groupFold?.classList.contains("is-open")).toBe(false);
@@ -201,27 +211,34 @@ describe("折叠体的展开与收起", () => {
 });
 
 describe("收起体后挂上来", () => {
-	it("工具输出后到时，新挂上的输出体也是收起的", () => {
-		// 输出为空时这一行还没有 `.tr-out`；输出到了之后节点才挂上来。
+	it("工具输出后到时，新挂上的输出体也是收起的且首次展开前不挂载内容", () => {
+		// 输出为空时这一行还没有 `.tr .fold`；输出到了之后折叠容器挂上，但内容仍懒挂载。
 		const host = mount([toolItem("")]);
+		click(host.querySelector(".group-head"));
 		expect(host.querySelector(".tr-out")).toBeNull();
 
 		rerender([toolItem()]);
 		const fold = host.querySelector(".tr .fold");
-		expect(host.querySelector(".tr-out")).not.toBeNull();
+		expect(fold).not.toBeNull();
 		expect(fold?.classList.contains("is-open")).toBe(false);
+		expect(host.querySelector(".tr-out")).toBeNull();
+
+		click(host.querySelector(".tr-head"));
+		expect(fold?.classList.contains("is-open")).toBe(true);
+		expect(host.querySelector(".tr-out")).not.toBeNull();
 	});
 });
 
 describe("流式思考块自动触底", () => {
 	it("流式思考展开后自动触底，追加内容与收尾尾帧持续跟随", () => {
 		const host = mount([thinkingItem("第一段", true)]);
+		click(host.querySelector(".group-head"));
+		expect(host.querySelector<HTMLElement>("pre.tr-think")).toBeNull();
+
+		click(host.querySelector(".tr.is-think .tr-head"));
 		const pre = host.querySelector<HTMLElement>("pre.tr-think");
 		expect(pre).not.toBeNull();
 		const metrics = attachScrollMetrics(pre as HTMLElement, 600);
-
-		click(host.querySelector(".tr.is-think .tr-head"));
-		expect(metrics.scrollTop).toBe(280);
 
 		metrics.scrollHeight = 820;
 		rerender([thinkingItem("第一段\n第二段", true)]);
@@ -235,11 +252,13 @@ describe("流式思考块自动触底", () => {
 
 	it("用户上滚脱离跟随，滚回底部附近后恢复自动触底", () => {
 		const host = mount([thinkingItem("第一段", true)]);
-		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
-		const metrics = attachScrollMetrics(pre, 600);
+		click(host.querySelector(".group-head"));
+		expect(host.querySelector<HTMLElement>("pre.tr-think")).toBeNull();
 
 		click(host.querySelector(".tr.is-think .tr-head"));
-		expect(metrics.scrollTop).toBe(280);
+		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
+		const metrics = attachScrollMetrics(pre, 600);
+		metrics.scrollTop = 280;
 
 		act(() => {
 			pre.dispatchEvent(new WheelEvent("wheel", { deltaY: -40, bubbles: true }));
@@ -261,10 +280,12 @@ describe("流式思考块自动触底", () => {
 
 	it("历史已完成的思考块展开后停在顶部不强行跳底", () => {
 		const host = mount([thinkingItem("历史思考", false)]);
-		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
-		const metrics = attachScrollMetrics(pre, 900);
+		click(host.querySelector(".group-head"));
+		expect(host.querySelector<HTMLElement>("pre.tr-think")).toBeNull();
 
 		click(host.querySelector(".tr.is-think .tr-head"));
+		const pre = host.querySelector<HTMLElement>("pre.tr-think") as HTMLElement;
+		const metrics = attachScrollMetrics(pre, 900);
 		expect(metrics.scrollTop).toBe(0);
 	});
 });

@@ -10,7 +10,7 @@
  * （见 `useTabStripDrag`）。
  */
 
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

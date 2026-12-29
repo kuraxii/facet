@@ -10,7 +10,7 @@
  * 触发器上挂动态的 `anchor-name`，菜单按它贴边，下方放不下时翻到触发器上方。
  */
 import type { ThinkingLevel } from "@facet/protocol";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Checkbox } from "../common/Checkbox.tsx";

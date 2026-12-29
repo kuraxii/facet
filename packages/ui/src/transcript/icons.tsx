@@ -1,17 +1,22 @@
 /**
- * 界面用的小图标。统一 24 栅格、尺寸由调用处给。
- *
- * 描边走 `.ui-icon` 那一条（`--icon-stroke-width`），与 lucide 同一份真值；这里不写
- * `strokeWidth`，写一处就多一个改不动的地方。
+ * 界面用的操作图标。统一 20x20 实心路径（`fill="currentColor"`），尺寸由调用处给。
  */
 import type { SVGProps } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
-function Icon({ size = ICON_SIZE.md, children, ...rest }: IconProps) {
+function FilledSvg({ size = ICON_SIZE.md, children, ...rest }: IconProps) {
 	return (
-		<svg className="ui-icon" width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" {...rest}>
+		<svg
+			className="ui-icon"
+			width={size}
+			height={size}
+			viewBox="0 0 20 20"
+			fill="currentColor"
+			aria-hidden="true"
+			{...rest}
+		>
 			{children}
 		</svg>
 	);
@@ -20,26 +25,26 @@ function Icon({ size = ICON_SIZE.md, children, ...rest }: IconProps) {
 /** 发送。 */
 export function SendIcon({ size, ...rest }: IconProps) {
 	return (
-		<Icon size={size} {...rest}>
-			<path d="M12 19V5M5 12l7-7 7 7" />
-		</Icon>
+		<FilledSvg size={size} {...rest}>
+			<path d="M9.47 3.97a.75.75 0 0 1 1.06 0l5 5a.75.75 0 1 1-1.06 1.06l-3.72-3.72V16a.75.75 0 0 1-1.5 0V6.31L5.53 10.03a.75.75 0 1 1-1.06-1.06l5-5Z" />
+		</FilledSvg>
 	);
 }
 
 /** 回到底部。 */
 export function ArrowDownIcon({ size, ...rest }: IconProps) {
 	return (
-		<Icon size={size} {...rest}>
-			<path d="M12 5v14M5 12l7 7 7-7" />
-		</Icon>
+		<FilledSvg size={size} {...rest}>
+			<path d="M10 3.25a.75.75 0 0 1 .75.75v9.69l3.72-3.72a.75.75 0 1 1 1.06 1.06l-5 5a.75.75 0 0 1-1.06 0l-5-5a.75.75 0 1 1 1.06-1.06l3.72 3.72V4a.75.75 0 0 1 .75-.75Z" />
+		</FilledSvg>
 	);
 }
 
-/** 停止：红色方块，外围的边界由按钮自己画。 */
+/** 停止：红色圆角方块，外围边界由按钮自己画。 */
 export function StopIcon({ size, ...rest }: IconProps) {
 	return (
-		<Icon size={size} {...rest}>
-			<rect x="4" y="4" width="16" height="16" rx="3" fill="var(--status-err-fg)" stroke="none" />
-		</Icon>
+		<FilledSvg size={size} {...rest}>
+			<rect x="3.5" y="3.5" width="13" height="13" rx="2.5" fill="var(--status-err-fg)" />
+		</FilledSvg>
 	);
 }

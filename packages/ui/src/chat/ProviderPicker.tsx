@@ -4,7 +4,7 @@
  * 只列还没配置的提供方，按名字搜索过滤。选中一个就交给提供方编辑弹窗去填地址与凭证，存完它
  * 出现在设置页的已配置列表里，也从这里消失。自定义提供方一律算已配置，不在这里出现。
  */
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Search, X } from "@facet/ui-primitives/icons";
 import { useMemo, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

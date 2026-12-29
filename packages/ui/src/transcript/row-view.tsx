@@ -9,7 +9,7 @@
  */
 import type { MessageImage } from "@facet/client-core";
 import { type ContextRef, type TextMention, trimTextWithMentions } from "@facet/protocol";
-import { CircleAlert, ListCollapse, Split, Undo2, Wrench } from "lucide-react";
+import { CircleAlert, ListCollapse, Split, Undo2, Wrench } from "@facet/ui-primitives/icons";
 import { memo, type ReactNode } from "react";
 import { ContextRefChips } from "../chat/ContextRefChips.tsx";
 import { Button } from "../common/Button.tsx";

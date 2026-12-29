@@ -4,7 +4,7 @@
  */
 
 import { parseScheduleExpression, type ScheduleTime } from "@facet/protocol";
-import { CircleAlert, CircleCheck, Plus, X } from "lucide-react";
+import { CircleAlert, CircleCheck, Plus, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

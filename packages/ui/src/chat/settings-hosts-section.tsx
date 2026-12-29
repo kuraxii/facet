@@ -6,7 +6,7 @@
  * - `SettingsRemoteServersSection`：只展示与配对直连远程 Facet 服务器，并承接本机「远程接入」配置；
  * 两者底层共用同一套列表与 `HostCard` 交互，不重复实现开关、改名与弹窗生命周期。
  */
-import { Plus } from "lucide-react";
+import { Plus } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";

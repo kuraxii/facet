@@ -432,30 +432,21 @@
 }
 
 /*
- * 左右侧栏开关内部竖线：共用同一圆角外框，`data-open` 变化时按方向平滑平移并收短：
- * - `left`：`panel-left`（x=9 贯通 y=3..21）↔ `square-padding-left`（左移至 x=7、y=8..16）
- * - `right`：`panel-right`（x=15 贯通 y=3..21）↔ `square-padding-right`（右移至 x=17、y=8..16）
+ * 左右侧栏开关内部竖线：20x20 实心圆角矩形，`data-open` 变化时以中心为基准纯 GPU 缩放收短并向外微移。
  */
 .panel-toggle-bar {
-	transform: translateX(0);
-	stroke-dasharray: 18 18;
-	stroke-dashoffset: 0;
-	transition:
-		transform var(--dur-structural) var(--ease-panel),
-		stroke-dasharray var(--dur-structural) var(--ease-panel),
-		stroke-dashoffset var(--dur-structural) var(--ease-panel);
+	transform-origin: center;
+	transform-box: fill-box;
+	transform: translateX(0) scaleY(1);
+	transition: transform var(--dur-structural) var(--ease-panel);
 }
 
 .panel-toggle-icon[data-open="false"][data-side="left"] .panel-toggle-bar {
-	transform: translateX(-2px);
-	stroke-dasharray: 8 18;
-	stroke-dashoffset: -5;
+	transform: translateX(-1.5px) scaleY(0.55);
 }
 
 .panel-toggle-icon[data-open="false"][data-side="right"] .panel-toggle-bar {
-	transform: translateX(2px);
-	stroke-dasharray: 8 18;
-	stroke-dashoffset: -5;
+	transform: translateX(1.5px) scaleY(0.55);
 }
 
 /*
@@ -500,17 +491,9 @@
 }
 
 .window-btn-icon {
-	fill: none;
-	stroke: currentColor;
-	stroke-width: var(--chrome-icon-stroke-width);
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-/* 顶带图标统一细描边，与窗口按钮自绘字形保持同一笔画重量 */
-.chrome-toggle svg,
-.chrome-overview-btn svg {
-	stroke-width: var(--chrome-icon-stroke-width);
+	flex: none;
+	fill: currentColor;
+	stroke: none;
 }
 
 .window-btn:hover:not(.is-close) {

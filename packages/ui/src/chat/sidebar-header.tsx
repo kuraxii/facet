@@ -4,7 +4,7 @@
  * 内容与侧栏主体分开，因为这一行落在窗口顶部那条带里，由外壳统一排布。搜索框本身留在侧栏
  * 主体里，这里只负责开合它。
  */
-import { Plus, Search } from "lucide-react";
+import { Plus, Search } from "@facet/ui-primitives/icons";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ChromeIconButton } from "../panel/chrome-icon-button.tsx";
 import { PanelEdgeGlyph } from "../panel/top-bar.tsx";

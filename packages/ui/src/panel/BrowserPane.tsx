@@ -5,7 +5,7 @@
  * 桌面端是 Electron 的 `<webview>`，Web 端没有就留空。面板不再测量坐标，也不再向宿主
  * 推视口几何：页面是布局里的一块，跟着右栏宽度、窗口缩放与面板开合自己动。
  */
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";

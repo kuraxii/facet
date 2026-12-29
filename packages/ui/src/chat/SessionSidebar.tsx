@@ -6,7 +6,7 @@
  */
 
 import type { PluginSummary } from "@facet/protocol";
-import { AlarmClock, Plus, Settings } from "lucide-react";
+import { AlarmClock, Plus, Settings } from "@facet/ui-primitives/icons";
 import { type MouseEvent, memo, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ListRow } from "../common/ListRow.tsx";

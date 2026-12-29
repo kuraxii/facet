@@ -3,7 +3,7 @@
  *
  * Amend 与 Push 直接从工具栏执行不弹窗；仅 Commit 需要输入提交说明。
  */
-import { CornerDownLeft, GitBranch, X } from "lucide-react";
+import { CornerDownLeft, GitBranch, X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Checkbox } from "../common/Checkbox.tsx";

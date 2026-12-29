@@ -4,7 +4,7 @@
  * 只负责把投影好的 `Part` 画出来，不认识行与收起状态；行外壳与对话面板在 `rows.tsx`。
  */
 import type { Part, ToolCallPart, ToolImage } from "@facet/client-core";
-import { Brain, Edit3, FileText, Search, Terminal, Wrench } from "lucide-react";
+import { Brain, Edit3, FileText, Search, Terminal, Wrench } from "@facet/ui-primitives/icons";
 import {
 	memo,
 	type MouseEvent as ReactMouseEvent,

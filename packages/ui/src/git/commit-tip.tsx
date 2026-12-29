@@ -7,7 +7,7 @@
  */
 
 import type { GitCommit } from "@facet/protocol";
-import { Clock, Copy, ExternalLink, GitCommitVertical } from "lucide-react";
+import { Clock, Copy, ExternalLink, GitCommitVertical } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { shortTime } from "../chat/sidebar-model.ts";
 import { PressButton } from "../common/PressButton.tsx";

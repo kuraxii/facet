@@ -5,7 +5,7 @@
  * 这一块只画表、不认识保存与拉取：改哪一格、拉取按钮什么时候能按，都由弹窗传进来。
  */
 import type { CustomModelInfo } from "@facet/protocol";
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { Button } from "../common/Button.tsx";
 import { Checkbox } from "../common/Checkbox.tsx";

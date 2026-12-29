@@ -5,7 +5,7 @@
  * 与已配对设备列表（含实时在线状态点与即时吊销）。
  */
 import type { PairingCodeResult, RemoteAccessStatus } from "@facet/protocol";
-import { Check, Copy, Link2, Trash2 } from "lucide-react";
+import { Check, Copy, Link2, Trash2 } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

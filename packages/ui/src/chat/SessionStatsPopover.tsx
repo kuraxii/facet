@@ -5,7 +5,7 @@
  * 分页回收旧历史后统计仍完整准确。
  */
 import type { Message, SessionStats } from "@facet/protocol";
-import { Gauge } from "lucide-react";
+import { Gauge } from "@facet/ui-primitives/icons";
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";

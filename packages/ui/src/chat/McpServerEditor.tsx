@@ -6,7 +6,7 @@
  * 直接平铺；环境变量、工作目录、请求头、OAuth 与超时收进可折叠的「高级设置」。
  */
 import type { McpConfigScope, McpExposure, McpServerConfig, McpServerRecord } from "@facet/protocol";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";

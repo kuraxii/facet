@@ -13,7 +13,7 @@ import type {
 	ProviderInfo,
 	ThinkingLevel,
 } from "@facet/protocol";
-import { Plus } from "lucide-react";
+import { Plus } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";

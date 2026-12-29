@@ -1,7 +1,7 @@
 /**
  * 主机卡片右上角的 `⋯` 动作菜单（基于通用 `ActionMenu` 原语）。
  */
-import { Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Pencil, SlidersHorizontal, Trash2 } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { ActionMenu, type ActionMenuItem } from "../common/ActionMenu.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";

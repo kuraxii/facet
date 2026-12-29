@@ -7,7 +7,7 @@
  * - 支持上下键、首字母跳选（只滚菜单容器，不连带滚动设置页）、Enter/Space 确认、Escape 仅收起浮层；
  * - 下拉层 Portal 到 `document.body`，使用 CSS 锚点定位并接入 `pageLayerStack`。
  */
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type ReactNode,

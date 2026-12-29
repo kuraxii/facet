@@ -1,7 +1,7 @@
 /**
  * 输入区左下角 `+` 菜单：选择图片附件与添加本地文件引用。
  */
-import { FilePlus, ImagePlus, Plus } from "lucide-react";
+import { FilePlus, ImagePlus, Plus } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";

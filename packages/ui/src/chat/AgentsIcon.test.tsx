@@ -17,16 +17,16 @@ describe("BackendIcon 插件图标分发", () => {
 
 	it("外部 ACP 后端渲染已识别的线性图标 slug", () => {
 		const html = renderToStaticMarkup(<BackendIcon agentId="custom-acp" icon="sparkles" />);
-		expect(html).toContain("lucide-sparkles");
+		expect(html).toContain('data-icon="sparkles"');
 	});
 
 	it("缺失、未知 slug 或不安全图标统一回退通用 Bot 图标", () => {
-		expect(renderToStaticMarkup(<BackendIcon agentId="custom-acp" />)).toContain("lucide-bot");
+		expect(renderToStaticMarkup(<BackendIcon agentId="custom-acp" />)).toContain('data-icon="bot"');
 		expect(renderToStaticMarkup(<BackendIcon agentId="custom-acp" icon="nonexistent-icon" />)).toContain(
-			"lucide-bot",
+			'data-icon="bot"',
 		);
 		expect(renderToStaticMarkup(<BackendIcon agentId="custom-acp" icon="javascript:alert(1)" />)).toContain(
-			"lucide-bot",
+			'data-icon="bot"',
 		);
 	});
 });

@@ -6,7 +6,7 @@
  * `SteeringMessages` 渲染在消息流末尾。
  */
 import type { QueuedInput } from "@facet/protocol";
-import { ArrowRight, ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Pencil, Trash2 } from "@facet/ui-primitives/icons";
 import { useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { IconButton } from "../common/IconButton.tsx";

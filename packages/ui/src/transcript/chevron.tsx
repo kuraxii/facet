@@ -4,7 +4,7 @@
  * 收起时朝下、展开时朝上，两态各用一个 lucide 图标；用图标而不是画边框，箭头两臂的粗细与
  * 长度都跟界面其它图标一致。
  */
-import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp } from "@facet/ui-primitives/icons";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
 /** 展开箭头。 */

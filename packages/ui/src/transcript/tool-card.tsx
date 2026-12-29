@@ -4,7 +4,7 @@
  * 替代悬停浮窗与无信息量的成功回执，在贴右边缘的限高滚动区中直接展示完整内容或 diff，
  * 并附带右上角浮动复制按钮。
  */
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@facet/ui-primitives/icons";
 import { useEffect, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";

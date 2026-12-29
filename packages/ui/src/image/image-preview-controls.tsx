@@ -7,7 +7,7 @@
  *
  * 两簇都是浮在图片上的胶囊：底色 `--ui-surface-2`、轮廓只由 `--shadow-popover` 那条 1px 环给。
  */
-import { Download, Minus, Plus, X } from "lucide-react";
+import { Download, Minus, Plus, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";

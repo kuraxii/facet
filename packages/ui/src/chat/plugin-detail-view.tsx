@@ -5,7 +5,7 @@
  * 加载错误；正文直接复用 `Markdown` 渲染插件根目录自带的 `README.md`。
  */
 import type { PluginDetail, PluginSummary } from "@facet/protocol";
-import { Pin, PinOff, RefreshCw, Trash2 } from "lucide-react";
+import { Pin, PinOff, RefreshCw, Trash2 } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";

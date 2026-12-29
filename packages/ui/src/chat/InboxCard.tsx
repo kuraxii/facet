@@ -5,7 +5,7 @@
  * 连接外部主机或存在远程会话时为双行，第 2 行显示静音的 Host 名称。
  * 悬停/聚焦且非活跃状态时，右侧时间切换为紧凑收起按钮；右键打开上下文菜单。
  */
-import { Check, Pin } from "lucide-react";
+import { Check, Pin } from "@facet/ui-primitives/icons";
 import { type MouseEvent, memo, type ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";

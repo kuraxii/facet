@@ -4,7 +4,7 @@
  * 输入区（可移除）与对话用户消息行（只读回放）共用同一套几何与外观，避免两边各自拼一套样式。
  */
 import type { ContextRef } from "@facet/protocol";
-import { StickyNote, X } from "lucide-react";
+import { StickyNote, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { FileSymbolIcon } from "../common/FileSymbolIcon.tsx";
 import { IconButton } from "../common/IconButton.tsx";

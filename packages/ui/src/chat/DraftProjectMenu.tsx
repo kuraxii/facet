@@ -6,7 +6,7 @@
  * 2. 新建项目入口（本地弹原生选目录，远端或无原生框时行内输入路径）
  * 3. 无项目（对应 `cwd = undefined`，发消息后落入主机 `scratchDir`）
  */
-import { Check, createLucideIcon, Folder, Trash2, X } from "lucide-react";
+import { Check, Folder, FolderPlusCorner, FolderXCorner, Trash2, X } from "@facet/ui-primitives/icons";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { IconButton } from "../common/IconButton.tsx";
@@ -18,40 +18,6 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
 import type { DraftProjectOption } from "./draft-project-options.ts";
 import { baseName, samePath } from "./sidebar-model.ts";
-
-/** 按 Lucide 24x24 栅格构造右下角带角标的文件夹图标，统一文件夹外框几何。 */
-function createCornerFolderIcon(
-	name: string,
-	cutoff: { readonly rightEnd: number; readonly bottomWidth: number },
-	corner: readonly (readonly [string, Record<string, string>])[],
-) {
-	return createLucideIcon(name, [
-		[
-			"path",
-			{
-				d: `M22 ${cutoff.rightEnd}V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h${cutoff.bottomWidth}`,
-				key: "folder-outline",
-			},
-		],
-		...corner.map(([tag, attrs]) => [tag, attrs] as ["path", Record<string, string>]),
-	]);
-}
-
-/** `folder-plus-corner` 图标（当前 `lucide-react` 1.72 尚未导出，按 Lucide 官方路径构造）。 */
-const FolderPlusCorner = createCornerFolderIcon(
-	"folder-plus-corner",
-	{ rightEnd: 11.354, bottomWidth: 9.354 },
-	[
-		["path", { d: "M16 17h6", key: "1ook5g" }],
-		["path", { d: "M19 14v6", key: "1ckrd5" }],
-	],
-);
-
-/** `folder-x-corner` 图标：与 `FolderPlusCorner` 对齐的右下角 `×` 变体，用于「无项目」。 */
-const FolderXCorner = createCornerFolderIcon("folder-x-corner", { rightEnd: 11, bottomWidth: 9 }, [
-	["path", { d: "m17 15 5 5", key: "1w2j8r" }],
-	["path", { d: "m22 15-5 5", key: "1x9k3p" }],
-]);
 
 export interface DraftProjectMenuProps {
 	/** 弹出层容器引用，交给外层接入 `pageLayerStack` */

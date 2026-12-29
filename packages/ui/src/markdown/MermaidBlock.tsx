@@ -4,7 +4,7 @@
  * 与代码块同一套卡片：标题栏常态隐身，悬浮才出现复制与源码切换。图表交给 mermaid 自己渲染，
  * 配色取界面上的 CSS 变量，节点文字走 SVG（`htmlLabels` 关掉），宽度跟着对话列走。
  */
-import { Check, Code2, Copy, Maximize2, Workflow, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Code2, Copy, Maximize2, Workflow, ZoomIn, ZoomOut } from "@facet/ui-primitives/icons";
 import {
 	type PointerEvent as ReactPointerEvent,
 	useCallback,

@@ -4,7 +4,7 @@
  * 单台主机时只展示静态当前主机行；多台主机时提供锚点下拉菜单，状态继续只用圆点表达，
  * 浮层挂到 `document.body` 并接入 `pageLayerStack`，不遮裁侧栏也不在 `Esc` 时误关设置窗。
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@facet/ui-primitives/icons";
 import { type CSSProperties, type ReactNode, useCallback, useRef, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";

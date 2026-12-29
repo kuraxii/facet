@@ -154,7 +154,7 @@ describe("SessionStatsChip", () => {
 		const chip = container.querySelector<HTMLButtonElement>('button.composer-status-chip[data-chip="stats"]');
 		expect(chip).not.toBeNull();
 		expect(chip?.hasAttribute("data-tone")).toBe(false);
-		expect(chip?.querySelector("svg.lucide-gauge")).not.toBeNull();
+		expect(chip?.querySelector('svg[data-icon="gauge"]')).not.toBeNull();
 		expect(chip?.style.getPropertyValue("--gauge-deg")).toBe("-45deg");
 		expect(container.textContent).toContain("60.0 tok/s");
 		expect(container.textContent).toContain("会话 Token 与速度");

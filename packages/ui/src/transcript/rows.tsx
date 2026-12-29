@@ -7,7 +7,7 @@
  */
 import type { ChatMutation, MessageImage, TranscriptItem } from "@facet/client-core";
 import type { ContextRef, Maintenance, TextMention } from "@facet/protocol";
-import { ListCollapse } from "lucide-react";
+import { ListCollapse } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";

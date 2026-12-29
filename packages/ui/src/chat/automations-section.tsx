@@ -17,7 +17,7 @@ import {
 	Plus,
 	Trash2,
 	Upload,
-} from "lucide-react";
+} from "@facet/ui-primitives/icons";
 import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";

@@ -135,15 +135,15 @@ describe("空状态页", () => {
 		expect(pop?.querySelectorAll("hr.chip-pop-divider")).toHaveLength(2);
 		const labels = [...(pop?.querySelectorAll(".ui-menu-item") ?? [])].map((el) => el.textContent?.trim());
 		expect(labels).toEqual(["CLI Project", "other", "新建项目", "无项目"]);
-		expect(pop?.querySelector("svg.lucide-folder-plus-corner")).not.toBeNull();
+		expect(pop?.querySelector('svg[data-icon="folder-plus-corner"]')).not.toBeNull();
 		expect(pop?.querySelector('button[aria-label="重命名"]')).toBeNull();
 		const projectRows = pop?.querySelectorAll(".chip-pop-row-wrap .ui-menu-item") ?? [];
-		expect(projectRows[0]?.querySelector("svg.lucide-check")).toBeNull();
+		expect(projectRows[0]?.querySelector('svg[data-icon="check"]')).toBeNull();
 
 		// 移除项目
 		const removeBtn = pop?.querySelectorAll<HTMLButtonElement>('button[aria-label="移除"]')[0];
 		expect(removeBtn).toBeDefined();
-		expect(removeBtn?.querySelector("svg.lucide-trash-2")).not.toBeNull();
+		expect(removeBtn?.querySelector('svg[data-icon="trash-2"]')).not.toBeNull();
 		await act(async () => {
 			removeBtn?.click();
 			await Promise.resolve();
@@ -154,7 +154,7 @@ describe("空状态页", () => {
 		const noProjectBtn = [...(pop?.querySelectorAll<HTMLButtonElement>(".ui-menu-item") ?? [])].find((btn) =>
 			btn.textContent?.includes("无项目"),
 		);
-		expect(noProjectBtn?.querySelector("svg.lucide-folder-x-corner")).not.toBeNull();
+		expect(noProjectBtn?.querySelector('svg[data-icon="folder-x-corner"]')).not.toBeNull();
 		act(() => noProjectBtn?.click());
 		expect(onSelectCwd).toHaveBeenCalledWith(undefined);
 	});
@@ -220,7 +220,7 @@ describe("空状态页", () => {
 		expect(pop?.querySelector(".chip-pop-dirty")).toBeNull();
 		const branchRows = pop?.querySelectorAll(".chip-pop-list:not(.is-worktree-list) .ui-menu-item") ?? [];
 		expect(branchRows[0]?.getAttribute("data-selected")).toBe("true");
-		expect(branchRows[0]?.querySelector("svg.lucide-check")).toBeNull();
+		expect(branchRows[0]?.querySelector('svg[data-icon="check"]')).toBeNull();
 		expect(pop?.textContent).toContain("2 条会话");
 		expect(pop?.textContent).not.toContain("facet-1 · main");
 

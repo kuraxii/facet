@@ -13,7 +13,7 @@ import type {
 	GitFileChange,
 	GitStatus,
 } from "@facet/protocol";
-import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "lucide-react";
+import { ChevronRight, ChevronsDownUp, ChevronsUpDown } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";

@@ -1,7 +1,7 @@
 /**
  * 宿主插件声明的线性图标映射。
  *
- * 将插件清单或声明式视图里的字符串图标名映射到 `lucide-react` 图标；未识别时统一回退 `Puzzle`，
+ * 将插件清单或声明式视图里的字符串图标名映射到自绘 20x20 图标；未识别时统一回退 `Puzzle`，
  * 尺寸强制取自 `ICON_SIZE`。
  */
 import {
@@ -16,9 +16,9 @@ import {
 	Globe,
 	Hash,
 	Headphones,
+	type IconComponent,
 	Layers,
 	Link,
-	type LucideIcon,
 	Mail,
 	MessageCircle,
 	MessageSquare,
@@ -38,11 +38,11 @@ import {
 	Webhook,
 	Wrench,
 	Zap,
-} from "lucide-react";
+} from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 
-const ICON_MAP: Readonly<Record<string, LucideIcon>> = {
+const ICON_MAP: Readonly<Record<string, IconComponent>> = {
 	puzzle: Puzzle,
 	"message-square": MessageSquare,
 	"message-circle": MessageCircle,

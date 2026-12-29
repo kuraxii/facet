@@ -10,9 +10,9 @@ import {
 	Blocks,
 	Cable,
 	Cpu,
+	type IconComponent,
 	Info,
 	Keyboard,
-	type LucideIcon,
 	Palette,
 	ScrollText,
 	Search,
@@ -21,7 +21,7 @@ import {
 	Sparkles,
 	Terminal,
 	X,
-} from "lucide-react";
+} from "@facet/ui-primitives/icons";
 import { type KeyboardEvent, type ReactNode, useMemo, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";
@@ -66,7 +66,7 @@ interface SectionEntry {
 		| "settings.skills"
 		| "settings.prompt"
 		| "settings.archived";
-	icon: LucideIcon;
+	icon: IconComponent;
 }
 
 const APP_SECTIONS: readonly SectionEntry[] = [

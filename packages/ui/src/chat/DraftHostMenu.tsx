@@ -1,7 +1,7 @@
 /**
  * 新建会话引导页顶部的 Host 选择器胶囊与弹出菜单。
  */
-import { Monitor, Server } from "lucide-react";
+import { Monitor, Server } from "@facet/ui-primitives/icons";
 import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";

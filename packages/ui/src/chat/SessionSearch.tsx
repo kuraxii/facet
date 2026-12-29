@@ -4,7 +4,7 @@
  * 同时检索全部已连主机的活跃 Inbox 卡片、离线缓存与底部 `Settled` 归档会话，
  * 支持按项目快速过滤；键盘上下选择、回车直达对应主机与会话。
  */
-import { Archive, Search } from "lucide-react";
+import { Archive, Search } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { Input } from "../common/Input.tsx";

@@ -5,7 +5,7 @@
  * 颜色在 `styles/chat.css` 里取 `--status-*`，这里只管画；`done` 不渲染占位点。
  */
 
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@facet/ui-primitives/icons";
 import { useEffect, useRef } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { prefersReducedMotion, subscribeReducedMotion } from "../styles/reduced-motion.ts";

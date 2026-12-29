@@ -8,7 +8,7 @@
  * 目录与操作。
  */
 import { SESSION_RETENTION_DAYS } from "@facet/protocol";
-import { ArchiveRestore, FolderOpen, Trash2 } from "lucide-react";
+import { ArchiveRestore, FolderOpen, Trash2 } from "@facet/ui-primitives/icons";
 import { useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

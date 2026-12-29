@@ -3,7 +3,7 @@
  *
  * 从 `plugins-page.tsx` 拆出，保持主页面在健康行数上限内。
  */
-import { FolderOpen } from "lucide-react";
+import { FolderOpen } from "@facet/ui-primitives/icons";
 import type { FormEvent, ReactNode } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";

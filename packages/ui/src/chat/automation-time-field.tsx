@@ -4,7 +4,7 @@
  * 使用 24 小时制（HH:mm，两位补零）与 Facet 其它时间展示保持一致；`mode="minute"` 只显示
  * 分钟（每小时档位用）。输入框旁配常用档位胶囊，一键填入时间或分钟。
  */
-import { Clock } from "lucide-react";
+import { Clock } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";

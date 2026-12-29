@@ -4,7 +4,13 @@
  * 位于外部分裂打开按钮右侧，点击后弹出工作区工具清单：可直接跳转/打开右侧栏对应功能，
  * 并在 Review 一行展示当前仓库的 `+added −removed` 变更行统计。
  */
-import { EllipsisVertical, PanelRightClose, PanelRightOpen, RotateCw, SquareText } from "lucide-react";
+import {
+	EllipsisVertical,
+	PanelRightClose,
+	PanelRightOpen,
+	RotateCw,
+	SquareText,
+} from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

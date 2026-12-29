@@ -10,7 +10,7 @@
  * 模型清单、凭证分区各自一个文件；这里只管草稿状态、保存与删除。
  */
 import type { CustomModelInfo, CustomProviderInfo, ModelInfo } from "@facet/protocol";
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

@@ -3,7 +3,7 @@
  *
  * 支持粘贴 `mcpServers` / VS Code `servers` / 裸映射 JSON 并导入到当前作用域的 `mcp.json`。
  */
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

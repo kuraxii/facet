@@ -6,7 +6,7 @@
  * 上沿的分隔条可以上下拖出高度，把上面的会话队列顶上去，拖过之后按记住的高度（双击分隔条回
  * 到缺省高度）。完整列表在抽屉内滚动；拖出来的高度只存端本地——它是视口偏好，不是会话事实。
  */
-import { Archive, RotateCcw, Trash2 } from "lucide-react";
+import { Archive, RotateCcw, Trash2 } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	memo,

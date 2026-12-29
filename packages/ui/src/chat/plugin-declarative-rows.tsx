@@ -5,7 +5,7 @@
  * 不自创控件高度或手写镜像样式。
  */
 import type { ModelInfo, PluginViewAction, PluginViewRow, PluginViewRpcCall } from "@facet/protocol";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen } from "@facet/ui-primitives/icons";
 import { type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";

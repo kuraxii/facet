@@ -4,7 +4,7 @@
  * 两个图标按钮放在会话列表上方，分别打开主机与项目菜单；菜单项显示图标、名称、数量与
  * 选中对勾，接入全局浮层生命周期（外点 / Esc / 滚动收起）。
  */
-import { Check, Folder, Monitor, Server } from "lucide-react";
+import { Check, Folder, Monitor, Server } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useFloatingLayer } from "../common/floating-position.ts";
 import { IconButton } from "../common/IconButton.tsx";

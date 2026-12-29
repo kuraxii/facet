@@ -1,7 +1,7 @@
 /**
  * 分支/worktree 菜单顶部的「已有活跃 worktree」列表分段，含运行态圆点、会话数与两段式删除确认。
  */
-import { Check, GitFork, Trash2, X } from "lucide-react";
+import { Check, GitFork, Trash2, X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";

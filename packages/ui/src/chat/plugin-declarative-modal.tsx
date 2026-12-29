@@ -5,7 +5,7 @@
  * 共用同一套字段渲染逻辑。
  */
 import type { ModelInfo, PluginViewAction, PluginViewFormField, PluginViewModalSpec } from "@facet/protocol";
-import { FolderOpen } from "lucide-react";
+import { FolderOpen } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";

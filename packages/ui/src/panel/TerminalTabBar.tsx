@@ -5,7 +5,7 @@
  * - 只有本机一台主机时，点 `+` 直接新建一个本机终端；
  * - 配置了一台以上远程主机时，点 `+` 弹出主机列表菜单供选择新建终端的目标主机。
  */
-import { Laptop, Plus, Server, SquareTerminal, X } from "lucide-react";
+import { Laptop, Plus, Server, SquareTerminal, X } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

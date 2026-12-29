@@ -12,7 +12,7 @@ import {
 	type ProviderInfo,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

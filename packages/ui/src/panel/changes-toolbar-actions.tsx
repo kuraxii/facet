@@ -4,7 +4,7 @@
  * 两个弹出菜单复用同一个基于 `pageLayerStack` 的锚定浮层管理 Hook，确保 `Escape`、点击外部收起与模态栈协调一致。
  */
 import type { GitDiffScope } from "@facet/protocol";
-import { Check, ChevronDown, GitCommitHorizontal, History } from "lucide-react";
+import { Check, ChevronDown, GitCommitHorizontal, History } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

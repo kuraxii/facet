@@ -4,7 +4,7 @@
  * iframe 主题同步与双向消息桥接已拆至 `use-plugin-webview-bridge.ts`。
  */
 import type { PluginPageDocument, PluginPageMode } from "@facet/protocol";
-import { RotateCw } from "lucide-react";
+import { RotateCw } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";

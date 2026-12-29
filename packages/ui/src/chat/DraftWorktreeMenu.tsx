@@ -8,7 +8,7 @@
  * - 当项目已有活跃 worktree 时，顶部额外出现 Worktrees 分组供并发复用（附运行态指示与移除操作）。
  */
 import type { GitBranchesResult } from "@facet/protocol";
-import { Check, Folder, GitBranch, GitFork } from "lucide-react";
+import { Check, Folder, GitBranch, GitFork } from "@facet/ui-primitives/icons";
 import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";

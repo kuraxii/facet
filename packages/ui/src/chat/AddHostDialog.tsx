@@ -6,7 +6,7 @@
  * - `pair`：粘贴 `facet://<ip>:<port>?code=<code>` 自动拆分，或手动输入地址与配对码，
  *   提交后由主进程完成一次配对握手并落盘设备 Token。
  */
-import { Link2, Plus, X } from "lucide-react";
+import { Link2, Plus, X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

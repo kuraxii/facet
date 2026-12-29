@@ -5,7 +5,7 @@
  * 探测成功后在主行展示状态点与耗时（如有资源则展示资源清单），不再在卡片下展开工具清单或加载方式覆写栏。
  */
 import type { McpOAuthStatus, McpProbeResult, McpServerRecord } from "@facet/protocol";
-import { Copy } from "lucide-react";
+import { Copy } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";

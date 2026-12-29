@@ -4,7 +4,7 @@
  * 触发器与下拉层沿用设置页下拉的几何与层级约定；浮层 Portal 到 `document.body`，通过
  * `pageLayerStack` 参与 Escape 与外部点击的逐层收起。
  */
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown, Search } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type ReactNode,

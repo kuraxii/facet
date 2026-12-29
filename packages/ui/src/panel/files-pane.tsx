@@ -9,7 +9,7 @@
  */
 
 import type { FileEntry } from "@facet/protocol";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

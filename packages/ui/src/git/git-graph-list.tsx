@@ -12,7 +12,7 @@
  * 就去要下一页，滚到底不会停在「要不要再点一下」上；正在取时底部给一条读取提示。
  */
 import type { GitCommit } from "@facet/protocol";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@facet/ui-primitives/icons";
 import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

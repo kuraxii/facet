@@ -5,7 +5,7 @@
  * 支持查看已安装包及资源数量/诊断、安装（npm / git / 本地路径）、更新与卸载。
  */
 import type { PackageInfo, PackageListResult } from "@facet/protocol";
-import { RefreshCw, Trash2 } from "lucide-react";
+import { RefreshCw, Trash2 } from "@facet/ui-primitives/icons";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";

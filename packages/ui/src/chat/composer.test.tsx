@@ -711,7 +711,7 @@ describe("模型与思考档位芯片", () => {
 		});
 		const chip = container.querySelector<HTMLButtonElement>('button[aria-label="思考档位 Max"]');
 		expect(chip).not.toBeNull();
-		expect(chip?.querySelector(".lucide-brain")).toBeNull();
+		expect(chip?.querySelector('[data-icon="brain"]')).toBeNull();
 		expect(chip?.textContent).toContain("Max");
 		expect(chip?.textContent).not.toContain("思考 ·");
 		unmount();

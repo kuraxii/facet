@@ -37,8 +37,6 @@
 	/* 顶部那条带的高度与每个窗口按钮的宽度 */
 	--chrome-height: 36px;
 	--window-button-width: 44px;
-	/* 顶带与窗口控件图标的统一细描边，避免小尺寸下显得厚重 */
-	--chrome-icon-stroke-width: 1.5px;
 	/* 会话行首状态标记：槽位尺寸固定，环由 6 的点加内外各一圈描边与留白算出来 */
 	--status-slot: 12px;
 	/* 输入区的待发图片：缩略图边长、两张之间的距离、圆角与移除按钮的边长 */
@@ -730,22 +728,14 @@ button {
 }
 
 /*
- * 自绘线框图标（`transcript/icons.tsx` 的 `.ui-icon`）：不填充、跟着文字色描边、圆头圆角。
- *
- * 描边样式只落在具体类（`.ui-icon`、`.lucide`、`chrome.css` 的 `.window-btn-icon`）上，
- * 不写全局 `svg { stroke: ... }`，以免污染 `@react-symbols/icons`、Mermaid、Git 泳道等
- * 自带配色与填充结构的第三方或数据驱动 SVG。
+ * 界面自绘 20x20 实心路径图标（`@facet/ui-primitives/icons` 及 `transcript/icons.tsx`）：
+ * 统一使用 `fill: currentColor; stroke: none`，在任何渲染尺寸下视觉重量一致且无亚像素缩放断层。
+ * 不写全局 `svg { fill: ... }`，以免污染 `@react-symbols/icons`、Mermaid、Git 泳道等数据驱动 SVG。
  */
 .ui-icon {
-	fill: none;
-	stroke: currentColor;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-.lucide,
-.ui-icon {
-	stroke-width: var(--icon-stroke-width);
+	flex: none;
+	fill: currentColor;
+	stroke: none;
 }
 
 /*

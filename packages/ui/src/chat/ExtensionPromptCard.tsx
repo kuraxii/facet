@@ -1,6 +1,6 @@
 /** 扩展交互卡片；贴在输入区上方，选择为单选列表，结构化请求带题目标签页。 */
 import type { UiFormAnswer, UiFormQuestion, UiPrompt, UiResponse } from "@facet/protocol";
-import { ArrowRight, Check, X } from "lucide-react";
+import { ArrowRight, Check, X } from "@facet/ui-primitives/icons";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Input } from "../common/Input.tsx";

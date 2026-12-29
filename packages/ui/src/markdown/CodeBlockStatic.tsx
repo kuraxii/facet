@@ -6,7 +6,7 @@
  * 标题栏常态隐身,悬浮或聚焦时才出现复制按钮。
  */
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useState } from "react";
 import type { CodeBlockNode } from "stream-markdown-parser";
 import { IconButton } from "../common/IconButton.tsx";

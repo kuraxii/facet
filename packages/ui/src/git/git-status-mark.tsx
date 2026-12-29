@@ -6,7 +6,13 @@
  */
 
 import type { GitFileStatus } from "@facet/protocol";
-import { SquareDot, SquareMinus, SquarePen, SquarePlus, TriangleExclamationPoint } from "lucide-react";
+import {
+	SquareDot,
+	SquareMinus,
+	SquarePen,
+	SquarePlus,
+	TriangleExclamationPoint,
+} from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 

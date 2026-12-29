@@ -5,7 +5,7 @@
  * 从编辑器提取出的当前触发匹配与选区信息，在选中后回调把原文片段替换成胶囊文本。
  */
 import type { SlashCommand } from "@facet/protocol";
-import { Folder, MessageSquareQuote, StickyNote } from "lucide-react";
+import { Folder, MessageSquareQuote, StickyNote } from "@facet/ui-primitives/icons";
 import {
 	type ReactNode,
 	type RefObject,

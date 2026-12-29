@@ -5,7 +5,7 @@
  * 或线性图标 slug，缺失或非法时统一回退通用 `Bot` 图标。
  */
 import { isAgentImageDataUrl } from "@facet/protocol";
-import { Bot } from "lucide-react";
+import { Bot } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { hasPluginIcon, PluginIcon } from "./plugin-icon.tsx";

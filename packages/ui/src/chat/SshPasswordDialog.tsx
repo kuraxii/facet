@@ -5,7 +5,7 @@
  * 内存里供重连使用，不写进主机清单。
  */
 
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { IconButton } from "../common/IconButton.tsx";

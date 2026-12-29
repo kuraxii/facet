@@ -12,7 +12,7 @@ import type {
 	McpServerConfig,
 	McpServerRecord,
 } from "@facet/protocol";
-import { Plus, Upload } from "lucide-react";
+import { Plus, Upload } from "@facet/ui-primitives/icons";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { LoadingBar } from "../common/LoadingBar.tsx";

@@ -14,7 +14,7 @@ import {
 	type ProjectRecord,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { FolderOpen, X } from "lucide-react";
+import { FolderOpen, X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";

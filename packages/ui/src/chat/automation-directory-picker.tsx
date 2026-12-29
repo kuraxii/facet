@@ -5,7 +5,7 @@
  * （本机弹原生目录选择并登记，缺选择器时行内输入路径）；菜单外的「选择路径」按钮在编辑器里，
  * 只挑目录不改项目清单。
  */
-import { Check, Folder, Plus, Search } from "lucide-react";
+import { Check, Folder, Plus, Search } from "@facet/ui-primitives/icons";
 import { type KeyboardEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { ChipButton } from "../common/ChipButton.tsx";
 import { IconButton } from "../common/IconButton.tsx";

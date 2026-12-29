@@ -5,7 +5,7 @@
  * 模型与选项在同一个浮层内切到子页选择，选中后直接回写并关闭。
  */
 import type { AcpConfigOption, AcpModeState, ModelInfo, ThinkingLevel } from "@facet/protocol";
-import { ChevronLeft, ChevronRight, FilePlus, ImagePlus, MoreHorizontal } from "lucide-react";
+import { ChevronLeft, ChevronRight, FilePlus, ImagePlus, MoreHorizontal } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { MenuItem } from "../common/MenuItem.tsx";

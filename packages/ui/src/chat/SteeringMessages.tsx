@@ -5,7 +5,7 @@
  * 接在消息流末尾，表现「已发出」；悬停或聚焦气泡时在左侧浮现 `×` 按钮，点击任意一条
  * 都将全部待插话消息按序退回到后续消息队列顶部。
  */
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import { IconButton } from "../common/IconButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";

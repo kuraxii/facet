@@ -5,7 +5,7 @@
  * 行尾的复制按钮、正在计时的时长都挂在这一层。这里只有渲染与计时，不碰渲染单元的投影。
  */
 import type { Part } from "@facet/client-core";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";

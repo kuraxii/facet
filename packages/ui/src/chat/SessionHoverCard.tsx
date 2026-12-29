@@ -5,7 +5,7 @@
  * - 上段主体：完整折行标题与项目名（无项目时弱化显示占位）。
  * - 底栏元信息带：左侧来源（代理 / 主机），右侧格式化更新时间。
  */
-import { Folder, Monitor, Server } from "lucide-react";
+import { Folder, Monitor, Server } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";

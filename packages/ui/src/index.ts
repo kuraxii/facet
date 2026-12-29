@@ -425,7 +425,7 @@ export {
 	MONO_FONT_FAMILY,
 	splitFontFamilyList,
 } from "./styles/font-families.ts";
-export { ICON_SIZE, ICON_STROKE_WIDTH, VISUAL_PX, VISUAL_SCALE } from "./styles/visual-contract.ts";
+export { ICON_SIZE, VISUAL_PX, VISUAL_SCALE } from "./styles/visual-contract.ts";
 export type { TextMenuProps } from "./text-menu.tsx";
 export { TextMenu } from "./text-menu.tsx";
 export type {

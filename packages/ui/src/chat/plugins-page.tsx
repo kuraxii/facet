@@ -5,7 +5,7 @@
  * 本文件只负责数据编排与视图切换。
  */
 import type { PluginDetail, PluginSummary } from "@facet/protocol";
-import { ArrowLeft, Plus, Puzzle, RefreshCw } from "lucide-react";
+import { ArrowLeft, Plus, Puzzle, RefreshCw } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";

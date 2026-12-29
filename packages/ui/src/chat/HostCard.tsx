@@ -4,7 +4,7 @@
  * 供设置页「SSH 主机」与「远程 Facet 服务器」两个分页共用：承载重命名行内编辑、
  * 自动连接/手动启停开关、`...` 操作菜单、行内 SSH 密码输入以及连接/失败事实提示。
  */
-import { Cable, Check, Server, Terminal, X } from "lucide-react";
+import { Cable, Check, Server, Terminal, X } from "@facet/ui-primitives/icons";
 import type { ReactNode, RefObject } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { Input } from "../common/Input.tsx";

@@ -44,11 +44,11 @@ describe("SidebarToggle", () => {
 			"button.chrome-toggle.is-sidebar",
 		);
 		const openSvg = openButton.querySelector("svg.panel-toggle-icon");
-		const openBar = openButton.querySelector("line.panel-toggle-bar");
+		const openBar = openButton.querySelector("rect.panel-toggle-bar");
 		expect(openButton.getAttribute("aria-expanded")).toBe("true");
 		expect(openSvg?.getAttribute("data-side")).toBe("left");
 		expect(openSvg?.getAttribute("data-open")).toBe("true");
-		expect(openBar?.getAttribute("x1")).toBe("9");
+		expect(openBar?.getAttribute("x")).toBe("6.25");
 
 		const collapsedButton = mountButton(
 			createElement(SidebarToggle, { isOpen: false, onToggle }),
@@ -56,7 +56,7 @@ describe("SidebarToggle", () => {
 		);
 		expect(collapsedButton).toBe(openButton);
 		expect(collapsedButton.querySelector("svg.panel-toggle-icon")).toBe(openSvg);
-		expect(collapsedButton.querySelector("line.panel-toggle-bar")).toBe(openBar);
+		expect(collapsedButton.querySelector("rect.panel-toggle-bar")).toBe(openBar);
 		expect(collapsedButton.getAttribute("aria-expanded")).toBe("false");
 		expect(openSvg?.getAttribute("data-open")).toBe("false");
 
@@ -73,11 +73,11 @@ describe("PanelToggle", () => {
 			"button.chrome-toggle.is-panel",
 		);
 		const openSvg = openButton.querySelector("svg.panel-toggle-icon");
-		const openBar = openButton.querySelector("line.panel-toggle-bar");
+		const openBar = openButton.querySelector("rect.panel-toggle-bar");
 		expect(openButton.getAttribute("aria-expanded")).toBe("true");
 		expect(openSvg?.getAttribute("data-side")).toBe("right");
 		expect(openSvg?.getAttribute("data-open")).toBe("true");
-		expect(openBar?.getAttribute("x1")).toBe("15");
+		expect(openBar?.getAttribute("x")).toBe("12.25");
 
 		const collapsedButton = mountButton(
 			createElement(PanelToggle, { isOpen: false, onToggle }),
@@ -85,7 +85,7 @@ describe("PanelToggle", () => {
 		);
 		expect(collapsedButton).toBe(openButton);
 		expect(collapsedButton.querySelector("svg.panel-toggle-icon")).toBe(openSvg);
-		expect(collapsedButton.querySelector("line.panel-toggle-bar")).toBe(openBar);
+		expect(collapsedButton.querySelector("rect.panel-toggle-bar")).toBe(openBar);
 		expect(collapsedButton.getAttribute("aria-expanded")).toBe("false");
 		expect(openSvg?.getAttribute("data-open")).toBe("false");
 

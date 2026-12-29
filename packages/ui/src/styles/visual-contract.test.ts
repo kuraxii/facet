@@ -23,7 +23,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { ICON_SIZE, ICON_STROKE_WIDTH, VISUAL_PX, VISUAL_SCALE } from "./visual-contract.ts";
+import { ICON_SIZE, VISUAL_PX, VISUAL_SCALE } from "./visual-contract.ts";
 
 /** `packages/` 目录：`packages/ui/src/styles` 往上三层。 */
 const PACKAGES = join(import.meta.dirname, "..", "..", "..");
@@ -133,6 +133,7 @@ const SCALE_DECLARATIONS: readonly (readonly [string, string])[] = [
 	["--icon-sm", `${VISUAL_SCALE.icon.sm}px`],
 	["--icon-md", `${VISUAL_SCALE.icon.md}px`],
 	["--icon-lg", `${VISUAL_SCALE.icon.lg}px`],
+	["--icon-xl", `${VISUAL_SCALE.icon.xl}px`],
 	// 代码区比例排版
 	["--leading-code-block", `${VISUAL_SCALE.code.lineHeight}`],
 	["--text-code-inline", `${VISUAL_SCALE.code.inlineScaleEm}em`],
@@ -146,8 +147,6 @@ const SCALE_DECLARATIONS: readonly (readonly [string, string])[] = [
 	["--ease-in", VISUAL_SCALE.motion.easeIn],
 	["--ease-enter", VISUAL_SCALE.motion.easeEnter],
 	["--ease-panel", VISUAL_SCALE.motion.easePanel],
-	// 图标描边：界面图标（lucide 与自绘 `.ui-icon`）的唯一宽度
-	["--icon-stroke-width", `${ICON_STROKE_WIDTH}px`],
 ];
 
 /**
@@ -353,20 +352,18 @@ describe("图标只有一份真值", () => {
 		}
 	});
 
-	it("描边宽度只落在 `.lucide` 与自绘的 `.ui-icon` 上", () => {
+	it("`.ui-icon` 统一使用实心填充路径（零 stroke）", () => {
 		const source = stripComments(base);
-		expect(source).toContain(".lucide,\n.ui-icon {\n\tstroke-width: var(--icon-stroke-width);\n}");
+		expect(source).toContain(".ui-icon {\n\tflex: none;\n\tfill: currentColor;\n\tstroke: none;\n}");
 	});
 
-	it("TSX 里不再给 lucide 图标写 strokeWidth", () => {
-		const offenders = TSX_FILES.filter((file) => {
-			const source = readAny(file);
-			return source.includes("lucide-react") && /strokeWidth=/.test(source);
-		});
+	it("全仓不再引入 lucide-react", () => {
+		const needle = `from "${"lucide-react"}"`;
+		const offenders = TSX_FILES.filter((file) => readAny(file).includes(needle));
 		expect(offenders).toEqual([]);
 	});
 
-	it("图标尺寸只挑三档，且从 `ICON_SIZE` 取", () => {
+	it("图标尺寸只挑四档，且从 `ICON_SIZE` 取", () => {
 		const offenders: string[] = [];
 		for (const file of TSX_FILES) {
 			const source = readAny(file);
@@ -378,9 +375,9 @@ describe("图标只有一份真值", () => {
 		expect(offenders).toEqual([]);
 	});
 
-	it("三档尺寸与契约一致", () => {
+	it("四档尺寸与契约一致", () => {
 		expect(ICON_SIZE).toEqual(VISUAL_SCALE.icon);
-		expect([ICON_SIZE.sm, ICON_SIZE.md, ICON_SIZE.lg]).toEqual([12, 14, 16]);
+		expect([ICON_SIZE.sm, ICON_SIZE.md, ICON_SIZE.lg, ICON_SIZE.xl]).toEqual([14, 16, 18, 20]);
 	});
 
 	it("TSX 里没有绕开样式表的内联字号", () => {
@@ -887,7 +884,7 @@ describe("滚动容器必须接入统一细滚动条", () => {
 		const PRIMITIVE_IMPORT_FORBIDDEN =
 			/\bfrom\s+["'](@facet\/|electron(?:\b|\/)|node:|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
 		const UI_COMMON_FORBIDDEN =
-			/\bfrom\s+["'](@facet\/|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
+			/\bfrom\s+["'](@facet\/(?!ui-primitives\/icons)|\.\.?\/(?:i18n|chat|git|panel|transcript|markdown)\/)/g;
 		const primitivesDir = join(PACKAGES, "ui-primitives/src");
 		const uiCommonDir = join(PACKAGES, "ui/src/common");
 		const primitiveFiles = readdirSync(primitivesDir)

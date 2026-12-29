@@ -9,7 +9,7 @@
  * `defaultPrevented` 就不再跟着关，一次 Esc 只关最内层。
  */
 
-import { Plus } from "lucide-react";
+import { Plus } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,

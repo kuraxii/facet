@@ -3,7 +3,7 @@
  *
  * 状态加载、轮询与动作调度已拆至 `use-plugin-declarative.ts`，本文件负责顶栏、导航与区块渲染。
  */
-import { RotateCw } from "lucide-react";
+import { RotateCw } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { Badge } from "../common/Badge.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";

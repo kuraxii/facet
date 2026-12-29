@@ -3,7 +3,7 @@
  *
  * 点缩略图打开全局图片预览，悬停或聚焦显示移除按钮。
  */
-import { X } from "lucide-react";
+import { X } from "@facet/ui-primitives/icons";
 import type { ReactNode } from "react";
 import { IconButton } from "../common/IconButton.tsx";
 import { PressButton } from "../common/PressButton.tsx";

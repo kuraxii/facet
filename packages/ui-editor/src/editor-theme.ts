@@ -44,12 +44,12 @@ export function readEditorPalette(): EditorPalette {
 		dark:
 			(document.documentElement.dataset.editorThemeBase ?? document.documentElement.dataset.themeBase) !==
 			"light",
-		background: readVar("--editor-surface", readVar("--bg-canvas", "#18181b")),
-		foreground: readVar("--editor-fg", readVar("--fg-default", "#fafafa")),
-		muted: readVar("--fg-subtle", "#71717a"),
+		background: readVar("--editor-surface", readVar("--ui-surface-1", "#18181b")),
+		foreground: readVar("--editor-fg", readVar("--ui-ink-primary", "#fafafa")),
+		muted: readVar("--ui-ink-tertiary", "#71717a"),
 		accent: readVar("--accent-fg", "#fafafa"),
-		selection: readVar("--bg-active", "#3f3f46"),
-		raised: readVar("--bg-elevated", "#27272a"),
+		selection: readVar("--ui-fill-active", "#3f3f46"),
+		raised: readVar("--ui-surface-3", "#27272a"),
 		headGap: readVar("--editor-head-gap", `${VISUAL_PX.editorHeadGap}px`),
 		monoFont: readVar("--font-editor", readVar("--font-mono", "ui-monospace, monospace")),
 		fontSize: readVar("--editor-size", "13px"),

@@ -3,9 +3,10 @@
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 @import "@fontsource/inter/600.css";
+@import "@facet/ui-primitives/styles/tokens.css";
 @import "./theme.css";
 @import "./base.css";
-@import "./primitives.css";
+@import "@facet/ui-primitives/styles/primitives.css";
 @import "./chrome.css";
 @import "./sidebar.css";
 @import "./changes.css";

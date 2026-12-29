@@ -57,7 +57,7 @@
 	width: var(--outline-dot-active-size);
 	height: var(--outline-dot-active-size);
 	border-radius: var(--radius-pill);
-	background: var(--border-default);
+	background: var(--ui-border-default);
 	transform: scale(0.8333);
 	transition:
 		transform var(--dur-fast) var(--ease-standard),
@@ -66,12 +66,12 @@
 
 .outline-dot.is-active {
 	transform: scale(1);
-	background: var(--fg-default);
+	background: var(--ui-ink-primary);
 }
 
 .outline-dot.is-attention {
 	transform: scale(1);
-	background: var(--fg-muted);
+	background: var(--ui-ink-secondary);
 }
 
 .outline-group-pill {
@@ -79,16 +79,16 @@
 	width: var(--outline-group-width);
 	height: var(--outline-group-height);
 	border-radius: var(--radius-pill);
-	background: var(--border-default);
+	background: var(--ui-border-default);
 	transition: background-color var(--dur-fast) var(--ease-standard);
 }
 
 .outline-group-pill.is-active {
-	background: var(--fg-default);
+	background: var(--ui-ink-primary);
 }
 
 .outline-group-pill.is-attention {
-	background: var(--fg-muted);
+	background: var(--ui-ink-secondary);
 }
 
 /* 预览卡与分组弹层：挂在 body Portal 上脱离主区圆角裁切，由 translate3d 纯 GPU 位移 */
@@ -98,7 +98,7 @@
 	left: 0;
 	z-index: var(--z-popup);
 	border-radius: var(--radius-xl);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 	contain: layout style paint;
 	will-change: transform;
@@ -114,7 +114,7 @@
 
 .outline-preview-title {
 	margin: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	font-weight: 600;
 	line-height: var(--leading-ui);
@@ -126,7 +126,7 @@
 
 .outline-preview-reply {
 	margin: 0;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
 	display: -webkit-box;
@@ -140,7 +140,7 @@
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-4);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 }
@@ -161,14 +161,14 @@
 }
 
 .outline-group-title {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	font-weight: 600;
 	line-height: var(--leading-ui);
 }
 
 .outline-group-sub {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 }
@@ -185,7 +185,7 @@
 
 .outline-group-time {
 	flex: none;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	font-variant-numeric: tabular-nums;
 }
@@ -193,7 +193,7 @@
 .outline-group-text {
 	flex: 1;
 	min-width: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-xs);
 }
 
@@ -292,12 +292,12 @@
 
 .chat-fade.is-top {
 	top: 0;
-	background: linear-gradient(to bottom, var(--bg-canvas), transparent);
+	background: linear-gradient(to bottom, var(--ui-surface-1), transparent);
 }
 
 .chat-fade.is-bottom {
 	bottom: 0;
-	background: linear-gradient(to top, var(--bg-canvas), transparent);
+	background: linear-gradient(to top, var(--ui-surface-1), transparent);
 }
 
 .chat-viewport[data-can-scroll-top="true"] .chat-fade.is-top,
@@ -317,7 +317,7 @@
 
 .empty {
 	padding: var(--space-16) 0;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-ui);
 	text-align: center;
 }
@@ -401,9 +401,9 @@
 	gap: var(--space-2);
 	margin-bottom: var(--space-4);
 	padding: var(--space-4) var(--space-6);
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-xl);
-	background: var(--bg-canvas);
+	background: var(--ui-surface-1);
 }
 
 .queue-card-head {
@@ -425,12 +425,12 @@
 	flex: none;
 	font-size: var(--text-ui);
 	font-weight: 500;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .queue-card-hint {
 	font-size: var(--text-xs);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .queue-card-list {
@@ -454,7 +454,7 @@
 	flex: 1 1 auto;
 	min-width: 0;
 	font-size: var(--text-ui);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .queue-card-actions {
@@ -462,7 +462,7 @@
 	flex: none;
 	align-items: center;
 	gap: var(--space-1);
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 }
 
 /*
@@ -487,9 +487,9 @@
 	width: var(--msg-image-size);
 	height: var(--msg-image-size);
 	padding: 0;
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--attach-thumb-radius);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 	cursor: zoom-in;
 	overflow: hidden;
 }
@@ -514,7 +514,7 @@
  * 这里只定"什么时候可见"与"悬停什么颜色"，三处不再各写一份。
  */
 .msg-action {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 /* 悬停与键盘聚焦同一个强调色：同一行动作区里不该有两种反馈色 */
@@ -555,10 +555,10 @@
 	border: 1px solid transparent;
 	border-radius: var(--radius-xl);
 	background:
-		linear-gradient(var(--bg-surface), var(--bg-surface)) padding-box,
+		linear-gradient(var(--ui-surface-2), var(--ui-surface-2)) padding-box,
 		var(--bubble-rim) border-box;
 	box-shadow: var(--shadow-bubble);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-size);
 	line-height: var(--leading-prose);
 	white-space: pre-wrap;
@@ -567,7 +567,7 @@
 
 .stopped-line {
 	margin-top: 6px;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 
@@ -599,8 +599,8 @@
 }
 
 .row-action:hover {
-	color: var(--fg-default);
-	border-color: var(--border-default);
+	color: var(--ui-ink-primary);
+	border-color: var(--ui-border-default);
 }
 
 /*
@@ -666,7 +666,7 @@
 }
 
 .dot.is-off {
-	border: 1.5px solid var(--fg-subtle);
+	border: 1.5px solid var(--ui-ink-tertiary);
 	background: transparent;
 }
 
@@ -686,7 +686,7 @@
 	flex: none;
 	width: var(--status-slot);
 	height: var(--status-slot);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .status-dot {
@@ -726,7 +726,7 @@
 
 .status-mark.is-needs_input svg {
 	fill: currentColor;
-	stroke: var(--bg-subtle);
+	stroke: var(--ui-surface-0);
 }
 
 .sb-row.is-two-line .status-mark {
@@ -811,7 +811,7 @@
 	border: 0;
 	border-radius: var(--radius-pill);
 	background: transparent;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	text-align: left;
@@ -822,12 +822,12 @@
 
 /* 收起时只有文字变亮，不加底色；展开时标题才是药丸底 */
 .group-head:hover {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .group-head.is-open {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .group-icon {
@@ -901,7 +901,7 @@
 	gap: var(--space-1);
 	margin: 0 0 0 calc(var(--indent-rail-inset) + var(--group-head-padding-x));
 	padding-left: calc(var(--indent-rail-offset) - 1px);
-	border-left: 1px solid var(--border-subtle);
+	border-left: 1px solid var(--ui-border-subtle);
 }
 
 /* 组里的一行：图标、短名、参数，点开才有输出 */
@@ -921,7 +921,7 @@
 	border: 0;
 	border-radius: var(--radius-md);
 	background: transparent;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	text-align: left;
@@ -931,7 +931,7 @@
 /* 工具行同样不加底色：悬停只让短名变亮，展开的也一样 */
 .tr-head:hover {
 	background: transparent;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .tr-icon {
@@ -940,29 +940,29 @@
 	place-items: center;
 	width: var(--indent-rail-icon);
 	height: var(--indent-rail-icon);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .tr-head:hover .tr-icon {
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 }
 
 .tr-name {
 	flex: none;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	transition: color var(--dur-fast) var(--ease-standard);
 }
 
 .tr-head:hover .tr-name,
 .tr-head[aria-expanded="true"] .tr-name {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .tr-arg {
 	overflow: hidden;
 	min-width: 0;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	text-overflow: ellipsis;
@@ -989,9 +989,9 @@
 }
 
 .tr-card {
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-md);
-	background: var(--bg-subtle);
+	background: var(--ui-surface-0);
 	overflow: hidden;
 }
 
@@ -1002,7 +1002,7 @@
 
 .tr-card-prompt {
 	flex: none;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-code-block);
@@ -1028,7 +1028,7 @@
 	flex: 1;
 	min-width: 0;
 	margin: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-code-block);
@@ -1039,7 +1039,7 @@
 
 .tr-card-diff {
 	margin: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-code-block);
@@ -1062,7 +1062,7 @@
 }
 
 .tr-card-diff-line.is-meta {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .tr-card-diff-sign {
@@ -1092,7 +1092,7 @@
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	opacity: 0;
 	transition:
 		opacity var(--dur-fast) var(--ease-standard),
@@ -1107,12 +1107,12 @@
 }
 
 .tr-card-copy:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .tr-card-cmd + .tr-card-out {
-	border-top: 1px solid var(--border-subtle);
+	border-top: 1px solid var(--ui-border-subtle);
 }
 
 .tr-out.tr-card-out {
@@ -1142,11 +1142,11 @@
 .tr-card-qa-item + .tr-card-qa-item {
 	margin-top: var(--space-4);
 	padding-top: var(--space-4);
-	border-top: 1px solid var(--border-subtle);
+	border-top: 1px solid var(--ui-border-subtle);
 }
 
 .tr-card-qa-q {
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-family: var(--font-sans);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
@@ -1155,7 +1155,7 @@
 }
 
 .tr-card-qa-a {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
@@ -1164,7 +1164,7 @@
 }
 
 .tr-card-qa-note {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-family: var(--font-sans);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
@@ -1191,7 +1191,7 @@
 	width: fit-content;
 	max-width: 100%;
 	padding: 0;
-	border: 1px solid var(--border-default);
+	border: 1px solid var(--ui-border-default);
 	border-radius: var(--tool-image-radius);
 	background: transparent;
 	cursor: zoom-in;
@@ -1207,7 +1207,7 @@
 	width: 100%;
 	height: 100%;
 	border-radius: calc(var(--tool-image-radius) - 1px);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 }
 
 .tr-image img {
@@ -1224,7 +1224,7 @@
 	max-height: 260px;
 	overflow: auto;
 	margin: 0;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
@@ -1251,7 +1251,7 @@
 	overflow-anchor: none;
 	margin: 0;
 	padding: 2px 0 6px var(--indent-rail-label);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-family: var(--font-sans);
 	font-size: var(--text-xs);
 	line-height: var(--leading-prose);
@@ -1267,7 +1267,7 @@
 /* 这一轮收尾：时长、复制、分叉 */
 
 .turn-time {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 
@@ -1306,7 +1306,7 @@
 }
 
 .error-text {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-size);
 	line-height: var(--leading-ui);
 	overflow-wrap: anywhere;
@@ -1324,13 +1324,13 @@
 	padding: 0;
 	border: 0;
 	background: transparent;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-ui);
 }
 
 .error-btn:hover,
 .error-btn:focus-visible {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	text-decoration: underline;
 }
 
@@ -1345,17 +1345,17 @@
 	gap: var(--space-3);
 	height: 24px;
 	padding: 0 var(--space-5);
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-pill);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
+	background: var(--ui-surface-3);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 }
 
 .chip.is-selected {
-	border-color: var(--border-default);
-	background: var(--bg-active);
-	color: var(--fg-default);
+	border-color: var(--ui-border-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .chip.is-warn {
@@ -1375,14 +1375,14 @@
 	align-items: center;
 	gap: var(--context-divider-gap);
 	padding: var(--context-divider-padding) 0;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 
 .divider span.line {
 	flex: 1;
 	height: var(--context-divider-line-height);
-	background: var(--border-subtle);
+	background: var(--ui-border-subtle);
 }
 
 .context-summary > summary {
@@ -1396,7 +1396,7 @@
 
 .context-summary > summary:hover,
 .context-summary > summary:focus-visible {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .context-summary[open] .context-summary-chevron {
@@ -1431,7 +1431,7 @@
 
 .empty-title {
 	margin: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	/* 跟着容器宽度连续缩放，避免拖窄时字号突然跳一档 */
 	font-size: clamp(var(--text-title-md), 7cqi, var(--text-title-lg));
 	line-height: 1.25;
@@ -1465,9 +1465,9 @@
 	align-items: center;
 	justify-content: flex-end;
 	padding: var(--space-2) var(--space-3);
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-md);
-	background: var(--bg-subtle);
+	background: var(--ui-surface-0);
 }
 
 /* 窄档：只把最小留白收一档，轨道与对齐关系不变 */

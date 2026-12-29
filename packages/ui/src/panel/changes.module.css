@@ -16,14 +16,14 @@
 	gap: var(--changes-icon-gap);
 	flex: none;
 	padding: 8px var(--changes-trailing) 6px;
-	border-bottom: 1px solid var(--border-subtle);
+	border-bottom: 1px solid var(--ui-border-subtle);
 }
 
 .branch {
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -37,7 +37,7 @@
 
 .upstream {
 	margin-left: 6px;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 
@@ -70,17 +70,17 @@
 	border: 0;
 	border-radius: var(--radius-sm);
 	background: transparent;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .iconButton:hover:not(:disabled),
 .iconButton[data-on="true"] {
-	background: var(--bg-active);
-	color: var(--fg-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .iconButton:disabled {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	opacity: 0.4;
 }
 
@@ -108,7 +108,7 @@
 	flex: none;
 	width: var(--changes-icon-size);
 	height: var(--changes-icon-size);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	/* 与文件树、过程组同一个节拍：转角走 `--dur-slow` 配 `--ease-out` */
 	transition: transform var(--dur-slow) var(--ease-out);
 }
@@ -144,7 +144,7 @@
 .binary {
 	flex: none;
 	margin-left: auto;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 }
 
@@ -173,7 +173,7 @@
 
 .note {
 	margin: 10px 12px;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	line-height: 1.6;
 }
@@ -209,7 +209,7 @@
  * 视口外的段时逐帧重新渲染，主线程被占住，选区跟不上指针。
  */
 .section {
-	border-bottom: 1px solid var(--border-subtle);
+	border-bottom: 1px solid var(--ui-border-subtle);
 }
 
 /*
@@ -224,8 +224,8 @@
 	z-index: var(--z-content-local);
 	isolation: isolate;
 	height: var(--control-lg);
-	border-bottom: 1px solid var(--border-subtle);
-	background: var(--bg-canvas);
+	border-bottom: 1px solid var(--ui-border-subtle);
+	background: var(--ui-surface-1);
 }
 
 .fileHeaderButton {
@@ -237,17 +237,17 @@
 	padding: 0 var(--space-6) 0 var(--space-4);
 	border: 0;
 	background: transparent;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	text-align: left;
 }
 
 .fileHeaderButton:hover {
-	background: var(--bg-hover);
+	background: var(--ui-fill-hover);
 }
 
 .section[data-focused="true"] .fileHeader {
-	background: var(--bg-hover);
+	background: var(--ui-fill-hover);
 }
 
 /* 文件名是这一行的主语：正常前景、中等字重 */
@@ -261,7 +261,7 @@
 	flex: 0 1 auto;
 	min-width: 0;
 	overflow: hidden;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-weight: 500;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -272,7 +272,7 @@
 	flex: 1;
 	min-width: 0;
 	overflow: hidden;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-weight: 400;
 	font-size: var(--text-xs);
 	text-overflow: ellipsis;
@@ -280,14 +280,14 @@
 }
 
 .fileBody {
-	background: var(--bg-canvas);
+	background: var(--ui-surface-1);
 }
 
 .loading {
 	height: 40px;
 	margin: 8px 12px;
 	border-radius: var(--radius-md);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 	animation: changes-loading 1.2s var(--ease-standard) infinite alternate;
 }
 
@@ -322,7 +322,7 @@
 /* 短哈希与复制是一颗按钮：点哈希或者点后面的图标都复制完整哈希 */
 
 .commitTipHash:hover {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 .commitTipLink:hover {
@@ -335,14 +335,14 @@
 	gap: var(--space-2);
 	padding-inline: var(--space-4);
 	border-radius: var(--radius-md);
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 	font-weight: 500;
 }
 
 .scopeTrigger:hover:not(:disabled),
 .scopeTrigger[aria-expanded="true"] {
-	background: var(--bg-active);
+	background: var(--ui-fill-active);
 }
 
 .scopeTriggerLabel {
@@ -365,7 +365,7 @@
 	margin-block-start: var(--space-2);
 	padding: var(--space-2);
 	border-radius: var(--radius-xl);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 	position-try-fallbacks: flip-block;
 }
@@ -402,14 +402,14 @@
 }
 
 .popoverItemDesc {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 }
 
 .popoverCheck {
 	flex: none;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }
 
 /* 右侧分裂操作按钮：外框与裁切由 `.ui-split-btn` 接管，这里只留主按钮内边距、主色中线与禁用态灰底同步 */
@@ -428,22 +428,22 @@
 
 /* Push 不可用时，右侧下拉按钮与左侧禁用底色同步为中性灰，避免半灰半蓝撕裂 */
 .gitSplit[data-primary="false"] .gitSplitPrimary {
-	border-right-color: var(--border-subtle);
+	border-right-color: var(--ui-border-subtle);
 }
 
 .gitSplit[data-primary="false"] .gitSplitChevron {
-	background: var(--bg-active);
-	color: var(--fg-muted);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-secondary);
 }
 
 .gitSplit[data-primary="false"] .gitSplitChevron:hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .gitSplit[data-primary="false"] .gitSplitChevron:disabled {
-	background: var(--bg-active);
-	color: var(--fg-subtle);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-tertiary);
 	opacity: 1;
 }
 
@@ -461,7 +461,7 @@
 	flex-wrap: wrap;
 	align-items: center;
 	gap: var(--space-2);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 }
@@ -477,14 +477,14 @@
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-3);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	cursor: pointer;
 }
 
 .commitTextarea {
 	min-height: 96px;
-	background: var(--bg-canvas);
+	background: var(--ui-surface-1);
 }
 
 .commitTextarea:focus {

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const here = import.meta.dirname;
+const tokens = readFileSync(join(here, "../../../ui-primitives/src/styles/tokens.css"), "utf8");
 const base = readFileSync(join(here, "base.css"), "utf8");
 const chat = readFileSync(join(here, "chat.css"), "utf8");
 const overlays = readFileSync(join(here, "overlays.css"), "utf8");
@@ -31,7 +32,7 @@ function block(source: string, selector: string): string {
 
 /** 取 `:root` 里一条变量的值。 */
 function token(name: string): string | undefined {
-	return new RegExp(`${name}:\\s*([^;]+);`).exec(base)?.[1]?.trim();
+	return new RegExp(`${name}:\\s*([^;]+);`).exec(`${tokens}\n${base}`)?.[1]?.trim();
 }
 
 describe("用户消息气泡的内边距", () => {
@@ -84,7 +85,7 @@ describe("悬浮提示的内边距归属", () => {
 		);
 		const band = block(style, ".commitTipBand");
 		expect(band).toContain("padding: var(--commit-tip-band-padding-y) var(--commit-tip-padding-x);");
-		expect(band).toContain("border-top: 1px solid var(--border-subtle);");
+		expect(band).toContain("border-top: 1px solid var(--ui-border-subtle);");
 	});
 
 	it("段内节奏：首段内 8px、并列项 6px", () => {

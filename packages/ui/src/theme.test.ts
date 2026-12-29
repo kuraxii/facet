@@ -192,12 +192,14 @@ describe("theme.css", () => {
 	});
 
 	it("每个色彩变量在全仓都有人读，没有死配置", () => {
-		const readers = sourceFiles().map((file) => readFileSync(file, "utf8"));
+		const externalReaders = sourceFiles().map((file) => readFileSync(file, "utf8"));
 		for (const name of variableNames(":root")) {
-			const pattern = new RegExp(`${name}(?![\\w-])`);
+			const externalPattern = new RegExp(`${name}(?![\\w-])`);
+			// 中间层透明叠加阶梯（--ui-alpha-*）在 theme.css 内部被语义变量通过 var() 引用
+			const internalPattern = new RegExp(`var\\(${name}(?![\\w-])`);
 			expect(
-				readers.some((source) => pattern.test(source)),
-				`${name} 在 theme.css 之外没有任何引用`,
+				externalReaders.some((source) => externalPattern.test(source)) || internalPattern.test(css),
+				`${name} 在全仓没有任何引用`,
 			).toBe(true);
 		}
 	});

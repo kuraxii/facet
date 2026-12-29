@@ -4,10 +4,10 @@
 	display: grid;
 	gap: var(--extension-card-gap);
 	padding: var(--extension-card-padding);
-	border: var(--extension-border-width) solid var(--border-subtle);
+	border: var(--extension-border-width) solid var(--ui-border-subtle);
 	border-radius: var(--extension-card-radius);
-	background: var(--bg-surface);
-	color: var(--fg-default);
+	background: var(--ui-surface-2);
+	color: var(--ui-ink-primary);
 	outline: none;
 }
 
@@ -30,7 +30,7 @@
 	user-select: text;
 	cursor: text;
 	margin: 0;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	line-height: var(--leading-prose);
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
@@ -39,9 +39,9 @@
 .extension-chip {
 	justify-self: start;
 	padding: var(--space-1) var(--space-4);
-	border: var(--extension-border-width) solid var(--border-default);
+	border: var(--extension-border-width) solid var(--ui-border-default);
 	border-radius: var(--radius-pill);
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
 }
@@ -52,10 +52,10 @@
 	max-height: calc(var(--extension-editor-height) * 1.2);
 	margin: 0;
 	padding: var(--extension-input-inset);
-	border: var(--extension-border-width) solid var(--border-default);
+	border: var(--extension-border-width) solid var(--ui-border-default);
 	border-radius: var(--extension-input-radius);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
+	background: var(--ui-surface-3);
+	color: var(--ui-ink-secondary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
@@ -68,10 +68,10 @@
 	max-height: calc(var(--extension-editor-height) * 2);
 	margin: 0;
 	padding: var(--extension-input-inset);
-	border: var(--extension-border-width) solid var(--border-default);
+	border: var(--extension-border-width) solid var(--ui-border-default);
 	border-radius: var(--extension-input-radius);
-	background: var(--bg-elevated);
-	color: var(--fg-muted);
+	background: var(--ui-surface-3);
+	color: var(--ui-ink-secondary);
 	font-family: var(--font-mono);
 	white-space: pre-wrap;
 }
@@ -90,7 +90,7 @@
 	border: 0;
 	border-radius: var(--extension-option-radius);
 	background: transparent;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font: inherit;
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
@@ -99,7 +99,7 @@
 
 .extension-option:hover,
 .extension-option:has(.extension-radio-input:checked) {
-	background: var(--bg-active);
+	background: var(--ui-fill-active);
 }
 
 .extension-option:has(.extension-radio-input:disabled) {
@@ -126,7 +126,7 @@
 	width: var(--extension-radio-size);
 	height: var(--extension-radio-size);
 	margin-top: 2px;
-	border: var(--extension-radio-border) solid var(--fg-subtle);
+	border: var(--extension-radio-border) solid var(--ui-ink-tertiary);
 	border-radius: var(--radius-pill);
 }
 
@@ -155,7 +155,7 @@
 }
 
 .extension-option-label.is-placeholder {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .extension-option.is-custom {
@@ -163,7 +163,7 @@
 }
 
 .extension-option.is-custom.is-editing {
-	background: var(--bg-active);
+	background: var(--ui-fill-active);
 }
 
 .extension-custom-input {
@@ -173,18 +173,18 @@
 	border: 0;
 	outline: none;
 	background: transparent;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font: inherit;
 }
 
 .extension-custom-input::placeholder {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 .extension-option-note {
 	user-select: text;
 	cursor: text;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 	overflow-wrap: anywhere;
@@ -215,20 +215,20 @@
 	border: var(--extension-border-width) solid transparent;
 	border-radius: var(--extension-tab-radius);
 	background: transparent;
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font: inherit;
 	font-size: var(--text-xs);
 }
 
 .extension-tab:hover {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .extension-tab.is-active {
-	border-color: var(--border-default);
-	background: var(--bg-active);
-	color: var(--fg-default);
+	border-color: var(--ui-border-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .extension-tab-mark {
@@ -241,7 +241,7 @@
 .extension-tab-dot {
 	width: 6px;
 	height: 6px;
-	border: var(--extension-border-width) solid var(--fg-subtle);
+	border: var(--extension-border-width) solid var(--ui-ink-tertiary);
 	border-radius: var(--radius-pill);
 	opacity: 0.5;
 }
@@ -263,10 +263,10 @@
 	width: 100%;
 	min-width: 0;
 	padding: var(--extension-input-inset) var(--space-5);
-	border: var(--extension-border-width) solid var(--border-default);
+	border: var(--extension-border-width) solid var(--ui-border-default);
 	border-radius: var(--extension-input-radius);
-	background: var(--bg-elevated);
-	color: var(--fg-default);
+	background: var(--ui-surface-3);
+	color: var(--ui-ink-primary);
 	font: inherit;
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
@@ -300,17 +300,17 @@
 	gap: var(--space-3);
 	height: var(--extension-action-height);
 	padding: 0 var(--extension-action-padding-x);
-	border: var(--extension-border-width) solid var(--border-default);
+	border: var(--extension-border-width) solid var(--ui-border-default);
 	border-radius: var(--extension-action-radius);
 	background: transparent;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font: inherit;
 	font-size: var(--text-ui);
 }
 
 .extension-action:hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .extension-action:disabled {
@@ -336,6 +336,6 @@
 }
 
 .extension-action.is-primary:disabled {
-	background: var(--bg-active);
-	color: var(--fg-subtle);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-tertiary);
 }

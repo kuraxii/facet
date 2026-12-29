@@ -78,7 +78,7 @@ export function usageLevel(percent: number | null): UsageLevel {
 
 /** 圆弧颜色，跟着界面令牌走。 */
 const RING_STROKE: Record<UsageLevel, string> = {
-	normal: "var(--fg-muted)",
+	normal: "var(--ui-ink-secondary)",
 	warn: "var(--status-warn-fg)",
 	danger: "var(--status-err-fg)",
 };
@@ -111,7 +111,7 @@ export function ContextRing({ usage, size = 16, strokeWidth = 2 }: ContextRingPr
 					cy={center}
 					r={radius}
 					fill="none"
-					stroke="var(--bg-active)"
+					stroke="var(--ui-fill-active)"
 					strokeWidth={strokeWidth}
 				/>
 				{percent === null || percent <= 0 ? null : (

@@ -5,7 +5,7 @@
  * 双击在 100% 与适应窗口之间切、滚轮缩放、放大后拖拽平移、`←` / `→` 在同一组图片之间翻——
  * 控制条上不再摆它们，项越少越不挡图。
  *
- * 两簇都是浮在图片上的胶囊：底色 `--bg-surface`、轮廓只由 `--shadow-popover` 那条 1px 环给。
+ * 两簇都是浮在图片上的胶囊：底色 `--ui-surface-2`、轮廓只由 `--shadow-popover` 那条 1px 环给。
  */
 import { Download, Minus, Plus, X } from "lucide-react";
 import type { ReactNode } from "react";

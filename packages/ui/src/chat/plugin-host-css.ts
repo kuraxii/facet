@@ -9,23 +9,23 @@
 
 /** 同步到插件沙箱 iframe 的 CSS 变量名清单。 */
 export const PLUGIN_THEME_TOKEN_NAMES: readonly string[] = [
-	"--bg-canvas",
-	"--bg-subtle",
-	"--bg-surface",
-	"--bg-elevated",
-	"--bg-hover",
-	"--bg-active",
-	"--fg-default",
-	"--fg-muted",
-	"--fg-subtle",
-	"--border-subtle",
-	"--border-default",
+	"--ui-surface-1",
+	"--ui-surface-0",
+	"--ui-surface-2",
+	"--ui-surface-3",
+	"--ui-fill-hover",
+	"--ui-fill-active",
+	"--ui-ink-primary",
+	"--ui-ink-secondary",
+	"--ui-ink-tertiary",
+	"--ui-border-subtle",
+	"--ui-border-default",
 	"--ring",
 	"--focus-ring",
 	"--selection-bg",
-	"--seg-active-bg",
-	"--seg-track-bg",
-	"--seg-selected-bg",
+	"--ui-seg-active",
+	"--ui-seg-track",
+	"--ui-seg-selected",
 	"--set-button-bg",
 	"--set-input-bg",
 	"--accent-fg",
@@ -112,8 +112,8 @@ const HOST_BASE_AND_PRIMITIVES_CSS = `
 html, body {
 	margin: 0;
 	padding: 0;
-	background: var(--bg-canvas);
-	color: var(--fg-default);
+	background: var(--ui-surface-1);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-sans);
 	font-size: var(--text-body);
 	line-height: var(--leading-ui);
@@ -196,11 +196,11 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	min-width: 0;
 	height: var(--set-control-height);
 	padding: 0 var(--space-5);
-	border: 1px solid var(--border-default);
+	border: 1px solid var(--ui-border-default);
 	border-radius: var(--radius-lg);
 	background: var(--set-input-bg);
 	box-shadow: var(--shadow-settings);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
@@ -217,7 +217,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 :where(input:not([type="checkbox"]):not([type="radio"]), textarea)::placeholder,
 .facet-input::placeholder {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 :where(input:not([type="checkbox"]):not([type="radio"]), textarea):focus-visible,
@@ -228,7 +228,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 
 :where(input:not([type="checkbox"]):not([type="radio"]), textarea):disabled,
 .facet-input:disabled {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	cursor: default;
 }
 
@@ -248,11 +248,11 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	min-width: var(--set-select-min-width);
 	max-width: var(--set-select-max-width);
 	padding: 0 var(--set-select-icon-slot) 0 var(--set-select-inset);
-	border: 1px solid var(--border-default);
+	border: 1px solid var(--ui-border-default);
 	border-radius: var(--radius-lg);
 	background: var(--set-input-bg);
 	box-shadow: var(--shadow-settings);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
@@ -265,7 +265,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 :where(select):hover:not(:disabled) {
-	background: color-mix(in srgb, var(--fg-default) 3%, var(--seg-active-bg));
+	background: color-mix(in srgb, var(--ui-ink-primary) 3%, var(--ui-seg-active));
 }
 
 :where(select):focus-visible {
@@ -274,7 +274,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 :where(select):disabled {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	cursor: default;
 }
 
@@ -286,7 +286,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	translate: 0 -50%;
 	width: var(--set-select-icon);
 	height: var(--set-select-icon);
-	background-color: var(--fg-subtle);
+	background-color: var(--ui-ink-tertiary);
 	mask-image: ${CHEVRON_DOWN_MASK};
 	mask-repeat: no-repeat;
 	mask-size: 100% 100%;
@@ -304,7 +304,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	padding: var(--space-2);
 	border: 0;
 	border-radius: var(--radius-xl);
-	background: var(--bg-elevated);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 	outline: none;
 	scrollbar-gutter: auto;
@@ -338,15 +338,15 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	gap: var(--space-4);
 	padding: var(--space-3) var(--space-5);
 	border-radius: var(--radius-md);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	cursor: pointer;
 }
 
 :where(select) option:hover,
 :where(select) option:focus-visible {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 :where(select) option:checked {
@@ -356,7 +356,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 :where(select) option::checkmark {
 	order: 1;
 	margin-left: auto;
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 	font-size: var(--text-xs);
 }
 
@@ -383,7 +383,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	z-index: 1;
 	align-self: center;
 	padding: 0 var(--set-select-icon-slot) 0 var(--set-select-inset);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	text-align: left;
@@ -391,7 +391,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-select:has(select:disabled) .facet-select-label {
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 }
 
 /* 标准按钮原语：对齐 primitives.css .ui-btn 与 settings.css 次按钮 */
@@ -406,7 +406,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	border: 1px solid transparent;
 	border-radius: var(--radius-lg);
 	background: transparent;
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-family: var(--font-sans);
 	font-size: var(--text-ui);
 	font-weight: 400;
@@ -448,34 +448,34 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-btn:where([data-variant="secondary"]) {
-	border-color: var(--border-default);
+	border-color: var(--ui-border-default);
 	background: var(--set-button-bg);
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 	font-weight: 500;
 	box-shadow: var(--shadow-settings);
 }
 
 .facet-btn:where([data-variant="secondary"]):hover:not(:disabled) {
-	border-color: color-mix(in srgb, var(--fg-muted) 35%, var(--border-default));
-	background: var(--bg-hover);
+	border-color: color-mix(in srgb, var(--ui-ink-secondary) 35%, var(--ui-border-default));
+	background: var(--ui-fill-hover);
 }
 
 .facet-btn:where([data-variant="secondary"]):active:not(:disabled) {
-	background: var(--bg-active);
+	background: var(--ui-fill-active);
 }
 
 .facet-btn:where([data-variant="ghost"]) {
-	color: var(--fg-muted);
+	color: var(--ui-ink-secondary);
 }
 
 .facet-btn:where([data-variant="ghost"]):hover:not(:disabled) {
-	background: var(--bg-hover);
-	color: var(--fg-default);
+	background: var(--ui-fill-hover);
+	color: var(--ui-ink-primary);
 }
 
 .facet-btn:where([data-variant="ghost"]):active:not(:disabled) {
-	background: var(--bg-active);
-	color: var(--fg-default);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-primary);
 }
 
 .facet-btn:where([data-variant="danger"]) {
@@ -505,8 +505,8 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-btn:disabled {
-	background: var(--bg-active);
-	color: var(--fg-subtle);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-tertiary);
 	cursor: default;
 }
 
@@ -528,7 +528,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	padding: 0 var(--set-switch-inset);
 	border: 1px solid transparent;
 	border-radius: var(--radius-pill);
-	background: color-mix(in srgb, var(--fg-muted) 30%, transparent);
+	background: color-mix(in srgb, var(--ui-ink-secondary) 30%, transparent);
 	cursor: pointer;
 	transition:
 		background-color var(--dur-fast) var(--ease-standard),
@@ -574,9 +574,9 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	display: flex;
 	flex-direction: column;
 	padding: 0 var(--space-10);
-	border: 1px solid var(--border-subtle);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-xl);
-	background: var(--bg-surface);
+	background: var(--ui-surface-2);
 	box-shadow: var(--shadow-settings);
 }
 
@@ -590,7 +590,7 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-card > .facet-row + .facet-row {
-	border-top: 1px solid var(--border-subtle);
+	border-top: 1px solid var(--ui-border-subtle);
 }
 
 /* 状态圆点：对齐 primitives.css .ui-status-dot */
@@ -620,11 +620,11 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 }
 
 .facet-dot:where([data-tone="muted"]) {
-	background: var(--fg-subtle);
+	background: var(--ui-ink-tertiary);
 }
 
 .facet-dot:where([data-tone="off"]) {
-	border: 1.5px solid var(--fg-subtle);
+	border: 1.5px solid var(--ui-ink-tertiary);
 	background: transparent;
 }
 
@@ -638,8 +638,8 @@ select::picker(select)::-webkit-scrollbar-thumb:hover {
 	padding-inline: var(--space-3);
 	border: 0;
 	border-radius: var(--radius-pill);
-	background: var(--bg-active);
-	color: var(--fg-muted);
+	background: var(--ui-fill-active);
+	color: var(--ui-ink-secondary);
 	font-family: var(--font-mono);
 	font-size: var(--text-xs);
 	font-weight: 500;

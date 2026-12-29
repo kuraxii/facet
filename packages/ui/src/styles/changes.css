@@ -9,7 +9,7 @@
 /* 一句事实：不做提示条，也不加图标，只压弱一档颜色 */
 .chg-note {
 	margin: var(--space-3) var(--space-1);
-	color: var(--fg-subtle);
+	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
 	line-height: var(--leading-tight);
 }
@@ -29,5 +29,5 @@
 }
 
 .chg-retry:hover {
-	color: var(--fg-default);
+	color: var(--ui-ink-primary);
 }

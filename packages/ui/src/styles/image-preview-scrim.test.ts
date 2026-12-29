@@ -14,13 +14,15 @@ const preview = readFileSync(join(styles, "image-preview.css"), "utf8");
 const base = readFileSync(join(styles, "base.css"), "utf8");
 
 describe("图片预览的遮罩", () => {
-	it("遮罩浓度：`--bg-canvas` 取七成", () => {
-		expect(base).toContain("--image-preview-scrim: color-mix(in srgb, var(--bg-canvas) 70%, transparent);");
+	it("遮罩浓度：`--ui-surface-1` 取七成", () => {
+		expect(base).toContain(
+			"--image-preview-scrim: color-mix(in srgb, var(--ui-surface-1) 70%, transparent);",
+		);
 	});
 
 	it("整层那一层用它", () => {
 		expect(preview).toContain("background: var(--image-preview-scrim);");
-		expect(preview).not.toContain("background: var(--bg-canvas);");
+		expect(preview).not.toContain("background: var(--ui-surface-1);");
 	});
 
 	it("外层 `.modal-scrim` 透明，浓度不会叠两层", () => {

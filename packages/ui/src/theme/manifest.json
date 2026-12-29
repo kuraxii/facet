@@ -8,24 +8,15 @@
 			"tokens": {
 				"--background": "#ffffff",
 				"--card": "#ffffff",
-				"--sidebar": "#f5f5f5",
-				"--popover": "#f5f5f5",
-				"--foreground": "#0a0a0a",
-				"--muted-foreground": "#595959",
-				"--border": "#dcdcdc",
-				"--input": "#dcdcdc",
+				"--sidebar": "#f9f9f9",
+				"--popover": "#ffffff",
+				"--foreground": "#141414",
+				"--muted-foreground": "#525252",
 				"--ring": "#0969da",
 				"--text-link": "#0969da",
 				"--primary": "#0969da",
 				"--primary-foreground": "#ffffff",
 				"--editor-surface": "#fafafa"
-			},
-			"overrides": {
-				"--fg-subtle": "#737373",
-				"--border-subtle": "#e5e5e5",
-				"--seg-active-bg": "#ffffff",
-				"--seg-selected-bg": "#ffffff",
-				"--seg-track-bg": "color-mix(in srgb, var(--fg-default) 5%, transparent)"
 			}
 		},
 		{
@@ -34,27 +25,17 @@
 			"title": "Built-in Dark",
 			"group": "builtin",
 			"tokens": {
-				"--background": "#0d1117",
-				"--card": "#151b23",
-				"--sidebar": "#151b23",
-				"--popover": "#212830",
-				"--foreground": "#f0f6fc",
-				"--muted-foreground": "#9198a1",
-				"--border": "#3d444d",
-				"--input": "#3d444d",
+				"--background": "#1a1a1a",
+				"--card": "#202020",
+				"--sidebar": "#111111",
+				"--popover": "#262626",
+				"--foreground": "#efefef",
+				"--muted-foreground": "#b4b4b4",
 				"--ring": "#1f6feb",
 				"--text-link": "#4493f8",
 				"--primary": "#1f6feb",
 				"--primary-foreground": "#ffffff",
-				"--editor-surface": "#151b23"
-			},
-			"overrides": {
-				"--bg-surface": "#151b23",
-				"--border-subtle": "#2a313c",
-				"--fg-subtle": "#767e88",
-				"--seg-active-bg": "#212830",
-				"--seg-selected-bg": "#212830",
-				"--seg-track-bg": "color-mix(in srgb, var(--fg-default) 5%, transparent)"
+				"--editor-surface": "#161616"
 			}
 		},
 		{
@@ -69,8 +50,6 @@
 				"--popover": "#2f2d2b",
 				"--foreground": "#fafafa",
 				"--muted-foreground": "#ada9a5",
-				"--border": "#36332f",
-				"--input": "#36332f",
 				"--ring": "#d97757",
 				"--text-link": "#e89a7f",
 				"--primary": "#d97757",
@@ -79,12 +58,7 @@
 				"--editor-fg": "#d4d4d8"
 			},
 			"overrides": {
-				"--bg-surface": "#262523",
-				"--border-subtle": "#2c2a27",
-				"--fg-subtle": "#78746f",
-				"--seg-active-bg": "#2f2d2b",
-				"--seg-selected-bg": "#2f2d2b",
-				"--seg-track-bg": "color-mix(in srgb, var(--fg-default) 5%, transparent)",
+				"--ui-surface-2": "#262523",
 				"--status-ok-fg": "#6cb17b",
 				"--status-warn-fg": "#c09664",
 				"--status-err-fg": "#d8847b",
@@ -100,8 +74,8 @@
 				"--shadow-control": "inset 0 1px 0 0 rgb(255 255 255 / 5%), 0 1px 2px 0 rgb(0 0 0 / 24%)",
 				"--bubble-rim": "linear-gradient(to bottom, rgb(250 250 250 / 13%), rgb(250 250 250 / 5%))",
 				"--shadow-bubble": "0 2px 6px -1px rgb(0 0 0 / 28%), 0 1px 2px 0 rgb(0 0 0 / 18%)",
-				"--shadow-popover": "0 12px 32px rgb(0 0 0 / 40%), 0 0 0 1px var(--border-default)",
-				"--shadow-modal": "0 24px 64px rgb(0 0 0 / 45%), 0 0 0 1px var(--border-subtle)",
+				"--shadow-popover": "0 12px 32px rgb(0 0 0 / 40%), 0 0 0 1px var(--ui-border-default)",
+				"--shadow-modal": "0 24px 64px rgb(0 0 0 / 45%), 0 0 0 1px var(--ui-border-subtle)",
 				"--selection-bg": "color-mix(in srgb, var(--accent-fg) 22%, transparent)",
 				"--scrim-bg": "rgb(0 0 0 / 45%)"
 			}

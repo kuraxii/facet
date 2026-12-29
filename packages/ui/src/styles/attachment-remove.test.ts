@@ -36,7 +36,7 @@ describe("待发图片的移除按钮", () => {
 			const remove = block(selector);
 			expect(remove).not.toContain("rgb(");
 			expect(remove).not.toContain("transparent");
-			expect(remove).toMatch(/background: var\(--bg-[a-z-]+\)/);
+			expect(remove).toMatch(/background: var\(--ui-surface-\d\)/);
 		}
 	});
 });

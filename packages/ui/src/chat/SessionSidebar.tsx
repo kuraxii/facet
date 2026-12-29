@@ -215,7 +215,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 				/>
 			)}
 			<div className="sb-actions">
-				<Button variant="secondary" size="md" className="sb-new" onClick={onStartNew} disabled={!canCreate}>
+				<Button variant="soft" size="md" className="sb-new" onClick={onStartNew} disabled={!canCreate}>
 					<Plus size={ICON_SIZE.md} />
 					<span>{t("common.newSession")}</span>
 				</Button>

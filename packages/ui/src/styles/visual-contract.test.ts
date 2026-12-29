@@ -83,7 +83,9 @@ function readAny(relativePath: string): string {
 	return readFileSync(path, "utf8");
 }
 
+const tokens = read("ui-primitives/src/styles/tokens.css");
 const base = read("ui/src/styles/base.css");
+const tokenAndBase = `${tokens}\n${base}`;
 
 /** 取一份源码里某个变量第一次声明的值（去空白）。 */
 function declaredValue(source: string, name: string): string | undefined {
@@ -271,7 +273,7 @@ function countDebt(source: string): DebtCount {
 describe("视觉刻度与 visual-contract 一致", () => {
 	it("`:root` 里的刻度就是契约里的那几个数", () => {
 		for (const [name, expected] of SCALE_DECLARATIONS) {
-			expect(declaredValue(base, name), name).toBe(expected);
+			expect(declaredValue(tokenAndBase, name), name).toBe(expected);
 		}
 	});
 

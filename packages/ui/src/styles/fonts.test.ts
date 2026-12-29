@@ -56,7 +56,9 @@ describe("自带字体", () => {
 	});
 
 	it("字体包只有 Inter 与 noto-sans-sc", () => {
-		const imported = [...(index + fonts).matchAll(/@import\s+"(@[^"]+)"/g)].map((match) => match[1]);
+		const imported = [...(index + fonts).matchAll(/@import\s+"(@fontsource[^"]+)"/g)].map(
+			(match) => match[1],
+		);
 		expect(new Set(imported)).toEqual(
 			new Set([
 				"@fontsource-variable/noto-sans-sc",

@@ -58,7 +58,7 @@ describe("injectPluginBridgeIntoHtml", () => {
 				"--set-switch-width",
 			]),
 		);
-		const css = buildPluginHostCss({ "--bg-canvas": "#0d1117", "--fg-default": "#f0f6fc" }, "dark");
+		const css = buildPluginHostCss({ "--ui-surface-1": "#0d1117", "--ui-ink-primary": "#f0f6fc" }, "dark");
 		expect(css).toContain("appearance: base-select;");
 		expect(css).toContain("::-webkit-scrollbar");
 		expect(css).toContain(".facet-btn");
@@ -70,7 +70,7 @@ describe("injectPluginBridgeIntoHtml", () => {
 			pageId: "main",
 			locale: "zh-CN",
 		});
-		expect(html).toContain("--bg-canvas: #0d1117;");
+		expect(html).toContain("--ui-surface-1: #0d1117;");
 		expect(html).toContain("color-scheme: dark;");
 		expect(html).toContain("window.facetPlugin");
 		expect(html).toContain(PLUGIN_BRIDGE_PROTOCOL);

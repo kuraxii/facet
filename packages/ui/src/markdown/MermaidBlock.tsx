@@ -67,12 +67,12 @@ function themeCss(palette: Record<string, string>): string {
 function readThemeVariables(): Record<string, string> {
 	const css = getComputedStyle(document.documentElement);
 	const read = (name: string, fallback: string): string => css.getPropertyValue(name).trim() || fallback;
-	const card = read("--bg-surface", "#1b1b1f");
-	const surface = read("--bg-elevated", "#232327");
+	const card = read("--ui-surface-2", "#1b1b1f");
+	const surface = read("--ui-surface-3", "#232327");
 	// 边框与线条要比底色亮一档，否则深色底上几乎看不见
-	const border = read("--fg-subtle", "#71717a");
-	const text = read("--fg-default", "#fafafa");
-	const muted = read("--fg-muted", "#a1a1aa");
+	const border = read("--ui-ink-tertiary", "#71717a");
+	const text = read("--ui-ink-primary", "#fafafa");
+	const muted = read("--ui-ink-secondary", "#a1a1aa");
 	const font = read("--font-sans", "sans-serif");
 	const bodySize = read("--text-body", "14px");
 	return {

@@ -141,6 +141,9 @@ export function DraftProjectMenu({
 													<Folder size={ICON_SIZE.sm} aria-hidden="true" />
 													<span className="ell">{label}</span>
 												</span>
+												{isSelected ? (
+													<Check className="ui-menu-check" size={ICON_SIZE.sm} aria-hidden="true" />
+												) : null}
 											</MenuItem>
 											{onRemoveProject === undefined ? null : (
 												<div className="chip-pop-row-actions">
@@ -240,7 +243,9 @@ export function DraftProjectMenu({
 								<FolderXCorner size={ICON_SIZE.sm} aria-hidden="true" />
 								<span className="ell">{t("empty.noProject")}</span>
 							</span>
-							{cwd === undefined ? <Check size={ICON_SIZE.sm} aria-hidden="true" /> : null}
+							{cwd === undefined ? (
+								<Check className="ui-menu-check" size={ICON_SIZE.sm} aria-hidden="true" />
+							) : null}
 						</MenuItem>
 					</div>
 

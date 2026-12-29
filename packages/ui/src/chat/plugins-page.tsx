@@ -5,15 +5,17 @@
  * 本文件只负责数据编排与视图切换。
  */
 import type { PluginDetail, PluginSummary } from "@facet/protocol";
-import { ArrowLeft, Plus, Puzzle, RefreshCw } from "@facet/ui-primitives/icons";
+import { ArrowLeft, Plug, Plus, RefreshCw } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
+import { IconButton } from "../common/IconButton.tsx";
 import { LoadingBar } from "../common/LoadingBar.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { useHoverTip } from "../tip.tsx";
 import { PluginDetailView } from "./plugin-detail-view.tsx";
 import { PluginInstallModal } from "./plugin-install-modal.tsx";
 import { PluginListCard } from "./plugin-list-card.tsx";
@@ -43,6 +45,7 @@ export function PluginsPage({
 	onOpenPluginPage,
 }: PluginsPageProps): ReactNode {
 	const { t } = useI18n();
+	const tip = useHoverTip();
 	const [plugins, setPlugins] = useState<readonly PluginSummary[]>(() => initialPlugins ?? []);
 	const [loading, setLoading] = useState(initialPlugins === undefined);
 	const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
@@ -208,10 +211,15 @@ export function PluginsPage({
 							<span>{t("plugins.updateAll")}</span>
 						</Button>
 					) : null}
-					<Button variant="ghost" size="sm" disabled={isBusy} onClick={() => void reloadList(true)}>
-						<RefreshCw size={ICON_SIZE.sm} aria-hidden="true" />
-						<span>{t("plugins.refresh")}</span>
-					</Button>
+					<IconButton
+						size="sm"
+						disabled={isBusy}
+						aria-label={t("plugins.refresh")}
+						onClick={() => void reloadList(true)}
+						{...tip.handlers(t("plugins.refresh"))}
+					>
+						<RefreshCw size={ICON_SIZE.md} aria-hidden="true" />
+					</IconButton>
 					<Button
 						variant="primary"
 						size="sm"
@@ -240,7 +248,7 @@ export function PluginsPage({
 				{selectedSummary === undefined && !loading && plugins.length === 0 ? (
 					<div className="plugin-empty">
 						<div className="plugin-empty-icon">
-							<Puzzle size={ICON_SIZE.lg} aria-hidden="true" />
+							<Plug size={ICON_SIZE.lg} aria-hidden="true" />
 						</div>
 						<p className="plugin-hint">{t("plugins.empty")}</p>
 					</div>
@@ -300,6 +308,7 @@ export function PluginsPage({
 				onCancel={() => setPendingRemove(undefined)}
 				onConfirm={handleConfirmRemove}
 			/>
+			{tip.render()}
 		</div>
 	);
 }

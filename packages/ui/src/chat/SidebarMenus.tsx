@@ -218,6 +218,7 @@ export function SessionMenu({
 					>
 						{session.isPinned ? t("sidebar.unpinSession") : t("sidebar.pinSession")}
 					</MenuItem>
+					<hr className="sb-menu-divider" />
 					<MenuItem disabled={isBusy} onClick={() => void run(async () => await onArchive(session.path))}>
 						{t("sidebar.archiveSession")}
 					</MenuItem>

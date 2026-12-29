@@ -13,7 +13,7 @@ import { ChromeIconButton } from "./chrome-icon-button.tsx";
 /**
  * 侧栏开合线框图标：`panel-left / panel-right`（展开）与 `square-padding-left /
 /**
- * 顶栏侧栏开关共用字形：20x20 宽屏圆角矩形（`17×13.5` 居中，占比饱满），
+ * 顶栏侧栏开关共用字形：20x20 宽屏圆角矩形（`16.6×13.4` 居中，壁厚 `1.4u`），
  * 外框为实心环（`evenodd`），内部竖线为独立圆角矩形，由 CSS 纯 GPU `transform` 平移与收短。
  */
 export function PanelEdgeGlyph({ side, isOpen }: { side: "left" | "right"; isOpen: boolean }): ReactNode {
@@ -32,9 +32,9 @@ export function PanelEdgeGlyph({ side, isOpen }: { side: "left" | "right"; isOpe
 			<path
 				fillRule="evenodd"
 				clipRule="evenodd"
-				d="M4.5 3.25h11a3 3 0 0 1 3 3v7.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3v-7.5a3 3 0 0 1 3-3Zm0 1.5a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-7.5a1.5 1.5 0 0 0-1.5-1.5h-11Z"
+				d="M4.5 3.3h11a2.8 2.8 0 0 1 2.8 2.8v7.8a2.8 2.8 0 0 1-2.8 2.8h-11a2.8 2.8 0 0 1-2.8-2.8V6.1a2.8 2.8 0 0 1 2.8-2.8Zm0 1.4a1.4 1.4 0 0 0-1.4 1.4v7.8a1.4 1.4 0 0 0 1.4 1.4h11a1.4 1.4 0 0 0 1.4-1.4V6.1a1.4 1.4 0 0 0-1.4-1.4h-11Z"
 			/>
-			<rect className="panel-toggle-bar" x={x} y="4.25" width="1.5" height="11.5" rx="0.75" />
+			<rect className="panel-toggle-bar" x={x} y="4.3" width="1.4" height="11.4" rx="0.7" />
 		</svg>
 	);
 }

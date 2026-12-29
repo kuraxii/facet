@@ -138,7 +138,8 @@ describe("空状态页", () => {
 		expect(pop?.querySelector('svg[data-icon="folder-plus-corner"]')).not.toBeNull();
 		expect(pop?.querySelector('button[aria-label="重命名"]')).toBeNull();
 		const projectRows = pop?.querySelectorAll(".chip-pop-row-wrap .ui-menu-item") ?? [];
-		expect(projectRows[0]?.querySelector('svg[data-icon="check"]')).toBeNull();
+		expect(projectRows[0]?.querySelector('svg[data-icon="check"].ui-menu-check')).not.toBeNull();
+		expect(projectRows[1]?.querySelector('svg[data-icon="check"]')).toBeNull();
 
 		// 移除项目
 		const removeBtn = pop?.querySelectorAll<HTMLButtonElement>('button[aria-label="移除"]')[0];

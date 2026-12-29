@@ -104,7 +104,7 @@ describe("主题清单", () => {
 	});
 
 	it("内置主题走界面文案，导入主题保留自身名称", () => {
-		expect(appThemeLabel("builtin-light", t)).toBe("内置浅色");
+		expect(appThemeLabel("builtin-light", t)).toBe("Default Light");
 		expect(appThemeLabel("builtin-claude", t)).toBe("Claude");
 		expect(appThemeLabel("orca-github-dark-default", t)).toBe("GitHub Dark Default");
 	});

@@ -27,22 +27,11 @@ function themeOption(option: (typeof APP_THEME_OPTIONS)[number], t: Translate): 
 	};
 }
 
-function groupHeading(group: "builtin" | "github" | "vscode", t: Translate): string {
-	switch (group) {
-		case "builtin":
-			return t("theme.groupBuiltIn");
-		case "github":
-			return t("theme.groupGithub");
-		case "vscode":
-			return t("theme.groupVscode");
-	}
-}
-
 function appThemeGroups(base: ThemeBase, t: Translate): readonly ThemeSelectGroup[] {
 	const options = appThemesForBase(base);
 	return (["builtin", "github", "vscode"] as const).flatMap((group) => {
 		const items = options.filter((option) => option.group === group).map((option) => themeOption(option, t));
-		return items.length === 0 ? [] : [{ key: group, heading: groupHeading(group, t), options: items }];
+		return items.length === 0 ? [] : [{ key: group, options: items }];
 	});
 }
 
@@ -57,7 +46,7 @@ function editorThemeGroups(t: Translate): readonly ThemeSelectGroup[] {
 			themeOption(option, t),
 		);
 		if (items.length > 0) {
-			groups.push({ key: group, heading: groupHeading(group, t), options: items });
+			groups.push({ key: group, options: items });
 		}
 	}
 	return groups;

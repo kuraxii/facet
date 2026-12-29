@@ -107,37 +107,56 @@ function textButton(label: string, scope: ParentNode = document.body): HTMLButto
 }
 
 describe("AutomationsSection", () => {
-	it("列出任务与日程，立即运行触发 runNow，历史里展示运行并可打开会话", async () => {
+	it("默认渲染精简卡片网格，点击进入详情后可立即运行、打开会话、取消运行与切换启用态", async () => {
 		const { data, spies } = createDataSource(
-			[{ automation: automation() }],
-			[run({ status: "running", output: undefined, finishedAt: undefined })],
+			[{ automation: automation({ prompt: "检查所有 JSON 细节" }) }],
+			[run({ status: "running", output: "中间输出不应该直接平铺", finishedAt: undefined })],
 		);
 		const onOpenSession = vi.fn();
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit onOpenSession={onOpenSession} />);
 		});
 		await flush();
+		// 列表视图只展示名称、日程与目录尾段，不倾倒提示词正文
 		expect(container.textContent).toContain("每晚巡检");
 		expect(container.textContent).toContain("每天 09:00");
+		expect(container.textContent).toContain("app");
+		expect(container.textContent).not.toContain("检查所有 JSON 细节");
+		expect(container.querySelector(".auto-detail-inner")).toBeNull();
+
+		// 点击卡片进入详情视图
+		act(() => container.querySelector<HTMLButtonElement>(".auto-card")?.click());
+		await flush();
+		expect(container.querySelector(".auto-detail-title")?.textContent).toBe("每晚巡检");
+		// 运行历史不平铺正常输出正文
+		expect(container.textContent).not.toContain("中间输出不应该直接平铺");
 
 		act(() => textButton("立即运行")?.click());
 		await flush();
 		expect(spies.runNow).toHaveBeenCalledWith("a1");
 
-		// Master-Detail 自动选中首个任务并展示其运行记录
-		expect(textButton("取消运行")).toBeDefined();
-
-		act(() => textButton("打开会话")?.click());
+		// 点击运行行主区域打开会话
+		act(() => container.querySelector<HTMLButtonElement>(".auto-run-main")?.click());
 		expect(onOpenSession).toHaveBeenCalledWith("/sessions/r1.jsonl");
 
-		act(() => textButton("取消运行")?.click());
+		// 图标按钮取消运行
+		const cancelBtn = container.querySelector<HTMLButtonElement>('button[aria-label="取消运行"]');
+		expect(cancelBtn).not.toBeNull();
+		act(() => cancelBtn?.click());
 		await flush();
 		expect(spies.cancelRun).toHaveBeenCalledWith("r1");
+
+		// 启用开关直接提交 saveAutomation
+		const switchBtn = container.querySelector<HTMLButtonElement>(".auto-detail-actions .ui-switch");
+		expect(switchBtn).not.toBeNull();
+		act(() => switchBtn?.click());
+		await flush();
+		expect(spies.saveAutomation).toHaveBeenCalledWith(expect.objectContaining({ id: "a1", enabled: false }));
 	});
 
-	it("多任务时点击左侧清单切换右侧详情与运行历史", async () => {
+	it("多任务时点击卡片进入对应详情，点击返回回到网格", async () => {
 		const loadRuns = vi.fn(async (id: string) => [
-			run({ id: `run-${id}`, automationId: id, output: `输出-${id}` }),
+			run({ id: `run-${id}`, automationId: id, status: "failed", error: `错误-${id}` }),
 		]);
 		const base = createDataSource(
 			[
@@ -151,20 +170,22 @@ describe("AutomationsSection", () => {
 			root.render(<AutomationsSection data={data} canEdit onOpenSession={() => {}} />);
 		});
 		await flush();
-		expect(container.querySelector(".auto-detail-title")?.textContent).toBe("任务一");
-		expect(container.textContent).toContain("输出-a1");
+		const cards = [...container.querySelectorAll<HTMLButtonElement>(".auto-card")];
+		expect(cards).toHaveLength(2);
 
-		const secondItem = [...container.querySelectorAll<HTMLButtonElement>(".auto-item-btn")].find((btn) =>
-			btn.textContent?.includes("任务二"),
-		);
-		act(() => secondItem?.click());
+		act(() => cards.find((btn) => btn.textContent?.includes("任务二"))?.click());
 		await flush();
 		expect(loadRuns).toHaveBeenCalledWith("a2");
 		expect(container.querySelector(".auto-detail-title")?.textContent).toBe("任务二");
-		expect(container.textContent).toContain("输出-a2");
+		expect(container.textContent).toContain("错误-a2");
+
+		// 返回列表视图
+		act(() => textButton("自动化", container.querySelector(".auto-head") ?? container)?.click());
+		await flush();
+		expect(container.querySelectorAll(".auto-card")).toHaveLength(2);
 	});
 
-	it("有导出导入数据源时导出写文件、导入读文件并刷新列表", async () => {
+	it("有导出导入数据源时图标按钮导出写文件、导入读文件并刷新列表", async () => {
 		const base = createDataSource([], []);
 		const saveText = vi.fn(async () => true);
 		const importJson = vi.fn(async () => []);
@@ -178,7 +199,9 @@ describe("AutomationsSection", () => {
 			root.render(<AutomationsSection data={data} canEdit />);
 		});
 		await flush();
-		act(() => textButton("导出")?.click());
+		const exportBtn = container.querySelector<HTMLButtonElement>('button[aria-label="导出"]');
+		expect(exportBtn).not.toBeNull();
+		act(() => exportBtn?.click());
 		await flush();
 		expect(saveText).toHaveBeenCalledWith("automations.json", '{"version":1,"automations":[]}');
 
@@ -196,7 +219,7 @@ describe("AutomationsSection", () => {
 		});
 	});
 
-	it("新建弹窗提交日程与目标目录；只读连接下不能新建", async () => {
+	it("新建弹窗支持留空目录（无目录）提交，也支持直接挑目录并清除回无", async () => {
 		const { data, spies } = createDataSource([], []);
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit />);
@@ -207,14 +230,14 @@ describe("AutomationsSection", () => {
 		await flush();
 		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
 		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
-		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		const directory = document.body.querySelector<HTMLInputElement>('input[aria-label="目录"]');
 		expect(name).not.toBeNull();
 		expect(prompt).not.toBeNull();
 		expect(directory).not.toBeNull();
+		expect(directory?.placeholder).toBe("无");
 		act(() => {
 			if (name !== null) setInputValue(name, "晨间汇总");
 			if (prompt !== null) setTextareaValue(prompt, "汇总昨天的变更");
-			if (directory !== null) setInputValue(directory, "/work/app");
 		});
 		await flush();
 		act(() => textButton("保存")?.click());
@@ -225,27 +248,21 @@ describe("AutomationsSection", () => {
 			prompt: "汇总昨天的变更",
 			rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=0",
 			enabled: true,
-			cwd: "/work/app",
+			cwd: "",
 		});
 		// 新建草稿不带 id
 		expect(spies.saveAutomation.mock.calls[0]?.[0]).not.toHaveProperty("id");
 	});
 
-	it("目标目录用项目选择器：可搜索选项目、选路径按钮挑目录、菜单里添加项目", async () => {
+	it("有目录选择器时直接挑文件夹并支持一键清除回无（不按项目登记）", async () => {
 		const base = createDataSource([], []);
 		const pickFolder = vi
 			.fn<() => Promise<string | undefined>>()
 			.mockResolvedValueOnce("/picked/raw")
-			.mockResolvedValueOnce("/picked/added");
-		const addProject = vi.fn(async (path: string) => path);
+			.mockResolvedValueOnce("/picked/second");
 		const data: AutomationsDataSource = {
 			...base.data,
-			loadProjects: async () => [
-				{ path: "/work/app", name: "工作台", createdAt: 1, lastUsedAt: 2 },
-				{ path: "/work/other", name: undefined, createdAt: 1, lastUsedAt: 1 },
-			],
 			pickFolder,
-			addProject,
 		};
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit />);
@@ -255,53 +272,38 @@ describe("AutomationsSection", () => {
 		await flush();
 		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
 		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
-		const trigger = () => document.body.querySelector<HTMLButtonElement>('button[aria-label="目录"]');
-		expect(name).not.toBeNull();
-		expect(prompt).not.toBeNull();
-		expect(trigger()).not.toBeNull();
-		expect(trigger()?.textContent).toContain("选择项目或路径");
+		const folderBtn = () => document.body.querySelector<HTMLButtonElement>(".auto-folder-ctrl .ui-btn");
+		expect(folderBtn()?.textContent).toContain("无");
+
 		act(() => {
 			if (name !== null) setInputValue(name, "巡检");
 			if (prompt !== null) setTextareaValue(prompt, "检查");
 		});
 
-		// 打开菜单：搜索过滤后点选项目
-		act(() => trigger()?.click());
-		await flush();
-		const search = document.body.querySelector<HTMLInputElement>('input[aria-label="搜索项目"]');
-		expect(search).not.toBeNull();
-		act(() => {
-			if (search !== null) setInputValue(search, "工作");
-		});
-		await flush();
-		expect(textButton("/work/other")).toBeUndefined();
-		act(() => textButton("工作台")?.click());
-		await flush();
-		expect(trigger()?.textContent).toContain("工作台");
-
-		// 菜单外的「选择路径」只挑目录，不登记项目
-		act(() => textButton("选择路径")?.click());
+		// 挑目录后显示末段名，点清除回到「无」
+		act(() => folderBtn()?.click());
 		await flush();
 		expect(pickFolder).toHaveBeenCalledTimes(1);
-		expect(addProject).not.toHaveBeenCalled();
-		expect(trigger()?.textContent).toContain("/picked/raw");
-
-		// 菜单里的「添加项目」挑目录并登记
-		act(() => trigger()?.click());
+		expect(folderBtn()?.textContent).toContain("raw");
+		const clearBtn = document.body.querySelector<HTMLButtonElement>('button[aria-label="清除目录"]');
+		expect(clearBtn).not.toBeNull();
+		act(() => clearBtn?.click());
 		await flush();
-		act(() => textButton("添加项目")?.click());
+		expect(folderBtn()?.textContent).toContain("无");
+
+		// 再次挑目录并保存
+		act(() => folderBtn()?.click());
 		await flush();
 		expect(pickFolder).toHaveBeenCalledTimes(2);
-		expect(addProject).toHaveBeenCalledWith("/picked/added");
-		expect(trigger()?.textContent).toContain("/picked/added");
+		expect(folderBtn()?.textContent).toContain("second");
 
 		act(() => textButton("保存")?.click());
 		await flush();
 		expect(base.spies.saveAutomation).toHaveBeenCalledTimes(1);
-		expect(base.spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({ cwd: "/picked/added" });
+		expect(base.spies.saveAutomation.mock.calls[0]?.[0]).toMatchObject({ cwd: "/picked/second" });
 	});
 
-	it("代理后端可选 ACP Agent，模型只列已配置提供方的模型，切到 ACP 后不再提交模型与档位", async () => {
+	it("模型选择器内联在提示词下，代理与思考档位收进高级选项，切到 ACP 后不再提交模型与档位", async () => {
 		const base = createDataSource([], []);
 		const model = (provider: string, id: string, name: string) => ({
 			provider,
@@ -334,20 +336,29 @@ describe("AutomationsSection", () => {
 		await flush();
 		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
 		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
-		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		const directory = document.body.querySelector<HTMLInputElement>('input[aria-label="目录"]');
 		const modelSelect = () => document.body.querySelector<HTMLSelectElement>('select[aria-label="模型"]');
 		const thinkingSelect = () =>
 			document.body.querySelector<HTMLSelectElement>('select[aria-label="思考档位"]');
 		const agentSelect = () => document.body.querySelector<HTMLSelectElement>('select[aria-label="代理"]');
+
+		// 代理、模型与思考档位默认一起收在高级选项里
+		expect(modelSelect()).toBeNull();
+		expect(agentSelect()).toBeNull();
+		expect(thinkingSelect()).toBeNull();
+
+		act(() => document.body.querySelector<HTMLButtonElement>(".auto-advanced-toggle")?.click());
+		await flush();
 		expect(agentSelect()).not.toBeNull();
-		expect([...(agentSelect()?.options ?? [])].map((option) => option.textContent)).toEqual([
-			"Pi",
-			"Claude Code",
-		]);
+		expect(modelSelect()).not.toBeNull();
 		const modelOptions = [...(modelSelect()?.options ?? [])].map((option) => option.textContent ?? "");
 		expect(modelOptions[0]).toBe("默认模型");
 		expect(modelOptions.some((label) => label.includes("GPT-5"))).toBe(true);
 		expect(modelOptions.some((label) => label.includes("Claude"))).toBe(false);
+		expect([...(agentSelect()?.options ?? [])].map((option) => option.textContent)).toEqual([
+			"Pi",
+			"Claude Code",
+		]);
 		expect([...(thinkingSelect()?.options ?? [])][0]?.textContent).toBe("默认");
 
 		act(() => {
@@ -392,7 +403,7 @@ describe("AutomationsSection", () => {
 		expect(dialog?.textContent).toContain("新建自动化");
 	});
 
-	it("日程用分段切换、24 小时制时间与星期胶囊，每小时只显示分钟", async () => {
+	it("日程用下拉频率、24 小时制时间与星期胶囊，每小时只显示分钟", async () => {
 		const { data, spies } = createDataSource([], []);
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit />);
@@ -402,19 +413,28 @@ describe("AutomationsSection", () => {
 		await flush();
 		const name = document.body.querySelector<HTMLInputElement>('input[placeholder="每晚巡检"]');
 		const prompt = document.body.querySelector<HTMLTextAreaElement>("textarea.automation-prompt");
-		const directory = document.body.querySelector<HTMLInputElement>('input[placeholder="/绝对路径"]');
+		const directory = document.body.querySelector<HTMLInputElement>('input[aria-label="目录"]');
 		expect(document.body.querySelector(".auto-form-body.scroll-y")).not.toBeNull();
-		const cadence = document.body.querySelector<HTMLElement>('[role="radiogroup"][aria-label="日程"]');
-		expect(cadence).not.toBeNull();
+		const modeSelect = () => document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
+		expect(modeSelect()).not.toBeNull();
 		expect(document.body.querySelector('[role="radiogroup"][aria-label="天"]')).toBeNull();
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]')?.value).toBe("09");
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="分钟"]')?.value).toBe("00");
 		expect(document.body.querySelector('button[aria-label^="上午或下午"]')).toBeNull();
-		act(() => textButton("21:00")?.click());
+		const hourInput = document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]');
+		act(() => {
+			if (hourInput !== null) setInputValue(hourInput, "21");
+		});
 		await flush();
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]')?.value).toBe("21");
 
-		act(() => textButton("每周", cadence ?? document.body)?.click());
+		act(() => {
+			const select = modeSelect();
+			if (select !== null) {
+				Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, "weekly");
+				select.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
 		await flush();
 		const dayGroup = document.body.querySelector<HTMLElement>('[role="radiogroup"][aria-label="天"]');
 		expect(dayGroup).not.toBeNull();
@@ -434,21 +454,22 @@ describe("AutomationsSection", () => {
 			rrule: "FREQ=WEEKLY;BYDAY=WE;BYHOUR=21;BYMINUTE=0",
 		});
 
-		// 每小时档位只显示分钟与分钟预设，不显示小时
+		// 每小时档位只显示分钟，不显示小时
 		act(() => textButton("新建自动化")?.click());
 		await flush();
-		const hourlyCadence = document.body.querySelector<HTMLElement>('[role="radiogroup"][aria-label="日程"]');
-		act(() => textButton("每小时", hourlyCadence ?? document.body)?.click());
+		act(() => {
+			const select = modeSelect();
+			if (select !== null) {
+				Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, "hourly");
+				select.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
 		await flush();
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="小时"]')).toBeNull();
 		expect(document.body.querySelector<HTMLInputElement>('input[aria-label="分钟"]')).not.toBeNull();
-		expect(textButton(":00")).toBeDefined();
-		expect(textButton(":15")).toBeDefined();
-		expect(textButton(":30")).toBeDefined();
-		expect(textButton(":45")).toBeDefined();
 	});
 
-	it("自定义 cron 面板拆出五段字段并按状态行给出描述或错误", async () => {
+	it("自定义 cron 面板拆出五段字段并按 aria-invalid 标出合法性", async () => {
 		const { data } = createDataSource([], []);
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit />);
@@ -456,18 +477,20 @@ describe("AutomationsSection", () => {
 		await flush();
 		act(() => textButton("新建自动化")?.click());
 		await flush();
-		const cadence = document.body.querySelector<HTMLElement>('[role="radiogroup"][aria-label="日程"]');
-		act(() => textButton("自定义 cron", cadence ?? document.body)?.click());
+		act(() => {
+			const select = document.body.querySelector<HTMLSelectElement>('select[aria-label="日程"]');
+			if (select !== null) {
+				Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set?.call(select, "custom");
+				select.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
 		await flush();
 		const cronInput = document.body.querySelector<HTMLTextAreaElement>('textarea[aria-label="cron"]');
 		expect(cronInput).not.toBeNull();
 		expect(cronInput?.value).toBe("0 9 * * *");
-		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("每天 9:00");
-		act(() => {
-			if (cronInput !== null) setTextareaValue(cronInput, "");
-		});
-		await flush();
-		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("输入一个五字段 cron");
+		expect(cronInput?.getAttribute("aria-invalid")).toBe("false");
+		expect(document.body.querySelector(".auto-cron-status")).toBeNull();
+
 		act(() => {
 			if (cronInput !== null) setTextareaValue(cronInput, "0 9 * * 1-5");
 		});
@@ -476,40 +499,38 @@ describe("AutomationsSection", () => {
 			(item) => item.textContent ?? "",
 		);
 		expect(chips).toEqual(["分钟0", "小时9", "日*", "月*", "星期1-5"]);
-		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("工作日 9:00");
-		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
+		expect(cronInput?.getAttribute("aria-invalid")).toBe("false");
 
 		act(() => {
 			if (cronInput !== null) setTextareaValue(cronInput, "0 9 * *");
 		});
 		await flush();
-		const status = document.body.querySelector(".auto-cron-status.is-error");
-		expect(status?.textContent).toContain("保存前输入有效的五字段 cron");
+		expect(cronInput?.getAttribute("aria-invalid")).toBe("true");
 
 		// 完整 cron（按月）合法但归入自定义日程
 		act(() => {
 			if (cronInput !== null) setTextareaValue(cronInput, "0 9 1 * *");
 		});
 		await flush();
-		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
-		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("有效的自定义 cron");
+		expect(cronInput?.getAttribute("aria-invalid")).toBe("false");
 
 		// 多行复合 cron：精确表达分钟与小时都不同的多个时间点
 		act(() => {
 			if (cronInput !== null) setTextareaValue(cronInput, "10 9 * * 1-5\n30 13 * * 1-5");
 		});
 		await flush();
-		expect(document.body.querySelector(".auto-cron-status.is-error")).toBeNull();
-		expect(document.body.querySelector(".auto-cron-status")?.textContent).toContain("09:10, 13:30");
+		expect(cronInput?.getAttribute("aria-invalid")).toBe("false");
 	});
 
-	it("只读连接下新建按钮置灰", async () => {
+	it("只读连接下新建与详情操作按钮置灰", async () => {
 		const { data } = createDataSource([{ automation: automation() }], []);
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit={false} />);
 		});
 		await flush();
 		expect(textButton("新建自动化")?.disabled).toBe(true);
+		act(() => container.querySelector<HTMLButtonElement>(".auto-card")?.click());
+		await flush();
 		expect(textButton("立即运行")?.disabled).toBe(true);
 	});
 
@@ -518,6 +539,8 @@ describe("AutomationsSection", () => {
 		act(() => {
 			root.render(<AutomationsSection data={data} canEdit />);
 		});
+		await flush();
+		act(() => container.querySelector<HTMLButtonElement>(".auto-card")?.click());
 		await flush();
 		const deleteButton = container.querySelector<HTMLButtonElement>('button[aria-label="删除自动化"]');
 		expect(deleteButton).not.toBeNull();

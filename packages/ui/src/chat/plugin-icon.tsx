@@ -1,7 +1,7 @@
 /**
  * 宿主插件声明的线性图标映射。
  *
- * 将插件清单或声明式视图里的字符串图标名映射到自绘 20x20 图标；未识别时统一回退 `Puzzle`，
+ * 将插件清单或声明式视图里的字符串图标名映射到自绘 20x20 图标；未识别时统一回退 `Plug`，
  * 尺寸强制取自 `ICON_SIZE`。
  */
 import {
@@ -94,6 +94,6 @@ export function PluginIcon({
 	size?: number;
 	className?: string;
 }): ReactNode {
-	const Icon = (name === undefined ? undefined : ICON_MAP[name.toLowerCase()]) ?? Puzzle;
+	const Icon = (name === undefined ? undefined : ICON_MAP[name.toLowerCase()]) ?? Plug;
 	return <Icon size={size} className={className} />;
 }

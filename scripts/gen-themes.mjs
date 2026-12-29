@@ -40,7 +40,7 @@ const BASE_BLOCKS = {
 		["--shadow-bubble", "0 2px 6px -1px rgb(0 0 0 / 5%), 0 1px 2px 0 rgb(0 0 0 / 4%)"],
 		[
 			"--shadow-popover",
-			"0 8px 24px -4px rgb(0 0 0 / 10%), 0 2px 6px -1px rgb(0 0 0 / 5%), 0 0 0 1px var(--ui-border-subtle)",
+			"0 8px 24px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 8%), 0 0 0 1px var(--ui-border-subtle)",
 		],
 		["--shadow-modal", "0 24px 64px 0 rgb(0 0 0 / 18%), 0 0 0 1px var(--ui-border-subtle)"],
 		["--scrim-bg", "rgb(10 10 10 / 24%)"],
@@ -108,7 +108,10 @@ const BASE_BLOCKS = {
 		["--set-input-bg", "var(--ui-alpha-1)"],
 		["--bubble-rim", "linear-gradient(to bottom, rgb(255 255 255 / 14%), rgb(255 255 255 / 5%))"],
 		["--shadow-bubble", "0 2px 6px -1px rgb(0 0 0 / 32%), 0 1px 2px 0 rgb(0 0 0 / 20%)"],
-		["--shadow-popover", "0 6px 18px 0 rgb(0 0 0 / 45%), 0 0 0 1px var(--ui-border-default)"],
+		[
+			"--shadow-popover",
+			"0 8px 24px rgb(0 0 0 / 32%), 0 2px 6px rgb(0 0 0 / 18%), 0 0 0 1px var(--ui-border-default)",
+		],
 		["--shadow-modal", "0 24px 48px 0 rgb(0 0 0 / 75%), 0 0 0 1px var(--ui-border-default)"],
 		["--scrim-bg", "rgb(0 0 0 / 56%)"],
 		["--ui-alpha-1", "color-mix(in srgb, var(--ui-ink-primary) 7%, transparent)"],

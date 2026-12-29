@@ -181,22 +181,7 @@
 	margin: var(--space-4) var(--sidebar-edge) var(--space-4);
 }
 
-/* 新建会话：无边框柔和填充，字重与下方入口行保持一致（400） */
-.sb-new {
-	justify-content: flex-start;
-	width: 100%;
-	margin: 0;
-	padding-inline: var(--space-4);
-	background: var(--ui-fill-soft);
-	color: var(--ui-ink-primary);
-	font-weight: 400;
-}
-
-.sb-new:hover:not(:disabled) {
-	background: var(--ui-fill-soft-hover);
-}
-
-/* 自动化与插件入口：平时透明、悬停/开启时浮出透明叠加底，统一字重 400 */
+/* 自动化、新建会话与插件入口：平时透明、悬停/开启时浮出透明叠加底，统一字重 400 */
 .sb-automations {
 	justify-content: flex-start;
 	width: 100%;
@@ -254,8 +239,8 @@
 	left: 0;
 	z-index: var(--z-popup);
 	padding: var(--space-3);
-	border-radius: var(--radius-lg);
-	background: var(--ui-surface-2);
+	border-radius: var(--radius-xl);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 }
 
@@ -267,7 +252,7 @@
 .sb-session-menu {
 	left: auto;
 	width: max-content;
-	min-width: 140px;
+	min-width: 168px;
 	max-width: 220px;
 }
 
@@ -284,6 +269,12 @@
 	flex-direction: column;
 	align-items: stretch;
 	gap: var(--space-1);
+}
+
+.sb-menu-divider {
+	margin: var(--space-2) 0;
+	border: 0;
+	border-top: 1px solid var(--ui-border-subtle);
 }
 
 .sb-rename {
@@ -1001,9 +992,9 @@
 	min-width: 150px;
 	max-width: 240px;
 	margin: 0;
-	padding: var(--space-2);
-	border-radius: var(--radius-lg);
-	background: var(--ui-surface-2);
+	padding: var(--space-3);
+	border-radius: var(--radius-xl);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 }
 

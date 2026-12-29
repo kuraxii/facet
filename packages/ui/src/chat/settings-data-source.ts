@@ -23,7 +23,6 @@ import type {
 	ModelInfo,
 	ModelRef,
 	PackageListResult,
-	ProjectRecord,
 	ProviderInfo,
 	ProviderLoginState,
 	ProviderLoginType,
@@ -174,12 +173,8 @@ export interface AutomationsDataSource {
 	loadAgents?: () => Promise<readonly AgentAvailability[]>;
 	/** 读本机提供方清单（自动化模型选择据此过滤未配置凭证的模型） */
 	loadProviders?: () => Promise<readonly ProviderInfo[]>;
-	/** 读本机已登记项目（自动化目标目录选择用）；缺省时退化为手填路径输入 */
-	loadProjects?: () => Promise<readonly ProjectRecord[]>;
 	/** 弹出本机目录选择；取消返回 undefined */
 	pickFolder?: () => Promise<string | undefined>;
-	/** 把目录登记为项目并返回规范化路径；失败抛错 */
-	addProject?: (path: string) => Promise<string>;
 	/** 读自动化调度设置（并发上限）；缺省时不显示该控件 */
 	loadSettings?: () => Promise<AutomationSettings>;
 	/** 保存自动化调度设置 */

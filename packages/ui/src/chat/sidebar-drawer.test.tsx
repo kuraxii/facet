@@ -29,8 +29,9 @@ function render(isSettingsOpen = false): string {
 
 describe("侧栏页脚设置按钮", () => {
 	it("侧栏固定使用 .sb 类名，不再挂抽屉状态", () => {
-		expect(render()).toContain('class="sb"');
-		expect(render()).not.toContain("is-open");
+		const html = render();
+		expect(html).toContain('class="sb"');
+		expect(html).not.toMatch(/<aside[^>]*\bis-open\b/);
 	});
 
 	it("页脚渲染占据整行的设置按钮且不挂悬浮提示，并反映激活态", () => {

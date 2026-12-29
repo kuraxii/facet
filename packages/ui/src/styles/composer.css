@@ -1086,8 +1086,8 @@ button.composer-mention.is-clickable {
 	overflow-y: auto;
 	/* 短菜单不预留空白滚动条槽，保证列表项左右到弹窗边缘的间距对称 */
 	scrollbar-gutter: auto;
-	padding: var(--space-2);
-	border-radius: var(--radius-lg);
+	padding: var(--space-3);
+	border-radius: var(--radius-xl);
 	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 }
@@ -1121,14 +1121,6 @@ button.composer-mention.is-clickable {
 .chip-pop .ui-menu-item {
 	justify-content: space-between;
 	gap: var(--space-5);
-	height: var(--control-xs);
-	color: var(--ui-ink-secondary);
-	font-size: var(--text-xs);
-	line-height: var(--leading-tight);
-}
-
-.chip-pop .ui-menu-item:hover:not(:disabled) {
-	color: var(--ui-ink-primary);
 }
 
 .chip-pop .ui-menu-item.is-row {
@@ -1181,11 +1173,11 @@ button.composer-mention.is-clickable {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-1);
-	padding: var(--space-2);
+	padding: var(--space-3);
 }
 
 .chip-pop-list {
-	max-height: calc(var(--control-xs) * 7 + var(--space-1) * 8);
+	max-height: calc(var(--control-md) * 7 + var(--space-1) * 8);
 	overflow-y: auto;
 	scrollbar-gutter: stable;
 }
@@ -1237,8 +1229,9 @@ button.composer-mention.is-clickable {
 	color: var(--ui-ink-primary);
 }
 
-.chip-pop.is-project .chip-pop-row-wrap:hover > .ui-menu-item[data-selected="true"]:not(:disabled) {
-	background: var(--ui-fill-active);
+.chip-pop.is-project .chip-pop-row-wrap:hover .ui-menu-check,
+.chip-pop.is-project .chip-pop-row-wrap:focus-within .ui-menu-check {
+	visibility: hidden;
 }
 
 .chip-pop.is-project .chip-pop-row-actions {

@@ -5,7 +5,7 @@
  * 这样既支持高频插件（如 IM 机器人）一键直达，又防止装多插件后挤压会话收件箱。
  */
 import type { PluginSummary } from "@facet/protocol";
-import { LayoutGrid, Puzzle } from "@facet/ui-primitives/icons";
+import { LayoutGrid, Plug } from "@facet/ui-primitives/icons";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -99,7 +99,7 @@ export function SidebarPluginActions({
 					aria-pressed={isPluginsOpen}
 					onClick={onOpenPlugins}
 				>
-					<Puzzle size={ICON_SIZE.md} />
+					<Plug size={ICON_SIZE.md} />
 					<span className="sb-plugin-label ell">{t("sidebar.plugins")}</span>
 					{hasPluginIssue ? <StatusDot tone="err" /> : null}
 				</Button>

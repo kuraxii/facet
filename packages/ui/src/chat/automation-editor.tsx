@@ -1,8 +1,8 @@
 /**
  * 自动化任务的新建 / 编辑弹窗。
  *
- * 字段：名称、提示词、日程（预设档位或自定义 cron / RRULE）、目标目录、可选的模型与思考档位、
- * 启用开关。日程与必填字段校验都在提交前做，失败就地给事实与重试。
+ * 布局对齐简洁的上下分区：名称 → 宽敞指令输入（右下角内联模型选择）→ 单行日程触发器
+ * → 直接可选的工作目录（支持留空「无」，运行时落入主机 `scratchDir`）→ 默认折叠的高级选项。
  */
 import {
 	type AgentAvailability,
@@ -11,10 +11,9 @@ import {
 	type AutomationEventTrigger,
 	type ModelInfo,
 	PI_AGENT_ID,
-	type ProjectRecord,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { FolderOpen, X } from "@facet/ui-primitives/icons";
+import { Folder, X } from "@facet/ui-primitives/icons";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { Disclosure } from "../common/Disclosure.tsx";
@@ -28,7 +27,7 @@ import { useI18n } from "../i18n/I18nProvider.tsx";
 import { Modal, useModalPresence } from "../modal.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ChevronIcon } from "../transcript/chevron.tsx";
-import { AutomationDirectoryPicker } from "./automation-directory-picker.tsx";
+import { pathTail } from "./automation-detail-view.tsx";
 import {
 	DEFAULT_SCHEDULE_DRAFT,
 	type ScheduleDraft,
@@ -37,7 +36,6 @@ import {
 	validateScheduleDraft,
 } from "./automation-schedule.ts";
 import { AutomationSchedulePicker } from "./automation-schedule-picker.tsx";
-import { type DraftProjectOption, resolveDraftProjects } from "./draft-project-options.ts";
 import { THINKING_LEVELS } from "./provider-thinking-levels.ts";
 import { StatusNote } from "./settings-layout.tsx";
 
@@ -58,35 +56,32 @@ export interface AutomationEditorProps {
 	providerAuth?: Readonly<Record<string, boolean>> | undefined;
 	/** 读本机 Agent 清单；缺省时只有内置 Pi */
 	loadAgents?: () => Promise<readonly AgentAvailability[]>;
-	/** 读本机已登记项目；与 `pickFolder` 都缺省时目标目录退化为手填输入 */
-	loadProjects?: () => Promise<readonly ProjectRecord[]>;
-	/** 弹出本机目录选择；取消返回 undefined */
+	/** 弹出本机目录选择；缺省时退化为手填可选路径输入 */
 	pickFolder?: () => Promise<string | undefined>;
-	/** 把目录登记为项目并返回规范化路径 */
-	addProject?: (path: string) => Promise<string>;
 	/** 关闭弹窗 */
 	onClose: () => void;
-	/** 提交草稿；抛错时在弹窗内显示原文 */
+	/** 提交草稿；失败时抛错，由弹窗就地展示 */
 	onSubmit: (draft: AutomationDraft) => Promise<void>;
 }
 
-function modelKeyOf(initial: AutomationDefinition | undefined): string {
-	if (initial?.model === undefined) {
-		return "";
-	}
-	return `${initial.model.provider}/${initial.model.id}`;
+function modelKeyOf(definition: AutomationDefinition | undefined): string {
+	return definition?.model === undefined ? "" : `${definition.model.provider}/${definition.model.id}`;
 }
 
-function hasAdvancedConfig(initial: AutomationDefinition | undefined): boolean {
-	if (initial === undefined) {
+/** 已有任务如果动过任一高级项，打开编辑弹窗时默认展开，避免隐藏生效中的配置。 */
+function hasAdvancedConfig(definition: AutomationDefinition | undefined): boolean {
+	if (definition === undefined) {
 		return false;
 	}
 	return (
-		(initial.precheckCommand !== undefined && initial.precheckCommand.trim().length > 0) ||
-		initial.event !== undefined ||
-		initial.reuseSession === true ||
-		initial.worktree === true ||
-		initial.enabled === false
+		(definition.agentId !== undefined && definition.agentId !== PI_AGENT_ID) ||
+		definition.model !== undefined ||
+		definition.thinkingLevel !== undefined ||
+		(definition.precheckCommand !== undefined && definition.precheckCommand.trim().length > 0) ||
+		definition.reuseSession === true ||
+		definition.worktree === true ||
+		definition.event !== undefined ||
+		definition.enabled === false
 	);
 }
 
@@ -96,9 +91,7 @@ export function AutomationEditor({
 	models,
 	providerAuth,
 	loadAgents,
-	loadProjects,
 	pickFolder,
-	addProject,
 	onClose,
 	onSubmit,
 }: AutomationEditorProps): ReactNode {
@@ -107,8 +100,6 @@ export function AutomationEditor({
 	const [name, setName] = useState("");
 	const [prompt, setPrompt] = useState("");
 	const [cwd, setCwd] = useState("");
-	const [projects, setProjects] = useState<readonly DraftProjectOption[]>([]);
-	const [isPicking, setIsPicking] = useState(false);
 	const [precheckCommand, setPrecheckCommand] = useState("");
 	const [schedule, setSchedule] = useState<ScheduleDraft>(DEFAULT_SCHEDULE_DRAFT);
 	const [agentId, setAgentId] = useState<string>(PI_AGENT_ID);
@@ -122,47 +113,20 @@ export function AutomationEditor({
 	const [eventPath, setEventPath] = useState("");
 	const [eventCommand, setEventCommand] = useState("");
 	const [advancedOpen, setAdvancedOpen] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [error, setError] = useState<string | undefined>(undefined);
-
-	const refreshProjects = async (): Promise<void> => {
-		if (loadProjects === undefined) {
-			return;
-		}
-		try {
-			const loaded = await loadProjects();
-			setProjects(
-				resolveDraftProjects(
-					loaded.map((item) => ({ path: item.path, name: item.name })),
-					[],
-				),
-			);
-		} catch {
-			// 读不到项目清单时仍可手填或选路径
-		}
-	};
+	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [isPicking, setIsPicking] = useState(false);
 
 	useEffect(() => {
 		if (!open) {
-			setError(undefined);
-			setIsSubmitting(false);
 			return;
 		}
-		setProjects([]);
 		setAgents(DEFAULT_AGENTS);
 		void loadAgents?.()
 			.then((loaded) => {
-				setAgents(loaded.length === 0 ? DEFAULT_AGENTS : loaded);
-			})
-			.catch(() => undefined);
-		void loadProjects?.()
-			.then((loaded) => {
-				setProjects(
-					resolveDraftProjects(
-						loaded.map((item) => ({ path: item.path, name: item.name })),
-						[],
-					),
-				);
+				if (loaded.length > 0) {
+					setAgents(loaded);
+				}
 			})
 			.catch(() => undefined);
 		setName(initial?.name ?? "");
@@ -184,7 +148,7 @@ export function AutomationEditor({
 		setAdvancedOpen(hasAdvancedConfig(initial));
 		setError(undefined);
 		setIsSubmitting(false);
-	}, [initial, open, loadAgents, loadProjects]);
+	}, [initial, open, loadAgents]);
 
 	const handlePickPath = async (): Promise<void> => {
 		if (pickFolder === undefined || isPicking) {
@@ -204,7 +168,7 @@ export function AutomationEditor({
 		}
 	};
 
-	const usesDirectoryPicker = loadProjects !== undefined || pickFolder !== undefined;
+	const trimmedCwd = cwd.trim();
 	const agentOptions = [
 		...agents.map((agent) => ({
 			value: agent.id,
@@ -249,7 +213,7 @@ export function AutomationEditor({
 		if (isSubmitting) {
 			return;
 		}
-		if (name.trim().length === 0 || prompt.trim().length === 0 || cwd.trim().length === 0) {
+		if (name.trim().length === 0 || prompt.trim().length === 0) {
 			setError(t("settings.automationsPage.required"));
 			return;
 		}
@@ -272,10 +236,10 @@ export function AutomationEditor({
 			rrule: validated.rrule,
 			dtstart: initial?.schedule.dtstart ?? Date.now(),
 			enabled,
-			cwd: cwd.trim(),
+			cwd: trimmedCwd,
 			...(precheckCommand.trim().length === 0 ? {} : { precheckCommand: precheckCommand.trim() }),
 			...(reuseSession ? { reuseSession: true } : {}),
-			...(worktree ? { worktree: true } : {}),
+			...(worktree && trimmedCwd.length > 0 ? { worktree: true } : {}),
 			...(eventTrigger === undefined ? {} : { event: eventTrigger }),
 			...(agentId === PI_AGENT_ID ? {} : { agentId }),
 			...(agentId !== PI_AGENT_ID
@@ -338,7 +302,7 @@ export function AutomationEditor({
 							<label className="set-field">
 								<span className="set-label">{t("settings.automationsPage.prompt")}</span>
 								<Textarea
-									rows={4}
+									rows={6}
 									className="automation-prompt"
 									value={prompt}
 									disabled={isSubmitting}
@@ -359,92 +323,54 @@ export function AutomationEditor({
 								}}
 							/>
 
-							<div className="set-field">
+							<div className="auto-folder-row">
 								<span className="set-label">{t("settings.automationsPage.directory")}</span>
-								{usesDirectoryPicker ? (
-									<div className="auto-dir-bar">
-										<AutomationDirectoryPicker
+								<div className="auto-folder-ctrl">
+									{pickFolder === undefined ? (
+										<Input
+											size="sm"
+											className="mono auto-folder-input"
 											value={cwd}
-											projects={projects}
-											disabled={isSubmitting || isPicking}
-											onChange={(path) => {
-												setCwd(path);
+											disabled={isSubmitting}
+											aria-label={t("settings.automationsPage.directory")}
+											placeholder={t("settings.automationsPage.noDirectory")}
+											onChange={(event) => {
+												setCwd(event.target.value);
 												setError(undefined);
 											}}
-											{...(pickFolder === undefined ? {} : { pickFolder })}
-											{...(addProject === undefined ? {} : { addProject })}
-											onProjectsChanged={refreshProjects}
 										/>
-										{pickFolder === undefined ? null : (
-											<Button
-												variant="secondary"
-												size="sm"
-												className="auto-dir-browse"
-												disabled={isSubmitting || isPicking}
-												onClick={() => void handlePickPath()}
-											>
-												<FolderOpen size={ICON_SIZE.sm} aria-hidden="true" />
-												<span>{t("settings.automationsPage.pickPath")}</span>
-											</Button>
-										)}
-									</div>
-								) : (
-									<Input
-										size="md"
-										className="mono"
-										value={cwd}
-										disabled={isSubmitting}
-										placeholder={t("settings.automationsPage.directoryPlaceholder")}
-										onChange={(event) => {
-											setCwd(event.target.value);
-											setError(undefined);
-										}}
-									/>
-								)}
-							</div>
-						</div>
-
-						<div className="auto-exec-grid">
-							<div className="set-field">
-								<span className="set-label">{t("settings.automationsPage.agent")}</span>
-								<Select
-									value={agentId}
-									options={agentOptions}
-									ariaLabel={t("settings.automationsPage.agent")}
-									disabled={isSubmitting}
-									onChange={(value) => {
-										setAgentId(value);
-										setError(undefined);
-									}}
-								/>
-							</div>
-
-							{agentId === PI_AGENT_ID && models !== undefined ? (
-								<div className="set-field">
-									<span className="set-label">{t("settings.automationsPage.model")}</span>
-									<Select
-										value={modelKey}
-										options={modelOptions}
-										ariaLabel={t("settings.automationsPage.model")}
-										onChange={setModelKey}
-									/>
+									) : (
+										<Button
+											variant="soft"
+											size="sm"
+											disabled={isSubmitting || isPicking}
+											title={trimmedCwd.length > 0 ? trimmedCwd : undefined}
+											onClick={() => void handlePickPath()}
+										>
+											<Folder size={ICON_SIZE.sm} aria-hidden="true" />
+											<span className="ell">
+												{trimmedCwd.length > 0
+													? pathTail(trimmedCwd)
+													: t("settings.automationsPage.noDirectory")}
+											</span>
+										</Button>
+									)}
+									{trimmedCwd.length > 0 ? (
+										<IconButton
+											size="sm"
+											disabled={isSubmitting}
+											aria-label={t("settings.automationsPage.clearDirectory")}
+											onClick={() => {
+												setCwd("");
+												setWorktree(false);
+												setError(undefined);
+											}}
+										>
+											<X size={ICON_SIZE.sm} aria-hidden="true" />
+										</IconButton>
+									) : null}
 								</div>
-							) : null}
-
-							{agentId === PI_AGENT_ID ? (
-								<div className="set-field">
-									<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
-									<Select
-										value={thinkingLevel}
-										options={[
-											{ value: "", label: t("settings.automationsPage.thinkingDefault") },
-											...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
-										]}
-										ariaLabel={t("settings.automationsPage.thinkingLevel")}
-										onChange={setThinkingLevel}
-									/>
-								</div>
-							) : null}
+							</div>
 						</div>
 
 						<div className="auto-advanced">
@@ -452,7 +378,7 @@ export function AutomationEditor({
 								open={advancedOpen}
 								indicator={false}
 								className="auto-advanced-toggle"
-								onClick={() => setAdvancedOpen((open) => !open)}
+								onClick={() => setAdvancedOpen((isOpen) => !isOpen)}
 							>
 								<ChevronIcon isOpen={advancedOpen} />
 								<span>{t("settings.automationsPage.advanced")}</span>
@@ -460,6 +386,47 @@ export function AutomationEditor({
 
 							{advancedOpen ? (
 								<>
+									<div className="auto-exec-grid">
+										<div className="set-field">
+											<span className="set-label">{t("settings.automationsPage.agent")}</span>
+											<Select
+												value={agentId}
+												options={agentOptions}
+												ariaLabel={t("settings.automationsPage.agent")}
+												disabled={isSubmitting}
+												onChange={(value) => {
+													setAgentId(value);
+													setError(undefined);
+												}}
+											/>
+										</div>
+										{agentId === PI_AGENT_ID && models !== undefined ? (
+											<div className="set-field">
+												<span className="set-label">{t("settings.automationsPage.model")}</span>
+												<Select
+													value={modelKey}
+													options={modelOptions}
+													ariaLabel={t("settings.automationsPage.model")}
+													onChange={setModelKey}
+												/>
+											</div>
+										) : null}
+										{agentId === PI_AGENT_ID ? (
+											<div className="set-field">
+												<span className="set-label">{t("settings.automationsPage.thinkingLevel")}</span>
+												<Select
+													value={thinkingLevel}
+													options={[
+														{ value: "", label: t("settings.automationsPage.thinkingDefault") },
+														...THINKING_LEVELS.map((level) => ({ value: level, label: level })),
+													]}
+													ariaLabel={t("settings.automationsPage.thinkingLevel")}
+													onChange={setThinkingLevel}
+												/>
+											</div>
+										) : null}
+									</div>
+
 									<label className="set-field">
 										<span className="set-label">{t("settings.automationsPage.precheck")}</span>
 										<Input
@@ -555,7 +522,8 @@ export function AutomationEditor({
 												<span className="set-item-title">{t("settings.automationsPage.worktree")}</span>
 											</span>
 											<Switch
-												checked={worktree}
+												checked={worktree && trimmedCwd.length > 0}
+												disabled={trimmedCwd.length === 0}
 												aria-label={t("settings.automationsPage.worktree")}
 												onCheckedChange={setWorktree}
 											/>

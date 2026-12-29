@@ -426,9 +426,9 @@ dialog.dialog.is-narrow .dialog-actions {
 	flex-direction: column;
 	gap: var(--space-1);
 	width: var(--text-menu-width);
-	padding: var(--text-menu-padding);
-	border-radius: var(--radius-lg);
-	background: var(--ui-surface-2);
+	padding: var(--space-3);
+	border-radius: var(--radius-xl);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 }
 
@@ -447,7 +447,7 @@ dialog.dialog.is-narrow .dialog-actions {
 	gap: var(--space-1);
 	padding: var(--text-menu-padding);
 	border-radius: var(--radius-lg);
-	background: var(--ui-surface-2);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 }
 

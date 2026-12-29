@@ -215,10 +215,27 @@ export const SessionSidebar = memo(function SessionSidebar({
 				/>
 			)}
 			<div className="sb-actions">
-				<Button variant="soft" size="md" className="sb-new" onClick={onStartNew} disabled={!canCreate}>
-					<Plus size={ICON_SIZE.md} />
-					<span>{t("common.newSession")}</span>
-				</Button>
+				{(() => {
+					const isNewSessionOpen =
+						activeKey === undefined &&
+						!isAutomationsOpen &&
+						!isPluginsOpen &&
+						activePluginPage === undefined &&
+						!isSettingsOpen;
+					return (
+						<Button
+							variant="ghost"
+							size="md"
+							className={isNewSessionOpen ? "sb-automations is-open" : "sb-automations"}
+							aria-pressed={isNewSessionOpen}
+							onClick={onStartNew}
+							disabled={!canCreate}
+						>
+							<Plus size={ICON_SIZE.md} />
+							<span>{t("common.newSession")}</span>
+						</Button>
+					);
+				})()}
 				{onOpenAutomations === undefined ? null : (
 					<Button
 						variant="ghost"

@@ -1,44 +1,32 @@
 /**
- * 自动化页面主体（Master-Detail 左右分栏）。
+ * 自动化页面主体（两级 List Grid → Detail View 架构）。
  *
- * 左侧为全部定时任务的紧凑清单，右侧展示当前选中任务的摘要、操作条与运行历史卡片；
- * 数据由宿主提供（本机 host runtime），组件只负责呈现与触发。
+ * 默认展示简洁的双列卡片网格，只呈现任务名、状态点、日程与目录尾段；
+ * 点击卡片进入详情视图查看运行历史与元数据。
  */
-import type { AutomationDefinition, AutomationRun, AutomationSummary, ModelInfo } from "@facet/protocol";
-import {
-	ArrowUpRight,
-	CalendarClock,
-	Clock,
-	Download,
-	Folder,
-	MessageSquareText,
-	Pencil,
-	Play,
-	Plus,
-	Trash2,
-	Upload,
-} from "@facet/ui-primitives/icons";
+import type {
+	AutomationDefinition,
+	AutomationDraft,
+	AutomationRun,
+	AutomationSummary,
+	ModelInfo,
+} from "@facet/protocol";
+import { ArrowLeft, Clock, Download, Plus, Upload } from "@facet/ui-primitives/icons";
 import { type ChangeEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Badge } from "../common/Badge.tsx";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { IconButton } from "../common/IconButton.tsx";
 import { ListRow } from "../common/ListRow.tsx";
-import { StatusDot, type StatusDotTone } from "../common/StatusDot.tsx";
+import { StatusDot } from "../common/StatusDot.tsx";
 import { ScrollArea } from "../common/scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { ICON_SIZE } from "../styles/visual-contract.ts";
+import { useHoverTip } from "../tip.tsx";
+import { AutomationDetailView, pathTail, statusDotToneOf } from "./automation-detail-view.tsx";
 import { AutomationEditor } from "./automation-editor.tsx";
-import { formatRunMoment, runStatusView, scheduleLabel } from "./automation-schedule.ts";
+import { runStatusView, scheduleLabel } from "./automation-schedule.ts";
 import type { AutomationsDataSource } from "./settings-data-source.ts";
 import { StatusNote } from "./settings-layout.tsx";
-
-function statusDotToneOf(tone: ReturnType<typeof runStatusView>["tone"]): StatusDotTone {
-	if (tone === "done") return "ok";
-	if (tone === "failed") return "err";
-	if (tone === "running") return "accent";
-	return "muted";
-}
 
 /** 自动化分节参数。 */
 export interface AutomationsSectionProps {
@@ -50,54 +38,33 @@ export interface AutomationsSectionProps {
 	onOpenSession?: (file: string) => void;
 }
 
-/** 运行输出摘要的截断长度。 */
-const OUTPUT_PREVIEW_CHARS = 240;
-
 function errorText(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
 }
 
-function previewRunText(run: AutomationRun): string | undefined {
-	const raw = run.error !== undefined && run.error.length > 0 ? run.error : run.output;
-	if (raw === undefined) {
-		return undefined;
-	}
-	const compacted = raw.trim().replace(/\n{2,}/g, "\n");
-	if (compacted.length === 0) {
-		return undefined;
-	}
-	return compacted.length > OUTPUT_PREVIEW_CHARS ? `${compacted.slice(0, OUTPUT_PREVIEW_CHARS)}…` : compacted;
-}
-
-/** 格式化单次运行的耗时；缺少起止时间戳或倒挂时返回 undefined。 */
-function formatDuration(startedAt?: number, finishedAt?: number): string | undefined {
-	if (startedAt === undefined || finishedAt === undefined || finishedAt < startedAt) {
-		return undefined;
-	}
-	const seconds = Math.round((finishedAt - startedAt) / 1000);
-	if (seconds < 1) {
-		return "<1s";
-	}
-	if (seconds < 60) {
-		return `${seconds}s`;
-	}
-	const minutes = Math.floor(seconds / 60);
-	const rest = seconds % 60;
-	return rest === 0 ? `${minutes}m` : `${minutes}m ${rest}s`;
-}
-
-/** 取路径末段用于胶囊展示，兼容 POSIX 与 Windows 分隔符。 */
-function pathTail(path: string): string {
-	const trimmed = path.replace(/[\\/]+$/, "");
-	if (trimmed.length === 0) {
-		return path;
-	}
-	const parts = trimmed.split(/[\\/]/);
-	return parts[parts.length - 1] ?? path;
+/** 将现有任务定义转为可提交的草稿对象，仅覆写需要变更的字段。 */
+function draftFromDefinition(automation: AutomationDefinition, enabled: boolean): AutomationDraft {
+	return {
+		id: automation.id,
+		name: automation.name,
+		prompt: automation.prompt,
+		rrule: automation.schedule.rrule,
+		dtstart: automation.schedule.dtstart,
+		enabled,
+		cwd: automation.cwd,
+		...(automation.precheckCommand === undefined ? {} : { precheckCommand: automation.precheckCommand }),
+		...(automation.reuseSession === undefined ? {} : { reuseSession: automation.reuseSession }),
+		...(automation.worktree === undefined ? {} : { worktree: automation.worktree }),
+		...(automation.event === undefined ? {} : { event: automation.event }),
+		...(automation.agentId === undefined ? {} : { agentId: automation.agentId }),
+		...(automation.model === undefined ? {} : { model: automation.model }),
+		...(automation.thinkingLevel === undefined ? {} : { thinkingLevel: automation.thinkingLevel }),
+	};
 }
 
 export function AutomationsSection({ data, canEdit, onOpenSession }: AutomationsSectionProps): ReactNode {
 	const { t } = useI18n();
+	const tip = useHoverTip();
 	const [summaries, setSummaries] = useState<readonly AutomationSummary[]>([]);
 	const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
 	const [runs, setRuns] = useState<readonly AutomationRun[]>([]);
@@ -122,12 +89,9 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 				return;
 			}
 			setSummaries(loaded);
-			setSelectedId((current) => {
-				if (current !== undefined && loaded.some((item) => item.automation.id === current)) {
-					return current;
-				}
-				return loaded[0]?.automation.id;
-			});
+			setSelectedId((current) =>
+				current !== undefined && loaded.some((item) => item.automation.id === current) ? current : undefined,
+			);
 			setLoadError(undefined);
 		} catch (error) {
 			if (seq === loadSeq.current) {
@@ -215,7 +179,8 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 	}, [data]);
 
 	const selected = useMemo(
-		() => summaries.find((item) => item.automation.id === selectedId) ?? summaries[0],
+		() =>
+			selectedId === undefined ? undefined : summaries.find((item) => item.automation.id === selectedId),
 		[selectedId, summaries],
 	);
 
@@ -263,53 +228,61 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 		<div className="auto-page">
 			<header className="auto-head">
 				<div className="auto-head-title">
-					<h1 className="auto-title">{t("settings.automations")}</h1>
-					{summaries.length === 0 ? null : <Badge>{summaries.length}</Badge>}
-				</div>
-				<div className="auto-head-actions">
-					{data.importJson === undefined ? null : (
-						<input
-							ref={fileInputRef}
-							type="file"
-							accept="application/json,.json"
-							hidden
-							onChange={handleImportFile}
-						/>
-					)}
-					{data.importJson === undefined ? null : (
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={!canEdit}
-							onClick={() => fileInputRef.current?.click()}
-						>
-							<Upload size={ICON_SIZE.sm} aria-hidden="true" />
-							{t("settings.automationsPage.importAction")}
+					{selected === undefined ? (
+						<h1 className="auto-title">{t("settings.automations")}</h1>
+					) : (
+						<Button variant="ghost" size="sm" onClick={() => setSelectedId(undefined)}>
+							<ArrowLeft size={ICON_SIZE.md} aria-hidden="true" />
+							<span>{t("settings.automations")}</span>
 						</Button>
 					)}
-					{data.exportJson === undefined || data.saveText === undefined ? null : (
-						<Button
-							variant="ghost"
-							size="sm"
-							disabled={busyId === "export"}
-							onClick={() =>
-								void run("export", async () => {
-									const json = await data.exportJson?.();
-									if (json !== undefined) {
-										await data.saveText?.("automations.json", json);
-									}
-								})
-							}
-						>
-							<Download size={ICON_SIZE.sm} aria-hidden="true" />
-							{t("settings.automationsPage.exportAction")}
-						</Button>
-					)}
-					<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
-						<Plus size={ICON_SIZE.sm} aria-hidden="true" />
-						{t("settings.automationsPage.newAutomation")}
-					</Button>
 				</div>
+				{selected === undefined ? (
+					<div className="auto-head-actions">
+						{data.importJson === undefined ? null : (
+							<input
+								ref={fileInputRef}
+								type="file"
+								accept="application/json,.json"
+								hidden
+								onChange={handleImportFile}
+							/>
+						)}
+						{data.importJson === undefined ? null : (
+							<IconButton
+								size="sm"
+								aria-label={t("settings.automationsPage.importAction")}
+								disabled={!canEdit}
+								onClick={() => fileInputRef.current?.click()}
+								{...tip.handlers(t("settings.automationsPage.importAction"))}
+							>
+								<Upload size={ICON_SIZE.md} aria-hidden="true" />
+							</IconButton>
+						)}
+						{data.exportJson === undefined || data.saveText === undefined ? null : (
+							<IconButton
+								size="sm"
+								aria-label={t("settings.automationsPage.exportAction")}
+								disabled={busyId === "export"}
+								onClick={() =>
+									void run("export", async () => {
+										const json = await data.exportJson?.();
+										if (json !== undefined) {
+											await data.saveText?.("automations.json", json);
+										}
+									})
+								}
+								{...tip.handlers(t("settings.automationsPage.exportAction"))}
+							>
+								<Download size={ICON_SIZE.md} aria-hidden="true" />
+							</IconButton>
+						)}
+						<Button variant="primary" size="sm" disabled={!canEdit} onClick={startNew}>
+							<Plus size={ICON_SIZE.sm} aria-hidden="true" />
+							{t("settings.automationsPage.newAutomation")}
+						</Button>
+					</div>
+				) : null}
 			</header>
 
 			{loadError === undefined && actionError === undefined ? null : (
@@ -324,213 +297,80 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 				</div>
 			)}
 
-			{summaries.length === 0 ? (
-				<ScrollArea className="auto-body">
+			<ScrollArea className="auto-body">
+				{selected !== undefined ? (
+					<AutomationDetailView
+						summary={selected}
+						runs={runs}
+						canEdit={canEdit}
+						busyId={busyId}
+						onRunNow={() =>
+							void run(`run:${selected.automation.id}`, async () => {
+								await data.runNow(selected.automation.id);
+							})
+						}
+						onToggleEnabled={(enabled) =>
+							void run(`toggle:${selected.automation.id}`, async () => {
+								await data.saveAutomation(draftFromDefinition(selected.automation, enabled));
+							})
+						}
+						onEdit={() => startEdit(selected.automation)}
+						onDelete={() => setPendingDelete(selected)}
+						onCancelRun={(runId) =>
+							void run(`cancel:${runId}`, async () => {
+								await data.cancelRun(runId);
+							})
+						}
+						{...(onOpenSession === undefined ? {} : { onOpenSession })}
+					/>
+				) : summaries.length === 0 ? (
 					<div className="auto-empty">
 						<div className="auto-empty-icon">
 							<Clock size={ICON_SIZE.lg} aria-hidden="true" />
 						</div>
 						<p className="auto-hint">{t("settings.automationsPage.empty")}</p>
 					</div>
-				</ScrollArea>
-			) : (
-				<div className="auto-split">
-					<aside className="auto-list-pane">
-						<ScrollArea className="auto-list" gutter={false}>
-							<div className="auto-list-inner">
-								{summaries.map((summary) => {
-									const automation = summary.automation;
-									const isSelected = selected?.automation.id === automation.id;
-									const dotTone =
-										summary.lastRun === undefined ? undefined : runStatusView(summary.lastRun.status);
-									const subtitle = automation.prompt.trim() || pathTail(automation.cwd);
-									return (
-										<ListRow
-											key={automation.id}
-											as="button"
-											interactive
-											selected={isSelected}
-											className={`auto-item-btn${isSelected ? " is-selected" : ""}${automation.enabled ? "" : " is-disabled"}`}
-											onClick={() => setSelectedId(automation.id)}
-										>
-											<span className="auto-item-head">
-												{dotTone === undefined ? (
-													<StatusDot tone="muted" />
-												) : (
-													<StatusDot
-														tone={statusDotToneOf(dotTone.tone)}
-														role="img"
-														aria-label={t(dotTone.labelKey)}
-													/>
-												)}
-												<span className="auto-item-name ell">{automation.name}</span>
-												<span className="auto-item-schedule">
-													{scheduleLabel(automation.schedule.rrule, t)}
-												</span>
-											</span>
-											<span className="auto-item-meta">
-												<span className="ell">{subtitle}</span>
-												<span className="auto-item-next mono">{formatRunMoment(automation.nextRunAt)}</span>
-											</span>
-										</ListRow>
-									);
-								})}
-							</div>
-						</ScrollArea>
-					</aside>
-
-					<section className="auto-detail-pane">
-						{selected === undefined ? null : (
-							<ScrollArea className="auto-detail" gutter={false}>
-								<div className="auto-detail-inner">
-									<div className="auto-detail-head">
-										<div className="auto-detail-top">
-											<div className="auto-detail-title-row">
-												{selected.lastRun === undefined ? (
-													<StatusDot tone="muted" />
-												) : (
-													<StatusDot
-														tone={statusDotToneOf(runStatusView(selected.lastRun.status).tone)}
-														role="img"
-														aria-label={t(runStatusView(selected.lastRun.status).labelKey)}
-													/>
-												)}
-												<h2 className="auto-detail-title ell">{selected.automation.name}</h2>
-											</div>
-											<div className="auto-detail-actions">
-												<Button
-													variant="secondary"
-													size="sm"
-													disabled={!canEdit || busyId === `run:${selected.automation.id}`}
-													onClick={() =>
-														void run(`run:${selected.automation.id}`, async () => {
-															await data.runNow(selected.automation.id);
-														})
-													}
-												>
-													<Play size={ICON_SIZE.sm} aria-hidden="true" />
-													{t("settings.automationsPage.runNow")}
-												</Button>
-												<Button
-													variant="ghost"
-													size="sm"
-													disabled={!canEdit}
-													onClick={() => startEdit(selected.automation)}
-												>
-													<Pencil size={ICON_SIZE.sm} aria-hidden="true" />
-													{t("settings.automationsPage.edit")}
-												</Button>
-												<IconButton
-													size="sm"
-													aria-label={t("settings.automationsPage.delete")}
-													disabled={!canEdit}
-													onClick={() => setPendingDelete(selected)}
-												>
-													<Trash2 size={ICON_SIZE.md} />
-												</IconButton>
-											</div>
-										</div>
-										<div className="auto-detail-chips">
-											<span className="auto-meta-chip">
-												<Clock size={ICON_SIZE.sm} aria-hidden="true" />
-												<span>{scheduleLabel(selected.automation.schedule.rrule, t)}</span>
-											</span>
-											<span className="auto-meta-chip">
-												<CalendarClock size={ICON_SIZE.sm} aria-hidden="true" />
-												<span>
-													{t("settings.automationsPage.nextRun", {
-														time: formatRunMoment(selected.automation.nextRunAt),
-													})}
-												</span>
-											</span>
-											<span className="auto-meta-chip mono" title={selected.automation.cwd}>
-												<Folder size={ICON_SIZE.sm} aria-hidden="true" />
-												<span className="ell">{pathTail(selected.automation.cwd)}</span>
-											</span>
-										</div>
-										{selected.automation.prompt.trim().length === 0 ? null : (
-											<div className="auto-detail-prompt-box">
-												<MessageSquareText size={ICON_SIZE.sm} aria-hidden="true" />
-												<p className="auto-detail-prompt">{selected.automation.prompt}</p>
-											</div>
-										)}
-									</div>
-
-									<div className="auto-runs">
-										<div className="auto-runs-head">
-											<span>{t("settings.automationsPage.history")}</span>
-											<Badge>{runs.length}</Badge>
-										</div>
-										{runs.length === 0 ? (
-											<p className="auto-hint">{t("settings.automationsPage.noRuns")}</p>
-										) : (
-											<div className="auto-run-list">
-												{runs.map((item) => {
-													const view = runStatusView(item.status);
-													const preview = previewRunText(item);
-													const duration = formatDuration(item.startedAt, item.finishedAt);
-													return (
-														<div key={item.id} className="auto-run-row">
-															<div className="auto-run-rail">
-																<StatusDot
-																	tone={statusDotToneOf(view.tone)}
-																	role="img"
-																	aria-label={t(view.labelKey)}
-																/>
-																<span className="auto-run-line" aria-hidden="true" />
-															</div>
-															<div className="auto-run-body">
-																<div className="auto-run-top">
-																	<div className="auto-run-meta">
-																		<span className="auto-run-time mono">
-																			{formatRunMoment(item.scheduledFor)}
-																		</span>
-																		{duration === undefined ? null : (
-																			<span className="auto-run-dur mono">{duration}</span>
-																		)}
-																	</div>
-																	<div className="auto-run-actions">
-																		{item.status === "pending" || item.status === "running" ? (
-																			<Button
-																				variant="secondary"
-																				size="sm"
-																				disabled={!canEdit || busyId === `cancel:${item.id}`}
-																				onClick={() =>
-																					void run(`cancel:${item.id}`, async () => {
-																						await data.cancelRun(item.id);
-																					})
-																				}
-																			>
-																				{t("settings.automationsPage.cancelRun")}
-																			</Button>
-																		) : null}
-																		{item.sessionFile !== undefined && onOpenSession !== undefined ? (
-																			<Button
-																				variant="ghost"
-																				size="sm"
-																				className="auto-run-open"
-																				onClick={() => onOpenSession(item.sessionFile ?? "")}
-																			>
-																				{t("settings.automationsPage.openSession")}
-																				<ArrowUpRight size={ICON_SIZE.sm} aria-hidden="true" />
-																			</Button>
-																		) : null}
-																	</div>
-																</div>
-																{preview === undefined ? null : <p className="auto-run-output">{preview}</p>}
-															</div>
-														</div>
-													);
-												})}
-											</div>
-										)}
-									</div>
-								</div>
-							</ScrollArea>
-						)}
-					</section>
-				</div>
-			)}
+				) : (
+					<div className="auto-inner">
+						<div className="auto-grid">
+							{summaries.map((summary) => {
+								const automation = summary.automation;
+								const dotView =
+									summary.lastRun === undefined ? undefined : runStatusView(summary.lastRun.status);
+								return (
+									<ListRow
+										key={automation.id}
+										as="button"
+										interactive={false}
+										className={automation.enabled ? "auto-card" : "auto-card is-disabled"}
+										onClick={() => setSelectedId(automation.id)}
+									>
+										<span className="auto-card-name ell">{automation.name}</span>
+										<span className="auto-card-meta">
+											{dotView === undefined ? (
+												<StatusDot tone="muted" />
+											) : (
+												<StatusDot
+													tone={statusDotToneOf(dotView.tone)}
+													role="img"
+													aria-label={t(dotView.labelKey)}
+												/>
+											)}
+											<span className="ell">{scheduleLabel(automation.schedule.rrule, t)}</span>
+											{automation.cwd.trim().length > 0 ? (
+												<>
+													<span aria-hidden="true">·</span>
+													<span className="mono ell">{pathTail(automation.cwd)}</span>
+												</>
+											) : null}
+										</span>
+									</ListRow>
+								);
+							})}
+						</div>
+					</div>
+				)}
+			</ScrollArea>
 
 			<AutomationEditor
 				open={editorOpen}
@@ -538,9 +378,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 				models={models}
 				providerAuth={providerAuth}
 				{...(data.loadAgents === undefined ? {} : { loadAgents: data.loadAgents })}
-				{...(data.loadProjects === undefined ? {} : { loadProjects: data.loadProjects })}
 				{...(data.pickFolder === undefined ? {} : { pickFolder: data.pickFolder })}
-				{...(data.addProject === undefined ? {} : { addProject: data.addProject })}
 				onClose={() => setEditorOpen(false)}
 				onSubmit={async (draft) => {
 					const saved = await data.saveAutomation(draft);
@@ -572,6 +410,7 @@ export function AutomationsSection({ data, canEdit, onOpenSession }: Automations
 					});
 				}}
 			/>
+			{tip.render()}
 		</div>
 	);
 }

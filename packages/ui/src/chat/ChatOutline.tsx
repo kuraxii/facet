@@ -3,11 +3,13 @@
  *
  * 最近 20 轮以等距小圆点呈现（当前轮实心高亮），更早轮次按每 20 轮折成竖向胶囊。
  * 悬浮圆点弹出含助手摘要与时间戳的富预览卡，悬浮竖胶囊弹出可滚动时段目录。
- * 所有跳转均为瞬时定位，不播放平滑滚动动画。
+ * 追踪当前轮次复用 Antigravity 的 `IntersectionObserver` 模型：监听整轮 `.row` 区块而非单条气泡顶边，
+ * 贴底切最新轮，点选后以 `pinnedKeyRef` 锁定直至用户滚动解锁，避免滚动与高度微调导致的闪烁。
  */
 import type { TranscriptItem } from "@facet/client-core";
 import type { SessionOutlineTurn } from "@facet/protocol";
 import {
+	type MutableRefObject,
 	memo,
 	type ReactNode,
 	useCallback,
@@ -19,16 +21,19 @@ import {
 } from "react";
 import { PressButton } from "../common/PressButton.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
+import { prefersReducedMotion } from "../styles/reduced-motion.ts";
 import { VISUAL_SCALE } from "../styles/visual-contract.ts";
 import { measureStaleRows } from "../transcript/row-measure.ts";
-import { markScrollJumpAway, markScrollSettling } from "../transcript/scroll-settle.ts";
+import { isScrollSettling, markScrollJumpAway, markScrollSettling } from "../transcript/scroll-settle.ts";
 import {
 	activeOutlineIndex,
 	groupOutlineTurns,
 	mergeOutlineTurns,
+	OUTLINE_ACTIVE_HYSTERESIS_PX,
 	type OutlineRailNode,
 	type OutlineTurn,
 	outlineIsActive,
+	selectVisibleOutlineIndex,
 } from "./chat-outline.ts";
 import { OutlinePopover } from "./OutlinePopover.tsx";
 
@@ -58,18 +63,30 @@ function findOutlineElement(container: HTMLElement, key: string): Element | null
 	return container.querySelector(`[data-outline-key="${escaped}"]`);
 }
 
-function scrollContainerToKey(container: HTMLElement, key: string): boolean {
+function scrollContainerToKey(
+	container: HTMLElement,
+	key: string,
+	pulseAnimRef: MutableRefObject<Animation | null>,
+): number | null {
 	measureStaleRows(container);
 	const target = findOutlineElement(container, key);
 	if (target === null) {
-		return false;
+		return null;
 	}
 	const top = offsetInContainer(target, container);
 	markScrollJumpAway(container);
 	// 短暂标记程序化跳转窗口，避免落点触发的 scroll 事件立刻拉起自动续载造成二次跳动
 	markScrollSettling(container, 400);
 	container.scrollTop = Math.max(0, container.scrollTop + top - JUMP_OFFSET);
-	return true;
+	pulseAnimRef.current?.cancel();
+	pulseAnimRef.current =
+		!prefersReducedMotion() && typeof target.animate === "function"
+			? target.animate([{ opacity: 1 }, { opacity: 0.35 }, { opacity: 1 }], {
+					duration: 700,
+					easing: "ease-in-out",
+				})
+			: null;
+	return offsetInContainer(target, container);
 }
 
 export const ChatOutline = memo(function ChatOutline({
@@ -83,6 +100,9 @@ export const ChatOutline = memo(function ChatOutline({
 	const closeTimerRef = useRef<number | null>(null);
 	const pendingJumpRef = useRef<string | null>(null);
 	const activeLoadedHintRef = useRef<number | null>(null);
+	const pinnedKeyRef = useRef<string | null>(null);
+	const pinnedAnchorTopRef = useRef(0);
+	const pulseAnimRef = useRef<Animation | null>(null);
 
 	const turns = useMemo(
 		() => mergeOutlineTurns(outlineTurns, items, (index) => t("outline.fallback", { index })),
@@ -112,13 +132,160 @@ export const ChatOutline = memo(function ChatOutline({
 		}, POPOVER_CLOSE_DELAY_MS);
 	}, [clearCloseTimer]);
 
-	useEffect(() => () => clearCloseTimer(), [clearCloseTimer]);
+	useEffect(
+		() => () => {
+			clearCloseTimer();
+			pulseAnimRef.current?.cancel();
+		},
+		[clearCloseTimer],
+	);
 
-	// 追踪当前视口所在的轮次（仅在已加载轮次键集合变化时重绑监听并测量，避免流式每 token 触发强制布局）
+	// 追踪当前视口所在轮次：支持 IntersectionObserver 时监听整轮区块（零滚动布局读取），
+	// 不支持（如 jsdom）时退回 rAF + activeOutlineIndex 判定。
 	useEffect(() => {
 		if (container === null || loadedKeyFingerprint.length === 0) {
 			return;
 		}
+		activeLoadedHintRef.current = null;
+		const indexByKey = new Map<string, number>();
+		const currentKeys = loadedTurnsRef.current;
+		for (let i = 0; i < currentKeys.length; i += 1) {
+			const turn = currentKeys[i];
+			if (turn !== undefined) {
+				indexByKey.set(turn.key, i);
+			}
+		}
+
+		if (typeof IntersectionObserver === "function") {
+			const visibleElements = new Set<Element>();
+			const observedElements = new Set<Element>();
+			const turnIndexByElement = new WeakMap<Element, number>();
+			const elementByKey = new Map<string, Element>();
+			const isAtBottom = (): boolean =>
+				container.clientHeight > 0 &&
+				container.scrollHeight - container.scrollTop - container.clientHeight <= 2;
+			let lastAtBottom = isAtBottom();
+
+			const recompute = (): void => {
+				if (pendingJumpRef.current !== null) return;
+				const currentLoaded = loadedTurnsRef.current;
+				if (currentLoaded.length === 0) return;
+				lastAtBottom = isAtBottom();
+				const visibleIndices: number[] = [];
+				for (const el of visibleElements) {
+					if (!el.isConnected) {
+						visibleElements.delete(el);
+						continue;
+					}
+					const idx = turnIndexByElement.get(el);
+					if (idx !== undefined) {
+						visibleIndices.push(idx);
+					}
+				}
+				const pinnedIndex =
+					pinnedKeyRef.current !== null ? (indexByKey.get(pinnedKeyRef.current) ?? null) : null;
+				const nextIndex = selectVisibleOutlineIndex(visibleIndices, {
+					isAtBottom: lastAtBottom,
+					pinnedIndex,
+				});
+				if (pinnedKeyRef.current !== null && nextIndex !== pinnedIndex) {
+					pinnedKeyRef.current = null;
+				}
+				const matched = nextIndex === null ? undefined : currentLoaded[nextIndex];
+				if (matched !== undefined) {
+					setActiveKey((current) => (current === matched.key ? current : matched.key));
+				}
+			};
+
+			const observer = new IntersectionObserver(
+				(entries) => {
+					for (const entry of entries) {
+						if (entry.isIntersecting) {
+							visibleElements.add(entry.target);
+						} else {
+							visibleElements.delete(entry.target);
+						}
+					}
+					recompute();
+				},
+				{ root: container, rootMargin: `-${JUMP_OFFSET}px 0px 0px 0px` },
+			);
+
+			const syncObservedRows = (): void => {
+				const rows = container.querySelectorAll<HTMLElement>(".row");
+				const nextSet = new Set<Element>();
+				let currentTurnIndex: number | undefined;
+				for (const row of rows) {
+					const key = row.getAttribute("data-outline-key");
+					if (key !== null) {
+						const mapped = indexByKey.get(key);
+						if (mapped !== undefined) {
+							currentTurnIndex = mapped;
+							elementByKey.set(key, row);
+						}
+					}
+					if (currentTurnIndex === undefined) {
+						continue;
+					}
+					nextSet.add(row);
+					turnIndexByElement.set(row, currentTurnIndex);
+					if (!observedElements.has(row)) {
+						observedElements.add(row);
+						observer.observe(row);
+					}
+				}
+				for (const prev of observedElements) {
+					if (!nextSet.has(prev)) {
+						observedElements.delete(prev);
+						visibleElements.delete(prev);
+						observer.unobserve(prev);
+					}
+				}
+			};
+
+			syncObservedRows();
+			const column = container.querySelector(".column") ?? container;
+			const mutationObserver =
+				typeof MutationObserver === "function" ? new MutationObserver(syncObservedRows) : null;
+			mutationObserver?.observe(column, { childList: true });
+
+			const releasePin = (): void => {
+				if (pinnedKeyRef.current !== null) {
+					pinnedKeyRef.current = null;
+					recompute();
+				}
+			};
+			const onScroll = (): void => {
+				const pinnedKey = pinnedKeyRef.current;
+				if (pinnedKey !== null) {
+					if (!isScrollSettling(container)) {
+						const el = elementByKey.get(pinnedKey) ?? findOutlineElement(container, pinnedKey);
+						if (el === null || Math.abs(offsetInContainer(el, container) - pinnedAnchorTopRef.current) > 2) {
+							releasePin();
+						}
+					}
+					return;
+				}
+				if (isAtBottom() !== lastAtBottom) {
+					recompute();
+				}
+			};
+
+			container.addEventListener("wheel", releasePin, { passive: true });
+			container.addEventListener("touchstart", releasePin, { passive: true });
+			container.addEventListener("scroll", onScroll, { passive: true });
+			return () => {
+				container.removeEventListener("wheel", releasePin);
+				container.removeEventListener("touchstart", releasePin);
+				container.removeEventListener("scroll", onScroll);
+				mutationObserver?.disconnect();
+				observer.disconnect();
+				visibleElements.clear();
+				observedElements.clear();
+			};
+		}
+
+		// 回退路径：无 IntersectionObserver 的环境（如 jsdom）沿用 rAF 测量
 		const elementByKey = new Map<string, Element>();
 		for (const node of container.querySelectorAll("[data-outline-key]")) {
 			const key = node.getAttribute("data-outline-key");
@@ -142,8 +309,7 @@ export const ChatOutline = memo(function ChatOutline({
 		let frame = 0;
 		const measure = (): void => {
 			frame = 0;
-			// 跨段跳转尚未落位期间不覆盖 activeKey，避免先闪成窗口首轮再跳回目标轮
-			if (pendingJumpRef.current !== null) return;
+			if (pendingJumpRef.current !== null || isScrollSettling(container)) return;
 			const currentLoaded = loadedTurnsRef.current;
 			if (currentLoaded.length === 0) return;
 			const containerTop = container.getBoundingClientRect().top;
@@ -155,9 +321,9 @@ export const ChatOutline = memo(function ChatOutline({
 					const el = resolveElement(turn.key);
 					return el === null ? undefined : el.getBoundingClientRect().top - containerTop;
 				},
-				// 留 2px 容差：scrollTop 落盘后存在亚像素舍入，避免点击第 N 轮却高亮到第 N-1 轮
 				JUMP_OFFSET + 2,
 				activeLoadedHintRef.current,
+				OUTLINE_ACTIVE_HYSTERESIS_PX,
 			);
 			activeLoadedHintRef.current = index;
 			const matched = index === null ? undefined : currentLoaded[index];
@@ -184,8 +350,11 @@ export const ChatOutline = memo(function ChatOutline({
 		if (targetKey === null || container === null) {
 			return;
 		}
-		if (scrollContainerToKey(container, targetKey)) {
+		const landedTop = scrollContainerToKey(container, targetKey, pulseAnimRef);
+		if (landedTop !== null) {
 			pendingJumpRef.current = null;
+			pinnedKeyRef.current = targetKey;
+			pinnedAnchorTopRef.current = landedTop;
 			setActiveKey(targetKey);
 		}
 	}, [container, items]);
@@ -194,10 +363,16 @@ export const ChatOutline = memo(function ChatOutline({
 		(turn: OutlineTurn) => {
 			clearCloseTimer();
 			setHovered(null);
+			activeLoadedHintRef.current = null;
+			pinnedKeyRef.current = turn.key;
 			setActiveKey(turn.key);
-			if (container !== null && scrollContainerToKey(container, turn.key)) {
-				pendingJumpRef.current = null;
-				return;
+			if (container !== null) {
+				const landedTop = scrollContainerToKey(container, turn.key, pulseAnimRef);
+				if (landedTop !== null) {
+					pendingJumpRef.current = null;
+					pinnedAnchorTopRef.current = landedTop;
+					return;
+				}
 			}
 			if (onJumpToEntry !== undefined) {
 				pendingJumpRef.current = turn.key;

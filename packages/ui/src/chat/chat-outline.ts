@@ -310,20 +310,61 @@ export function formatOutlineGroupRange(
 }
 
 /**
- * 视口上沿所在的轮次（二分 + `hint` 命中）。
+ * 基于可见轮次集合判定当前高亮下标（对齐 Antigravity `IntersectionObserver` 模型）。
+ *
+ * - 若存在点选锁定 `pinnedIndex` 且仍在可见集合内，则保持锁定避免被底部钳位或微调覆盖；
+ * - 贴底时取可见集合里最新的轮次；其余情况取最顶部的轮次。
+ */
+export function selectVisibleOutlineIndex(
+	visibleIndices: Iterable<number>,
+	options: { readonly isAtBottom: boolean; readonly pinnedIndex?: number | null },
+): number | null {
+	let min: number | null = null;
+	let max: number | null = null;
+	let hasPinned = false;
+	const pinned = options.pinnedIndex;
+	for (const index of visibleIndices) {
+		if (!Number.isFinite(index) || index < 0) {
+			continue;
+		}
+		if (pinned !== undefined && pinned !== null && index === pinned) {
+			hasPinned = true;
+		}
+		if (min === null || index < min) {
+			min = index;
+		}
+		if (max === null || index > max) {
+			max = index;
+		}
+	}
+	if (min === null || max === null) {
+		return null;
+	}
+	if (hasPinned && pinned !== undefined && pinned !== null) {
+		return pinned;
+	}
+	return options.isAtBottom ? max : min;
+}
+
+/** 竖轨高亮切换的边界滞回像素，避免滚动或布局微抖时在相邻两轮之间反复闪烁。 */
+export const OUTLINE_ACTIVE_HYSTERESIS_PX = 24;
+
+/**
+ * 视口上沿所在的轮次（二分 + `hint` 命中 + 边界滞回）。
  */
 export function activeOutlineIndex(
 	count: number,
 	topOf: (index: number) => number | undefined,
 	viewportTop: number,
 	hint?: number | null,
+	hysteresis = 0,
 ): number | null {
 	if (hint !== undefined && hint !== null && hint >= 0 && hint < count) {
 		const here = topOf(hint);
 		const next = hint + 1;
 		const nextTop = next < count ? topOf(next) : undefined;
-		const hereOk = here !== undefined && Number.isFinite(here) && here <= viewportTop;
-		const nextOk = nextTop === undefined || !Number.isFinite(nextTop) || nextTop > viewportTop;
+		const hereOk = here !== undefined && Number.isFinite(here) && here <= viewportTop + hysteresis;
+		const nextOk = nextTop === undefined || !Number.isFinite(nextTop) || nextTop > viewportTop - hysteresis;
 		if (hereOk && nextOk) {
 			return hint;
 		}

@@ -11,6 +11,7 @@ import {
 	OUTLINE_MAGNIFY_RADIUS,
 	outlinePrompts,
 	outlineTickMagnification,
+	selectVisibleOutlineIndex,
 } from "./chat-outline.ts";
 
 /** 造一条消息单元，只填导航用得到的字段。 */
@@ -137,6 +138,36 @@ describe("activeOutlineIndex", () => {
 			expect(activeOutlineIndex(a.count, a.topOf, viewportTop)).toBe(reference(viewportTop));
 			expect(a.asked.length).toBeLessThanOrEqual(Math.ceil(Math.log2(list.length)) + 3);
 		}
+	});
+
+	it("启用滞回时，边界附近的微幅抖动保持当前高亮不闪烁，越过滞回带后正常切换", () => {
+		// hint = 1，第 1 项在 32px，第 2 项在 200px，视口参考线在 32px，滞回 24px
+		const jitterUp = tops([-400, 48, 200]); // 48 <= 32 + 24 -> 仍保持 1
+		expect(activeOutlineIndex(jitterUp.count, jitterUp.topOf, 32, 1, 24)).toBe(1);
+		const passedUp = tops([-400, 60, 200]); // 60 > 32 + 24 -> 切回 0
+		expect(activeOutlineIndex(passedUp.count, passedUp.topOf, 32, 1, 24)).toBe(0);
+
+		const jitterDown = tops([-400, -120, 20]); // 20 > 32 - 24 -> 仍保持 1
+		expect(activeOutlineIndex(jitterDown.count, jitterDown.topOf, 32, 1, 24)).toBe(1);
+		const passedDown = tops([-400, -120, 0]); // 0 <= 32 - 24 -> 切到 2
+		expect(activeOutlineIndex(passedDown.count, passedDown.topOf, 32, 1, 24)).toBe(2);
+	});
+});
+
+describe("selectVisibleOutlineIndex", () => {
+	it("非底部取可见集合最顶轮，贴底时取最新轮", () => {
+		expect(selectVisibleOutlineIndex([3, 5, 4], { isAtBottom: false })).toBe(3);
+		expect(selectVisibleOutlineIndex([3, 5, 4], { isAtBottom: true })).toBe(5);
+	});
+
+	it("pinnedIndex 仍在可见集合内时保持锁定，离开后自动释放", () => {
+		expect(selectVisibleOutlineIndex([3, 4, 5], { isAtBottom: true, pinnedIndex: 4 })).toBe(4);
+		expect(selectVisibleOutlineIndex([3, 4, 5], { isAtBottom: false, pinnedIndex: 4 })).toBe(4);
+		expect(selectVisibleOutlineIndex([6, 7], { isAtBottom: false, pinnedIndex: 4 })).toBe(6);
+	});
+
+	it("空集合返回 null", () => {
+		expect(selectVisibleOutlineIndex([], { isAtBottom: false })).toBeNull();
 	});
 });
 

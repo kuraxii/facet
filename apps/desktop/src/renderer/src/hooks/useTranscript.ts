@@ -8,7 +8,7 @@ import type { ChatMutation, ChatSessionHandle, SessionClient } from "@facet/clie
 import { createTranscriptCache, toTranscript } from "@facet/client-core";
 import type { SessionOutlineTurn } from "@facet/protocol";
 import type { ScrollEdges, ScrollRestore } from "@facet/ui";
-import { useStickToBottom } from "@facet/ui";
+import { isScrollSettling, useStickToBottom } from "@facet/ui";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** 距顶部或底部多少像素时自动触发双向续载。 */
@@ -191,16 +191,22 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 		await back.call(client);
 	}, [client]);
 
-	// 记住滚动位置，并在接近顶/底边界时自动无缝双向续载
+	// 记住滚动位置，并在接近顶/底边界时自动无缝双向续载；合并进 rAF 避免原生 scroll 里同步读 scrollHeight
 	useEffect(() => {
 		const element = scrollElement;
 		if (element === null || activeFile === undefined) return;
-		const onScroll = (): void => {
+		let frame = 0;
+		const syncScroll = (): void => {
+			frame = 0;
 			const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
 			scrollPositions.current.set(activeFile, {
 				top: element.scrollTop,
 				atBottom: !hasNewer && distance <= 24,
 			});
+			// 程序化跳转落定前抑制自动续载，避免刚定位完立刻前插/后插引发二次跳动
+			if (isScrollSettling(element)) {
+				return;
+			}
 			if (element.scrollTop <= AUTO_PAGE_THRESHOLD_PX && client.hasMore && !loadingOlder.current) {
 				loadOlderNow();
 			}
@@ -208,13 +214,24 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 				loadNewerNow();
 			}
 		};
+		const onScroll = (): void => {
+			if (frame !== 0) {
+				return;
+			}
+			frame = requestAnimationFrame(syncScroll);
+		};
 		const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
 		scrollPositions.current.set(activeFile, {
 			top: element.scrollTop,
 			atBottom: !hasNewer && distance <= 24,
 		});
 		element.addEventListener("scroll", onScroll, { passive: true });
-		return () => element.removeEventListener("scroll", onScroll);
+		return () => {
+			if (frame !== 0) {
+				cancelAnimationFrame(frame);
+			}
+			element.removeEventListener("scroll", onScroll);
+		};
 	}, [activeFile, client, hasNewer, loadNewerNow, loadOlderNow, scrollElement]);
 
 	const forgetScroll = useCallback((file: string) => {

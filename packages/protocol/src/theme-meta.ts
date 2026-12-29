@@ -55,7 +55,7 @@ export const APP_THEME_META: Readonly<Record<AppThemeId, AppThemeMeta>> = {
 		base: "dark",
 		title: "Built-in Dark",
 		group: "builtin",
-		canvas: "#0d1117",
+		canvas: "#1a1a1a",
 		previewAccent: "#1f6feb",
 	},
 	"builtin-claude": {

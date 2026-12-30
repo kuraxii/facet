@@ -6,6 +6,12 @@
 export type { AcpAgentOptions, AcpTransportTarget } from "./acp/acp-agent.ts";
 export { AcpAgent, formatAcpInitFailure } from "./acp/acp-agent.ts";
 export type {
+	AcpDeclarativeAdapter,
+	AcpDeclarativeAuthConfig,
+	AcpDeclarativeToolRule,
+} from "./acp/acp-declarative-adapter.ts";
+export { compileDeclarativeAcpAdapter } from "./acp/acp-declarative-adapter.ts";
+export type {
 	AcpAgentAdapter,
 	AcpAuthConfig,
 	AcpFullAccessConfig,

@@ -691,43 +691,6 @@ button.composer-mention.is-clickable {
 	color: var(--status-warn-fg);
 }
 
-/* 扩展与 MCP 诊断横幅（只陈述事实文案） */
-.session-issues-banner {
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: var(--space-2);
-	margin: 0 0 var(--space-3);
-	padding: var(--space-2) var(--space-3);
-	border-radius: var(--radius-md);
-	background: var(--ui-surface-3);
-	color: var(--status-warn-fg);
-	font-size: var(--text-xs);
-	line-height: var(--leading-ui);
-}
-
-.session-issues-lines {
-	display: flex;
-	flex: 1;
-	flex-direction: column;
-	gap: var(--space-1);
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-.session-issues-title {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-}
-
-.session-issues-actions {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: var(--space-2);
-}
-
 .ctx-pop-head {
 	display: flex;
 	align-items: center;

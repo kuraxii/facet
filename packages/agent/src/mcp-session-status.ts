@@ -151,6 +151,7 @@ export function observeMcpTransport(
 	const pendingMethods = new Map<string | number, string>();
 	let initialized = false;
 	let closed = false;
+	let closingByClient = false;
 	let authFailed = false;
 	let failed = false;
 	let lastErrorMessage: string | undefined;
@@ -207,7 +208,8 @@ export function observeMcpTransport(
 			return;
 		}
 		closed = true;
-		if (authFailed) {
+		// 客户端主动 close（例如会话重载或释放）属于预期关闭，不得误报为意外掉线
+		if (closingByClient || authFailed) {
 			return;
 		}
 		if (initialized) {
@@ -241,7 +243,10 @@ export function observeMcpTransport(
 				throw error;
 			}
 		},
-		close: () => inner.close(),
+		close: () => {
+			closingByClient = true;
+			return inner.close();
+		},
 		onMessage: (listener) => inner.onMessage(listener),
 		onError: (listener) => inner.onError(listener),
 		onClose: (listener) => inner.onClose(listener),

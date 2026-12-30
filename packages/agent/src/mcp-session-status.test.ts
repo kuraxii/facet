@@ -113,6 +113,17 @@ describe("MCP 传输层状态旁听", () => {
 		inner.emitClose();
 		expect(observations).toEqual([{ kind: "failed", error: "boom" }]);
 	});
+
+	it("客户端主动 close 时不误报 disconnected", async () => {
+		const inner = new FakeTransport();
+		const observations: McpTransportObservation[] = [];
+		const transport = observeMcpTransport(inner, (obs) => observations.push(obs));
+		await transport.send({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} } as JsonRpcMessage);
+		inner.emitMessage({ jsonrpc: "2.0", id: 1, result: { capabilities: {} } } as JsonRpcMessage);
+		await transport.close();
+		inner.emitClose();
+		expect(observations).toEqual([{ kind: "connected", hasResources: false }]);
+	});
 });
 
 describe("MCP 会话状态监视器", () => {

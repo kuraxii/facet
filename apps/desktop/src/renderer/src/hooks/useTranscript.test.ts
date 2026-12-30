@@ -189,3 +189,67 @@ describe("补一页的可用状态", () => {
 		expect(view.sink.current?.hasMore).toBe(false);
 	});
 });
+
+function SessionOutlineProbe(props: {
+	client: SessionClient;
+	openedSessionId: string;
+	activeFile: string;
+	sink: { current: Transcript | undefined };
+}): ReturnType<typeof createElement> {
+	const transcript = useTranscript({
+		client: props.client,
+		chat: createChatView(`chat:/${props.openedSessionId}`),
+		activeFile: props.activeFile,
+		openedSessionId: props.openedSessionId,
+	});
+	props.sink.current = transcript;
+	return createElement("div");
+}
+
+describe("切换会话时的轻量大纲归属", () => {
+	it("切到新会话的首帧立即丢弃旧会话大纲，避免小会话先闪现再消失", async () => {
+		let resolveOutline: ((turns: readonly { entryId: string; prompt: string }[]) => void) | undefined;
+		const { client } = fakeClient();
+		(
+			client as unknown as { loadOutline: () => Promise<readonly { entryId: string; prompt: string }[]> }
+		).loadOutline = () =>
+			new Promise((resolve) => {
+				resolveOutline = resolve;
+			});
+
+		const host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+		const sink: { current: Transcript | undefined } = { current: undefined };
+
+		// 先打开会话 s1，拿到 2 条大纲
+		act(() =>
+			root?.render(
+				createElement(SessionOutlineProbe, { client, openedSessionId: "s1", activeFile: "s1.jsonl", sink }),
+			),
+		);
+		await act(async () => {
+			resolveOutline?.([
+				{ entryId: "e1", prompt: "第一句" },
+				{ entryId: "e2", prompt: "第二句" },
+			]);
+			await Promise.resolve();
+		});
+		expect(sink.current?.outlineTurns).toHaveLength(2);
+
+		// 切到小会话 s2：在 s2 的 loadOutline 尚未返回前，首帧大纲必须立刻为空，绝不残留 s1 的大纲
+		act(() =>
+			root?.render(
+				createElement(SessionOutlineProbe, { client, openedSessionId: "s2", activeFile: "s2.jsonl", sink }),
+			),
+		);
+		expect(sink.current?.outlineTurns).toEqual([]);
+
+		// s2 的大纲返回后才生效
+		await act(async () => {
+			resolveOutline?.([{ entryId: "e-b1", prompt: "小会话一句" }]);
+			await Promise.resolve();
+		});
+		expect(sink.current?.outlineTurns).toEqual([{ entryId: "e-b1", prompt: "小会话一句" }]);
+	});
+});

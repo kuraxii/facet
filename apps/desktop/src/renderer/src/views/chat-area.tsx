@@ -355,7 +355,10 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 							canRevert={canFork && capabilities.canRevert}
 							onRevert={composer.revertTo}
 							maintenance={sessionView.state.maintenance}
-							isRunning={activity !== "idle"}
+							// 仅在对话回合真正推进时标记运行态，避免冷开历史会话后台初始化期间把最后一轮误判为流式未完导致闪烁
+							isRunning={
+								sessionView.state.phase !== "idle" || sessionView.state.maintenance?.kind === "retry"
+							}
 							onRetryTurn={canRetry ? composer.retryTurn : undefined}
 							onCopyDetails={copyText}
 							onCopyText={copyText}

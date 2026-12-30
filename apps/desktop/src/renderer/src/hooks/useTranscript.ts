@@ -14,6 +14,19 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 /** 距顶部或底部多少像素时自动触发双向续载。 */
 const AUTO_PAGE_THRESHOLD_PX = 120;
 
+/** 尚未拿到当前会话大纲时的稳定空数组引用，避免每次渲染生成新引用。 */
+const EMPTY_OUTLINE_TURNS: readonly SessionOutlineTurn[] = [];
+
+/** 绑定到会话与分支版本的大纲缓存，防止切会话或回退分支首帧残留旧会话大纲。 */
+interface ScopedOutlineState {
+	/** 所属会话标识 */
+	sessionId: string | undefined;
+	/** 所属分支版本 */
+	branchEpoch: number;
+	/** 服务端返回的大纲轮次 */
+	turns: readonly SessionOutlineTurn[];
+}
+
 export interface TranscriptOptions {
 	/** 会话客户端 */
 	client: ChatSessionHandle;
@@ -102,11 +115,22 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 	const [isLoadingNewer, setIsLoadingNewer] = useState(false);
 	const hasMore = client.hasMore;
 	const hasNewer = client.hasNewer === true;
-	const [outlineTurns, setOutlineTurns] = useState<readonly SessionOutlineTurn[]>([]);
+	const [outlineState, setOutlineState] = useState<ScopedOutlineState>({
+		sessionId: undefined,
+		branchEpoch: 0,
+		turns: EMPTY_OUTLINE_TURNS,
+	});
+	// 渲染期同步校验归属：切换会话或回退分支的首帧立即丢弃旧大纲，避免与新会话消息短暂合并造成闪现
+	const outlineTurns =
+		openedSessionId !== undefined &&
+		outlineState.sessionId === openedSessionId &&
+		outlineState.branchEpoch === branchEpoch
+			? outlineState.turns
+			: EMPTY_OUTLINE_TURNS;
 
 	useEffect(() => {
 		if (openedSessionId === undefined) {
-			setOutlineTurns([]);
+			setOutlineState({ sessionId: undefined, branchEpoch: 0, turns: EMPTY_OUTLINE_TURNS });
 			return;
 		}
 		loadingOlder.current = false;
@@ -122,14 +146,20 @@ export function useTranscript(options: TranscriptOptions): Transcript {
 	useEffect(() => {
 		const loadOutline = client.loadOutline;
 		if (openedSessionId === undefined || loadOutline === undefined) {
-			setOutlineTurns([]);
+			setOutlineState({ sessionId: undefined, branchEpoch: 0, turns: EMPTY_OUTLINE_TURNS });
 			return;
 		}
 		let cancelled = false;
+		const requestSessionId = openedSessionId;
+		const requestBranchEpoch = branchEpoch;
 		void loadOutline.call(client).then(
 			(turns) => {
 				if (!cancelled) {
-					setOutlineTurns(turns);
+					setOutlineState({
+						sessionId: requestSessionId,
+						branchEpoch: requestBranchEpoch,
+						turns,
+					});
 				}
 			},
 			() => undefined,

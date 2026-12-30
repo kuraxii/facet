@@ -77,8 +77,6 @@ export interface ChatAreaProps {
 	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
 	/** 会话错误条 */
 	errorBar: ReactNode;
-	/** 会话内 MCP 服务器状态提示条 */
-	mcpBanner?: ReactNode;
 	/** 标签菜单与文本的复制动作 */
 	copyText: (text: string) => void;
 	/** 输入区的命令式句柄：引用之后把结构插进去、光标放回末尾 */
@@ -133,7 +131,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		isBlocked,
 		queued,
 		errorBar,
-		mcpBanner,
 		copyText,
 		composerInput,
 		mentionFiles,
@@ -306,7 +303,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 			<div className="empty-wrap">
 				{errorBar}
 				{issuesBanner}
-				{mcpBanner}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -398,7 +394,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				<div className="footer-column chat-grid">
 					{errorBar}
 					{issuesBanner}
-					{mcpBanner}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

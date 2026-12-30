@@ -107,7 +107,7 @@ import { LOCAL_TARGET } from "../host-connection.ts";
 import { useHostRuntime } from "../host-context.tsx";
 import { loadInstalledSystemFonts } from "../local-fonts.ts";
 import { appStorage, type ScopedStorage } from "../local-storage.ts";
-import { mcpAttentionKey, mcpAttentionServers } from "../mcp-status.ts";
+import { formatMcpAttentionToast, mcpAttentionKey, mcpAttentionServers } from "../mcp-status.ts";
 import {
 	type ActiveTarget,
 	type DraftTarget,
@@ -118,7 +118,6 @@ import {
 import { useToast } from "../toast-provider.tsx";
 import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
-import { McpStatusBanner } from "./mcp-status-banner.tsx";
 import { NonChatMainView } from "./non-chat-main.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
@@ -547,19 +546,33 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const capabilities = capabilitiesOf(sessionView?.state.capabilities);
 	const mcpAttention = mcpAttentionServers(sessionView?.state.mcpServers ?? []);
 	const mcpAttentionSummary = mcpAttentionKey(mcpAttention);
-	const [dismissedMcpKey, setDismissedMcpKey] = useState<string | undefined>(undefined);
-	const mcpBanner =
-		mcpAttention.length === 0 || dismissedMcpKey === mcpAttentionSummary ? undefined : (
-			<McpStatusBanner
-				servers={mcpAttention}
-				onDismiss={() => setDismissedMcpKey(mcpAttentionSummary)}
-				onOpenSettings={() => {
-					setSettingsEndpoint(activeTarget?.endpoint ?? LOCAL_TARGET);
+	const mcpAttentionScopeKey =
+		mcpAttention.length === 0 ? "" : `${sessionView?.channel ?? ""}\0${mcpAttentionSummary}`;
+	const lastNotifiedMcpKeyRef = useRef<string>("");
+	useEffect(() => {
+		if (mcpAttentionScopeKey.length === 0) {
+			lastNotifiedMcpKeyRef.current = "";
+			return;
+		}
+		if (lastNotifiedMcpKeyRef.current === mcpAttentionScopeKey) {
+			return;
+		}
+		lastNotifiedMcpKeyRef.current = mcpAttentionScopeKey;
+		const { level, message } = formatMcpAttentionToast(mcpAttention);
+		const targetEndpoint = activeTarget?.endpoint ?? LOCAL_TARGET;
+		toast.show({
+			level,
+			message,
+			action: {
+				label: t("panel.mcpSettings"),
+				onClick: () => {
+					setSettingsEndpoint(targetEndpoint);
 					shell.setSettingsSection("mcp");
 					shell.openSettings();
-				}}
-			/>
-		);
+				},
+			},
+		});
+	}, [activeTarget?.endpoint, mcpAttention, mcpAttentionScopeKey, shell, t, toast]);
 	const providerAuth = host.catalog.auth;
 	const draftCommand = parseCommand(composer.draft.trim());
 	const isExtensionCommand =
@@ -1178,7 +1191,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				isBlocked={isBlocked}
 				queued={queued}
 				errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
-				mcpBanner={mcpBanner}
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}

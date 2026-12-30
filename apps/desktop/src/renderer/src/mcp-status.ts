@@ -19,3 +19,33 @@ export function mcpAttentionServers(servers: readonly McpSessionServerStatus[]):
 export function mcpAttentionKey(servers: readonly McpSessionServerStatus[]): string {
 	return servers.map((server) => `${server.name}\t${server.state}\t${server.error ?? ""}`).join("\n");
 }
+
+/** 将需要关注的 MCP 服务器整理为 Toast 轻提示的等级与事实摘要。 */
+export function formatMcpAttentionToast(servers: readonly McpSessionServerStatus[]): {
+	level: "warning" | "error";
+	message: string;
+} {
+	const hasFailed = servers.some((server) => server.state === "failed");
+	const summary =
+		servers.length === 1
+			? (() => {
+					const only = servers[0];
+					if (only === undefined) {
+						return "";
+					}
+					return only.error !== undefined && only.error.length > 0
+						? `${only.name}: ${only.error}`
+						: only.name;
+				})()
+			: servers
+					.map((server) =>
+						server.error !== undefined && server.error.length > 0
+							? `${server.name} (${server.error})`
+							: server.name,
+					)
+					.join(" · ");
+	return {
+		level: hasFailed ? "error" : "warning",
+		message: `MCP · ${summary}`,
+	};
+}

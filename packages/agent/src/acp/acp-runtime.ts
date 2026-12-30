@@ -9,6 +9,12 @@ import { randomUUID } from "node:crypto";
 import { Readable, Writable } from "node:stream";
 import { client, type McpServer, ndJsonStream, PROTOCOL_VERSION } from "@agentclientprotocol/sdk";
 import type { AcpAgentProfile, AcpConfigOption, AcpModeState, AgentAvailability } from "@facet/protocol";
+import type { ManagedAgent } from "../agent-contract.ts";
+import {
+	type ExternalAgentProbeResult,
+	type ExternalAgentProvider,
+	RemoteExternalAgent,
+} from "../external-agent-provider.ts";
 import { AcpAgent, formatAcpInitFailure } from "./acp-agent.ts";
 import type { AcpAgentAdapter } from "./acp-events.ts";
 import { AcpLoginManager } from "./acp-login.ts";
@@ -38,6 +44,12 @@ export class AcpAgentRuntime {
 	readonly index: AcpSessionIndex;
 	private readonly probeStore: AcpProbeSessionStore;
 	private readonly loginManager = new AcpLoginManager();
+	/** 插件子进程内运行的外部代理提供者表：`agentId -> ExternalAgentProvider` */
+	private readonly providers = new Map<string, ExternalAgentProvider>();
+	/** 外部代理最近一次探测结果缓存 */
+	private readonly providerProbeCache = new Map<string, ExternalAgentProbeResult>();
+	/** 外部代理进行中的登录会话归属：`loginId -> agentId` */
+	private readonly providerLoginOwners = new Map<string, string>();
 	private readonly resolveMcpServers?: AcpAgentRuntimeOptions["resolveMcpServers"];
 	private readonly onError?: (error: unknown) => void;
 
@@ -48,16 +60,40 @@ export class AcpAgentRuntime {
 			agentDir: configDir,
 			probeEnv: options.probeEnv,
 		});
+		this.registry.setExternalAvailabilityProvider(() =>
+			Array.from(this.providers.values(), (provider) => this.providerAvailability(provider)),
+		);
 		this.index = new AcpSessionIndex(acpDir);
 		this.probeStore = new AcpProbeSessionStore(acpDir);
 		this.resolveMcpServers = options.resolveMcpServers;
 		this.onError = options.onError;
 	}
 
-	/** 创建一条新的 ACP 会话（先同步建好句柄，由 SessionHub 订阅后调 initialize）。 */
-	create(options: { agentId: string; cwd?: string; name?: string; automation?: boolean }): AcpAgent {
-		const profile = this.requireEnabledProfile(options.agentId);
+	/** 创建一条新的外部会话（优先使用插件外部代理提供者，否则回落到内置 ACP 运行时）。 */
+	create(options: { agentId: string; cwd?: string; name?: string; automation?: boolean }): ManagedAgent {
+		const provider = this.providers.get(options.agentId);
 		const cwd = options.cwd ?? process.cwd();
+		if (provider !== undefined) {
+			const mcpServers =
+				this.resolveMcpServers?.({
+					cwd,
+					supportsHttp: true,
+					...(options.automation === true ? { automation: true } : {}),
+				}) ?? [];
+			return new RemoteExternalAgent({
+				id: randomUUID(),
+				cwd,
+				name: options.name,
+				automation: options.automation,
+				mcpServers,
+				provider,
+				onIndexSync: (info) => {
+					void this.index.upsert(info).catch((error) => this.onError?.(error));
+				},
+				onError: this.onError,
+			});
+		}
+		const profile = this.requireEnabledProfile(options.agentId);
 		return new AcpAgent({
 			id: randomUUID(),
 			profile,
@@ -80,14 +116,36 @@ export class AcpAgentRuntime {
 		});
 	}
 
-	/** 从轻量索引恢复一条已有 ACP 会话。 */
-	open(locator: string, cwdOverride?: string, options?: { automation?: boolean }): AcpAgent {
+	/** 从轻量索引恢复一条已有外部会话。 */
+	open(locator: string, cwdOverride?: string, options?: { automation?: boolean }): ManagedAgent {
 		const record = this.index.get(locator);
 		if (record === undefined) {
 			throw new Error(`ACP session not found in index: ${locator}`);
 		}
-		const profile = this.requireEnabledProfile(record.agentId);
 		const cwd = cwdOverride ?? record.cwd;
+		const provider = this.providers.get(record.agentId);
+		if (provider !== undefined) {
+			const mcpServers =
+				this.resolveMcpServers?.({
+					cwd,
+					supportsHttp: true,
+					...(options?.automation === true ? { automation: true } : {}),
+				}) ?? [];
+			return new RemoteExternalAgent({
+				id: record.externalSessionId,
+				cwd,
+				externalSessionId: record.externalSessionId,
+				name: record.name,
+				automation: options?.automation,
+				mcpServers,
+				provider,
+				onIndexSync: (info) => {
+					void this.index.upsert(info).catch((error) => this.onError?.(error));
+				},
+				onError: this.onError,
+			});
+		}
+		const profile = this.requireEnabledProfile(record.agentId);
 		return new AcpAgent({
 			id: record.externalSessionId,
 			profile,
@@ -109,6 +167,22 @@ export class AcpAgentRuntime {
 			},
 			onError: this.onError,
 		});
+	}
+
+	/** 动态注册一个完全运行在插件子进程内的外部代理提供者，返回注销函数。 */
+	registerProvider(provider: ExternalAgentProvider): () => void {
+		const id = provider.meta.id.trim();
+		if (id.length === 0 || id === "pi") {
+			throw new Error(`Invalid external agent id: ${provider.meta.id}`);
+		}
+		this.providers.set(id, provider);
+		this.providerProbeCache.delete(id);
+		return () => {
+			if (this.providers.get(id) === provider) {
+				this.providers.delete(id);
+				this.providerProbeCache.delete(id);
+			}
+		};
 	}
 
 	/** 动态注册一个由插件提供的 ACP 后端（强制要求携带合法 `icon`），返回注销函数。 */
@@ -133,9 +207,9 @@ export class AcpAgentRuntime {
 		return this.registry.unregisterDynamic(agentId);
 	}
 
-	/** 判断指定 ACP 后端当前是否已注册。 */
+	/** 判断指定外部后端当前是否已注册。 */
 	hasAgent(agentId: string): boolean {
-		return this.registry.hasAgent(agentId);
+		return this.providers.has(agentId) || this.registry.hasAgent(agentId);
 	}
 
 	/** 获取单个后端当前的可用性摘要。 */
@@ -143,20 +217,37 @@ export class AcpAgentRuntime {
 		return this.registry.listAvailability().find((item) => item.id === agentId);
 	}
 
-	/** 启动一次短生命探测子进程，验证目标 ACP CLI 能否完成 initialize 与认证握手。 */
+	/** 启动探测验证目标后端可用性；插件提供者由插件子进程自行完成探测。 */
 	async probeAgent(agentId: string): Promise<AgentAvailability> {
+		const provider = this.providers.get(agentId);
+		if (provider !== undefined) {
+			const result = await provider.probe();
+			this.providerProbeCache.set(agentId, result);
+			return this.providerAvailability(provider);
+		}
 		return await this.registry.probe(agentId, async (profile) => {
 			return await runAcpHandshakeProbe(profile, this.registry.getAdapter(profile.id));
 		});
 	}
 
-	/** 通过复用的占位空会话实时拉取新建草稿页所需的模式与模型/思考强度配置。 */
+	/** 拉取新建草稿页所需的模式与模型/思考强度配置。 */
 	async getDraftConfig(options: {
 		agentId: string;
 		cwd?: string;
 		configId?: string;
 		configValue?: string;
 	}): Promise<{ mode?: AcpModeState; configOptions: AcpConfigOption[] }> {
+		const provider = this.providers.get(options.agentId);
+		if (provider !== undefined) {
+			if (provider.getDraftConfig === undefined) {
+				return { configOptions: [] };
+			}
+			return await provider.getDraftConfig({
+				cwd: options.cwd ?? process.cwd(),
+				configId: options.configId,
+				configValue: options.configValue,
+			});
+		}
 		const profile = this.requireEnabledProfile(options.agentId);
 		return await probeAcpDraftConfig({
 			profile,
@@ -168,21 +259,64 @@ export class AcpAgentRuntime {
 		});
 	}
 
-	/** 启动指定 ACP 后端的交互式登录流程。 */
+	/** 启动指定后端的交互式登录流程。 */
 	async loginStart(agentId: string): Promise<{ loginId: string; authUrl?: string }> {
+		const provider = this.providers.get(agentId);
+		if (provider !== undefined) {
+			if (provider.loginStart === undefined) {
+				throw new Error(`Agent '${agentId}' does not support interactive login`);
+			}
+			const started = await provider.loginStart();
+			this.providerLoginOwners.set(started.loginId, agentId);
+			return started;
+		}
 		const profile = this.requireEnabledProfile(agentId);
 		return await this.loginManager.start(profile, this.registry.getAdapter(profile.id));
 	}
 
-	/** 提交授权码完成 ACP 登录并刷新后端可用状态。 */
+	/** 提交授权码完成登录并刷新后端可用状态。 */
 	async loginSubmit(loginId: string, code: string): Promise<AgentAvailability> {
+		const providerAgentId = this.providerLoginOwners.get(loginId);
+		if (providerAgentId !== undefined) {
+			this.providerLoginOwners.delete(loginId);
+			const provider = this.providers.get(providerAgentId);
+			if (provider?.loginSubmit === undefined) {
+				throw new Error(`Agent '${providerAgentId}' does not support login submission`);
+			}
+			const result = await provider.loginSubmit(loginId, code);
+			this.providerProbeCache.set(providerAgentId, result);
+			return this.providerAvailability(provider);
+		}
 		const agentId = await this.loginManager.submit(loginId, code);
 		return await this.probeAgent(agentId);
 	}
 
-	/** 取消正在进行的 ACP 登录流程。 */
+	/** 取消正在进行的交互式登录会话。 */
 	loginCancel(loginId: string): void {
+		const providerAgentId = this.providerLoginOwners.get(loginId);
+		if (providerAgentId !== undefined) {
+			this.providerLoginOwners.delete(loginId);
+			const provider = this.providers.get(providerAgentId);
+			void provider?.loginCancel?.(loginId).catch((error) => this.onError?.(error));
+			return;
+		}
 		this.loginManager.cancel(loginId);
+	}
+
+	private providerAvailability(provider: ExternalAgentProvider): AgentAvailability {
+		const cached = this.providerProbeCache.get(provider.meta.id);
+		return {
+			id: provider.meta.id,
+			kind: "acp",
+			name: provider.meta.name,
+			icon: provider.meta.icon,
+			available: cached?.available ?? true,
+			enabled: true,
+			builtIn: false,
+			...(cached?.binaryPath === undefined ? {} : { binaryPath: cached.binaryPath }),
+			...(cached?.issue === undefined ? {} : { issue: cached.issue }),
+			...(provider.meta.loginHint === undefined ? {} : { loginHint: provider.meta.loginHint }),
+		};
 	}
 
 	private requireEnabledProfile(agentId: string): AcpAgentProfile {

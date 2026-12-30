@@ -6,12 +6,6 @@
 export type { AcpAgentOptions, AcpTransportTarget } from "./acp/acp-agent.ts";
 export { AcpAgent, formatAcpInitFailure } from "./acp/acp-agent.ts";
 export type {
-	AcpDeclarativeAdapter,
-	AcpDeclarativeAuthConfig,
-	AcpDeclarativeToolRule,
-} from "./acp/acp-declarative-adapter.ts";
-export { compileDeclarativeAcpAdapter } from "./acp/acp-declarative-adapter.ts";
-export type {
 	AcpAgentAdapter,
 	AcpAuthConfig,
 	AcpFullAccessConfig,
@@ -35,6 +29,15 @@ export { AcpSessionIndex } from "./acp/acp-session-index.ts";
 export type { ManagedAgent } from "./agent-contract.ts";
 export { writeFileAtomic } from "./atomic-write.ts";
 export type { BuiltinMcpPreferences, BuiltinMcpServerRegistration } from "./builtin-mcp.ts";
+export type {
+	ExternalAgentEvent,
+	ExternalAgentProbeResult,
+	ExternalAgentProvider,
+	ExternalAgentProviderMeta,
+	ExternalAgentSessionBridge,
+	RemoteExternalAgentOptions,
+} from "./external-agent-provider.ts";
+export { RemoteExternalAgent } from "./external-agent-provider.ts";
 export type { CustomModelEntry, CustomProviderEntry } from "./model-config-store.ts";
 export { InvalidProviderError } from "./model-config-store.ts";
 export type { PageWindow } from "./paging.ts";

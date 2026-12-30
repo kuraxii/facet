@@ -250,6 +250,8 @@ export class AcpRegistryStore {
 	private readonly probeEnv: CommandProbeEnv;
 	/** 宿主插件在运行期动态注册的 ACP 后端 */
 	private readonly dynamicAgents = new Map<string, DynamicAgentEntry>();
+	/** 外部插件代理提供者的可用性快照回调 */
+	private externalAvailabilityProvider: (() => readonly AgentAvailability[]) | undefined;
 	/** 缓存上次通过 probeAgent 拿到的深度预检结果 */
 	private readonly probeCache = new Map<string, { issue?: string; checkedAt: number }>();
 
@@ -364,7 +366,12 @@ export class AcpRegistryStore {
 		return this.listProfiles().find((item) => item.id === id);
 	}
 
-	/** 返回包含 Pi 与全部 ACP 后端的可用性列表。 */
+	/** 注入外部插件代理提供者的可用性快照回调（由 `AcpAgentRuntime` 装配）。 */
+	setExternalAvailabilityProvider(provider: (() => readonly AgentAvailability[]) | undefined): void {
+		this.externalAvailabilityProvider = provider;
+	}
+
+	/** 返回包含 Pi、外部插件代理与全部 ACP 后端的可用性列表。 */
 	listAvailability(): AgentAvailability[] {
 		const piItem: AgentAvailability = {
 			id: PI_AGENT_ID,
@@ -374,19 +381,23 @@ export class AcpRegistryStore {
 			enabled: true,
 			builtIn: true,
 		};
-		const acpItems = this.listProfiles().map((profile) => {
-			const base = inspectAcpAvailability(
-				profile,
-				this.probeEnv,
-				this.getAdapter(profile.id)?.resolveCommand,
-			);
-			const cached = this.probeCache.get(profile.id);
-			if (base.available && cached?.issue !== undefined) {
-				return { ...base, available: false, issue: cached.issue };
-			}
-			return base;
-		});
-		return [piItem, ...acpItems];
+		const externalItems = this.externalAvailabilityProvider?.() ?? [];
+		const externalIds = new Set(externalItems.map((item) => item.id));
+		const acpItems = this.listProfiles()
+			.filter((profile) => !externalIds.has(profile.id))
+			.map((profile) => {
+				const base = inspectAcpAvailability(
+					profile,
+					this.probeEnv,
+					this.getAdapter(profile.id)?.resolveCommand,
+				);
+				const cached = this.probeCache.get(profile.id);
+				if (base.available && cached?.issue !== undefined) {
+					return { ...base, available: false, issue: cached.issue };
+				}
+				return base;
+			});
+		return [piItem, ...externalItems, ...acpItems];
 	}
 
 	/** 保存或更新一条 ACP 配置，写入后清理对应预检缓存。 */

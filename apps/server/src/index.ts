@@ -406,6 +406,9 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		});
 	};
 
+	let lastPluginMcpSignature = "";
+	let syncPluginMcp = (): void => {};
+
 	const pluginHost = new PluginHost({
 		pluginsDir: config.pluginsDir ?? join(config.dataDir, "..", "plugins"),
 		acpRuntime,
@@ -414,7 +417,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 		onChanged: () => {
 			sessions.publish(sessionsChannelFor(hostId), { type: "plugins/changed" });
-			factory.notifyMcpChanged();
+			// 仅在插件暴露的 MCP 端点集合真正变化时才通知重载，避免插件常规状态刷新触发所有空闲会话重复 reload
+			syncPluginMcp();
 		},
 		sessionsFactory: (pluginId) =>
 			createPluginSessionsFacade(pluginId, {
@@ -462,6 +466,21 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		headers: builtinMcp.headers,
 		defaultExposure: "direct",
 	});
+	const pluginMcpSignature = (): string =>
+		builtinMcp
+			.listPluginRegistrations()
+			.map((item) => `${item.name}|${item.url}|${item.readonlyUrl}`)
+			.sort()
+			.join("\n");
+	lastPluginMcpSignature = pluginMcpSignature();
+	syncPluginMcp = (): void => {
+		const next = pluginMcpSignature();
+		if (next === lastPluginMcpSignature) {
+			return;
+		}
+		lastPluginMcpSignature = next;
+		factory.notifyMcpChanged();
+	};
 	factory.setPluginMcpProvider(() => builtinMcp.listPluginRegistrations());
 
 	await pluginHost.start();

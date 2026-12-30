@@ -201,6 +201,13 @@ describe("PluginHost", () => {
 				setThinkingLevel: async (sessionId, level) => void events.push(`think:${sessionId}:${level}`),
 				compactSession: async () => {},
 				getSessionHistory: async () => [],
+				getSessionStatus: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
+				listAllSessions: () => [],
+				renameSession: async () => {},
+				waitForSessionIdle: async () => ({
+					timedOut: false,
+					status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+				}),
 				deleteOwnedSessions: async () => {
 					events.push(`deleteOwned:${pluginId}`);
 					return 1;

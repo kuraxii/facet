@@ -19,6 +19,8 @@ import {
 } from "@facet/protocol";
 import { errorLog, infoLog, warnLog } from "./log.ts";
 import { createPluginAcpFacade } from "./plugin-host/acp-facade.ts";
+import { NOOP_AUTOMATIONS_FACADE } from "./plugin-host/automations-facade.ts";
+import { createPluginHostUtilityFacade, NOOP_HOST_FACADE } from "./plugin-host/host-facade.ts";
 import {
 	checkRemotePluginUpdates,
 	installPluginFromSource,
@@ -27,17 +29,24 @@ import {
 	updateAllOutdatedPlugins,
 	updateSinglePlugin,
 } from "./plugin-host/install.ts";
+import { NOOP_PROJECTS_FACADE } from "./plugin-host/projects-facade.ts";
 import { createSecretStore, loadRegistryFile, saveRegistryFile } from "./plugin-host/storage.ts";
+import { NOOP_TERMINALS_FACADE } from "./plugin-host/terminals-facade.ts";
 import {
 	errorText,
 	type FacetPluginRuntimeContext,
 	type LoadedPlugin,
 	NOOP_SESSIONS,
+	type PluginAutomationsFacade,
 	type PluginBackendModule,
 	PluginHostError,
 	type PluginHostOptions,
+	type PluginHostUtilityFacade,
+	type PluginMcpServerDescriptor,
 	type PluginMcpToolDefinition,
+	type PluginProjectsFacade,
 	type PluginSessionsFacade,
+	type PluginTerminalsFacade,
 	type RegisteredPluginMcpTool,
 	type RegistryEntry,
 	readManifestFromDir,
@@ -45,18 +54,27 @@ import {
 } from "./plugin-host/types.ts";
 import { inlinePluginPageHtml, PLUGIN_MANIFEST_FILENAME, resolveSafePluginPath } from "./plugin-manifest.ts";
 
+export { createPluginAutomationsFacade } from "./plugin-host/automations-facade.ts";
+export { createPluginHostUtilityFacade } from "./plugin-host/host-facade.ts";
+export { createPluginProjectsFacade, type PluginProjectsFacadeDeps } from "./plugin-host/projects-facade.ts";
+export { createPluginTerminalsFacade } from "./plugin-host/terminals-facade.ts";
 export type {
 	FacetPluginRuntimeContext,
 	PluginAcpAgentRegistration,
 	PluginAcpFacade,
+	PluginAutomationsFacade,
 	PluginCreateSessionOptions,
 	PluginHostOptions,
+	PluginHostUtilityFacade,
+	PluginMcpServerDescriptor,
 	PluginMcpToolAnnotations,
 	PluginMcpToolDefinition,
 	PluginMcpToolResult,
 	PluginOpenSessionOptions,
+	PluginProjectsFacade,
 	PluginSecretStore,
 	PluginSessionsFacade,
+	PluginTerminalsFacade,
 	RegisteredPluginMcpTool,
 } from "./plugin-host/types.ts";
 export { PluginHostError } from "./plugin-host/types.ts";
@@ -83,6 +101,22 @@ export class PluginHost {
 	private readonly registryFile: string;
 	private readonly onChanged: () => void;
 	private readonly sessionsFactory: (pluginId: string) => PluginSessionsFacade;
+	private readonly projectsFactory: (
+		pluginId: string,
+		permissions: ReadonlySet<string>,
+	) => PluginProjectsFacade;
+	private readonly terminalsFactory: (
+		pluginId: string,
+		permissions: ReadonlySet<string>,
+	) => PluginTerminalsFacade;
+	private readonly automationsFactory: (
+		pluginId: string,
+		permissions: ReadonlySet<string>,
+	) => PluginAutomationsFacade;
+	private readonly hostFactory: (
+		pluginId: string,
+		permissions: ReadonlySet<string>,
+	) => PluginHostUtilityFacade;
 	private readonly plugins = new Map<string, LoadedPlugin>();
 	private readonly fetchImpl: typeof fetch;
 	private readonly acpRuntime: AcpAgentRuntime | undefined;
@@ -99,6 +133,15 @@ export class PluginHost {
 		this.registryFile = join(this.pluginsDir, REGISTRY_FILENAME);
 		this.onChanged = options.onChanged;
 		this.sessionsFactory = options.sessionsFactory ?? (() => options.sessions ?? NOOP_SESSIONS);
+		this.projectsFactory = options.projectsFactory ?? (() => NOOP_PROJECTS_FACADE);
+		this.terminalsFactory = options.terminalsFactory ?? (() => NOOP_TERMINALS_FACADE);
+		this.automationsFactory = options.automationsFactory ?? (() => NOOP_AUTOMATIONS_FACADE);
+		this.hostFactory =
+			options.hostFactory ??
+			((pluginId, permissions) =>
+				options.acpRuntime !== undefined
+					? createPluginHostUtilityFacade(pluginId, permissions, { acpRuntime: options.acpRuntime })
+					: NOOP_HOST_FACADE);
 		this.acpRuntime = options.acpRuntime;
 		this.onAgentUnregistered = options.onAgentUnregistered;
 		this.fetchImpl = options.fetchImpl ?? fetch;
@@ -359,21 +402,44 @@ export class PluginHost {
 		};
 	}
 
-	/** 列出全部活跃插件向内置 MCP 注册的动态工具。 */
-	listMcpTools(): RegisteredPluginMcpTool[] {
-		const tools: RegisteredPluginMcpTool[] = [];
-		for (const state of this.plugins.values()) {
-			if (!state.active) {
+	/** 列出全部活跃且至少注册了一个 MCP 工具的插件独立 MCP 服务器描述。 */
+	listMcpServers(): PluginMcpServerDescriptor[] {
+		const servers: PluginMcpServerDescriptor[] = [];
+		for (const [pluginId, state] of this.plugins.entries()) {
+			if (!state.active || state.mcpTools.size === 0) {
 				continue;
 			}
-			for (const tool of state.mcpTools.values()) {
-				tools.push(tool);
-			}
+			servers.push({
+				pluginId,
+				version: state.manifest?.version ?? "0.0.0",
+				description:
+					state.manifest?.description && state.manifest.description.length > 0
+						? state.manifest.description
+						: `MCP tools provided by plugin "${pluginId}".`,
+				tools: [...state.mcpTools.values()],
+			});
 		}
-		return tools;
+		return servers;
 	}
 
-	/** 列出指定插件当前已注册的 MCP 工具全名列表。 */
+	/** 按插件 ID 获取单个活跃插件的独立 MCP 服务器描述。 */
+	getPluginMcpServer(pluginId: string): PluginMcpServerDescriptor | undefined {
+		const state = this.plugins.get(pluginId);
+		if (state === undefined || !state.active || state.mcpTools.size === 0) {
+			return undefined;
+		}
+		return {
+			pluginId,
+			version: state.manifest?.version ?? "0.0.0",
+			description:
+				state.manifest?.description && state.manifest.description.length > 0
+					? state.manifest.description
+					: `MCP tools provided by plugin "${pluginId}".`,
+			tools: [...state.mcpTools.values()],
+		};
+	}
+
+	/** 列出指定插件当前已注册的 MCP 工具名列表。 */
 	listPluginMcpToolNames(pluginId: string): string[] {
 		const state = this.plugins.get(pluginId);
 		if (state === undefined || !state.active) {
@@ -451,12 +517,10 @@ export class PluginHost {
 					state.rpcHandlers.set(method, handler);
 				},
 				registerMcpTool: (tool: PluginMcpToolDefinition) => {
-					const pluginSeg = sanitizeMcpSegment(id);
-					const toolSeg = sanitizeMcpSegment(tool.name);
-					if (pluginSeg.length === 0 || toolSeg.length === 0) {
+					const toolName = sanitizeMcpSegment(tool.name);
+					if (toolName.length === 0) {
 						throw new PluginHostError(`Invalid MCP tool name: ${tool.name}`);
 					}
-					const fullName = `${pluginSeg}__${toolSeg}`;
 					const annotations = {
 						readOnlyHint: tool.annotations?.readOnlyHint === true,
 						destructiveHint: tool.annotations?.destructiveHint === true,
@@ -465,8 +529,7 @@ export class PluginHost {
 					};
 					const entry: RegisteredPluginMcpTool = {
 						pluginId: id,
-						fullName,
-						localName: tool.name,
+						name: toolName,
 						description: tool.description,
 						inputSchema: tool.inputSchema,
 						annotations,
@@ -474,11 +537,11 @@ export class PluginHost {
 						allowInAutomation: tool.allowInAutomation === true && !annotations.destructiveHint,
 						execute: (args) => tool.execute(args),
 					};
-					state.mcpTools.set(fullName, entry);
+					state.mcpTools.set(toolName, entry);
 					const dispose = (): void => {
 						state.cleanups.delete(dispose);
-						if (state.mcpTools.get(fullName) === entry) {
-							state.mcpTools.delete(fullName);
+						if (state.mcpTools.get(toolName) === entry) {
+							state.mcpTools.delete(toolName);
 						}
 					};
 					state.cleanups.add(dispose);
@@ -504,6 +567,10 @@ export class PluginHost {
 					onAgentUnregistered: this.onAgentUnregistered,
 					onChanged: this.onChanged,
 				}),
+				projects: this.projectsFactory(id, new Set(manifest.permissions)),
+				terminals: this.terminalsFactory(id, new Set(manifest.permissions)),
+				automations: this.automationsFactory(id, new Set(manifest.permissions)),
+				host: this.hostFactory(id, new Set(manifest.permissions)),
 			};
 			// 追加时间戳与单调序号查询串，保证同毫秒内多次热重载也绕过 Node ESM 模块缓存
 			const moduleUrl = `${pathToFileURL(entryPath).href}?v=${String(Date.now())}-${String(++this.loadSeq)}`;

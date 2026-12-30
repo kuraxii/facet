@@ -254,42 +254,74 @@ describe("builtin MCP expanded tools", () => {
 
 		const server = await startBuiltinMcpServer({ plugins: pluginHost, factory });
 		cleanupServers.push(server);
+		factory.setBuiltinMcp({
+			name: server.name,
+			description: server.description,
+			url: server.url,
+			readonlyUrl: server.readonlyUrl,
+			headers: server.headers,
+			defaultExposure: "direct",
+		});
+		factory.setPluginMcpProvider(() => server.listPluginRegistrations());
 
-		// list_plugins 包含插件注册的 MCP 工具名
+		// list_plugins 包含插件注册的 MCP 工具名（不含冗余前缀）
 		const pluginsRes = await callTool(server.url, server.headers, "list_plugins");
 		const plugins = pluginsRes.json?.plugins as Array<{ id: string; mcpTools: string[] }>;
 		expect(plugins[0]?.id).toBe("sample-im");
-		expect(plugins[0]?.mcpTools).toEqual(["sample_im__send_notice", "sample_im__purge_all"]);
+		expect(plugins[0]?.mcpTools).toEqual(["send_notice", "purge_all"]);
 
-		// 交互端点可以调用两个插件工具
-		const notice = await callTool(server.url, server.headers, "sample_im__send_notice", { text: "hello" });
+		// 默认 facet MCP 保持纯净，不混入插件工具
+		const defaultList = await rpcCall(server.url, server.headers, "tools/list");
+		const defaultNames = (defaultList.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
+		expect(defaultNames).not.toContain("send_notice");
+		expect(defaultNames).not.toContain("sample_im__send_notice");
+
+		// 插件拥有独立的 MCP 服务器配置并可独立探测
+		const mcpServers = factory.getMcpConfig().servers.map((item) => item.name);
+		expect(mcpServers).toContain("facet");
+		expect(mcpServers).toContain("sample-im");
+		const probed = await factory.probeMcpServer({ name: "sample-im" });
+		expect(probed.status).toBe("connected");
+		expect(probed.tools.map((t) => t.name)).toEqual(["send_notice", "purge_all"]);
+
+		const pluginReg = server.listPluginRegistrations().find((item) => item.name === "sample-im");
+		expect(pluginReg).toBeDefined();
+		const pluginUrl = pluginReg?.url ?? "";
+		const pluginReadonlyUrl = pluginReg?.readonlyUrl ?? "";
+
+		// 插件独立交互端点可以调用两个工具
+		const notice = await callTool(pluginUrl, server.headers, "send_notice", { text: "hello" });
 		expect(notice.json).toEqual({ sent: "hello" });
 
-		// 自动化只读端点放行 allowInAutomation 且非破坏性的工具，但拦截破坏性工具
-		const readonlyList = await rpcCall(server.readonlyUrl, server.headers, "tools/list");
+		// 插件自动化只读端点放行 allowInAutomation 且非破坏性的工具，但拦截破坏性工具
+		const readonlyList = await rpcCall(pluginReadonlyUrl, server.headers, "tools/list");
 		const readonlyNames = (readonlyList.result as { tools: Array<{ name: string }> }).tools.map(
 			(t) => t.name,
 		);
-		expect(readonlyNames).toContain("sample_im__send_notice");
-		expect(readonlyNames).not.toContain("sample_im__purge_all");
+		expect(readonlyNames).toEqual(["send_notice"]);
 
-		const readonlyNotice = await callTool(server.readonlyUrl, server.headers, "sample_im__send_notice", {
+		const readonlyNotice = await callTool(pluginReadonlyUrl, server.headers, "send_notice", {
 			text: "from-cron",
 		});
 		expect(readonlyNotice.json).toEqual({ sent: "from-cron" });
 
-		const readonlyPurge = await callTool(server.readonlyUrl, server.headers, "sample_im__purge_all");
+		const readonlyPurge = await callTool(pluginReadonlyUrl, server.headers, "purge_all");
 		expect(readonlyPurge.raw.isError).toBe(true);
 
-		// 停用插件后，其动态注册的 MCP 工具立即消失
+		// 停用插件后，该插件的独立 MCP 服务器立即下线
 		const toggled = await callTool(server.url, server.headers, "toggle_plugin", {
 			pluginId: "sample-im",
 			enabled: false,
 		});
 		expect(toggled.raw.isError).toBeUndefined();
-		const afterDisable = await rpcCall(server.url, server.headers, "tools/list");
-		const afterNames = (afterDisable.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-		expect(afterNames).not.toContain("sample_im__send_notice");
+		expect(server.listPluginRegistrations()).toEqual([]);
+		expect(factory.getMcpConfig().servers.map((item) => item.name)).not.toContain("sample-im");
+		const afterDisable = await fetch(pluginUrl, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", ...server.headers },
+			body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+		});
+		expect(afterDisable.status).toBe(404);
 	});
 
 	it("registers/unregisters projects and creates/lists/removes Git worktrees", async () => {

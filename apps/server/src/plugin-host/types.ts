@@ -7,16 +7,24 @@ import type { AcpAgentAdapter, AcpAgentRuntime } from "@facet/agent";
 import type {
 	ActionFrame,
 	AgentAvailability,
+	AutomationDefinition,
+	AutomationDraft,
+	AutomationRun,
+	AutomationSummary,
 	Entry,
 	ImageBlock,
 	ModelInfo,
 	ModelRef,
 	PluginBadge,
 	PluginSummary,
+	ProjectRecord,
 	SessionListItem,
 	SessionSnapshot,
+	SessionStatus,
 	StreamingBehavior,
+	TerminalInfo,
 	ThinkingLevel,
+	WorktreeRecord,
 } from "@facet/protocol";
 import {
 	type ParsedPluginManifest,
@@ -128,8 +136,86 @@ export interface PluginSessionsFacade {
 	compactSession(sessionId: string, customInstructions?: string): Promise<void>;
 	/** 读取指定会话最近若干条历史条目 */
 	getSessionHistory(sessionId: string, limit?: number): Promise<Entry[]>;
+	/** 查询指定会话文件的实时活动状态 */
+	getSessionStatus(sessionFile: string): SessionStatus;
+	/** 按作用域列出主机上的会话（可选包含隐藏会话） */
+	listAllSessions(options?: { scope?: "workspace" | "archived"; includeHidden?: boolean }): SessionListItem[];
+	/** 重命名指定会话 */
+	renameSession(sessionFile: string, name: string): Promise<void>;
+	/** 等待指定运行时会话回到空闲态（超时或结束后自动退订） */
+	waitForSessionIdle(
+		sessionId: string,
+		sessionFile: string,
+		timeoutMs?: number,
+	): Promise<{ timedOut: boolean; status: SessionStatus }>;
 	/** 删除当前插件（或指定子 scope）名下全部会话并返回删除条数 */
 	deleteOwnedSessions(scope?: string): Promise<number>;
+}
+
+/** 插件后端可调用的项目登记与 Git worktree 受控门面（需声明 `projects` / `worktrees` 权限）。 */
+export interface PluginProjectsFacade {
+	/** 列出已登记项目 */
+	listProjects(): ProjectRecord[];
+	/** 登记或更新项目展示名 */
+	registerProject(cwd: string, name?: string): Promise<ProjectRecord>;
+	/** 从登记表移除项目（不删磁盘文件） */
+	unregisterProject(path: string): Promise<void>;
+	/** 列出 Git worktree（传入 `projectPath` 时同步扫描外部 linked worktree） */
+	listWorktrees(projectPath?: string): Promise<WorktreeRecord[]>;
+	/** 在托管目录创建游离 HEAD worktree 并登记 */
+	createWorktree(projectPath: string, baseRef?: string): Promise<WorktreeRecord>;
+	/** 安全移除 worktree（拦截运行中会话与主仓库根目录） */
+	removeWorktree(
+		path: string,
+		options?: { force?: boolean; deleteBranch?: boolean },
+	): Promise<{ removedBranch?: string }>;
+}
+
+/** 插件后端可调用的内置终端受控门面（需声明 `terminals` 权限）。 */
+export interface PluginTerminalsFacade {
+	/** 列出全部终端实例 */
+	list(): TerminalInfo[];
+	/** 按 ID 获取单个终端信息 */
+	get(id: string): TerminalInfo | undefined;
+	/** 读取终端最近回滚输出（按 `maxChars` 截断尾部，默认 16000 字符） */
+	readOutput(id: string, maxChars?: number): { text: string; seq: number; cols: number; rows: number };
+	/** 创建新的内置终端 */
+	create(options?: {
+		cwd?: string;
+		cols?: number;
+		rows?: number;
+		title?: string;
+		command?: string;
+		args?: string[];
+	}): Promise<TerminalInfo>;
+	/** 向指定终端写入输入 */
+	write(id: string, data: string): void;
+	/** 结束指定终端 */
+	kill(id: string): void;
+}
+
+/** 插件后端可调用的自动化调度受控门面（需声明 `automations` 权限）。 */
+export interface PluginAutomationsFacade {
+	/** 列出全部自动化任务及最近运行摘要 */
+	list(): AutomationSummary[];
+	/** 查询指定任务的运行历史 */
+	listRuns(automationId: string, limit?: number): AutomationRun[];
+	/** 创建或更新自动化任务 */
+	save(draft: AutomationDraft): AutomationDefinition;
+	/** 删除自动化任务及其归属会话 */
+	remove(id: string): Promise<void>;
+	/** 立即手动触发一次运行 */
+	runNow(id: string): AutomationRun;
+	/** 取消排队或运行中的任务 */
+	cancelRun(runId: string): boolean;
+}
+
+/** 插件后端可调用的宿主通用工具门面。 */
+export interface PluginHostUtilityFacade {
+	/** 列出主机全部可用代理后端（Pi + 已注册 ACP） */
+	listAgents(): AgentAvailability[];
+	/** 在宿主系统文件管理器中定位目录或文件（需声明 `host` 权限） */
+	revealPath(path: string): Promise<void>;
 }
 
 /** 插件向宿主动态注册的外部 ACP 后端描述；`icon` 必填且需通过安全校验。 */
@@ -192,9 +278,9 @@ export interface PluginMcpToolResult {
 	isError?: boolean;
 }
 
-/** 插件通过 `ctx.registerMcpTool` 向宿主内置 MCP 注册的工具定义。 */
+/** 插件通过 `ctx.registerMcpTool` 为自身独立 MCP 服务器注册的工具定义。 */
 export interface PluginMcpToolDefinition {
-	/** 插件内唯一的工具名（宿主会附加 `<pluginId>__` 前缀防止跨插件撞名） */
+	/** 工具名（在该插件的独立 MCP 服务器内唯一） */
 	readonly name: string;
 	/** 给模型看的用途与参数说明 */
 	readonly description: string;
@@ -211,14 +297,12 @@ export interface PluginMcpToolDefinition {
 	execute(args: Record<string, unknown>): Promise<unknown> | unknown;
 }
 
-/** 已挂载到 `PluginHost` 的插件 MCP 工具条目（已附带命名空间全名）。 */
+/** 已挂载到 `PluginHost` 的单个插件 MCP 工具条目（归属该插件独立 MCP 服务器，不注入默认 `facet` 服务器）。 */
 export interface RegisteredPluginMcpTool {
 	/** 所属插件 ID */
 	readonly pluginId: string;
-	/** 含插件命名空间的完整 MCP 工具名（如 `facet_im__send_message`） */
-	readonly fullName: string;
-	/** 插件声明的原始工具名 */
-	readonly localName: string;
+	/** MCP 工具名（插件独立服务器内唯一，如 `send_message`） */
+	readonly name: string;
 	/** 工具说明 */
 	readonly description: string;
 	/** 入参 JSON Schema */
@@ -231,6 +315,18 @@ export interface RegisteredPluginMcpTool {
 	execute(args: Record<string, unknown>): Promise<unknown> | unknown;
 }
 
+/** 单个活跃插件对外提供的独立 MCP 服务器描述。 */
+export interface PluginMcpServerDescriptor {
+	/** 所属插件 ID（同时作为 MCP 服务器名称） */
+	readonly pluginId: string;
+	/** 插件版本号 */
+	readonly version: string;
+	/** 服务器简介 */
+	readonly description: string;
+	/** 该插件注册的全部 MCP 工具 */
+	readonly tools: readonly RegisteredPluginMcpTool[];
+}
+
 /** 插件后端 `activate(ctx)` 接收的运行时上下文。 */
 export interface FacetPluginRuntimeContext {
 	/** 插件标识 */
@@ -241,7 +337,7 @@ export interface FacetPluginRuntimeContext {
 	readonly secrets: PluginSecretStore;
 	/** 注册可供前端页面 `invokePluginRpc` 调用的 RPC 处理器 */
 	registerRpc(method: string, handler: (params: unknown) => Promise<unknown> | unknown): void;
-	/** 向宿主内置 MCP 服务器注册一个动态工具，返回注销函数；插件停用或卸载时自动清理 */
+	/** 为当前插件的独立 MCP 服务器注册一个工具，返回注销函数；插件停用或卸载时自动清理 */
 	registerMcpTool(tool: PluginMcpToolDefinition): () => void;
 	/** 更新侧栏与列表展示的状态点或数字角标 */
 	setBadge(badge: PluginBadge | undefined): void;
@@ -257,6 +353,14 @@ export interface FacetPluginRuntimeContext {
 	readonly sessions: PluginSessionsFacade;
 	/** 外部 ACP 后端注册与运维门面 */
 	readonly acp: PluginAcpFacade;
+	/** 项目与 Git worktree 受控门面（按清单权限放行） */
+	readonly projects: PluginProjectsFacade;
+	/** 内置终端受控门面（按清单权限放行） */
+	readonly terminals: PluginTerminalsFacade;
+	/** 自动化调度受控门面（按清单权限放行） */
+	readonly automations: PluginAutomationsFacade;
+	/** 宿主通用工具门面 */
+	readonly host: PluginHostUtilityFacade;
 }
 
 /** 插件后端 ESM 模块应满足的导出形状。 */
@@ -279,7 +383,7 @@ export interface LoadedPlugin {
 	updateAvailable?: boolean;
 	active: boolean;
 	rpcHandlers: Map<string, (params: unknown) => Promise<unknown> | unknown>;
-	/** 插件通过 `ctx.registerMcpTool` 注册的动态 MCP 工具表（键为命名空间全名） */
+	/** 插件通过 `ctx.registerMcpTool` 注册的独立 MCP 工具表（键为工具名） */
 	mcpTools: Map<string, RegisteredPluginMcpTool>;
 	/** 插件激活期间创建的会话订阅/租约清理回调；停用或卸载时自动兜底释放 */
 	cleanups: Set<() => void>;
@@ -301,6 +405,14 @@ export interface PluginHostOptions {
 	acpRuntime?: AcpAgentRuntime;
 	/** 某个 ACP 后端注销前的回调（用于在内存中释放活跃会话，保留历史记录） */
 	onAgentUnregistered?: (agentId: string) => void;
+	/** 按插件 ID 与声明权限构造项目/Worktree 门面 */
+	projectsFactory?: (pluginId: string, permissions: ReadonlySet<string>) => PluginProjectsFacade;
+	/** 按插件 ID 与声明权限构造终端门面 */
+	terminalsFactory?: (pluginId: string, permissions: ReadonlySet<string>) => PluginTerminalsFacade;
+	/** 按插件 ID 与声明权限构造自动化门面 */
+	automationsFactory?: (pluginId: string, permissions: ReadonlySet<string>) => PluginAutomationsFacade;
+	/** 按插件 ID 与声明权限构造宿主工具门面 */
+	hostFactory?: (pluginId: string, permissions: ReadonlySet<string>) => PluginHostUtilityFacade;
 	/** 可选自定义 `fetch`（用于单测注入 mock，不访问外网） */
 	fetchImpl?: typeof fetch;
 }
@@ -336,8 +448,32 @@ export const NOOP_SESSIONS: PluginSessionsFacade = {
 		throw new Error("Session facade is not configured on this host");
 	},
 	getSessionHistory: async () => [],
+	getSessionStatus: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
+	listAllSessions: () => [],
+	renameSession: async () => {
+		throw new Error("Session facade is not configured on this host");
+	},
+	waitForSessionIdle: async () => ({
+		timedOut: false,
+		status: { activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 },
+	}),
 	deleteOwnedSessions: async () => 0,
 };
+
+/** 校验插件清单是否声明了指定权限（支持多个可接受的权限名任选其一）。 */
+export function requirePluginPermission(
+	pluginId: string,
+	permissions: ReadonlySet<string>,
+	...accepted: readonly string[]
+): void {
+	for (const perm of accepted) {
+		if (permissions.has(perm)) {
+			return;
+		}
+	}
+	const label = accepted.join(" | ");
+	throw new PluginHostError(`Plugin '${pluginId}' is missing required permission '${label}'`);
+}
 
 /** 归一化错误对象为可读文本。 */
 export function errorText(error: unknown): string {

@@ -2,12 +2,14 @@
  * 进程内回环 Streamable HTTP MCP 服务端。
  *
  * 仅监听 `127.0.0.1` 临时端口并校验每次启动生成的随机 Bearer Token，供 Pi 与 ACP 会话复用：
- * - `POST /mcp`：交互会话完整工具集；
- * - `POST /mcp/readonly`：自动化无人值守会话只读子集（不暴露也拒绝执行任何写工具）。
+ * - `POST /mcp` / `POST /mcp/readonly`：Facet 内置 MCP 服务器（`facet`），仅暴露宿主自身工具；
+ * - `POST /mcp/plugin/<pluginId>` / `POST /mcp/plugin/<pluginId>/readonly`：各插件独立提供的 MCP 服务器，
+ *   彼此隔离，可在设置页按插件独立启停与调整暴露策略。
  */
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { BuiltinMcpServerRegistration } from "@facet/agent";
 import { createAutomationTools } from "./automation-tools.ts";
 import { createHostQueryTools } from "./host-tools.ts";
 import { createMcpConfigTools } from "./mcp-tools.ts";
@@ -21,12 +23,13 @@ export const BUILTIN_MCP_NAME = "facet";
 
 /** 内置 MCP 服务器的默认简介。 */
 export const BUILTIN_MCP_DESCRIPTION =
-	"Manage Facet sessions, projects, Git worktrees, plugins (including plugin-contributed tools), scheduled automations, and MCP server configurations, and inspect models, agents, and skills on this host.";
+	"Manage Facet sessions, projects, Git worktrees, plugins, scheduled automations, and MCP server configurations, and inspect models, agents, and skills on this host.";
 
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_BODY_BYTES = 1024 * 1024;
 const PATH_FULL = "/mcp";
 const PATH_READONLY = "/mcp/readonly";
+const PLUGIN_PATH_PREFIX = "/mcp/plugin/";
 
 /** 启动后的内置 MCP 服务句柄。 */
 export interface BuiltinMcpServerHandle {
@@ -40,6 +43,8 @@ export interface BuiltinMcpServerHandle {
 	readonly readonlyUrl: string;
 	/** 连接鉴权请求头 */
 	readonly headers: Record<string, string>;
+	/** 列出全部活跃插件各自独立的 MCP 服务器注册项（不混入默认 `facet` 服务器） */
+	listPluginRegistrations(): BuiltinMcpServerRegistration[];
 	/** 关闭本地 HTTP 监听 */
 	close(): Promise<void>;
 }
@@ -124,7 +129,37 @@ function isAllowedInAutomation(tool: BuiltinMcpTool): boolean {
 	return tool.allowInAutomation === true && tool.annotations.destructiveHint !== true;
 }
 
-/** 启动进程内 Facet 内置 MCP 服务端。 */
+interface ResolvedMcpTarget {
+	readonly serverName: string;
+	readonly serverVersion: string;
+	readonly instructions: string;
+	readonly tools: readonly BuiltinMcpTool[];
+	readonly readonlyMode: boolean;
+}
+
+function parsePluginRoute(path: string): { pluginId: string; readonlyMode: boolean } | undefined {
+	if (!path.startsWith(PLUGIN_PATH_PREFIX)) {
+		return undefined;
+	}
+	const rest = path.slice(PLUGIN_PATH_PREFIX.length);
+	if (rest.length === 0) {
+		return undefined;
+	}
+	const readonlySuffix = "/readonly";
+	const readonlyMode = rest.endsWith(readonlySuffix);
+	const rawId = readonlyMode ? rest.slice(0, -readonlySuffix.length) : rest;
+	if (rawId.length === 0 || rawId.includes("/")) {
+		return undefined;
+	}
+	try {
+		const pluginId = decodeURIComponent(rawId);
+		return pluginId.length > 0 ? { pluginId, readonlyMode } : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
+/** 启动进程内 Facet 内置 MCP 与插件独立 MCP 路由服务端。 */
 export async function startBuiltinMcpServer(
 	deps: Omit<BuiltinMcpToolDeps, "builtinName">,
 ): Promise<BuiltinMcpServerHandle> {
@@ -139,33 +174,48 @@ export async function startBuiltinMcpServer(
 		...createPluginTools(),
 		...createProjectWorktreeTools(),
 	];
-	const staticNames = new Set(staticTools.map((tool) => tool.name));
 
-	/** 动态拼装当前可用工具表（内置静态工具 + 活跃插件通过 `registerMcpTool` 贡献的工具）。 */
-	const resolveAllTools = (): BuiltinMcpTool[] => {
-		const pluginTools: BuiltinMcpTool[] = [];
-		for (const item of fullDeps.plugins?.listMcpTools() ?? []) {
-			if (staticNames.has(item.fullName)) {
-				continue;
-			}
-			pluginTools.push({
-				name: item.fullName,
-				description: `[plugin:${item.pluginId}] ${item.description}`,
-				inputSchema: item.inputSchema,
-				annotations: item.annotations,
-				allowInAutomation: item.allowInAutomation,
-				execute: async (args) => {
-					const output = await item.execute(args);
-					return isToolResult(output) ? output : okJson(output ?? { ok: true });
-				},
-			});
+	const resolveTarget = (path: string): ResolvedMcpTarget | undefined => {
+		if (path === PATH_FULL || path === PATH_READONLY) {
+			return {
+				serverName: BUILTIN_MCP_NAME,
+				serverVersion: "1.0.0",
+				instructions: BUILTIN_MCP_DESCRIPTION,
+				tools: staticTools,
+				readonlyMode: path === PATH_READONLY,
+			};
 		}
-		return [...staticTools, ...pluginTools];
+		const pluginRoute = parsePluginRoute(path);
+		if (pluginRoute === undefined) {
+			return undefined;
+		}
+		const descriptor = fullDeps.plugins?.getPluginMcpServer(pluginRoute.pluginId);
+		if (descriptor === undefined) {
+			return undefined;
+		}
+		const tools: BuiltinMcpTool[] = descriptor.tools.map((item) => ({
+			name: item.name,
+			description: item.description,
+			inputSchema: item.inputSchema,
+			annotations: item.annotations,
+			allowInAutomation: item.allowInAutomation,
+			execute: async (args) => {
+				const output = await item.execute(args);
+				return isToolResult(output) ? output : okJson(output ?? { ok: true });
+			},
+		}));
+		return {
+			serverName: descriptor.pluginId,
+			serverVersion: descriptor.version,
+			instructions: descriptor.description,
+			tools,
+			readonlyMode: pluginRoute.readonlyMode,
+		};
 	};
 
 	const handleRpc = async (
 		rpc: JsonRpcRequest,
-		readonlyMode: boolean,
+		target: ResolvedMcpTarget,
 	): Promise<{ status: number; body?: Record<string, unknown> }> => {
 		const id = rpc.id === undefined ? undefined : rpc.id;
 		if (typeof rpc.method !== "string") {
@@ -182,15 +232,14 @@ export async function startBuiltinMcpServer(
 					body: jsonRpcResult(id, {
 						protocolVersion: PROTOCOL_VERSION,
 						capabilities: { tools: {} },
-						serverInfo: { name: BUILTIN_MCP_NAME, version: "1.0.0" },
-						instructions: BUILTIN_MCP_DESCRIPTION,
+						serverInfo: { name: target.serverName, version: target.serverVersion },
+						instructions: target.instructions,
 					}),
 				};
 			case "ping":
 				return { status: 200, body: jsonRpcResult(id, {}) };
 			case "tools/list": {
-				const allTools = resolveAllTools();
-				const list = readonlyMode ? allTools.filter(isAllowedInAutomation) : allTools;
+				const list = target.readonlyMode ? target.tools.filter(isAllowedInAutomation) : target.tools;
 				return { status: 200, body: jsonRpcResult(id, { tools: list.map(toWireTool) }) };
 			}
 			case "tools/call": {
@@ -205,13 +254,11 @@ export async function startBuiltinMcpServer(
 					!Array.isArray(params.arguments)
 						? (params.arguments as Record<string, unknown>)
 						: {};
-				const allTools = resolveAllTools();
-				const allByName = new Map(allTools.map((tool) => [tool.name, tool]));
-				const matched = allByName.get(toolName);
+				const matched = target.tools.find((tool) => tool.name === toolName);
 				if (matched === undefined) {
 					return { status: 200, body: jsonRpcError(id, -32602, `Unknown tool: ${toolName}`) };
 				}
-				if (readonlyMode && !isAllowedInAutomation(matched)) {
+				if (target.readonlyMode && !isAllowedInAutomation(matched)) {
 					return {
 						status: 200,
 						body: jsonRpcResult(id, {
@@ -239,14 +286,15 @@ export async function startBuiltinMcpServer(
 	};
 
 	const server: Server = createServer(async (req, res) => {
-		const path = (req.url ?? "").split("?", 1)[0];
-		if (path !== PATH_FULL && path !== PATH_READONLY) {
-			res.writeHead(404);
-			res.end();
-			return;
-		}
+		const path = (req.url ?? "").split("?", 1)[0] ?? "";
 		if (!hasValidToken(req, expectedToken)) {
 			sendJson(res, 401, { error: "Unauthorized" });
+			return;
+		}
+		const target = resolveTarget(path);
+		if (target === undefined) {
+			res.writeHead(404);
+			res.end();
 			return;
 		}
 		if (req.method === "GET") {
@@ -276,8 +324,7 @@ export async function startBuiltinMcpServer(
 			sendJson(res, 400, jsonRpcError(null, -32600, "Invalid Request"));
 			return;
 		}
-		const readonlyMode = path === PATH_READONLY;
-		const outcome = await handleRpc(parsed as JsonRpcRequest, readonlyMode);
+		const outcome = await handleRpc(parsed as JsonRpcRequest, target);
 		if (outcome.body === undefined) {
 			res.writeHead(outcome.status);
 			res.end();
@@ -295,13 +342,26 @@ export async function startBuiltinMcpServer(
 	});
 	const address = server.address() as AddressInfo;
 	const baseUrl = `http://127.0.0.1:${String(address.port)}`;
+	const headers = { Authorization: `Bearer ${token}` };
 
 	return {
 		name: BUILTIN_MCP_NAME,
 		description: BUILTIN_MCP_DESCRIPTION,
 		url: `${baseUrl}${PATH_FULL}`,
 		readonlyUrl: `${baseUrl}${PATH_READONLY}`,
-		headers: { Authorization: `Bearer ${token}` },
+		headers,
+		listPluginRegistrations: () =>
+			(fullDeps.plugins?.listMcpServers() ?? []).map((item) => {
+				const encoded = encodeURIComponent(item.pluginId);
+				return {
+					name: item.pluginId,
+					description: item.description,
+					url: `${baseUrl}${PLUGIN_PATH_PREFIX}${encoded}`,
+					readonlyUrl: `${baseUrl}${PLUGIN_PATH_PREFIX}${encoded}/readonly`,
+					headers: { ...headers },
+					defaultExposure: "direct",
+				};
+			}),
 		close: async () => {
 			await new Promise<void>((resolveClose) => {
 				server.close(() => resolveClose());

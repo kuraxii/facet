@@ -67,6 +67,7 @@ function makeDeps(records: SessionRecord[] = []): {
 			agent: () => ({ abort: async () => {} }) as never,
 			subscribe: async () => ({ seq: 0 }) as never,
 			unsubscribe: () => {},
+			renameSession: async () => {},
 		},
 		tiers: { of: () => ({ tier: "active", since: null }) },
 		factory: { availableModels: async () => [] },

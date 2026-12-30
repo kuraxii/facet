@@ -21,7 +21,13 @@ import { GitRefreshService } from "./git-refresh.ts";
 import { type HostIdentity, loadOrCreateHostId } from "./host-identity.ts";
 import { debugLog, errorLog, infoLog, setDebugLog, warnLog } from "./log.ts";
 import { ModelsChannel } from "./models-channel.ts";
-import { PluginHost } from "./plugin-host.ts";
+import {
+	createPluginAutomationsFacade,
+	createPluginHostUtilityFacade,
+	createPluginProjectsFacade,
+	createPluginTerminalsFacade,
+	PluginHost,
+} from "./plugin-host.ts";
 import { createPluginSessionsFacade } from "./plugin-sessions-facade.ts";
 import { ChildPtyBackend } from "./pty-server.ts";
 import { RemoteAccessStore } from "./remote-access.ts";
@@ -347,6 +353,19 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 	});
 
+	const publishProjects = (): void => {
+		sessions.publish(sessionsChannelFor(hostId), {
+			type: "sessions/projectsChanged",
+			projects: sessionStore.listProjects(),
+		});
+	};
+	const publishWorktrees = (): void => {
+		sessions.publish(sessionsChannelFor(hostId), {
+			type: "sessions/worktreesChanged",
+			worktrees: sessionStore.listWorktrees(),
+		});
+	};
+
 	const pluginHost = new PluginHost({
 		pluginsDir: config.pluginsDir ?? join(config.dataDir, "..", "plugins"),
 		acpRuntime,
@@ -355,6 +374,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 		onChanged: () => {
 			sessions.publish(sessionsChannelFor(hostId), { type: "plugins/changed" });
+			factory.notifyMcpChanged();
 		},
 		sessionsFactory: (pluginId) =>
 			createPluginSessionsFacade(pluginId, {
@@ -364,6 +384,21 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 				factory,
 				deleteSessionFiles,
 			}),
+		projectsFactory: (pluginId, permissions) =>
+			createPluginProjectsFacade(pluginId, permissions, {
+				sessionStore,
+				hub,
+				worktreeDir: config.worktreeDir,
+				scratchDir: config.scratchDir,
+				publishProjects,
+				publishWorktrees,
+			}),
+		terminalsFactory: (pluginId, permissions) =>
+			createPluginTerminalsFacade(pluginId, permissions, terminals),
+		automationsFactory: (pluginId, permissions) =>
+			createPluginAutomationsFacade(pluginId, permissions, automationService),
+		hostFactory: (pluginId, permissions) =>
+			createPluginHostUtilityFacade(pluginId, permissions, { acpRuntime }),
 	});
 
 	const builtinMcp = await startBuiltinMcpServer({
@@ -376,18 +411,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		worktreeDir: config.worktreeDir,
 		scratchDir: config.scratchDir,
 		touchSession: (file) => sessionIndex?.note(file),
-		publishProjects: () => {
-			sessions.publish(sessionsChannelFor(hostId), {
-				type: "sessions/projectsChanged",
-				projects: sessionStore.listProjects(),
-			});
-		},
-		publishWorktrees: () => {
-			sessions.publish(sessionsChannelFor(hostId), {
-				type: "sessions/worktreesChanged",
-				worktrees: sessionStore.listWorktrees(),
-			});
-		},
+		publishProjects,
+		publishWorktrees,
 	});
 	factory.setBuiltinMcp({
 		name: builtinMcp.name,
@@ -397,6 +422,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		headers: builtinMcp.headers,
 		defaultExposure: "direct",
 	});
+	factory.setPluginMcpProvider(() => builtinMcp.listPluginRegistrations());
 
 	await pluginHost.start();
 	const endpoint = await startEndpoint({

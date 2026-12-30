@@ -96,7 +96,7 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
    - `dataDir`：插件私有数据目录；
    - `secrets`：`get(key)` / `set(key, value)` / `delete(key)`，`0600` 持久化；
    - `registerRpc(method, handler)`：注册前端页面可调用的插件 RPC（仅在插件启用期间有效）；
-   - `registerMcpTool(tool)`：向宿主内置 MCP 服务器动态注册工具（宿主自动附加 `<pluginId>__` 前缀隔离命名空间，并在插件停用或卸载时自动清理）；非破坏性工具可声明 `allowInAutomation: true` 以在自动化只读端点（`/mcp/readonly`）暴露，适用于 IM 主动推送等安全外发场景；
+   - `registerMcpTool(tool)`：为当前插件独立的 MCP 服务器注册工具（服务器名即 `pluginId`，路由为 `/mcp/plugin/<pluginId>`，不混入默认 `facet` MCP，可在设置页按插件独立启停与调整暴露策略，并在插件停用或卸载时自动下线）；非破坏性工具可声明 `allowInAutomation: true` 以在自动化只读端点暴露，适用于 IM 主动推送等安全外发场景；
    - `setBadge(badge)`：更新侧栏与插件页的状态点或计数（`{ tone?, count? }`），并广播变化；
    - `emitChanged()`：通知所有订阅端触发 `plugins/changed`；
    - `log`：`info` / `warn` / `error` 日志出口；
@@ -111,7 +111,18 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
      - `holdSession(sessionId)`：持有租约防止长对话期间空闲回收，停用/卸载时自动兜底释放；
      - `listModels()` / `setModel(sessionId, model)` / `setThinkingLevel(sessionId, level)`：查询与切换模型/思考档位；
      - `compactSession(sessionId, customInstructions?)` / `getSessionHistory(sessionId, limit?)`：手动压缩较早上下文与读取最近历史条目；
+     - `getSessionStatus(sessionFile)` / `listAllSessions(opts?)` / `renameSession(sessionFile, name)` / `waitForSessionIdle(sessionId, sessionFile, timeoutMs?)`：支撑 Subagent 派发与跨会话协作；
      - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）；
+   - `projects`：项目与 Git worktree 受控门面（按清单权限 `projects` / `worktrees` 校验，`git` 操作统一经 `git-exec.ts` 单出口并自动广播 UI 刷新）：
+     - `listProjects()` / `registerProject(cwd, name?)` / `unregisterProject(path)`；
+     - `listWorktrees(projectPath?)` / `createWorktree(projectPath, baseRef?)` / `removeWorktree(path, opts?)`；
+   - `terminals`：内置终端受控门面（需声明 `terminals` 权限）：
+     - `list()` / `get(id)` / `readOutput(id, maxChars?)` / `create(opts?)` / `write(id, data)` / `kill(id)`；
+   - `automations`：自动化调度受控门面（需声明 `automations` 权限）：
+     - `list()` / `listRuns(automationId, limit?)` / `save(draft)` / `remove(id)` / `runNow(id)` / `cancelRun(runId)`；
+   - `host`：宿主通用工具门面：
+     - `listAgents()`（只读枚举 Pi 与已注册 ACP 后端）；
+     - `revealPath(path)`（在系统文件管理器中定位路径，需声明 `host` 权限）；
    - `acp`：外部 ACP 代理后端动态注册与运维门面（通用 ACP 协议引擎留在宿主，具体 CLI 客户端各自做成独立轻量插件，保持单 Desktop 本机管理）：
      - `registerAgent({ id, name, icon, command, args, env?, enabled?, loginHint?, adapter? })`：动态注册一个 ACP 后端并返回注销函数。**`icon` 为必填项**（支持 `png`/`webp`/`jpeg`/`gif` base64、不含脚本与内联事件的 `svg+xml` data URL，或内置线性图标 slug），`id` 禁止占用 `pi` 或与其他已启用插件冲突；停用、卸载或热重载插件时自动注销后端并在内存中释放对应活跃会话，但**保留 `acp-sessions.json` 与 `session.db` 历史记录**（未启用期间在工作区侧栏隐藏，重新启用后自动恢复）；
      - `updateAgent(agentId, patch)`：更新当前插件已注册的后端配置或适配器（传入 `icon` 时同样必须合法）；

@@ -28,6 +28,7 @@ export interface PluginSessionsFacadeDeps {
 		| "agent"
 		| "subscribe"
 		| "unsubscribe"
+		| "renameSession"
 	>;
 	/** 会话层级判定 */
 	tiers: Pick<SessionTiers, "of">;
@@ -157,6 +158,70 @@ export function createPluginSessionsFacade(
 				entries = agent.entryPage(undefined, bounded, "older").entries;
 			});
 			return entries;
+		},
+		getSessionStatus: (sessionFile) => hub.statusOf(sessionFile),
+		listAllSessions: (opts) => {
+			const scope = opts?.scope ?? "workspace";
+			const includeHidden = opts?.includeHidden === true;
+			return sessionStore
+				.list(scope)
+				.filter((record) => includeHidden || !record.hidden)
+				.map((record) => ({
+					summary: toSessionSummary(record),
+					status: hub.statusOf(record.path),
+					tier: tiers.of(record.path),
+					pinned: record.pinnedAt !== undefined,
+				}));
+		},
+		renameSession: async (sessionFile, name) => {
+			await hub.renameSession(sessionFile, name);
+		},
+		waitForSessionIdle: async (sessionId, sessionFile, timeoutMs = 120_000) => {
+			const initial = hub.statusOf(sessionFile);
+			if (initial.activity === "idle") {
+				return { timedOut: false, status: initial };
+			}
+			const boundedTimeout = Math.max(100, Math.min(600_000, Math.floor(timeoutMs)));
+			const sessionChannel = makeChannel("session", sessionId);
+			return await new Promise((resolve) => {
+				let settled = false;
+				let timer: ReturnType<typeof setTimeout> | undefined;
+				const sink = {
+					id: `plugin:${pluginId}:wait:${String(Date.now())}`,
+					send: () => {
+						const current = hub.statusOf(sessionFile);
+						if (current.activity === "idle") {
+							finish(false, current);
+						}
+					},
+				};
+				const finish = (timedOut: boolean, status: ReturnType<typeof hub.statusOf>): void => {
+					if (settled) {
+						return;
+					}
+					settled = true;
+					if (timer !== undefined) {
+						clearTimeout(timer);
+					}
+					hub.unsubscribe(sessionChannel, sink);
+					resolve({ timedOut, status });
+				};
+				timer = setTimeout(() => {
+					finish(true, hub.statusOf(sessionFile));
+				}, boundedTimeout);
+				void hub
+					.subscribe(sessionChannel, undefined, sink)
+					.then(() => {
+						// 订阅完成瞬间再查一次，防止状态在 subscribe 之前已回到 idle
+						const latest = hub.statusOf(sessionFile);
+						if (latest.activity === "idle") {
+							finish(false, latest);
+						}
+					})
+					.catch(() => {
+						finish(false, hub.statusOf(sessionFile));
+					});
+			});
 		},
 		deleteOwnedSessions: async (scope) => {
 			const files = sessionStore.ownedSessionFiles(pluginOwnerOf(pluginId, scope), {

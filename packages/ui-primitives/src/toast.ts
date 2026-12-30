@@ -21,10 +21,12 @@ export interface ToastAction {
 
 /** 一条正在显示的提示。 */
 export interface Toast {
-	/** 去重键，等于「等级 + 事实内容」，同一句话不会叠出两条 */
+	/** 去重键，等于「等级 + 可选标题 + 事实内容」，同一句话不会叠出两条 */
 	id: string;
 	/** 等级，决定图标与配色 */
 	level: ToastLevel;
+	/** 可选短标题：有标题时顶部加粗展示，正文作为次级说明放在下方 */
+	title?: string | undefined;
 	/** 事实内容：谁、发生了什么，不写「错误」「成功」这类标签 */
 	message: string;
 	/** 同一句话又出现了一次的次数，用来折叠重复提示 */
@@ -57,6 +59,8 @@ export function toastDuration(level: ToastLevel): number {
 export interface ToastInput {
 	/** 等级 */
 	level: ToastLevel;
+	/** 可选短标题 */
+	title?: string | undefined;
 	/** 事实内容 */
 	message: string;
 	/** 当前时刻，Unix 毫秒 */
@@ -65,9 +69,9 @@ export interface ToastInput {
 	action?: ToastAction | undefined;
 }
 
-/** 同等级同内容的提示算同一条。 */
-function toastId(level: ToastLevel, message: string): string {
-	return `${level}:${message}`;
+/** 同等级同标题同内容的提示算同一条。 */
+function toastId(level: ToastLevel, message: string, title?: string): string {
+	return title === undefined ? `${level}:${message}` : `${level}:${title}:${message}`;
 }
 
 /**
@@ -77,7 +81,7 @@ function toastId(level: ToastLevel, message: string): string {
  * 看到一条提示，不会堆满屏幕。
  */
 export function pushToast(toasts: readonly Toast[], input: ToastInput): readonly Toast[] {
-	const id = toastId(input.level, input.message);
+	const id = toastId(input.level, input.message, input.title);
 	const existing = toasts.findIndex((toast) => toast.id === id);
 	const expiresAt = input.now + toastDuration(input.level);
 	if (existing >= 0) {
@@ -95,6 +99,7 @@ export function pushToast(toasts: readonly Toast[], input: ToastInput): readonly
 	const toast: Toast = {
 		id,
 		level: input.level,
+		...(input.title === undefined ? {} : { title: input.title }),
 		message: input.message,
 		count: 1,
 		createdAt: input.now,
@@ -131,4 +136,60 @@ export function shiftToastExpiry(toasts: readonly Toast[], deltaMs: number): rea
 		return toasts;
 	}
 	return toasts.map((toast) => ({ ...toast, expiresAt: toast.expiresAt + deltaMs }));
+}
+
+/** 单条提示在叠层 / 展开两种状态下的位置参数。 */
+export interface ToastStackItemLayout {
+	/** 距最新一条的层级深度：最新一条为 0，越旧越大 */
+	depth: number;
+	/** 展开态下相对容器底部的向上偏移量，像素 */
+	expandedOffsetY: number;
+	/** 自身自然高度，像素；尚未测量时为 0 */
+	naturalHeight: number;
+}
+
+/** 整组提示的叠层布局快照。 */
+export interface ToastStackLayout {
+	/** 与入参 `ids` 一一对应的每条定位参数 */
+	items: readonly ToastStackItemLayout[];
+	/** 最新一条的自然高度，像素；用于收起态对齐后排卡片高度 */
+	frontHeight: number;
+	/** 收起态容器总高（最前卡片 + 后排探出量），像素 */
+	collapsedHeight: number;
+	/** 展开态容器总高（全部卡片 + 间距），像素 */
+	expandedHeight: number;
+}
+
+/**
+ * 计算轻提示叠层与展开态的几何布局。
+ *
+ * 入参 `ids` 旧的在前、新的在后（与 DOM 顺序一致，利用自然绘制顺序让最新一条压在最上层，
+ * 无需写裸 `z-index`）。展开态从最新一条起自底向上累加偏移，保证与收起态底边锚点一致。
+ */
+export function computeToastStackLayout(
+	ids: readonly string[],
+	heights: Readonly<Record<string, number>>,
+	gap: number,
+	stackOffset: number,
+): ToastStackLayout {
+	const count = ids.length;
+	if (count === 0) {
+		return { items: [], frontHeight: 0, collapsedHeight: 0, expandedHeight: 0 };
+	}
+	const items: ToastStackItemLayout[] = new Array(count);
+	let offsetY = 0;
+	for (let index = count - 1; index >= 0; index -= 1) {
+		const id = ids[index] as string;
+		const naturalHeight = Math.max(0, heights[id] ?? 0);
+		items[index] = {
+			depth: count - 1 - index,
+			expandedOffsetY: offsetY,
+			naturalHeight,
+		};
+		offsetY += naturalHeight + (index > 0 ? gap : 0);
+	}
+	const frontHeight = items[count - 1]?.naturalHeight ?? 0;
+	const collapsedHeight = frontHeight > 0 ? frontHeight + (count - 1) * stackOffset : 0;
+	const expandedHeight = frontHeight > 0 ? offsetY : 0;
+	return { items, frontHeight, collapsedHeight, expandedHeight };
 }

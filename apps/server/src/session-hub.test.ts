@@ -1116,9 +1116,38 @@ describe("会话改名与删除", () => {
 		await rm(root, { recursive: true, force: true });
 	});
 
-	it("会话文件不在盘上时改名与删除都报错", async () => {
+	it("会话文件不在盘上时未打开的会话改名与删除都报错，已打开的会话仍可改名", async () => {
 		await expect(hub.renameSession(at("missing.jsonl"), "x")).rejects.toThrow("Session file does not exist");
 		await expect(hub.deleteSession(at("missing.jsonl"))).rejects.toThrow("Session file does not exist");
+
+		const snapshot = await hub.createSession();
+		const agent = hub.agent(snapshot.id);
+		const file = snapshot.file;
+		expect(file).toBeDefined();
+		if (file !== undefined) {
+			await hub.renameSession(file, "  未落盘先改名  ");
+			expect(agent.renamed).toBe("未落盘先改名");
+		}
+	});
+
+	it("收到用户消息事件时触发 onUserMessage 回调", async () => {
+		const received: Array<{ file: string; text: string }> = [];
+		const localHub = new SessionHub({
+			factory,
+			onUserMessage: (file, text) => received.push({ file, text }),
+		});
+		const snapshot = await localHub.createSession();
+		const agent = localHub.agent(snapshot.id);
+		agent.emit({
+			type: "message_end",
+			message: {
+				role: "user",
+				content: [{ type: "text", text: "  帮我看下日志  " }],
+				timestamp: Date.now(),
+			},
+		});
+		expect(received).toEqual([{ file: snapshot.file ?? "", text: "帮我看下日志" }]);
+		localHub.dispose();
 	});
 
 	it("删除已打开的会话先释放再删文件", async () => {

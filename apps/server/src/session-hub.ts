@@ -49,7 +49,7 @@ import {
 	unsubscribeChannel,
 } from "./session-hub/channels.ts";
 import { SessionContextSync } from "./session-hub/context-sync.ts";
-import { SessionRecordBridge } from "./session-hub/record-bridge.ts";
+import { SessionRecordBridge, userTextOf } from "./session-hub/record-bridge.ts";
 import { SessionStatusReporter } from "./session-hub/status-reporter.ts";
 import {
 	type ActionSink,
@@ -157,6 +157,7 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 		this.idleCloseMs = options.idleCloseMs ?? DEFAULT_IDLE_CLOSE_MS;
 		this.onSessionChanged = options.onSessionChanged;
 		this.onStatusChanged = options.onStatusChanged;
+		this.onUserMessage = options.onUserMessage;
 		this.recordBridge = new SessionRecordBridge({
 			...(options.seenWatermarks === undefined ? {} : { seenWatermarks: options.seenWatermarks }),
 			...(options.records === undefined ? {} : { records: options.records }),
@@ -176,6 +177,9 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 
 	/** 通知活动状态迁移的回调，没有接的时候什么都不做。 */
 	private readonly onStatusChanged: ((file: string, status: SessionStatus) => void) | undefined;
+
+	/** 通知收到用户消息的回调，没有接的时候什么都不做。 */
+	private readonly onUserMessage: ((file: string, text: string) => void) | undefined;
 
 	/** 会话文件的清单有变化，通知外面。 */
 	private noteSessions(file: string | undefined, change: "changed" | "removed"): void {
@@ -706,6 +710,19 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			return;
 		}
 		const key = normalizeFile(file);
+		// 新建的 Pi 会话在首条助手回复落盘前可能还没有磁盘文件；已在内存打开的会话直接走运行态改名
+		const liveSessionId = this.sessionIdByFile(key);
+		const liveRow = liveSessionId === undefined ? undefined : this.table.get(liveSessionId);
+		if (liveRow !== undefined) {
+			if (liveRow.file !== undefined && liveRow.file !== key) {
+				throw new SessionConflictError(key, liveRow.file);
+			}
+			await this.withSession(liveRow.sessionId, async (agent) => {
+				agent.setName(trimmed);
+			});
+			this.noteSessions(key, "changed");
+			return;
+		}
 		if (!(await fileExists(key))) {
 			throw new SessionFileMissingError(key);
 		}
@@ -1418,6 +1435,12 @@ export class SessionHub<A extends HubAgent = ManagedAgent> {
 			}
 		}
 		this.recordBridge.noteEventOf(row, event);
+		if (event.type === "message_end" && event.message.role === "user" && row.file !== undefined) {
+			const text = userTextOf(event.message);
+			if (text.length > 0) {
+				this.onUserMessage?.(row.file, text);
+			}
+		}
 		// 单步结束、实时用量更新、初始化就绪、换模型、整轮结束与压缩/重载结束都会改动上下文占用
 		if (event.type === "turnFinished") {
 			// 中止的一轮不留收尾：用户自己按的停止不该变成一条未读提示

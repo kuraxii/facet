@@ -7,7 +7,13 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 
 import { AcpAgentRuntime, listSessionFiles, PiAgentFactory, sameStringSet } from "@facet/agent";
-import { automationsChannelFor, isAcpLocator, modelsChannelFor, sessionsChannelFor } from "@facet/protocol";
+import {
+	automationsChannelFor,
+	DEFAULT_SESSION_AUTO_NAME_SETTINGS,
+	isAcpLocator,
+	modelsChannelFor,
+	sessionsChannelFor,
+} from "@facet/protocol";
 import { createAutomationLauncher } from "./automation-launch.ts";
 import { AutomationService } from "./automation-service.ts";
 import { AutomationStore } from "./automation-store.ts";
@@ -34,6 +40,7 @@ import { RemoteAccessStore } from "./remote-access.ts";
 import { archiveSessionRecord } from "./session-archive.ts";
 import { SessionAutoNamer } from "./session-auto-name.ts";
 import { eventFieldsOf, SessionBackfill } from "./session-backfill.ts";
+import { userTextOf } from "./session-hub/record-bridge.ts";
 import { normalizeFile } from "./session-hub/types.ts";
 import { SessionHub } from "./session-hub.ts";
 import { SessionIndex } from "./session-index.ts";
@@ -134,10 +141,14 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		onSessionChanged: (file, change) => sessionIndex?.note(file, change),
 		onStatusChanged: (file, status) => {
 			sessionIndex?.noteStatus(file, status);
-			// 一轮跑完（有终局结果，不是用户中止）后触发自动命名；分叉与自动化会话在命名器里跳过
+			// 首轮跑完后做一次兜底检查（常规情况已在首条用户消息发出时并行命名）
 			if (status.activity === "idle" && status.turnOutcome !== undefined) {
 				void autoNamer?.noteTurnFinished(file);
 			}
+		},
+		onUserMessage: (file, text) => {
+			// 首条用户消息发出后立刻并行启动自动命名，不必等首轮回复结束
+			void autoNamer?.noteUserMessage(file, text);
 		},
 		archivedOf: (file) => sessionStore.findByPath(file)?.archivedAt !== undefined,
 		seenWatermarks: sessionStore,
@@ -155,7 +166,8 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		}
 	});
 	const sessionAutoNamer = new SessionAutoNamer({
-		agentDir: factory.agentDir,
+		configOf: () => settingsStore.get().session.autoName ?? DEFAULT_SESSION_AUTO_NAME_SETTINGS,
+		defaultsOf: () => factory.agentDefaults(),
 		generate: (input) => factory.completeSessionName(input),
 		modelOf: (file) => {
 			const sessionId = hub.sessionIdByFile(file);
@@ -170,6 +182,34 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 			}
 		},
 		nameOf: (file) => sessionStore.findByPath(file)?.name,
+		recentUserMessagesOf: (file, limit) => {
+			// 已打开的会话优先从运行态取最近若干条用户消息（Pi 与 ACP 均适用）
+			const sessionId = hub.sessionIdByFile(file);
+			if (sessionId !== undefined) {
+				try {
+					const entries = hub.agent(sessionId).entryPage(undefined, 100, "older").entries;
+					const texts: string[] = [];
+					for (const entry of entries) {
+						if (entry.kind === "message" && entry.message !== undefined && entry.message.role === "user") {
+							const text = userTextOf(entry.message);
+							if (text.length > 0) {
+								texts.push(text);
+							}
+						}
+					}
+					if (texts.length > 0) {
+						return texts.slice(-limit);
+					}
+				} catch {
+					// 回落到文件/索引路径
+				}
+			}
+			if (isAcpLocator(file)) {
+				const first = acpRuntime.index.summaryOf(file)?.firstMessage?.trim() ?? "";
+				return first.length > 0 ? [first] : [];
+			}
+			return [];
+		},
 		skip: (file) => sessionStore.findByPath(file)?.hidden === true,
 		rename: async (file, name) => {
 			await hub.renameSession(file, name);
@@ -434,6 +474,7 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		tiers,
 		onSessionTouched: (file) => sessionIndex?.note(file),
 		sweepSessions: () => sweep.run(),
+		autoRenameSession: (file) => sessionAutoNamer.renameNow(file),
 		settingsStore,
 		hostId,
 		hostSource: hostIdentity.source,

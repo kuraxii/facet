@@ -168,7 +168,7 @@ export class SessionRecordBridge {
  *
  * 只取文本块：图片与工具块对侧栏标题没有意义，拼进标题反而会把名字挤没。
  */
-function userTextOf(message: Message): string {
+export function userTextOf(message: Message): string {
 	if (message.role !== "user") {
 		return "";
 	}

@@ -354,6 +354,7 @@ export async function startEndpoint(options: {
 	settingsStore: SettingsStore;
 	/** 立刻跑一次超期归档扫描，改保留天数之后用 */
 	sweepSessions?: () => number;
+	autoRenameSession?: (file: string) => Promise<string>;
 	hostId: string;
 	/** 主机标识的派生来源，缺省当作由 machine-id 派生 */
 	hostSource?: HostSource;
@@ -395,6 +396,7 @@ export async function startEndpoint(options: {
 		touchSession: options.onSessionTouched ?? (() => {}),
 		settingsStore: options.settingsStore,
 		sweepSessions: options.sweepSessions ?? (() => 0),
+		...(options.autoRenameSession === undefined ? {} : { autoRenameSession: options.autoRenameSession }),
 		hostId: options.hostId,
 		hostSource: options.hostSource ?? "machine-id",
 		connections: new Set(),

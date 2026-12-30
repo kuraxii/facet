@@ -141,6 +141,8 @@ export interface RpcContext {
 	automationsLog?: AutomationsChannel;
 	/** 宿主插件管理器；未接入插件的主机缺省 */
 	plugins?: PluginHost;
+	/** 按当前自动命名设置立即重新为会话生成名称并写回 */
+	readonly autoRenameSession?: (file: string) => Promise<string>;
 }
 
 /** 请求被拒绝时带出的错误。未捕获的其他错误统一归类为内部错误。 */

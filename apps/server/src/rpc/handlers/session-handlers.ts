@@ -64,6 +64,7 @@ type SessionMethod =
 	| "archiveSession"
 	| "unarchiveSession"
 	| "renameSession"
+	| "autoRenameSession"
 	| "deleteSession"
 	| "markSessionsSeen"
 	| "listProjects"
@@ -479,6 +480,17 @@ export const sessionHandlers: Pick<RequestHandlerMap, SessionMethod> = {
 	renameSession: async (params, context: RpcContext): Promise<RequestResults["renameSession"]> => {
 		await context.hub.renameSession(params.sessionFile, params.name);
 		return {};
+	},
+
+	autoRenameSession: async (params, context: RpcContext): Promise<RequestResults["autoRenameSession"]> => {
+		if (context.autoRenameSession === undefined) {
+			throw new RequestError("rejected", "Session auto-naming is unavailable");
+		}
+		if (context.hub.statusOf(params.sessionFile).activity !== "idle") {
+			throw new RequestError("rejected", "Session must be idle to auto-rename");
+		}
+		const name = await context.autoRenameSession(params.sessionFile);
+		return { name };
 	},
 
 	deleteSession: async (params, context: RpcContext): Promise<RequestResults["deleteSession"]> => {

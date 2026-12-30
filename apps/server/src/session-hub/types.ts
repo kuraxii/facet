@@ -232,6 +232,12 @@ export interface SessionHubOptions<A extends HubAgent> {
 	 */
 	readonly onStatusChanged?: (file: string, status: SessionStatus) => void;
 	/**
+	 * 会话收到了一条用户消息。
+	 *
+	 * 首条用户消息提交后即可并行触发自动命名，不必等到首轮回复全部结束。
+	 */
+	readonly onUserMessage?: (file: string, text: string) => void;
+	/**
 	 * 已读水位的读写口。
 	 *
 	 * 给出时标记已读会写穿到会话记录（重启之后未读提示不该重新冒出来），新建行按记录回填；

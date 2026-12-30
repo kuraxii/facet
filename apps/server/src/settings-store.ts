@@ -10,6 +10,7 @@ import {
 	DEFAULT_SETTINGS,
 	type FacetSettings,
 	normalizeAppearanceSettings,
+	normalizeSessionAutoNameSettings,
 	normalizeSkillsSettings,
 	SESSION_RETENTION_DAYS,
 	type SendKey,
@@ -92,6 +93,7 @@ export function parseSettings(value: unknown): FacetSettings {
 				SESSION_RETENTION_DAYS.min,
 				SESSION_RETENTION_DAYS.max,
 			),
+			autoName: normalizeSessionAutoNameSettings(session.autoName),
 		},
 		skills: normalizeSkillsSettings(value.skills),
 	};

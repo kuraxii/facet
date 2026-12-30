@@ -581,11 +581,6 @@ button.composer-mention.is-clickable {
 	color: var(--ui-ink-primary);
 }
 
-/* 错误条上的图标按钮用危险色，不管悬停与否 */
-.session-error .ib {
-	color: var(--status-err-fg);
-}
-
 /* 模型、档位与引导页选择器：默认只显文字与图标，悬停或展开时出现椭圆胶囊底色 */
 .composer-row .chip,
 .empty-selectors .chip {

@@ -643,73 +643,119 @@ html[data-reduce-motion="true"] .pop-tip {
 /* 轻提示 */
 
 /*
- * 右下角一列，新的在下。挂到 body 上，主区与右栏的 overflow 都裁不到它。
- * 轻提示是全局最高一档（`--z-toast`），压在弹层、提示与抽屉之上。
+ * 右下角叠层卡片组：最新一条锚定在底边最前，旧卡片向上微微探出并略缩；鼠标悬停或焦点落入时
+ * 展开为纵向间距列表。利用 DOM 顺序（旧在前、新在后）自然决定层叠前后，不写裸 z-index。
+ * 挂到 body 上，主区与右栏的 overflow 都裁不到它，层级走全局最高档 `--z-toast`。
  */
 .toast-host {
+	--toast-host-height: auto;
 	position: fixed;
 	right: var(--toast-edge);
 	bottom: var(--toast-edge);
 	z-index: var(--z-toast);
-	display: flex;
-	flex-direction: column;
-	gap: var(--toast-gap);
 	width: var(--toast-width);
-	pointer-events: none;
+	height: var(--toast-host-height);
+	pointer-events: auto;
+	transition: height var(--dur-enter) var(--ease-enter);
 }
 
 .toast {
-	display: flex;
-	align-items: center;
-	gap: var(--toast-icon-gap);
-	padding: var(--toast-padding-y) var(--toast-padding-x);
-	border: 1px solid var(--ui-border-subtle);
+	--toast-depth: 0;
+	--toast-offset-y: 0px;
+	--toast-natural-height: auto;
+	--toast-front-height: auto;
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	height: var(--toast-natural-height);
 	border-radius: var(--toast-radius);
 	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
 	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
-	pointer-events: auto;
-	/* 进出都走 CSS：进入靠 @starting-style，离开时元素已经从 DOM 里拿掉，只留进入动画 */
+	overflow: hidden;
+	transform-origin: center top;
 	opacity: 1;
-	translate: 0 0;
+	transform: translateY(0) scale(1);
 	transition:
+		transform var(--dur-enter) var(--ease-enter),
 		opacity var(--dur-slow) var(--ease-standard),
-		translate var(--dur-slow) var(--ease-standard);
+		height var(--dur-enter) var(--ease-enter);
+}
+
+.toast-inner {
+	display: flex;
+	flex-direction: column;
+	gap: var(--toast-body-gap);
+	padding: var(--toast-padding-y) var(--toast-padding-x);
+	transition: opacity var(--dur-slow) var(--ease-standard);
 }
 
 @starting-style {
 	.toast {
 		opacity: 0;
-		translate: 0 6px;
+		transform: translateY(8px) scale(0.98);
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.toast {
+	.toast-host,
+	.toast,
+	.toast-inner {
 		transition: opacity var(--dur-fast) var(--ease-standard);
 	}
 
 	@starting-style {
 		.toast {
-			translate: 0 0;
+			transform: translateY(0) scale(1);
 		}
 	}
 }
 
-html[data-reduce-motion="true"] .toast {
+html[data-reduce-motion="true"] .toast-host,
+html[data-reduce-motion="true"] .toast,
+html[data-reduce-motion="true"] .toast-inner {
 	transition: opacity var(--dur-fast) var(--ease-standard);
 }
 
 @starting-style {
 	html[data-reduce-motion="true"] .toast {
-		translate: 0 0;
+		transform: translateY(0) scale(1);
 	}
+}
+
+/* 收起态后排卡片：高度对齐最前一张，向上探出并按深度微缩淡出 */
+.toast-host[data-expanded="false"] .toast[data-front="false"] {
+	height: var(--toast-front-height);
+	opacity: calc(1 - var(--toast-depth) * 0.14);
+	transform: translateY(calc(-1 * var(--toast-stack-offset) * var(--toast-depth)))
+		scale(calc(1 - var(--toast-depth) * 0.05));
+}
+
+/* 收起态后排卡片内容淡隐，避免探出窄条内露出半截文字 */
+.toast-host[data-expanded="false"] .toast[data-front="false"] .toast-inner {
+	opacity: 0;
+}
+
+/* 展开态：全部恢复自然高度、等宽并按实测偏移自底向上排开 */
+.toast-host[data-expanded="true"] .toast {
+	height: var(--toast-natural-height);
+	opacity: 1;
+	transform: translateY(calc(-1 * var(--toast-offset-y))) scale(1);
+}
+
+.toast-head {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--toast-icon-gap);
+	min-width: 0;
 }
 
 .toast-icon {
 	flex: none;
+	margin-top: var(--space-1);
 	color: var(--ui-ink-secondary);
 }
 
@@ -725,10 +771,29 @@ html[data-reduce-motion="true"] .toast {
 	color: var(--status-err-fg);
 }
 
+.toast-title {
+	flex: 1;
+	min-width: 0;
+	color: var(--ui-ink-primary);
+	font-size: var(--text-body);
+	font-weight: 600;
+	line-height: var(--leading-ui);
+	overflow-wrap: anywhere;
+}
+
 /* 事实内容可能很长：折行但不撑破宽度 */
 .toast-text {
 	flex: 1;
 	min-width: 0;
+	color: var(--ui-ink-primary);
+	overflow-wrap: anywhere;
+}
+
+.toast-desc {
+	margin: 0;
+	color: var(--ui-ink-secondary);
+	font-size: var(--text-ui);
+	line-height: var(--leading-ui);
 	overflow-wrap: anywhere;
 }
 
@@ -736,18 +801,29 @@ html[data-reduce-motion="true"] .toast {
 	flex: none;
 	color: var(--ui-ink-tertiary);
 	font-size: var(--text-xs);
-}
-
-.toast-action {
-	flex: none;
-	white-space: nowrap;
+	line-height: var(--leading-ui);
 }
 
 .toast-close {
 	flex: none;
+	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
 	color: var(--ui-ink-tertiary);
 }
 
 .toast-close:hover {
 	color: var(--ui-ink-primary);
+}
+
+.toast-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+	margin-top: var(--space-2);
+}
+
+.toast-action {
+	flex: none;
+	padding-inline: var(--space-5);
+	border-radius: var(--radius-pill);
+	white-space: nowrap;
 }

@@ -77,14 +77,16 @@
 	--tool-tip-gap: 6px;
 	--tool-tip-width: 560px;
 	--tool-tip-height: 320px;
-	/* 轻提示：离窗口右下角的距离、宽度、行间距、内边距与圆角 */
+	/* 轻提示：离窗口右下角的距离、宽度、展开间距、叠层探出量、内边距与圆角 */
 	--toast-edge: 16px;
-	--toast-width: 320px;
+	--toast-width: 340px;
 	--toast-gap: 8px;
-	--toast-padding-x: 10px;
-	--toast-padding-y: 8px;
-	--toast-radius: 10px;
+	--toast-stack-offset: 10px;
+	--toast-padding-x: 14px;
+	--toast-padding-y: 12px;
+	--toast-radius: var(--radius-xl);
 	--toast-icon-gap: 8px;
+	--toast-body-gap: 6px;
 	/* 选中文字菜单：宽度、离窗口边缘的最小距离、内边距与每项高度 */
 	--text-menu-width: 168px;
 	--text-menu-edge: 4px;

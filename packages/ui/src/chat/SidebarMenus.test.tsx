@@ -134,21 +134,20 @@ describe("SessionMenu", () => {
 		expect(container.querySelector(".sb-confirm")).toBeNull();
 	});
 
-	it("invokes onAutoRename and closes the menu when auto-rename is clicked", async () => {
+	it("closes the menu immediately and invokes onAutoRename when auto-rename is clicked", () => {
 		const onClose = vi.fn();
-		const onAutoRename = vi.fn(async () => {});
+		const onAutoRename = vi.fn(() => new Promise<void>(() => {}));
 		renderMenu(onClose, { ...SESSION, isRunning: false }, () => {}, onAutoRename);
 
 		const buttons = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")];
 		const autoRenameButton = buttons[1];
 		expect(autoRenameButton).not.toBeUndefined();
-		await act(async () => {
+		act(() => {
 			autoRenameButton?.click();
-			await Promise.resolve();
 		});
 
-		expect(onAutoRename).toHaveBeenCalledWith(SESSION.path);
 		expect(onClose).toHaveBeenCalledTimes(1);
+		expect(onAutoRename).toHaveBeenCalledWith(SESSION.path);
 	});
 
 	it("disables auto-rename while the session is not idle", () => {

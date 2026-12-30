@@ -195,7 +195,10 @@ export function SessionMenu({
 				{onAutoRename === undefined ? null : (
 					<MenuItem
 						disabled={isBusy || session.isRunning}
-						onClick={() => void run(async () => await onAutoRename(session.path))}
+						onClick={() => {
+							onClose();
+							void onAutoRename(session.path).catch(() => undefined);
+						}}
 					>
 						{t("sidebar.autoRenameSession")}
 					</MenuItem>

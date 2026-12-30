@@ -281,6 +281,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		settleCard: handleSettleCard,
 		reopenItem: handleReopenItem,
 		renameSessionFor,
+		autoRenameSessionFor,
 		deleteSessionFor,
 		archiveSessionFor,
 		pinSessionFor,
@@ -1327,6 +1328,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						onDragCollapse={shell.toggleSidebar}
 						onRevealSessionFolder={revealSessionFolderFor}
 						onRenameSession={renameSessionFor}
+						onAutoRenameSession={autoRenameSessionFor}
 						onDeleteSession={deleteSessionFor}
 						onArchiveSession={archiveSessionFor}
 						onPinSession={pinSessionFor}

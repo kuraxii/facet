@@ -88,6 +88,7 @@ export interface SessionActions {
 	reopenItem: (item: SidebarSettledItem) => void;
 	/** 改名 */
 	renameSessionFor: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
+	autoRenameSessionFor: (endpoint: string, path: string) => Promise<void>;
 	/** 删除会话文件 */
 	deleteSessionFor: (endpoint: string, path: string) => Promise<void>;
 	/** 归档：从侧栏消失，收口到归档页 */
@@ -199,6 +200,14 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 		[hosts, refreshListOf],
 	);
 
+	const autoRenameSessionFor = useCallback(
+		async (endpoint: string, path: string) => {
+			await hosts.getRuntime(endpoint).client.autoRenameSession(path);
+			await refreshListOf(endpoint);
+		},
+		[hosts, refreshListOf],
+	);
+
 	const deleteSessionFor = useCallback(
 		async (endpoint: string, path: string) => {
 			await hosts.getRuntime(endpoint).client.deleteSession(path);
@@ -304,6 +313,7 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 		settleCard,
 		reopenItem,
 		renameSessionFor,
+		autoRenameSessionFor,
 		deleteSessionFor,
 		archiveSessionFor,
 		pinSessionFor,

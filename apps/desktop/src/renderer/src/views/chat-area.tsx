@@ -28,13 +28,13 @@ import {
 	SteeringMessages,
 	useI18n,
 } from "@facet/ui";
-import { X } from "@facet/ui-primitives/icons";
-import { type ReactNode, type RefObject, useMemo, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useMemo, useRef } from "react";
 import type { Composer as ComposerState } from "../hooks/useComposer.ts";
 import type { HostConnection } from "../hooks/useHostConnection.ts";
 import type { SessionLifecycle } from "../hooks/useSessionLifecycle.ts";
 import type { Transcript } from "../hooks/useTranscript.ts";
 import { useHostClient } from "../host-context.tsx";
+import { useToast } from "../toast-provider.tsx";
 
 export interface ChatAreaProps {
 	/** 连接域 */
@@ -143,32 +143,29 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		resolveDroppedFilePaths,
 	} = props;
 	const { t } = useI18n();
+	const toast = useToast();
 	const defaultClient = useHostClient();
 	const client = clientProp ?? defaultClient;
 	const providerAuth = host.catalog.auth;
 	const capabilities = capabilitiesOf(sessionView.state.capabilities);
-	const [dismissedIssuesKey, setDismissedIssuesKey] = useState<string | undefined>(undefined);
 	const extensionIssues = sessionView.state.extensionIssues;
 	const issuesKey =
-		extensionIssues.length === 0 ? undefined : `${sessionView.channel}\n${extensionIssues.join("\n")}`;
-	const issuesBanner =
-		issuesKey !== undefined && dismissedIssuesKey !== issuesKey ? (
-			<div className="session-issues-banner" role="status">
-				<div className="session-issues-lines">
-					{extensionIssues.map((issue) => (
-						<span key={issue}>{issue}</span>
-					))}
-				</div>
-				<IconButton
-					variant="ghost"
-					size="xs"
-					aria-label={t("app.closeNotice")}
-					onClick={() => setDismissedIssuesKey(issuesKey)}
-				>
-					<X size={ICON_SIZE.sm} />
-				</IconButton>
-			</div>
-		) : null;
+		extensionIssues.length === 0 ? "" : `${sessionView.channel}\n${extensionIssues.join("\n")}`;
+	const lastNotifiedIssuesKeyRef = useRef<string>("");
+	useEffect(() => {
+		if (issuesKey.length === 0) {
+			lastNotifiedIssuesKeyRef.current = "";
+			return;
+		}
+		if (lastNotifiedIssuesKeyRef.current === issuesKey) {
+			return;
+		}
+		lastNotifiedIssuesKeyRef.current = issuesKey;
+		toast.show({
+			level: "warning",
+			message: extensionIssues.join(" · "),
+		});
+	}, [extensionIssues, issuesKey, toast]);
 	/** 已发消息按条记忆：流式期间每帧只有末尾那条换新，回溯用的列表不必重算 */
 	const sentHistory = useMemo(() => sentTexts(transcript.items), [transcript.items]);
 	const { sessionMessages, streamingChars } = useMemo(() => {
@@ -302,7 +299,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		return (
 			<div className="empty-wrap">
 				{errorBar}
-				{issuesBanner}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -393,7 +389,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				)}
 				<div className="footer-column chat-grid">
 					{errorBar}
-					{issuesBanner}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

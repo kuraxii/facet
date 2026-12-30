@@ -11,6 +11,7 @@ import { type MouseEvent, memo, useCallback, useEffect, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { ListRow } from "../common/ListRow.tsx";
+import { PromptDialog } from "../common/PromptDialog.tsx";
 import { VirtualScrollArea } from "../common/virtual-scroll-area.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
 import { SHELL_DATA_ATTRS } from "../layout/layout-contract.ts";
@@ -134,6 +135,12 @@ export const SessionSidebar = memo(function SessionSidebar({
 	>(undefined);
 	const [isDeleting, setIsDeleting] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+	const [pendingRename, setPendingRename] = useState<
+		{ endpoint: string; file: string; title: string } | undefined
+	>(undefined);
+	const [isRenaming, setIsRenaming] = useState(false);
+	const [renameError, setRenameError] = useState<string | undefined>(undefined);
+	const [autoRenamingKeys, setAutoRenamingKeys] = useState<ReadonlySet<string>>(() => new Set());
 	const filtered = useSidebarFilter(activeCards, settledItems);
 	const isFiltered = isSidebarFilterActive(filtered.state);
 	const showHostRow = hasRemoteHost || activeCards.some((card) => !card.isLocal);
@@ -343,14 +350,36 @@ export const SessionSidebar = memo(function SessionSidebar({
 					session={menuSession}
 					position={sessionMenu.position}
 					onClose={closeSessionMenu}
-					onRename={async (path, name) =>
-						await (onRenameSession?.(sessionMenu.card.endpoint, path, name) ?? Promise.resolve())
-					}
+					onRename={() => {
+						setRenameError(undefined);
+						setPendingRename({
+							endpoint: sessionMenu.card.endpoint,
+							file: sessionMenu.card.file,
+							title: menuSession.title,
+						});
+					}}
 					onAutoRename={
 						onAutoRenameSession === undefined
 							? undefined
-							: async (path) => await onAutoRenameSession(sessionMenu.card.endpoint, path)
+							: async (path) => {
+									const key = sessionMenu.card.key;
+									setAutoRenamingKeys((current) => {
+										const next = new Set(current);
+										next.add(key);
+										return next;
+									});
+									try {
+										await onAutoRenameSession(sessionMenu.card.endpoint, path);
+									} finally {
+										setAutoRenamingKeys((current) => {
+											const next = new Set(current);
+											next.delete(key);
+											return next;
+										});
+									}
+								}
 					}
+					isAutoRenaming={autoRenamingKeys.has(sessionMenu.card.key)}
 					onDelete={() => {
 						setDeleteError(undefined);
 						setPendingDelete({
@@ -372,6 +401,43 @@ export const SessionSidebar = memo(function SessionSidebar({
 					}
 				/>
 			)}
+
+			<PromptDialog
+				open={pendingRename !== undefined}
+				title={t("sidebar.renameSessionTitle")}
+				initialValue={pendingRename?.title ?? ""}
+				placeholder={t("sidebar.sessionName")}
+				confirmLabel={t("common.rename")}
+				maxLength={128}
+				busy={isRenaming}
+				error={renameError}
+				onCancel={() => {
+					setPendingRename(undefined);
+					setRenameError(undefined);
+				}}
+				onConfirm={(raw) => {
+					const target = pendingRename;
+					if (target === undefined) {
+						return;
+					}
+					const trimmed = raw.trim();
+					setIsRenaming(true);
+					setRenameError(undefined);
+					void (
+						onRenameSession?.(target.endpoint, target.file, trimmed.length > 0 ? trimmed : undefined) ??
+						Promise.resolve()
+					)
+						.then(() => {
+							setPendingRename(undefined);
+						})
+						.catch((failure: unknown) => {
+							setRenameError(failure instanceof Error ? failure.message : String(failure));
+						})
+						.finally(() => {
+							setIsRenaming(false);
+						});
+				}}
+			/>
 
 			<ConfirmDialog
 				open={pendingDelete !== undefined}

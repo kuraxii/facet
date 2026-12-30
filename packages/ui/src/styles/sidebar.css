@@ -277,38 +277,11 @@
 	border-top: 1px solid var(--ui-border-subtle);
 }
 
-.sb-rename {
-	display: flex;
-	align-items: center;
-	gap: var(--space-3);
-}
-
-/* 重命名输入框：几何来自 `common/Input.tsx`，这里只让它吃掉标题那一行的剩余宽度 */
-.sb-rename-input {
-	flex: 1;
-}
-
 .sb-menu-error {
 	margin: 0;
 	color: var(--status-err-fg);
 	font-size: var(--text-xs);
 	line-height: var(--leading-ui);
-}
-
-.sb-opt-action {
-	flex: none;
-	height: 22px;
-	padding: 0 var(--space-4);
-	border: 1px solid var(--ui-border-subtle);
-	border-radius: var(--radius-sm);
-	background: var(--ui-surface-3);
-	color: var(--ui-ink-secondary);
-	font-size: var(--text-xs);
-}
-
-.sb-opt-action:hover {
-	background: var(--ui-fill-active);
-	color: var(--ui-ink-primary);
 }
 
 /*

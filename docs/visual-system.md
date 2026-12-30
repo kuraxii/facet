@@ -218,6 +218,7 @@
 | 场景 | 标准组件 / Hook | 位置 | 使用约定与边界 |
 | :--- | :--- | :--- | :--- |
 | 二次确认弹窗 | `ConfirmDialog` | `packages/ui/src/common/ConfirmDialog.tsx` | 紧凑确认框（无头部 `×`）；三档统一左取消（`ghost`）、右确认（`md` 尺寸），`caution`（默认，右 `secondary`，聚焦取消）、`danger`（右 `danger`，聚焦取消）、`default`（右 `primary`，聚焦确认），内置退场内容锁定与 `busy` 拦截 |
+| 单行输入弹窗 | `PromptDialog` | `packages/ui/src/common/PromptDialog.tsx` | 与 `ConfirmDialog` 同外壳的紧凑单行输入框（如重命名对话）；左取消（`ghost`）、右确认（`primary`），打开自动聚焦并全选输入、支持回车提交与可选字数计数 |
 | 模态弹层 | `Modal` / `useModalPresence` / `useModalDepth` | `packages/ui/src/modal.tsx` | 必须配 `useModalPresence(open)` 控制挂载与退场动画，禁止使用原生 `dialog.showModal()` |
 | 浮层 / 菜单层级 | `mountPageLayer` / `pageLayerStack` / `shouldHandleLayerEscape` | `packages/ui/src/layer-dom.ts`、`packages/ui/src/layer-stack.ts` | 弹出菜单与 Popover 必须接入全局层级栈，禁止裸绑 `window` 的 `Escape` 监听抢关外层弹层 |
 | 菜单动画与进出场 | `useOverlayPresence` + `.menu-pop` | `packages/ui/src/overlay-presence.ts`、`packages/ui/src/styles/motion.css` | 菜单挂载时播放入场动画，关闭时保留到 `--dur-fast` 退场结束再卸载；原生 `<select>` 的 `::picker` 用 `@starting-style` 与 `transition-behavior: allow-discrete` |

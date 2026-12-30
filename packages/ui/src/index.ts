@@ -276,6 +276,8 @@ export type { MenuItemProps, MenuItemTone } from "./common/MenuItem.tsx";
 export { MenuItem } from "./common/MenuItem.tsx";
 export type { PopoverProps } from "./common/Popover.tsx";
 export { Popover } from "./common/Popover.tsx";
+export type { PromptDialogProps } from "./common/PromptDialog.tsx";
+export { PromptDialog } from "./common/PromptDialog.tsx";
 export type { SelectionActionPillItem, SelectionActionPillProps } from "./common/SelectionActionPill.tsx";
 export { SelectionActionPill } from "./common/SelectionActionPill.tsx";
 export type {

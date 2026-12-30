@@ -416,6 +416,25 @@ dialog.dialog.is-confirm {
 	line-height: var(--leading-ui);
 }
 
+.dialog-prompt-field {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-2);
+	margin-top: var(--space-4);
+}
+
+.dialog-prompt-input {
+	width: 100%;
+}
+
+.dialog-prompt-count {
+	align-self: flex-end;
+	color: var(--ui-ink-tertiary);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+	font-variant-numeric: tabular-nums;
+}
+
 dialog.dialog.is-confirm .dialog-actions {
 	justify-content: space-between;
 	align-items: center;

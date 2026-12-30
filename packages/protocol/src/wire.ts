@@ -434,6 +434,7 @@ export interface RequestResults {
 	archiveSession: Record<string, never>;
 	unarchiveSession: Record<string, never>;
 	renameSession: Record<string, never>;
+	autoRenameSession: { name: string };
 	deleteSession: Record<string, never>;
 	markSessionsSeen: Record<string, never>;
 	listProjects: { projects: ProjectRecord[] };

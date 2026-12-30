@@ -5,6 +5,7 @@
  * 新建会话默认用哪个模型，这里管的是界面怎么显示与其它会话偏好。整份设置作为一个对象读写，
  * 避免逐字段合并带来的半新半旧。
  */
+import type { ThinkingLevel } from "./model.ts";
 import { APP_THEME_META, type AppThemeId, type ThemeBase } from "./theme-meta.ts";
 
 /** 主题应用模式。system 跟随系统深浅色。 */
@@ -109,6 +110,44 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 	onNeedsInput: true,
 };
 
+/** 会话自动命名的最大长度取值范围。 */
+export const SESSION_AUTO_NAME_LENGTH = { min: 10, max: 100 } as const;
+
+/** 会话自动命名的思考档位合法集合（空串表示跟随 Facet 默认思考档位）。 */
+const SESSION_AUTO_NAME_THINKING_LEVELS: readonly (ThinkingLevel | "")[] = [
+	"",
+	"off",
+	"minimal",
+	"low",
+	"medium",
+	"high",
+	"xhigh",
+	"max",
+];
+
+/** 会话自动命名设置。 */
+export interface SessionAutoNameSettings {
+	/** 新会话首条用户消息发出后自动生成短名字 */
+	enabled: boolean;
+	/** 指定命名模型，格式 `provider/modelId`；空串表示跟随 Facet 默认模型 */
+	model: string;
+	/** 指定命名思考档位；空串表示跟随 Facet 默认思考档位 */
+	thinkingLevel: ThinkingLevel | "";
+	/** 命名系统提示词；空串表示使用内置默认提示词 */
+	summaryPrompt: string;
+	/** 名字清理后的长度上限 */
+	maxNameLength: number;
+}
+
+/** 缺省的会话自动命名设置：开箱即用，模型与思考均跟随 Facet 默认值。 */
+export const DEFAULT_SESSION_AUTO_NAME_SETTINGS: SessionAutoNameSettings = {
+	enabled: true,
+	model: "",
+	thinkingLevel: "",
+	summaryPrompt: "",
+	maxNameLength: 30,
+};
+
 /** 会话相关的偏好。 */
 export interface SessionSettings {
 	/**
@@ -118,6 +157,8 @@ export interface SessionSettings {
 	 * 归档后只能从设置的归档分区恢复，不删任何文件。
 	 */
 	retentionDays: number;
+	/** 新会话自动命名设置；缺省时按 `DEFAULT_SESSION_AUTO_NAME_SETTINGS` 生效，保持 v3 出站兼容 */
+	autoName?: SessionAutoNameSettings;
 }
 
 /** 保留天数的取值范围，主机与端读设置时都按它夹紧。 */
@@ -166,7 +207,7 @@ export const DEFAULT_SETTINGS: FacetSettings = {
 	input: { sendKey: "enter" },
 	layout: { sidebarWidth: 272 },
 	terminal: { profile: "" },
-	session: { retentionDays: 7 },
+	session: { retentionDays: 7, autoName: { ...DEFAULT_SESSION_AUTO_NAME_SETTINGS } },
 	skills: { disabled: [] },
 };
 
@@ -249,6 +290,33 @@ export function normalizeAppearanceSettings(value: unknown): AppearanceSettings 
 			0.5,
 		),
 		reduceMotion: typeof record.reduceMotion === "boolean" ? record.reduceMotion : def.reduceMotion,
+	};
+}
+
+/**
+ * 把读入的会话自动命名设置收成完整结构。
+ *
+ * 缺失或非法字段回落到缺省值；模型与提示词去掉首尾空白，长度夹紧在允许范围内。
+ */
+export function normalizeSessionAutoNameSettings(value: unknown): SessionAutoNameSettings {
+	const record = isRecord(value) ? value : {};
+	const def = DEFAULT_SESSION_AUTO_NAME_SETTINGS;
+	return {
+		enabled: typeof record.enabled === "boolean" ? record.enabled : def.enabled,
+		model: typeof record.model === "string" ? record.model.trim() : def.model,
+		thinkingLevel: readChoice<ThinkingLevel | "">(
+			record.thinkingLevel,
+			SESSION_AUTO_NAME_THINKING_LEVELS,
+			def.thinkingLevel,
+		),
+		summaryPrompt: typeof record.summaryPrompt === "string" ? record.summaryPrompt.trim() : def.summaryPrompt,
+		maxNameLength: readSteppedNumber(
+			record.maxNameLength,
+			def.maxNameLength,
+			SESSION_AUTO_NAME_LENGTH.min,
+			SESSION_AUTO_NAME_LENGTH.max,
+			1,
+		),
 	};
 }
 

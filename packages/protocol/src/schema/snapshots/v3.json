@@ -122,6 +122,23 @@
 				"sessionFile"
 			]
 		},
+		"autoRenameSession": {
+			"auth": "write",
+			"params": {
+				"kind": "object",
+				"properties": {
+					"sessionFile": {
+						"type": {
+							"kind": "string"
+						},
+						"optional": false
+					}
+				}
+			},
+			"nonEmpty": [
+				"sessionFile"
+			]
+		},
 		"availableModels": {
 			"auth": "public",
 			"params": {
@@ -4483,6 +4500,17 @@
 					}
 				}
 			},
+			"autoRenameSession": {
+				"kind": "object",
+				"properties": {
+					"sessionFile": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
+				}
+			},
 			"availableModels": {
 				"kind": "object",
 				"properties": {},
@@ -7472,6 +7500,78 @@
 									"type": {
 										"kind": "object",
 										"properties": {
+											"autoName": {
+												"optional": true,
+												"type": {
+													"kind": "object",
+													"properties": {
+														"enabled": {
+															"optional": false,
+															"type": {
+																"kind": "boolean"
+															}
+														},
+														"maxNameLength": {
+															"optional": false,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"model": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"summaryPrompt": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"thinkingLevel": {
+															"optional": false,
+															"type": {
+																"kind": "union",
+																"variants": [
+																	{
+																		"kind": "literal",
+																		"value": ""
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "high"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "low"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "max"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "medium"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "minimal"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "off"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "xhigh"
+																	}
+																]
+															}
+														}
+													}
+												}
+											},
 											"retentionDays": {
 												"optional": false,
 												"type": {
@@ -7763,6 +7863,17 @@
 				"properties": {},
 				"stringIndex": {
 					"kind": "never"
+				}
+			},
+			"autoRenameSession": {
+				"kind": "object",
+				"properties": {
+					"name": {
+						"optional": false,
+						"type": {
+							"kind": "string"
+						}
+					}
 				}
 			},
 			"availableModels": {
@@ -17537,6 +17648,78 @@
 									"type": {
 										"kind": "object",
 										"properties": {
+											"autoName": {
+												"optional": true,
+												"type": {
+													"kind": "object",
+													"properties": {
+														"enabled": {
+															"optional": false,
+															"type": {
+																"kind": "boolean"
+															}
+														},
+														"maxNameLength": {
+															"optional": false,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"model": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"summaryPrompt": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"thinkingLevel": {
+															"optional": false,
+															"type": {
+																"kind": "union",
+																"variants": [
+																	{
+																		"kind": "literal",
+																		"value": ""
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "high"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "low"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "max"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "medium"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "minimal"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "off"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "xhigh"
+																	}
+																]
+															}
+														}
+													}
+												}
+											},
 											"retentionDays": {
 												"optional": false,
 												"type": {
@@ -32603,6 +32786,78 @@
 									"type": {
 										"kind": "object",
 										"properties": {
+											"autoName": {
+												"optional": true,
+												"type": {
+													"kind": "object",
+													"properties": {
+														"enabled": {
+															"optional": false,
+															"type": {
+																"kind": "boolean"
+															}
+														},
+														"maxNameLength": {
+															"optional": false,
+															"type": {
+																"kind": "number"
+															}
+														},
+														"model": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"summaryPrompt": {
+															"optional": false,
+															"type": {
+																"kind": "string"
+															}
+														},
+														"thinkingLevel": {
+															"optional": false,
+															"type": {
+																"kind": "union",
+																"variants": [
+																	{
+																		"kind": "literal",
+																		"value": ""
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "high"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "low"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "max"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "medium"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "minimal"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "off"
+																	},
+																	{
+																		"kind": "literal",
+																		"value": "xhigh"
+																	}
+																]
+															}
+														}
+													}
+												}
+											},
 											"retentionDays": {
 												"optional": false,
 												"type": {

@@ -477,6 +477,11 @@ export const REQUEST_SCHEMAS = {
 		params: Type.Object({ sessionFile: SessionFile, name: Type.Optional(Type.String()) }),
 		nonEmpty: ["sessionFile"],
 	},
+	autoRenameSession: {
+		auth: "write",
+		params: Type.Object({ sessionFile: SessionFile }),
+		nonEmpty: ["sessionFile"],
+	},
 	deleteSession: {
 		auth: "write",
 		params: Type.Object({ sessionFile: SessionFile }),

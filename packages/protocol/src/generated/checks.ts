@@ -759,6 +759,25 @@ function buildRequestRenameSession(): (value: unknown) => boolean {
 const checkRequestRenameSession = buildRequestRenameSession();
 
 /**
+ * autoRenameSession 的参数判断。
+ *
+ * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
+ */
+function buildRequestAutoRenameSession(): (value: unknown) => boolean {
+	// @ts-ignore
+	const check_0 = ((value) => ((typeof value === "object" && value !== null && !(Array.isArray(value))) && ("sessionFile" in value && typeof value.sessionFile === "string")));
+	return (value: unknown): boolean => {
+		if (!check_0(value)) return false;
+		const source = value as Record<string, unknown>;
+		return (
+			typeof source.sessionFile === "string" && source.sessionFile.length > 0
+		);
+	};
+}
+
+const checkRequestAutoRenameSession = buildRequestAutoRenameSession();
+
+/**
  * deleteSession 的参数判断。
  *
  * 生成代码，不要手改；改 Schema 之后重新跑 `npm run gen:checks`。
@@ -2439,6 +2458,7 @@ export const REQUEST_CONTRACTS: Readonly<Record<string, RequestContract | undefi
 	"archiveSession": { auth: "write", check: checkRequestArchiveSession },
 	"unarchiveSession": { auth: "write", check: checkRequestUnarchiveSession },
 	"renameSession": { auth: "write", check: checkRequestRenameSession },
+	"autoRenameSession": { auth: "write", check: checkRequestAutoRenameSession },
 	"deleteSession": { auth: "write", check: checkRequestDeleteSession },
 	"markSessionsSeen": { auth: "public", check: checkRequestMarkSessionsSeen },
 	"listProjects": { auth: "public", check: checkRequestListProjects },

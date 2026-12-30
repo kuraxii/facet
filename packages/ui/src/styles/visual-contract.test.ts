@@ -308,7 +308,8 @@ const RUNTIME_SET_VARS: readonly string[] = [
 	// 滚动容器：`ScrollArea` 关掉沟槽时写 `auto`，行自己给横向留白（`scroll-area.tsx`）
 	"--scroll-gutter",
 	"--scroll-inset",
-	// 右栏顶格与本体自身的实占宽副本（`layout/panel-width.ts` `writePanelWidth` 写入）
+	// 左/右栏顶格与本体自身的实占宽副本（`layout/panel-width.ts` `writeSidebarTrackWidth` / `writePanelWidth` 写入）
+	"--sidebar-box-width",
 	"--panel-box-width",
 	// 速度仪指针旋转角：由 `SessionStatsPopover.tsx` 按实时 tok/s 写到速度芯片元素上
 	"--gauge-deg",

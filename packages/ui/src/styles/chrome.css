@@ -9,6 +9,28 @@
  * 不再有自己的宽度计算，顶带与下面的列不可能错位（口径见 `docs/layout.md`）。
  */
 /*
+ * 左栏偏好宽、实占宽与本体副本：与右栏对称注册成不继承，避免拖动左栏分隔条时每帧改写
+ * `--sidebar-width` 导致 `.app` 下整棵对话子树全量重算样式。
+ */
+@property --sidebar-width {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 272px;
+}
+
+@property --col-sidebar {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 272px;
+}
+
+@property --sidebar-box-width {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 272px;
+}
+
+/*
  * 右栏宽度。
  *
  * 注册成不继承：分隔条拖动时每帧写它，可继承的话整棵 `.app` 子树都要重算样式（展开大补丁
@@ -121,7 +143,7 @@
 
 .chrome-slot.is-sidebar > .sb-head {
 	flex: none;
-	width: calc(var(--sidebar-width) - var(--sidebar-edge));
+	width: calc(var(--sidebar-box-width) - var(--sidebar-edge));
 }
 
 /* 收起时不占位、不留内边距，也不再接收焦点与点击 */

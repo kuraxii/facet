@@ -323,7 +323,12 @@ export { ImagePreviewProvider, useImagePreview } from "./image/image-preview.tsx
 export type { ImagePreviewItem, OpenImagePreview } from "./image/image-preview-types.ts";
 export { isComposingKey, isTypingTarget } from "./keys.ts";
 export { LAYOUT_PX, SHELL_DATA_ATTRS } from "./layout/layout-contract.ts";
-export { PANEL_WIDTH_VAR, writePanelWidth } from "./layout/panel-width.ts";
+export {
+	PANEL_WIDTH_VAR,
+	SIDEBAR_WIDTH_VAR,
+	writePanelWidth,
+	writeSidebarTrackWidth,
+} from "./layout/panel-width.ts";
 export type { CodeBlockShape } from "./markdown/code-block-state.ts";
 export { shouldShowCodeBlock } from "./markdown/code-block-state.ts";
 export { extractLangToken, PLAIN, resolveCodeLang } from "./markdown/code-lang.ts";

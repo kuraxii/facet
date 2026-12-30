@@ -19,7 +19,12 @@
  */
 import { type PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { PANEL_WIDTH_VAR, writePanelWidth } from "../layout/panel-width.ts";
+import {
+	PANEL_WIDTH_VAR,
+	SIDEBAR_WIDTH_VAR,
+	writePanelWidth,
+	writeSidebarTrackWidth,
+} from "../layout/panel-width.ts";
 import { clampPaneWidth } from "./pane-width.ts";
 
 /** 拖动期间挂在根节点上的属性：`motion.css` 据此把四档过渡时长清零。 */
@@ -130,6 +135,10 @@ export function PaneResizer({
 			}
 			if (cssVar === PANEL_WIDTH_VAR) {
 				writePanelWidth(target, value);
+				return;
+			}
+			if (cssVar === SIDEBAR_WIDTH_VAR) {
+				writeSidebarTrackWidth(target, value);
 				return;
 			}
 			target.style.setProperty(cssVar, value);

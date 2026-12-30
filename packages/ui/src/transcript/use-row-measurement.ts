@@ -172,10 +172,13 @@ export function useRowMeasurement({
 		let lastWidth = Math.round(element.clientWidth);
 		let timer = 0;
 		const settle = (): void => {
-			// 流式期间不做全量重测：等本轮流完再补，避免长任务打断输出
-			if (element.querySelector(".row.is-streaming") !== null) {
+			// 流式期间或正在拖拽/缩放窗口时不做全量重测：等动作结束后再补，避免长任务打断帧率
+			if (
+				document.documentElement.hasAttribute("data-window-resizing") ||
+				element.querySelector(".row.is-streaming") !== null
+			) {
 				window.clearTimeout(timer);
-				timer = window.setTimeout(settle, ROW_MEASURE_SETTLE_MS * 3);
+				timer = window.setTimeout(settle, ROW_MEASURE_SETTLE_MS * 2);
 				return;
 			}
 			const result = measureStaleRows(element);

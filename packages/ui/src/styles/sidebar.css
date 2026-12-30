@@ -35,7 +35,7 @@
 
 .app:where(:not([data-sidebar-drag-collapsed="true"])) .sb {
 	justify-self: end;
-	width: var(--sidebar-width);
+	width: var(--sidebar-box-width);
 }
 
 /*

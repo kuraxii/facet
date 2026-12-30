@@ -10,6 +10,12 @@
  */
 import { SHELL_DATA_ATTRS } from "./layout-contract.ts";
 
+/** `.app` 上排轨道用的左栏宽度 */
+export const SIDEBAR_WIDTH_VAR = "--sidebar-width";
+
+/** 左栏顶格头部与本体上的不继承副本，避免拖动左栏分隔条时触发整棵 `.app` 样式失效 */
+export const SIDEBAR_BOX_WIDTH_VAR = "--sidebar-box-width";
+
 /** `.app` 上排轨道用的右栏宽度 */
 export const PANEL_WIDTH_VAR = "--panel-width";
 
@@ -18,6 +24,21 @@ export const PANEL_TRACK_VAR = "--panel-track";
 
 /** 右栏顶格与本体上的不继承副本，供跨列右贴齐排版与平滑收起滑移读取 */
 export const PANEL_BOX_WIDTH_VAR = "--panel-box-width";
+
+/**
+ * 写一次左栏宽度。
+ *
+ * 与 `writePanelWidth` 对称：`--sidebar-width` 在 `.app` 上不继承，左栏本体（`.sb`）与
+ * 顶带左格头部（`.chrome-slot.is-sidebar > .sb-head`）各持一份局部副本 `--sidebar-box-width`，
+ * 拖动期间每帧写入时不触发对话正文子树的样式重算。
+ */
+export function writeSidebarTrackWidth(app: HTMLElement, width: string): void {
+	app.style.setProperty(SIDEBAR_WIDTH_VAR, width);
+	app
+		.querySelector<HTMLElement>(".chrome-slot.is-sidebar > .sb-head")
+		?.style.setProperty(SIDEBAR_BOX_WIDTH_VAR, width);
+	app.querySelector<HTMLElement>(".sb")?.style.setProperty(SIDEBAR_BOX_WIDTH_VAR, width);
+}
 
 /**
  * 写一次右栏宽度。

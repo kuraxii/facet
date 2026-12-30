@@ -82,6 +82,8 @@ function useMenuDismiss(
 	onClose: () => void;
 	/** 改名 */
 	onRename: (path: string, name: string | undefined) => Promise<void>;
+	/** 按模型自动重新生成会话名 */
+	onAutoRename?: ((path: string) => Promise<void>) | undefined;
 	/** 删除会话：由调用方弹出统一确认弹窗 */
 	onDelete: () => void;
 	/** 在系统里打开会话所在目录 */
@@ -98,6 +100,7 @@ export function SessionMenu({
 	position,
 	onClose,
 	onRename,
+	onAutoRename,
 	onDelete,
 	onReveal,
 	onArchive,
@@ -189,6 +192,14 @@ export function SessionMenu({
 
 			<div className="sb-menu-actions">
 				<MenuItem onClick={() => setRenameValue(session.title)}>{t("common.rename")}</MenuItem>
+				{onAutoRename === undefined ? null : (
+					<MenuItem
+						disabled={isBusy || session.isRunning}
+						onClick={() => void run(async () => await onAutoRename(session.path))}
+					>
+						{t("sidebar.autoRenameSession")}
+					</MenuItem>
+				)}
 				<MenuItem disabled={isBusy} onClick={() => void run(async () => await onReveal(session.cwd))}>
 					{t("sidebar.revealSessionFolder")}
 				</MenuItem>

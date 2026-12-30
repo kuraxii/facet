@@ -44,6 +44,7 @@ describe("SessionMenu", () => {
 		onClose: () => void,
 		session: SidebarSession = SESSION,
 		onDelete: () => void = () => {},
+		onAutoRename?: (path: string) => Promise<void>,
 	): void {
 		act(() => {
 			root.render(
@@ -52,6 +53,7 @@ describe("SessionMenu", () => {
 					position: { x: 10, y: 10 },
 					onClose,
 					onRename: async () => {},
+					onAutoRename,
 					onDelete,
 					onReveal: async () => {},
 					onArchive: async () => {},
@@ -130,5 +132,40 @@ describe("SessionMenu", () => {
 		expect(onClose).toHaveBeenCalledTimes(1);
 		expect(onDelete).toHaveBeenCalledTimes(1);
 		expect(container.querySelector(".sb-confirm")).toBeNull();
+	});
+
+	it("invokes onAutoRename and closes the menu when auto-rename is clicked", async () => {
+		const onClose = vi.fn();
+		const onAutoRename = vi.fn(async () => {});
+		renderMenu(onClose, { ...SESSION, isRunning: false }, () => {}, onAutoRename);
+
+		const buttons = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")];
+		const autoRenameButton = buttons[1];
+		expect(autoRenameButton).not.toBeUndefined();
+		await act(async () => {
+			autoRenameButton?.click();
+			await Promise.resolve();
+		});
+
+		expect(onAutoRename).toHaveBeenCalledWith(SESSION.path);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
+	it("disables auto-rename while the session is not idle", () => {
+		const onAutoRename = vi.fn(async () => {});
+		renderMenu(
+			() => {},
+			{ ...SESSION, isRunning: true },
+			() => {},
+			onAutoRename,
+		);
+
+		const buttons = [...container.querySelectorAll<HTMLButtonElement>(".ui-menu-item")];
+		const autoRenameButton = buttons[1];
+		expect(autoRenameButton?.disabled).toBe(true);
+		act(() => {
+			autoRenameButton?.click();
+		});
+		expect(onAutoRename).not.toHaveBeenCalled();
 	});
 });

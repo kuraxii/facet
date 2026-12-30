@@ -517,6 +517,13 @@ export function SettingsPage({
 													providers={providers}
 													providersError={providersError}
 													onReloadProviders={() => void loadProviders()}
+													autoName={draft.session.autoName}
+													onAutoNameChange={(autoName) =>
+														patch((current) => ({
+															...current,
+															session: { ...DEFAULT_SETTINGS.session, ...current.session, autoName },
+														}))
+													}
 												/>
 											) : null}
 											{section === "appearance" && !appearanceLocal ? (

@@ -8,6 +8,7 @@ import {
 	DEFAULT_SETTINGS,
 	type FacetSettings,
 	normalizeAppearanceSettings,
+	normalizeSessionAutoNameSettings,
 	normalizeSkillsSettings,
 } from "@facet/protocol";
 import type { HostNodeState } from "./host-node-dot.ts";
@@ -91,7 +92,11 @@ export function normalizeLoadedSettings(loaded: Partial<FacetSettings> | undefin
 		input: { ...DEFAULT_SETTINGS.input, ...loaded?.input },
 		layout: { ...DEFAULT_SETTINGS.layout, ...loaded?.layout },
 		terminal: { ...DEFAULT_SETTINGS.terminal, ...loaded?.terminal },
-		session: { ...DEFAULT_SETTINGS.session, ...loaded?.session },
+		session: {
+			...DEFAULT_SETTINGS.session,
+			...loaded?.session,
+			autoName: normalizeSessionAutoNameSettings(loaded?.session?.autoName),
+		},
 		skills: normalizeSkillsSettings(loaded?.skills),
 	};
 }

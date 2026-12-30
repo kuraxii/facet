@@ -59,6 +59,7 @@ export interface SessionSidebarProps {
 	onDragCollapse?: () => void;
 	/** 会话右键与收起区行动作（按 endpoint 路由到对应主机） */
 	onRenameSession?: (endpoint: string, path: string, name: string | undefined) => Promise<void>;
+	onAutoRenameSession?: (endpoint: string, path: string) => Promise<void>;
 	onDeleteSession?: (endpoint: string, path: string) => Promise<void>;
 	onRevealSessionFolder?: (endpoint: string, cwd: string) => Promise<void>;
 	onArchiveSession?: (endpoint: string, path: string) => Promise<void>;
@@ -105,6 +106,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onDraggingChange,
 	onDragCollapse,
 	onRenameSession,
+	onAutoRenameSession,
 	onDeleteSession,
 	onRevealSessionFolder,
 	onArchiveSession,
@@ -185,20 +187,25 @@ export const SessionSidebar = memo(function SessionSidebar({
 	);
 	const closeSessionMenu = useCallback(() => setSessionMenu(undefined), []);
 
-	const menuSession: SidebarSession | undefined =
+	const liveMenuCard =
 		sessionMenu === undefined
 			? undefined
+			: (activeCards.find((card) => card.key === sessionMenu.card.key) ?? sessionMenu.card);
+
+	const menuSession: SidebarSession | undefined =
+		liveMenuCard === undefined
+			? undefined
 			: {
-					path: sessionMenu.card.file,
-					title: sessionMenu.card.title,
-					modified: sessionMenu.card.updatedAt,
-					timeText: sessionMenu.card.timeText,
-					isRunning: sessionMenu.card.attention === "running",
+					path: liveMenuCard.file,
+					title: liveMenuCard.title,
+					modified: liveMenuCard.updatedAt,
+					timeText: liveMenuCard.timeText,
+					isRunning: liveMenuCard.attention === "running" || liveMenuCard.attention === "needs_approval",
 					bucket: "done",
-					project: sessionMenu.card.projectName,
-					cwd: sessionMenu.card.cwd,
-					host: sessionMenu.card.hostLabel,
-					isPinned: sessionMenu.card.isPinned,
+					project: liveMenuCard.projectName,
+					cwd: liveMenuCard.cwd,
+					host: liveMenuCard.hostLabel,
+					isPinned: liveMenuCard.isPinned,
 				};
 
 	return (
@@ -338,6 +345,11 @@ export const SessionSidebar = memo(function SessionSidebar({
 					onClose={closeSessionMenu}
 					onRename={async (path, name) =>
 						await (onRenameSession?.(sessionMenu.card.endpoint, path, name) ?? Promise.resolve())
+					}
+					onAutoRename={
+						onAutoRenameSession === undefined
+							? undefined
+							: async (path) => await onAutoRenameSession(sessionMenu.card.endpoint, path)
 					}
 					onDelete={() => {
 						setDeleteError(undefined);

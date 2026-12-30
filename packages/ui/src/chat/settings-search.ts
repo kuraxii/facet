@@ -191,6 +191,13 @@ export const SETTINGS_SEARCH_CATALOG: readonly SettingsSearchItem[] = [
 		keywords: ["model", "thinking", "compact", "模型", "思考", "自动压缩"],
 	},
 	{
+		id: "models.autoName",
+		section: "models",
+		sectionLabelKey: "settings.models",
+		labelKey: "settings.modelsPage.autoNameGroup",
+		keywords: ["auto name", "session name", "rename", "title", "自动命名", "重命名", "标题"],
+	},
+	{
 		id: "models.providers",
 		section: "models",
 		sectionLabelKey: "settings.models",

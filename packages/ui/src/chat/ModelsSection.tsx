@@ -11,6 +11,7 @@ import type {
 	ModelInfo,
 	ModelRef,
 	ProviderInfo,
+	SessionAutoNameSettings,
 	ThinkingLevel,
 } from "@facet/protocol";
 import { Plus } from "@facet/ui-primitives/icons";
@@ -26,6 +27,7 @@ import { ICON_SIZE } from "../styles/visual-contract.ts";
 import { ProviderDialog } from "./ProviderDialog.tsx";
 import { ProviderPicker } from "./ProviderPicker.tsx";
 import { type ProviderRow, providerRows } from "./provider-rows.ts";
+import { SessionAutoNameGroup } from "./SessionAutoNameGroup.tsx";
 import type { SettingsDataSource } from "./settings-data-source.ts";
 import { SettingsGroup, SettingsRow, StatusNote } from "./settings-layout.tsx";
 
@@ -82,6 +84,10 @@ export interface ModelsSectionProps {
 	providersError: string | undefined;
 	/** 重新读取提供方 */
 	onReloadProviders: () => void;
+	/** 会话自动命名设置；不传时不显示自动命名分组 */
+	autoName?: SessionAutoNameSettings | undefined;
+	/** 修改会话自动命名设置 */
+	onAutoNameChange?: ((next: SessionAutoNameSettings) => void) | undefined;
 }
 
 export function ModelsSection({
@@ -89,6 +95,8 @@ export function ModelsSection({
 	providers,
 	providersError,
 	onReloadProviders,
+	autoName,
+	onAutoNameChange,
 }: ModelsSectionProps): React.JSX.Element {
 	const { t } = useI18n();
 	const [models, setModels] = useState<readonly ModelInfo[] | undefined>(undefined);
@@ -266,6 +274,10 @@ export function ModelsSection({
 					/>
 				</SettingsRow>
 			</SettingsGroup>
+
+			{onAutoNameChange === undefined ? null : (
+				<SessionAutoNameGroup value={autoName} onChange={onAutoNameChange} usableModels={usable} />
+			)}
 
 			<section className="set-models-group">
 				<div className="set-models-group-head">

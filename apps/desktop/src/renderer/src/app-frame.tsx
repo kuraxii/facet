@@ -14,7 +14,7 @@
  * 连接中与连不上的界面只有窗口按钮，否则无边框窗口没有关闭入口。浏览器里没有窗口动作，
  * 拖动区与按钮都不渲染。
  */
-import { writePanelWidth } from "@facet/ui";
+import { writePanelWidth, writeSidebarTrackWidth } from "@facet/ui";
 import { type ReactNode, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { bridge } from "./bridge.ts";
 import { layoutClassName, readLayoutIsNarrow, subscribeLayout } from "./layout-mode.ts";
@@ -82,7 +82,7 @@ export function AppFrame({
 		if (element === null) {
 			return;
 		}
-		element.style.setProperty("--sidebar-width", sidebarWidth);
+		writeSidebarTrackWidth(element, sidebarWidth);
 		// 右栏宽度有两个落点（`.app` 的轨道 + 顶带中格的让位副本），统一走 ui 那边的写入口。
 		// 收起与否也决定副本的值，所以显隐一起进依赖——类名先落到 DOM，这里再按新状态写。
 		writePanelWidth(element, panelWidth);

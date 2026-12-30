@@ -123,11 +123,10 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
    - `host`：宿主通用工具门面：
      - `listAgents()`（只读枚举 Pi 与已注册 ACP 后端）；
      - `revealPath(path)`（在系统文件管理器中定位路径，需声明 `host` 权限）；
-   - `acp`：外部 ACP 代理后端动态注册与运维门面（通用 ACP 协议引擎留在宿主，具体 CLI 客户端各自做成独立轻量插件，保持单 Desktop 本机管理）：
-     - `registerAgent({ id, name, icon, command, args, env?, enabled?, loginHint?, adapter? })`：异步动态注册一个 ACP 后端并返回注销函数。`adapter` 采用纯 JSON 声明式契约（`AcpDeclarativeAdapter`，可安全跨进程序列化并在主进程由 `compileDeclarativeAcpAdapter` 编译为运行时 `AcpAgentAdapter`）。**`icon` 为必填项**（支持 `png`/`webp`/`jpeg`/`gif` base64、不含脚本与内联事件的 `svg+xml` data URL，或内置线性图标 slug），`id` 禁止占用 `pi` 或与其他已启用插件冲突；停用、卸载或热重载插件时自动注销后端并在内存中释放对应活跃会话，但**保留 `acp-sessions.json` 与 `session.db` 历史记录**（未启用期间在工作区侧栏隐藏，重新启用后自动恢复）；
-     - `updateAgent(agentId, patch)`：异步更新当前插件已注册的后端配置或声明式适配器（传入 `icon` 时同样必须合法）；
-     - `getAvailability(agentId)` / `probeAgent(agentId)`：探测当前插件已注册后端的可执行性与握手状态；
-     - `loginStart(agentId)` / `loginSubmit(loginId, code)` / `loginCancel(loginId)`：代理适配器声明的交互式登录流程。
+   - `agents`：通用外部代理提供者注册门面（推荐：ACP 或任意非 ACP 外部后端均可在插件子进程内完整实现探测、登录、CLI 启停、工具归一化与事件流推送）：
+     - `registerProvider(provider)`：注册一个 `PluginAgentProvider`（含 `id`、`name`、必填合法 `icon`、`probe`、`getDraftConfig?`、`loginStart/Submit/Cancel?`、`startSession`），主进程以 `RemoteExternalAgent`（实现 `ManagedAgent`）接入 `SessionHub`；插件停用、卸载或子进程崩溃时自动注销后端并清理活跃会话，保留历史记录。
+   - `acp`：旧式 ACP 代理配置动态注册门面（兼容既有 `acp-agents.json` 风格配置）：
+     - `registerAgent({ id, name, icon, command, args, env?, enabled?, loginHint?, adapter? })` / `updateAgent` / `getAvailability` / `probeAgent` / `loginStart` / `loginSubmit` / `loginCancel`。
    - **多进程隔离与管制（`PluginWorkerSupervisor` + `plugin-host-child`）**：
      - 所有插件后端 ESM 模块统一运行在独立的 Node.js `Plugin Host` 子进程中（对标 VS Code Extension Host，零 `in-process` 后门），与 `apps/server` 核心（`SessionHub`、`session.db`、PTY）进程隔离；
      - 主进程通过对称双向 IPC 协议（`worker-protocol.ts`）代理所有门面调用（全异步 `Promise`）与单端口插件 MCP 路由（`/mcp/plugin/<pluginId>`），权限校验与单出口留在主进程；

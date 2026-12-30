@@ -6,9 +6,18 @@
  * 权限校验与底层单出口仍牢牢锁在主进程门面内。
  */
 import { pathToFileURL } from "node:url";
-import type { ActionFrame, ModelRef, PluginBadge, StreamingBehavior, ThinkingLevel } from "@facet/protocol";
+import type { ExternalAgentSessionBridge } from "@facet/agent";
+import type {
+	ActionFrame,
+	ModelRef,
+	PluginBadge,
+	StreamingBehavior,
+	ThinkingLevel,
+	UiResponse,
+} from "@facet/protocol";
 import type {
 	FacetPluginRuntimeContext,
+	PluginAgentProvider,
 	PluginBackendModule,
 	PluginMcpToolDefinition,
 } from "./plugin-host/types.ts";
@@ -17,6 +26,8 @@ import { type IpcFrame, IpcRpcEndpoint } from "./plugin-host/worker-protocol.ts"
 interface ActivePluginEntry {
 	rpcHandlers: Map<string, (params: unknown) => Promise<unknown> | unknown>;
 	mcpToolHandlers: Map<string, (args: Record<string, unknown>) => Promise<unknown> | unknown>;
+	agentProviders: Map<string, PluginAgentProvider>;
+	agentSessionIds: Set<string>;
 	subscriptionIds: Set<string>;
 	holdIds: Set<string>;
 	deactivate?: () => Promise<void> | void;
@@ -25,6 +36,7 @@ interface ActivePluginEntry {
 const startedAt = Date.now();
 const activePlugins = new Map<string, ActivePluginEntry>();
 const subscriptions = new Map<string, (frame: ActionFrame) => void>();
+const agentSessions = new Map<string, ExternalAgentSessionBridge>();
 let localSeq = 1;
 
 const rpc = new IpcRpcEndpoint({
@@ -153,6 +165,31 @@ function buildProxyContext(
 				callHost("host.sessions.waitForSessionIdle", { sessionId, sessionFile, timeoutMs }),
 			deleteOwnedSessions: (scope) => callHost("host.sessions.deleteOwnedSessions", { scope }),
 		},
+		agents: {
+			registerProvider: async (provider: PluginAgentProvider) => {
+				const agentId = provider.id.trim();
+				entry.agentProviders.set(agentId, provider);
+				try {
+					await callHost("host.agents.registerProvider", {
+						meta: {
+							id: agentId,
+							name: provider.name,
+							icon: provider.icon,
+							...(provider.description === undefined ? {} : { description: provider.description }),
+							...(provider.loginHint === undefined ? {} : { loginHint: provider.loginHint }),
+							...(provider.capabilities === undefined ? {} : { capabilities: provider.capabilities }),
+						},
+					});
+				} catch (error) {
+					entry.agentProviders.delete(agentId);
+					throw error;
+				}
+				return async () => {
+					entry.agentProviders.delete(agentId);
+					await callHost("host.agents.unregisterProvider", { agentId });
+				};
+			},
+		},
 		acp: {
 			registerAgent: async (registration) => {
 				const agentId = await callHost<string>("host.acp.registerAgent", { registration });
@@ -207,6 +244,13 @@ async function deactivatePlugin(pluginId: string): Promise<void> {
 	activePlugins.delete(pluginId);
 	entry.rpcHandlers.clear();
 	entry.mcpToolHandlers.clear();
+	entry.agentProviders.clear();
+	for (const sessionId of entry.agentSessionIds) {
+		const handle = agentSessions.get(sessionId);
+		agentSessions.delete(sessionId);
+		void handle?.dispose().catch(() => undefined);
+	}
+	entry.agentSessionIds.clear();
 	for (const subId of entry.subscriptionIds) {
 		subscriptions.delete(subId);
 	}
@@ -243,6 +287,8 @@ rpc.onRequest(async (method, rawParams) => {
 			const entry: ActivePluginEntry = {
 				rpcHandlers: new Map(),
 				mcpToolHandlers: new Map(),
+				agentProviders: new Map(),
+				agentSessionIds: new Set(),
 				subscriptionIds: new Set(),
 				holdIds: new Set(),
 			};
@@ -288,6 +334,132 @@ rpc.onRequest(async (method, rawParams) => {
 				throw new Error(`Plugin '${pluginId}' does not register MCP tool '${toolName}'`);
 			}
 			return await handler(args);
+		}
+		case "worker.agent.probe": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const provider = activePlugins.get(pluginId)?.agentProviders.get(agentId);
+			if (provider === undefined) {
+				throw new Error(`Agent provider '${agentId}' is not registered by plugin '${pluginId}'`);
+			}
+			return await provider.probe();
+		}
+		case "worker.agent.getDraftConfig": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const provider = activePlugins.get(pluginId)?.agentProviders.get(agentId);
+			if (provider?.getDraftConfig === undefined) {
+				return { configOptions: [] };
+			}
+			return await provider.getDraftConfig({
+				cwd: String(params.cwd ?? process.cwd()),
+				...(typeof params.configId === "string" ? { configId: params.configId } : {}),
+				...(typeof params.configValue === "string" ? { configValue: params.configValue } : {}),
+			});
+		}
+		case "worker.agent.loginStart": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const provider = activePlugins.get(pluginId)?.agentProviders.get(agentId);
+			if (provider?.loginStart === undefined) {
+				throw new Error(`Agent provider '${agentId}' does not support interactive login`);
+			}
+			return await provider.loginStart();
+		}
+		case "worker.agent.loginSubmit": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const provider = activePlugins.get(pluginId)?.agentProviders.get(agentId);
+			if (provider?.loginSubmit === undefined) {
+				throw new Error(`Agent provider '${agentId}' does not support login submission`);
+			}
+			return await provider.loginSubmit(String(params.loginId ?? ""), String(params.code ?? ""));
+		}
+		case "worker.agent.loginCancel": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const provider = activePlugins.get(pluginId)?.agentProviders.get(agentId);
+			await provider?.loginCancel?.(String(params.loginId ?? ""));
+			return { ok: true };
+		}
+		case "worker.agent.startSession": {
+			const pluginId = String(params.pluginId ?? "");
+			const agentId = String(params.agentId ?? "");
+			const sessionId = String(params.sessionId ?? "");
+			const entry = activePlugins.get(pluginId);
+			const provider = entry?.agentProviders.get(agentId);
+			if (entry === undefined || provider === undefined) {
+				throw new Error(`Agent provider '${agentId}' is not registered by plugin '${pluginId}'`);
+			}
+			const handle = await provider.startSession({
+				sessionId,
+				...(typeof params.externalSessionId === "string"
+					? { externalSessionId: params.externalSessionId }
+					: {}),
+				cwd: String(params.cwd ?? process.cwd()),
+				...(typeof params.name === "string" ? { name: params.name } : {}),
+				automation: params.automation === true,
+				...(Array.isArray(params.mcpServers) ? { mcpServers: params.mcpServers } : {}),
+				emit: (event) => rpc.emit("host.agent.event", { pluginId, sessionId, event }),
+			});
+			agentSessions.set(sessionId, handle);
+			entry.agentSessionIds.add(sessionId);
+			return { externalSessionId: handle.externalSessionId };
+		}
+		case "worker.agent.prompt": {
+			const sessionId = String(params.sessionId ?? "");
+			const handle = agentSessions.get(sessionId);
+			if (handle === undefined) {
+				throw new Error(`External agent session not found: ${sessionId}`);
+			}
+			return await handle.prompt(
+				String(params.text ?? ""),
+				params.options as Parameters<ExternalAgentSessionBridge["prompt"]>[1],
+			);
+		}
+		case "worker.agent.abort": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			await handle?.abort();
+			return { ok: true };
+		}
+		case "worker.agent.respondUi": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			if (handle?.respondUi === undefined) {
+				return false;
+			}
+			return await handle.respondUi(String(params.requestId ?? ""), params.response as UiResponse);
+		}
+		case "worker.agent.setMode": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			await handle?.setMode?.(String(params.modeId ?? ""));
+			return { ok: true };
+		}
+		case "worker.agent.setConfigOption": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			await handle?.setConfigOption?.(String(params.configId ?? ""), String(params.value ?? ""));
+			return { ok: true };
+		}
+		case "worker.agent.setModel": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			if (handle?.setModel === undefined) {
+				throw new Error("External agent session does not support setModel");
+			}
+			return await handle.setModel(params.ref as ModelRef, params.options as never);
+		}
+		case "worker.agent.setThinkingLevel": {
+			const handle = agentSessions.get(String(params.sessionId ?? ""));
+			await handle?.setThinkingLevel?.(params.level as ThinkingLevel, params.options as never);
+			return { ok: true };
+		}
+		case "worker.agent.disposeSession": {
+			const sessionId = String(params.sessionId ?? "");
+			const handle = agentSessions.get(sessionId);
+			agentSessions.delete(sessionId);
+			for (const entry of activePlugins.values()) {
+				entry.agentSessionIds.delete(sessionId);
+			}
+			await handle?.dispose();
+			return { ok: true };
 		}
 		case "worker.shutdown": {
 			const ids = [...activePlugins.keys()];

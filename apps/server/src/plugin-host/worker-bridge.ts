@@ -5,6 +5,7 @@
  * 权限门面（`secrets` / `sessions` / `acp` / `projects` / `terminals` / `automations` / `host`），
  * 并在插件停用或子进程崩溃时统一回收托管订阅、租约、ACP 注册与 MCP 工具。
  */
+import type { ExternalAgentEvent, ExternalAgentProviderMeta } from "@facet/agent";
 import type {
 	ActionFrame,
 	AutomationDraft,
@@ -45,6 +46,8 @@ export interface PluginMainThreadRuntime {
 	readonly holds: Map<string, () => void>;
 	/** `agentId -> unregister` */
 	readonly acpDisposers: Map<string, () => Promise<void>>;
+	/** 插件外部代理会话事件监听表：`sessionId -> onEvent` */
+	readonly agentSessionListeners: Map<string, (event: ExternalAgentEvent) => void>;
 }
 
 /** 分发器回调依赖。 */
@@ -53,6 +56,8 @@ export interface WorkerBridgeCallbacks {
 	getRuntime(pluginId: string): PluginMainThreadRuntime | undefined;
 	sanitizeToolName(raw: string): string;
 	invokeWorkerMcpTool(pluginId: string, toolName: string, args: Record<string, unknown>): Promise<unknown>;
+	registerAgentProvider(pluginId: string, meta: ExternalAgentProviderMeta): () => void;
+	unregisterAgentProvider(pluginId: string, agentId: string): void;
 	emitSessionFrame(subId: string, frame: ActionFrame): void;
 	onChanged(): void;
 }
@@ -153,6 +158,24 @@ export async function dispatchWorkerHostRequest(
 			return await rt.sessions.deleteOwnedSessions(
 				typeof params.scope === "string" ? params.scope : undefined,
 			);
+
+		// external agent providers (running inside plugin worker)
+		case "host.agents.registerProvider": {
+			const meta = params.meta as ExternalAgentProviderMeta;
+			const dispose = cb.registerAgentProvider(pluginId, meta);
+			rt.acpDisposers.set(meta.id, async () => {
+				dispose();
+			});
+			return meta.id;
+		}
+		case "host.agents.unregisterProvider": {
+			const agentId = String(params.agentId ?? "");
+			const dispose = rt.acpDisposers.get(agentId);
+			rt.acpDisposers.delete(agentId);
+			await dispose?.();
+			cb.unregisterAgentProvider(pluginId, agentId);
+			return undefined;
+		}
 
 		// acp
 		case "host.acp.registerAgent": {
@@ -322,6 +345,15 @@ export function dispatchWorkerHostEvent(event: string, rawPayload: unknown, cb: 
 			if (release !== undefined) {
 				rt?.holds.delete(holdId);
 				release();
+			}
+			return;
+		}
+		case "host.agent.event": {
+			const rt = cb.getRuntime(pluginId);
+			const sessionId = String(payload.sessionId ?? "");
+			const agentEvent = payload.event as ExternalAgentEvent | undefined;
+			if (rt !== undefined && agentEvent !== undefined) {
+				rt.agentSessionListeners.get(sessionId)?.(agentEvent);
 			}
 			return;
 		}

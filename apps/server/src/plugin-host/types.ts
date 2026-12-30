@@ -3,7 +3,14 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AcpAgentAdapter, AcpAgentRuntime, AcpDeclarativeAdapter } from "@facet/agent";
+import type {
+	AcpAgentAdapter,
+	AcpAgentRuntime,
+	ExternalAgentEvent,
+	ExternalAgentProbeResult,
+	ExternalAgentProviderMeta,
+	ExternalAgentSessionBridge,
+} from "@facet/agent";
 import type {
 	ActionFrame,
 	AgentAvailability,
@@ -242,8 +249,36 @@ export interface PluginAcpAgentRegistration {
 	readonly enabled?: boolean;
 	/** 未安装或未登录时的终端指引 */
 	readonly loginHint?: string;
-	/** 可选的声明式后端适配器（跨进程纯 JSON 序列化，主进程编译为 `AcpAgentAdapter`） */
-	readonly adapter?: AcpDeclarativeAdapter | AcpAgentAdapter;
+	/** 可选的后端行为适配器（兼容旧式直接注册；新插件推荐使用 `ctx.agents.registerProvider` 在子进程内实现完整逻辑） */
+	readonly adapter?: AcpAgentAdapter;
+}
+
+/** 插件在子进程内实现的外部代理提供者（全部探测、登录、CLI 启停与事件转换均运行在插件进程内）。 */
+export interface PluginAgentProvider extends ExternalAgentProviderMeta {
+	probe(): Promise<ExternalAgentProbeResult>;
+	getDraftConfig?(options: {
+		cwd: string;
+		configId?: string;
+		configValue?: string;
+	}): Promise<{ mode?: unknown; configOptions: unknown[] }>;
+	loginStart?(): Promise<{ loginId: string; authUrl?: string }>;
+	loginSubmit?(loginId: string, code: string): Promise<ExternalAgentProbeResult>;
+	loginCancel?(loginId: string): Promise<void>;
+	startSession(options: {
+		sessionId: string;
+		externalSessionId?: string;
+		cwd: string;
+		name?: string;
+		automation?: boolean;
+		mcpServers?: readonly unknown[];
+		emit: (event: ExternalAgentEvent) => void;
+	}): Promise<ExternalAgentSessionBridge>;
+}
+
+/** 插件后端可调用的通用外部代理注册门面（推荐：替代宿主内建 ACP 适配器）。 */
+export interface PluginAgentsFacade {
+	/** 注册一个运行在插件子进程内的外部代理提供者（支持 ACP 或任意自定义协议），返回注销函数 */
+	registerProvider(provider: PluginAgentProvider): Promise<() => Promise<void>>;
 }
 
 /** 插件后端可调用的 ACP 注册与运维门面。 */
@@ -357,6 +392,8 @@ export interface FacetPluginRuntimeContext {
 	};
 	/** 受控会话门面 */
 	readonly sessions: PluginSessionsFacade;
+	/** 通用外部代理提供者注册门面（代理全部逻辑运行在插件子进程内） */
+	readonly agents: PluginAgentsFacade;
 	/** 外部 ACP 后端注册与运维门面 */
 	readonly acp: PluginAcpFacade;
 	/** 项目与 Git worktree 受控门面（按清单权限放行） */

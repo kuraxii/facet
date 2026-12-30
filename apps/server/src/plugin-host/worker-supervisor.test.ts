@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { AcpAgentRuntime } from "@facet/agent";
 import { afterEach, describe, expect, it } from "vitest";
 import { PluginHost } from "../plugin-host.ts";
 
@@ -146,5 +147,89 @@ describe("PluginHost multi-process isolation & supervision", () => {
 		const summary = host.listPlugins().find((p) => p.id === "loop-crash");
 		expect(summary?.status).toBe("error");
 		expect(summary?.error).toContain("circuit breaker tripped");
+	});
+
+	it("runs external agent provider end-to-end inside plugin worker process (probe, login, draftConfig, prompt, streaming)", async () => {
+		const root = mkdtempSync(join(tmpdir(), "facet-worker-agent-"));
+		cleanupDirs.push(root);
+		const pluginsDir = join(root, "plugins");
+		const pluginDir = createPluginFixture(root, "custom-acp", [
+			"export async function activate(ctx) {",
+			"  await ctx.agents.registerProvider({",
+			"    id: 'custom-agent',",
+			"    name: 'Custom Agent',",
+			"    icon: 'sparkles',",
+			"    async probe() { return { available: true, binaryPath: '/plugin/custom-cli' }; },",
+			"    async getDraftConfig() { return { configOptions: [{ id: 'model', name: 'Model', type: 'select', currentValue: 'v1', options: [{ value: 'v1', name: 'v1' }] }] }; },",
+			"    async loginStart() { return { loginId: 'login-1', authUrl: 'https://auth.example/login' }; },",
+			"    async loginSubmit(loginId, code) { return { available: loginId === 'login-1' && code === 'ok' }; },",
+			"    async startSession({ sessionId, emit }) {",
+			"      return {",
+			"        externalSessionId: 'ext-' + sessionId,",
+			"        async prompt(text) {",
+			"          emit({",
+			"            kind: 'entries',",
+			"            entries: [{",
+			"              kind: 'message',",
+			"              id: 'e-1',",
+			"              parentId: null,",
+			"              timestamp: new Date().toISOString(),",
+			"              message: { role: 'user', content: [{ type: 'text', text }], timestamp: Date.now() },",
+			"            }],",
+			"          });",
+			"          emit({ kind: 'sessionEvent', event: { type: 'agent_start' } });",
+			"          emit({ kind: 'sessionEvent', event: { type: 'agent_end' } });",
+			"          return 'sent';",
+			"        },",
+			"        async abort() {},",
+			"        async dispose() {},",
+			"      };",
+			"    },",
+			"  });",
+			"}",
+		]);
+
+		const acpRuntime = new AcpAgentRuntime({ agentDir: root });
+		const unregistered: string[] = [];
+		const host = new PluginHost({
+			pluginsDir,
+			acpRuntime,
+			onAgentUnregistered: (id) => unregistered.push(id),
+			onChanged: () => {},
+			workerOptions: { heartbeatIntervalMs: 0 },
+		});
+		cleanupHosts.push(host);
+		await host.start();
+		await host.installPlugin(pluginDir);
+
+		// 1. 探测与草稿配置均在插件子进程内执行
+		expect(acpRuntime.hasAgent("custom-agent")).toBe(true);
+		const probed = await acpRuntime.probeAgent("custom-agent");
+		expect(probed.available).toBe(true);
+		expect(probed.binaryPath).toBe("/plugin/custom-cli");
+
+		const draft = await acpRuntime.getDraftConfig({ agentId: "custom-agent", cwd: root });
+		expect(draft.configOptions[0]?.id).toBe("model");
+
+		// 2. 登录流全在插件子进程内执行
+		const login = await acpRuntime.loginStart("custom-agent");
+		expect(login.authUrl).toBe("https://auth.example/login");
+		const afterLogin = await acpRuntime.loginSubmit(login.loginId, "ok");
+		expect(afterLogin.available).toBe(true);
+
+		// 3. 创建会话并通过 IPC 驱动 prompt + 接收流式事件与条目
+		const agent = acpRuntime.create({ agentId: "custom-agent", cwd: root });
+		const receivedEvents: string[] = [];
+		agent.subscribe((ev) => receivedEvents.push(ev.type));
+		const disposition = await agent.prompt("hello plugin agent");
+		expect(disposition).toBe("sent");
+		expect(receivedEvents).toEqual(["agent_start", "agent_end"]);
+		expect(agent.entryPage(undefined, 10).entries).toHaveLength(1);
+		agent.dispose();
+
+		// 4. 停用插件自动注销外部代理
+		await host.setPluginEnabled("custom-acp", false);
+		expect(acpRuntime.hasAgent("custom-agent")).toBe(false);
+		expect(unregistered).toEqual(["custom-agent"]);
 	});
 });

@@ -9,12 +9,23 @@
  */
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import type { AcpAgentRuntime } from "@facet/agent";
+import type {
+	AcpAgentRuntime,
+	ExternalAgentProbeResult,
+	ExternalAgentProvider,
+	ExternalAgentProviderMeta,
+} from "@facet/agent";
 import {
+	type AcpConfigOption,
+	type AcpModeState,
+	isValidAgentIcon,
 	isValidPluginId,
+	type ModelInfo,
+	PI_AGENT_ID,
 	type PluginDetail,
 	type PluginPageDocument,
 	type PluginSummary,
+	type PromptDisposition,
 } from "@facet/protocol";
 import { errorLog, warnLog } from "./log.ts";
 import { createPluginAcpFacade } from "./plugin-host/acp-facade.ts";
@@ -157,6 +168,8 @@ export class PluginHost {
 			sanitizeToolName: sanitizeMcpSegment,
 			invokeWorkerMcpTool: (pluginId, toolName, args) =>
 				this.worker.request("worker.invokeMcpTool", { pluginId, name: toolName, args }),
+			registerAgentProvider: (pluginId, meta) => this.registerWorkerAgentProvider(pluginId, meta),
+			unregisterAgentProvider: (pluginId, agentId) => this.unregisterWorkerAgentProvider(pluginId, agentId),
 			emitSessionFrame: (subId, frame) => this.worker.emit("session.frame", { subId, frame }),
 			onChanged: () => this.onChanged(),
 		};
@@ -582,6 +595,7 @@ export class PluginHost {
 				subscriptions: new Map(),
 				holds: new Map(),
 				acpDisposers: new Map(),
+				agentSessionListeners: new Map(),
 			};
 			this.runtimes.set(id, runtime);
 			await this.worker.request("worker.loadPlugin", {
@@ -620,6 +634,7 @@ export class PluginHost {
 			}
 			rt.holds.clear();
 			rt.acpDisposers.clear();
+			rt.agentSessionListeners.clear();
 		}
 		state.rpcHandlers.clear();
 		state.mcpTools.clear();
@@ -649,6 +664,162 @@ export class PluginHost {
 			}
 		}
 		this.cleanupPluginRuntime(id, state);
+	}
+
+	private registerWorkerAgentProvider(pluginId: string, meta: ExternalAgentProviderMeta): () => void {
+		const runtime = this.acpRuntime;
+		const state = this.plugins.get(pluginId);
+		if (runtime === undefined || state === undefined) {
+			throw new PluginHostError("Agent runtime is not configured on this host");
+		}
+		const agentId = typeof meta.id === "string" ? meta.id.trim() : "";
+		if (agentId.length === 0 || agentId === PI_AGENT_ID) {
+			throw new PluginHostError(`Invalid external agent id: ${String(meta.id)}`);
+		}
+		if (typeof meta.icon !== "string" || !isValidAgentIcon(meta.icon)) {
+			throw new PluginHostError(`External agent '${agentId}' requires a valid 'icon'`);
+		}
+		const existingOwner = this.agentOwners.get(agentId);
+		if (existingOwner !== undefined && existingOwner !== pluginId) {
+			throw new PluginHostError(`Agent '${agentId}' is already registered by plugin '${existingOwner}'`);
+		}
+
+		const provider: ExternalAgentProvider = {
+			meta: { ...meta, id: agentId, icon: meta.icon.trim() },
+			probe: () => this.worker.request<ExternalAgentProbeResult>("worker.agent.probe", { pluginId, agentId }),
+			getDraftConfig: (opts) =>
+				this.worker.request<{ mode?: AcpModeState; configOptions: AcpConfigOption[] }>(
+					"worker.agent.getDraftConfig",
+					{ pluginId, agentId, ...opts },
+				),
+			loginStart: () =>
+				this.worker.request<{ loginId: string; authUrl?: string }>("worker.agent.loginStart", {
+					pluginId,
+					agentId,
+				}),
+			loginSubmit: (loginId, code) =>
+				this.worker.request<ExternalAgentProbeResult>("worker.agent.loginSubmit", {
+					pluginId,
+					agentId,
+					loginId,
+					code,
+				}),
+			loginCancel: async (loginId) => {
+				await this.worker.request("worker.agent.loginCancel", { pluginId, agentId, loginId });
+			},
+			startSession: async (opts) => {
+				const rt = this.runtimes.get(pluginId);
+				if (rt === undefined) {
+					throw new PluginHostError(`Plugin '${pluginId}' is not active`);
+				}
+				rt.agentSessionListeners.set(opts.sessionId, opts.onEvent);
+				try {
+					const started = await this.worker.request<{ externalSessionId?: string }>(
+						"worker.agent.startSession",
+						{
+							pluginId,
+							agentId,
+							sessionId: opts.sessionId,
+							externalSessionId: opts.externalSessionId,
+							cwd: opts.cwd,
+							name: opts.name,
+							automation: opts.automation,
+							mcpServers: opts.mcpServers,
+						},
+					);
+					return {
+						externalSessionId: started?.externalSessionId,
+						prompt: (text, promptOpts) =>
+							this.worker.request<PromptDisposition>("worker.agent.prompt", {
+								sessionId: opts.sessionId,
+								text,
+								options: promptOpts,
+							}),
+						abort: async () => {
+							await this.worker.request("worker.agent.abort", { sessionId: opts.sessionId });
+						},
+						respondUi: (requestId, response) =>
+							this.worker.request<boolean>("worker.agent.respondUi", {
+								sessionId: opts.sessionId,
+								requestId,
+								response,
+							}),
+						setMode: async (modeId) => {
+							await this.worker.request("worker.agent.setMode", {
+								sessionId: opts.sessionId,
+								modeId,
+							});
+						},
+						setConfigOption: async (configId, value) => {
+							await this.worker.request("worker.agent.setConfigOption", {
+								sessionId: opts.sessionId,
+								configId,
+								value,
+							});
+						},
+						setModel: (ref, modelOpts) =>
+							this.worker.request<ModelInfo>("worker.agent.setModel", {
+								sessionId: opts.sessionId,
+								ref,
+								options: modelOpts,
+							}),
+						setThinkingLevel: async (level, levelOpts) => {
+							await this.worker.request("worker.agent.setThinkingLevel", {
+								sessionId: opts.sessionId,
+								level,
+								options: levelOpts,
+							});
+						},
+						dispose: async () => {
+							rt.agentSessionListeners.delete(opts.sessionId);
+							if (this.worker.getStatus().state === "ready") {
+								await this.worker
+									.request("worker.agent.disposeSession", { sessionId: opts.sessionId }, 5_000)
+									.catch(() => undefined);
+							}
+						},
+					};
+				} catch (error) {
+					rt.agentSessionListeners.delete(opts.sessionId);
+					throw error;
+				}
+			},
+		};
+
+		const unregister = runtime.registerProvider(provider);
+		this.agentOwners.set(agentId, pluginId);
+		let disposed = false;
+		const dispose = (): void => {
+			if (disposed) return;
+			disposed = true;
+			state.cleanups.delete(dispose);
+			if (this.agentOwners.get(agentId) === pluginId) {
+				this.agentOwners.delete(agentId);
+			}
+			try {
+				this.onAgentUnregistered?.(agentId);
+			} catch (error) {
+				warnLog("plugins", `onAgentUnregistered failed for '${agentId}'`, { error });
+			}
+			unregister();
+			this.onChanged();
+		};
+		state.cleanups.add(dispose);
+		this.onChanged();
+		return dispose;
+	}
+
+	private unregisterWorkerAgentProvider(pluginId: string, agentId: string): void {
+		if (this.agentOwners.get(agentId) !== pluginId) {
+			return;
+		}
+		this.agentOwners.delete(agentId);
+		try {
+			this.onAgentUnregistered?.(agentId);
+		} catch (error) {
+			warnLog("plugins", `onAgentUnregistered failed for '${agentId}'`, { error });
+		}
+		this.onChanged();
 	}
 
 	private async saveRegistry(): Promise<void> {

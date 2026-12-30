@@ -214,7 +214,6 @@ function SideQuestionReady(props: SideQuestionReadyProps): ReactNode {
 				emptyTitle={t("panel.sideQuestion")}
 				isBlocked={isBlocked}
 				queued={queued}
-				errorBar={null}
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}

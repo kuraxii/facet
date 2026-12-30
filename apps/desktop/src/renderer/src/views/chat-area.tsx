@@ -75,8 +75,6 @@ export interface ChatAreaProps {
 	onRefreshMentionFiles?: (() => void) | undefined;
 	/** 按相对目录前缀动态列举目录项（支持 `@../` 上级目录补全） */
 	onListMentionDirectory?: ((dirPrefix: string) => Promise<readonly MentionDirEntry[]>) | undefined;
-	/** 会话错误条 */
-	errorBar: ReactNode;
 	/** 标签菜单与文本的复制动作 */
 	copyText: (text: string) => void;
 	/** 输入区的命令式句柄：引用之后把结构插进去、光标放回末尾 */
@@ -130,7 +128,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 		emptyTitle,
 		isBlocked,
 		queued,
-		errorBar,
 		copyText,
 		composerInput,
 		mentionFiles,
@@ -298,7 +295,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 				: undefined;
 		return (
 			<div className="empty-wrap">
-				{errorBar}
 				{sessionView.state.initialization.kind === "failed" ? (
 					<p className="dialog-error">{sessionView.state.initialization.message}</p>
 				) : null}
@@ -388,7 +384,6 @@ export function ChatArea(props: ChatAreaProps): ReactNode {
 					</IconButton>
 				)}
 				<div className="footer-column chat-grid">
-					{errorBar}
 					{sessionView.state.initialization.kind === "failed" ? (
 						<p className="dialog-error">{sessionView.state.initialization.message}</p>
 					) : null}

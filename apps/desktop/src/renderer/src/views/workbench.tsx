@@ -28,7 +28,6 @@ import {
 	type ThinkingLevel,
 } from "@facet/protocol";
 import {
-	Button,
 	CodeThemeProvider,
 	type ComposerHandle,
 	capabilitiesOf,
@@ -38,8 +37,6 @@ import {
 	deriveDraftWorktreeOptions,
 	deriveReviewOverviewStats,
 	type HostNodeState,
-	ICON_SIZE,
-	IconButton,
 	LoadingBar,
 	type McpProjectChoice,
 	type MentionDirEntry,
@@ -69,7 +66,6 @@ import {
 	type WorkspaceTabId,
 	writeDraftContextStore,
 } from "@facet/ui";
-import { RotateCw, X } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type ReactNode,
@@ -687,24 +683,28 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		},
 		[client, draftCwd, host.phase, session.selectedAgentId],
 	);
-	const errorBar =
-		session.sessionError === undefined ? null : (
-			<div className="session-error">
-				<span className="session-error-text">{session.sessionError.message}</span>
-				<Button variant="secondary" size="md" onClick={session.sessionError.retry}>
-					{t("common.retry")}
-				</Button>
-				<IconButton
-					variant="ghost"
-					size="sm"
-					className="ib"
-					aria-label={t("app.closeNotice")}
-					onClick={() => session.setSessionError(undefined)}
-				>
-					<X size={ICON_SIZE.sm} />
-				</IconButton>
-			</div>
-		);
+	const lastSessionErrorRef = useRef<typeof session.sessionError>(undefined);
+	useEffect(() => {
+		if (session.sessionError === undefined) {
+			lastSessionErrorRef.current = undefined;
+			return;
+		}
+		if (lastSessionErrorRef.current === session.sessionError) {
+			return;
+		}
+		lastSessionErrorRef.current = session.sessionError;
+		const { message, retry } = session.sessionError;
+		toast.show({
+			level: "error",
+			message,
+			action: {
+				label: t("common.retry"),
+				onClick: retry,
+			},
+		});
+		// 错误已转交 Toast 队列，清空本地状态，避免重渲染残留或压住后续同类提示
+		session.setSessionError(undefined);
+	}, [session, t, toast]);
 
 	/**
 	 * 打开工作区的一件工具（启动清单、`+` 菜单与标签栏三处共用）。
@@ -1033,28 +1033,56 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	);
 	const activeHostFailure =
 		activeTarget === undefined ? undefined : host.hostStates.get(activeTarget.endpoint)?.failure;
-	const offlineTargetBanner =
-		isRemoteActive && !host.isOnline && session.sessionError === undefined ? (
-			<div className="session-error">
-				<span className="session-error-text">
-					{activeHostFailure === undefined
-						? activeHostLabel
-						: `${activeHostLabel}: ${formatHostFailure(activeHostFailure, t)}`}
-				</span>
-				{activeHostFailure?.code === "incompatible_protocol" ? null : (
-					<Button variant="secondary" size="md" onClick={() => hosts.reconnectHost(activeTarget.endpoint)}>
-						<RotateCw size={ICON_SIZE.sm} />
-						{t("common.retry")}
-					</Button>
-				)}
-			</div>
-		) : null;
-	const directoryMissingBanner =
-		sessionView !== undefined && docs.isDirectoryMissing && sessionCwd !== undefined ? (
-			<div className="session-error">
-				<span className="session-error-text">{t("panel.directoryMissing", { path: sessionCwd })}</span>
-			</div>
-		) : null;
+	const offlineTargetKey =
+		isRemoteActive && !host.isOnline && activeTarget !== undefined
+			? `${activeTarget.endpoint}\0${activeHostFailure?.code ?? ""}\0${activeHostFailure?.message ?? ""}`
+			: "";
+	const lastOfflineTargetKeyRef = useRef<string>("");
+	useEffect(() => {
+		if (offlineTargetKey.length === 0 || activeTarget === undefined) {
+			lastOfflineTargetKeyRef.current = "";
+			return;
+		}
+		if (lastOfflineTargetKeyRef.current === offlineTargetKey) {
+			return;
+		}
+		lastOfflineTargetKeyRef.current = offlineTargetKey;
+		const endpoint = activeTarget.endpoint;
+		toast.show({
+			level: "error",
+			...(activeHostFailure === undefined
+				? { message: activeHostLabel }
+				: { title: activeHostLabel, message: formatHostFailure(activeHostFailure, t) }),
+			...(activeHostFailure?.code === "incompatible_protocol"
+				? {}
+				: {
+						action: {
+							label: t("common.retry"),
+							onClick: () => hosts.reconnectHost(endpoint),
+						},
+					}),
+		});
+	}, [activeHostFailure, activeHostLabel, activeTarget, hosts, offlineTargetKey, t, toast]);
+
+	const directoryMissingKey =
+		sessionView !== undefined && docs.isDirectoryMissing && sessionCwd !== undefined
+			? `${sessionView.channel}\0${sessionCwd}`
+			: "";
+	const lastDirectoryMissingKeyRef = useRef<string>("");
+	useEffect(() => {
+		if (directoryMissingKey.length === 0 || sessionCwd === undefined) {
+			lastDirectoryMissingKeyRef.current = "";
+			return;
+		}
+		if (lastDirectoryMissingKeyRef.current === directoryMissingKey) {
+			return;
+		}
+		lastDirectoryMissingKeyRef.current = directoryMissingKey;
+		toast.show({
+			level: "warning",
+			message: t("panel.directoryMissing", { path: sessionCwd }),
+		});
+	}, [directoryMissingKey, sessionCwd, t, toast]);
 
 	/** 主区的内容：非对话整页视图占满主栏；否则目标会话装载中只铺纯背景，无目标会话渲染新建引导页，就绪后渲染对话 */
 	const mainContent =
@@ -1073,10 +1101,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				}}
 			/>
 		) : loadState.isLoading ? (
-			<div className="empty-wrap">{errorBar ?? (host.phase === "failed" ? offlineTargetBanner : null)}</div>
+			<div className="empty-wrap" />
 		) : sessionView === undefined ? (
 			<div className="empty-wrap">
-				{errorBar}
 				<NewSessionView
 					hostName={draftHostLabel}
 					hosts={draftHostOptions}
@@ -1190,7 +1217,6 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 				canFork={canFork}
 				isBlocked={isBlocked}
 				queued={queued}
-				errorBar={errorBar ?? offlineTargetBanner ?? directoryMissingBanner}
 				copyText={copyText}
 				composerInput={composerInput}
 				mentionFiles={mentionFiles}

@@ -1303,6 +1303,14 @@ export class SessionClient {
 		);
 	}
 
+	/** 让主机按自动命名设置重新为会话生成名称并写回。 */
+	async autoRenameSession(sessionFile: string): Promise<string> {
+		const result = await this.exclusive(
+			async () => await this.transport.request("autoRenameSession", { sessionFile }),
+		);
+		return result.name;
+	}
+
 	/**
 	 * 把这些会话标记为已读。
 	 *

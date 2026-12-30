@@ -60,8 +60,9 @@ export function ToastHost({ toasts, onDismiss, onPauseChange }: ToastHostProps):
 						{toast.count > 1 ? <span className="toast-count mono">{toast.count}</span> : null}
 						{toast.action === undefined ? null : (
 							<Button
-								variant="ghost"
-								size="sm"
+								variant="secondary"
+								size="xs"
+								className="toast-action"
 								onClick={() => {
 									toast.action?.onClick();
 									onDismiss(toast.id);

@@ -1,18 +1,15 @@
 /**
  * 会话自动命名设置分组。
  *
- * 位于「模型」设置页：管理新会话自动命名的开关、模型、思考档位、最大长度与自定义提示词。
+ * 位于「模型」设置页：管理新会话自动命名的开关、模型与思考档位。
  * 模型与思考档位默认留空，即跟随 Facet 默认模型与默认思考档位。
  */
 import {
 	DEFAULT_SESSION_AUTO_NAME_SETTINGS,
 	type ModelInfo,
-	SESSION_AUTO_NAME_LENGTH,
 	type SessionAutoNameSettings,
 	type ThinkingLevel,
 } from "@facet/protocol";
-import { useEffect, useState } from "react";
-import { Input } from "../common/Input.tsx";
 import { Switch } from "../common/Switch.tsx";
 import { Select, type SelectOption } from "../common/select.tsx";
 import { useI18n } from "../i18n/I18nProvider.tsx";
@@ -63,30 +60,9 @@ export function SessionAutoNameGroup({
 	const { t } = useI18n();
 	const current = value ?? DEFAULT_SESSION_AUTO_NAME_SETTINGS;
 	const followLabel = t("settings.modelsPage.autoNameFollowDefault");
-	const [lengthDraft, setLengthDraft] = useState(String(current.maxNameLength));
-
-	useEffect(() => {
-		setLengthDraft(String(current.maxNameLength));
-	}, [current.maxNameLength]);
 
 	const update = (patch: Partial<SessionAutoNameSettings>): void => {
 		onChange({ ...current, ...patch });
-	};
-
-	const commitMaxLength = (): void => {
-		const parsed = Number(lengthDraft);
-		if (!Number.isFinite(parsed)) {
-			setLengthDraft(String(current.maxNameLength));
-			return;
-		}
-		const clamped = Math.min(
-			SESSION_AUTO_NAME_LENGTH.max,
-			Math.max(SESSION_AUTO_NAME_LENGTH.min, Math.round(parsed)),
-		);
-		setLengthDraft(String(clamped));
-		if (clamped !== current.maxNameLength) {
-			update({ maxNameLength: clamped });
-		}
 	};
 
 	return (
@@ -118,33 +94,6 @@ export function SessionAutoNameGroup({
 							]}
 							onChange={(thinkingLevel) => update({ thinkingLevel: thinkingLevel as ThinkingLevel | "" })}
 							ariaLabel={t("settings.modelsPage.autoNameThinking")}
-						/>
-					</SettingsRow>
-					<SettingsRow title={t("settings.modelsPage.autoNameMaxLength")}>
-						<Input
-							size="md"
-							type="number"
-							min={SESSION_AUTO_NAME_LENGTH.min}
-							max={SESSION_AUTO_NAME_LENGTH.max}
-							value={lengthDraft}
-							aria-label={t("settings.modelsPage.autoNameMaxLength")}
-							onChange={(event) => setLengthDraft(event.target.value)}
-							onBlur={commitMaxLength}
-							onKeyDown={(event) => {
-								if (event.key === "Enter") {
-									event.preventDefault();
-									commitMaxLength();
-								}
-							}}
-						/>
-					</SettingsRow>
-					<SettingsRow title={t("settings.modelsPage.autoNamePrompt")}>
-						<Input
-							size="md"
-							value={current.summaryPrompt}
-							placeholder={t("settings.modelsPage.autoNamePromptPlaceholder")}
-							aria-label={t("settings.modelsPage.autoNamePrompt")}
-							onChange={(event) => update({ summaryPrompt: event.target.value })}
 						/>
 					</SettingsRow>
 				</>

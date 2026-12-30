@@ -25,11 +25,11 @@ import {
 
 /** 默认的自动命名系统提示词（新会话首条消息触发时使用）。 */
 export const DEFAULT_SUMMARY_PROMPT =
-	"Your task is to provide a title for the dialog in 5 words or less (or 10 Chinese characters or less for Chinese), in the same language as the first user message. Make sure your response is concise and captures the user's core intent.";
+	"Your task is to provide a title for the dialog in 5 words or less (or 15 Chinese characters or less for Chinese), in the same language as the first user message. Make sure your response is concise and captures the user's core intent.";
 
 /** 右键菜单手动「自动重命名」的默认系统提示词（附带最新 5 条用户消息）。 */
 export const DEFAULT_MANUAL_RENAME_PROMPT =
-	"Your task is to provide a title for the dialog in 5 words or less (or 10 Chinese characters or less for Chinese), in the same language as the last dialog turn. Make sure your response is concise but covers the main aspects of the dialog.";
+	"Your task is to provide a title for the dialog in 5 words or less (or 15 Chinese characters or less for Chinese), in the same language as the last dialog turn. Make sure your response is concise but covers the main aspects of the dialog.";
 
 /** 手动自动重命名附带的最新用户消息条数。 */
 const MANUAL_RENAME_RECENT_LIMIT = 5;

@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { normalizeProjectPath } from "./projects.ts";
 import {
 	readFirstUserMessage,
+	readRecentUserMessages,
 	readSessionHeader,
 	readSessionName,
 	readSessionSummary,
@@ -155,6 +156,31 @@ describe("readFirstUserMessage", () => {
 
 	it("文件不存在时返回空串", async () => {
 		expect(await readFirstUserMessage("/nonexistent/s1.jsonl")).toBe("");
+	});
+});
+
+describe("readRecentUserMessages", () => {
+	it("按时间正序返回最新的 5 条非空用户消息", async () => {
+		const dir = await tempDir();
+		const file = join(dir, "s1.jsonl");
+		await writeFile(
+			file,
+			header() +
+				userMessage("第1条") +
+				userMessage("第2条") +
+				userMessage("   ") +
+				userMessage("第3条") +
+				userMessage("第4条") +
+				userMessage("第5条") +
+				userMessage("第6条") +
+				userMessage("第7条"),
+			"utf8",
+		);
+		expect(await readRecentUserMessages(file, 5)).toEqual(["第3条", "第4条", "第5条", "第6条", "第7条"]);
+	});
+
+	it("文件不存在时返回空数组", async () => {
+		expect(await readRecentUserMessages("/nonexistent/s1.jsonl", 5)).toEqual([]);
 	});
 });
 

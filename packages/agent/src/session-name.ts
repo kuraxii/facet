@@ -6,16 +6,20 @@
  * 主机侧，模型运行时与凭证仍归 `PiAgentFactory` 管。
  */
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import type { ModelRef } from "@facet/protocol";
+import type { ModelRef, ThinkingLevel } from "@facet/protocol";
 
 /** 生成会话名的输入。 */
 export interface SessionNameCompletionInput {
-	/** 会话的首条用户消息文本 */
-	source: string;
-	/** 系统提示词，来自 session-names.json 的 summaryPrompt */
+	/** 会话的首条用户消息文本（自动命名新会话时使用） */
+	source?: string;
+	/** 会话最新的若干条用户消息（按时间正序；右键手动重命名时使用） */
+	recentMessages?: readonly string[];
+	/** 系统提示词，来自设置或内置默认值 */
 	summaryPrompt: string;
 	/** 候选模型，按优先级排列；第一个可用的聊天模型会被采用 */
 	models: readonly ModelRef[];
+	/** 思考档位；缺省或为 off 时不启用思考 */
+	thinkingLevel?: ThinkingLevel;
 	/** 取消信号 */
 	signal?: AbortSignal;
 }
@@ -59,7 +63,22 @@ export async function completeSessionName(
 		if (selected === undefined) {
 			return undefined;
 		}
-		const reply = await runtime.complete(
+		const recent = (input.recentMessages ?? []).map((item) => item.trim()).filter((item) => item.length > 0);
+		const userPrompt =
+			recent.length > 0
+				? [
+						"Recent user messages (oldest to newest):",
+						"",
+						...recent.map((message, index) => `${index + 1}. ${message.slice(0, 600)}`),
+						"",
+						"Return only the session title, without JSON, quotes, or explanation.",
+					].join("\n")
+				: `First user message:\n\n${(input.source ?? "").slice(0, 2000)}\n\nReturn only the session title, without JSON, quotes, or explanation.`;
+		const reasoning =
+			input.thinkingLevel !== undefined && input.thinkingLevel !== "off" && selected.reasoning
+				? input.thinkingLevel
+				: undefined;
+		const reply = await runtime.completeSimple(
 			selected,
 			{
 				systemPrompt: input.summaryPrompt,
@@ -69,7 +88,7 @@ export async function completeSessionName(
 						content: [
 							{
 								type: "text",
-								text: `First user message:\n\n${input.source.slice(0, 2000)}\n\nReturn only the session name, without JSON, quotes, punctuation, or explanation.`,
+								text: userPrompt,
 							},
 						],
 						timestamp: Date.now(),
@@ -77,7 +96,9 @@ export async function completeSessionName(
 				],
 			},
 			{
-				maxTokens: 100,
+				// 启用思考时输出上限需留出推理 token 余量，避免正文被截空
+				maxTokens: reasoning === undefined ? 100 : 1024,
+				...(reasoning === undefined ? {} : { reasoning }),
 				...(input.signal === undefined ? {} : { signal: input.signal }),
 			},
 		);

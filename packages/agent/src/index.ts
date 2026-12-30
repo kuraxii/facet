@@ -73,6 +73,7 @@ export { renamePersistedSession } from "./session-rename.ts";
 export type { SessionFileHeader, SessionFileStats } from "./session-scan.ts";
 export {
 	readFirstUserMessage,
+	readRecentUserMessages,
 	readSessionHeader,
 	readSessionName,
 	readSessionSummary,

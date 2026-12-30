@@ -186,6 +186,56 @@ export async function readFirstUserMessage(file: string): Promise<string> {
 }
 
 /**
+ * 读取会话文件中最新的若干条非空用户消息文本（按时间正序：最旧在前、最新在后）。
+ *
+ * 用于右键手动自动重命名，让模型结合近期多轮对话意图与最后一条对话的语言起名。
+ * 文件不存在或读不了时返回空数组。
+ */
+export async function readRecentUserMessages(file: string, limit = 5): Promise<string[]> {
+	if (limit <= 0) {
+		return [];
+	}
+	let handle: FileHandle | undefined;
+	let stream: Readable | undefined;
+	let reader: Interface | undefined;
+	const recent: string[] = [];
+	try {
+		handle = await open(file, "r");
+		stream = handle.createReadStream();
+		reader = createInterface({ input: stream, crlfDelay: Infinity });
+		for await (const line of reader) {
+			if (!line.includes('"role":"user"')) {
+				continue;
+			}
+			let entry: { type?: unknown; message?: { role?: unknown; content?: unknown } };
+			try {
+				entry = JSON.parse(line) as typeof entry;
+			} catch {
+				continue;
+			}
+			if (entry.type !== "message" || entry.message?.role !== "user") {
+				continue;
+			}
+			const text = textOfContent(entry.message.content).trim();
+			if (text.length === 0) {
+				continue;
+			}
+			recent.push(text);
+			if (recent.length > limit) {
+				recent.shift();
+			}
+		}
+		return recent;
+	} catch {
+		return [];
+	} finally {
+		reader?.close();
+		stream?.destroy();
+		await handle?.close().catch(() => undefined);
+	}
+}
+
+/**
  * 一个会话文件的摘要。
  *
  * 文件不是会话文件时返回 undefined，调用方按已删除处理。名字与首条用户消息两份都取：记录里

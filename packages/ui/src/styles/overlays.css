@@ -660,15 +660,14 @@ html[data-reduce-motion="true"] .pop-tip {
 
 .toast {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	gap: var(--toast-icon-gap);
 	padding: var(--toast-padding-y) var(--toast-padding-x);
-	/* 左边是 3px 状态条；其余三边不画，轮廓交给 `--shadow-popover` 那条 1px 环 */
-	border-left: 3px solid var(--ui-border-default);
+	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--toast-radius);
-	background: var(--ui-surface-2);
+	background: var(--ui-surface-3);
 	box-shadow: var(--shadow-popover);
-	color: var(--ui-ink-secondary);
+	color: var(--ui-ink-primary);
 	font-size: var(--text-ui);
 	line-height: var(--leading-ui);
 	pointer-events: auto;
@@ -709,22 +708,9 @@ html[data-reduce-motion="true"] .toast {
 	}
 }
 
-.toast.is-success {
-	border-left-color: var(--status-ok-fg);
-}
-
-.toast.is-warning {
-	border-left-color: var(--status-warn-fg);
-}
-
-.toast.is-error {
-	border-left-color: var(--status-err-fg);
-}
-
 .toast-icon {
 	flex: none;
-	margin-top: 1px;
-	color: var(--ui-ink-tertiary);
+	color: var(--ui-ink-secondary);
 }
 
 .toast.is-success .toast-icon {
@@ -752,24 +738,16 @@ html[data-reduce-motion="true"] .toast {
 	font-size: var(--text-xs);
 }
 
-.toast-close {
+.toast-action {
 	flex: none;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border: 0;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--ui-ink-tertiary);
-	cursor: pointer;
+	white-space: nowrap;
 }
 
 .toast-close {
-	width: 20px;
-	height: 20px;
+	flex: none;
+	color: var(--ui-ink-tertiary);
 }
 
 .toast-close:hover {
-	background: var(--ui-fill-hover);
 	color: var(--ui-ink-primary);
 }

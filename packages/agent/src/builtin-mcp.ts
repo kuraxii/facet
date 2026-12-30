@@ -155,26 +155,29 @@ export function toProbeBuiltinMcpRecord(
 	};
 }
 
-/** 构造注入到 Pi 会话的内联扩展；每次加载或重载时动态读取最新启用状态与暴露策略。 */
+/** 构造注入到 Pi 会话的内联扩展；每次加载或重载时动态读取全部托管 MCP 服务器的最新启用状态与暴露策略。 */
 export function createBuiltinMcpInlineExtension(
 	agentDir: string,
-	reg: BuiltinMcpServerRegistration,
+	regOrProvider: BuiltinMcpServerRegistration | (() => readonly BuiltinMcpServerRegistration[]),
 	automation: boolean,
 ): Extract<InlineExtension, { factory: unknown }> {
+	const getRegistrations = typeof regOrProvider === "function" ? regOrProvider : () => [regOrProvider];
 	return {
 		name: "builtin-mcp",
 		builtin: true,
 		factory: (pi) => {
-			const { enabled, exposure } = resolveBuiltinMcpSettings(agentDir, reg);
-			if (!enabled) {
-				return;
+			for (const reg of getRegistrations()) {
+				const { enabled, exposure } = resolveBuiltinMcpSettings(agentDir, reg);
+				if (!enabled) {
+					continue;
+				}
+				pi.registerMcpServer(reg.name, {
+					url: automation ? reg.readonlyUrl : reg.url,
+					headers: { ...reg.headers },
+					exposure,
+					description: reg.description,
+				});
 			}
-			pi.registerMcpServer(reg.name, {
-				url: automation ? reg.readonlyUrl : reg.url,
-				headers: { ...reg.headers },
-				exposure,
-				description: reg.description,
-			});
 		},
 	};
 }

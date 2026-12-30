@@ -86,16 +86,24 @@ describe("PluginHost multi-process isolation & supervision", () => {
 		// 触发子进程崩溃
 		await host.invokePluginRpc("crashy", "boom", {});
 
-		// 等待管制器自动拉起并重新激活插件
-		await waitUntil(() => {
+		// 等待管制器自动拉起并完成插件重新激活
+		let second: { pid: number } | undefined;
+		await waitUntil(async () => {
 			const status = host.getWorkerStatus();
-			const summary = host.listPlugins().find((p) => p.id === "crashy");
-			return status.state === "ready" && status.restartCount >= 1 && summary?.status === "enabled";
+			if (status.state !== "ready" || status.restartCount < 1) {
+				return false;
+			}
+			try {
+				second = (await host.invokePluginRpc("crashy", "whoami", {})) as { pid: number };
+				return true;
+			} catch {
+				return false;
+			}
 		});
 
-		const second = (await host.invokePluginRpc("crashy", "whoami", {})) as { pid: number };
-		expect(second.pid).not.toBe(process.pid);
-		expect(second.pid).not.toBe(first.pid);
+		expect(second).toBeDefined();
+		expect(second?.pid).not.toBe(process.pid);
+		expect(second?.pid).not.toBe(first.pid);
 	});
 
 	it("trips circuit breaker after repeated crashes within window", async () => {

@@ -199,6 +199,8 @@ describe("PluginHost", () => {
 				listModels: async () => [],
 				setModel: async (sessionId, model) => void events.push(`model:${sessionId}:${model.id}`),
 				setThinkingLevel: async (sessionId, level) => void events.push(`think:${sessionId}:${level}`),
+				compactSession: async () => {},
+				getSessionHistory: async () => [],
 				deleteOwnedSessions: async () => {
 					events.push(`deleteOwned:${pluginId}`);
 					return 1;

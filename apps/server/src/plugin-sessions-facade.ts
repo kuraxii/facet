@@ -5,7 +5,7 @@
  * 便于独立单测覆盖。
  */
 import type { PiAgentFactory } from "@facet/agent";
-import { makeChannel } from "@facet/protocol";
+import { type Entry, makeChannel } from "@facet/protocol";
 import type { PluginSessionsFacade } from "./plugin-host.ts";
 import type { SessionHub } from "./session-hub.ts";
 import { isPluginOwnerOf, pluginOwnerOf, type SessionStore, toSessionSummary } from "./session-store.ts";
@@ -97,6 +97,7 @@ export function createPluginSessionsFacade(
 					return;
 				}
 				await agent.prompt(text, {
+					...(opts?.images !== undefined && opts.images.length > 0 ? { images: opts.images } : {}),
 					...(opts?.streamingBehavior === undefined ? {} : { streamingBehavior: opts.streamingBehavior }),
 				});
 			});
@@ -143,6 +144,19 @@ export function createPluginSessionsFacade(
 			await hub.withSession(sessionId, async (agent) => {
 				await agent.setThinkingLevel(level);
 			});
+		},
+		compactSession: async (sessionId, customInstructions) => {
+			await hub.withSession(sessionId, async (agent) => {
+				await agent.compact(customInstructions);
+			});
+		},
+		getSessionHistory: async (sessionId, limit = 10) => {
+			const bounded = Math.max(1, Math.min(50, Math.floor(limit)));
+			let entries: Entry[] = [];
+			await hub.withSession(sessionId, async (agent) => {
+				entries = agent.entryPage(undefined, bounded, "older").entries;
+			});
+			return entries;
 		},
 		deleteOwnedSessions: async (scope) => {
 			const files = sessionStore.ownedSessionFiles(pluginOwnerOf(pluginId, scope), {

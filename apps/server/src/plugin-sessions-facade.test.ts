@@ -159,4 +159,37 @@ describe("createPluginSessionsFacade", () => {
 		expect(ownedSessionFiles).toHaveBeenCalledWith("plugin:demo", { prefix: true });
 		expect(deleteSessionFiles).toHaveBeenCalledWith(["/tmp/d1.jsonl"]);
 	});
+
+	it("sendMessage 透传 images 与 streamingBehavior 给 agent.prompt", async () => {
+		const prompt = vi.fn(async () => {});
+		const { deps } = makeDeps();
+		deps.hub.withSession = async (_id, fn) =>
+			fn({ prompt, setModel: async () => {}, setThinkingLevel: async () => {} } as never);
+		const facade = createPluginSessionsFacade("demo", deps);
+
+		const images = [{ type: "image" as const, data: "AQID", mimeType: "image/png" }];
+		await facade.sendMessage("s1", "看看这张图", { images, streamingBehavior: "followUp" });
+		expect(prompt).toHaveBeenCalledWith("看看这张图", { images, streamingBehavior: "followUp" });
+	});
+
+	it("compactSession 与 getSessionHistory 透传给会话代理", async () => {
+		const compact = vi.fn(async () => {});
+		const entryPage = vi.fn(() => ({ entries: [{ id: "e1", type: "message" }], nextCursor: undefined }));
+		const { deps } = makeDeps();
+		deps.hub.withSession = async (_id, fn) =>
+			fn({
+				compact,
+				entryPage,
+				prompt: async () => {},
+				setModel: async () => {},
+				setThinkingLevel: async () => {},
+			} as never);
+		const facade = createPluginSessionsFacade("demo", deps);
+
+		await facade.compactSession("s1", "保留结论");
+		expect(compact).toHaveBeenCalledWith("保留结论");
+		const entries = await facade.getSessionHistory("s1", 5);
+		expect(entryPage).toHaveBeenCalledWith(undefined, 5, "older");
+		expect(entries).toHaveLength(1);
+	});
 });

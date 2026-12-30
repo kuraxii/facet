@@ -104,11 +104,12 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
      - `listOwnedSessions(scope?)`：只列出当前插件（或子 scope `plugin:<id>:<scope>`）名下会话；
      - `createSession({ cwd?, name?, agentId?, model?, thinkingLevel?, scope?, hidden = true })`：创建会话，默认对侧栏隐藏且保留完整交互工具；
      - `openSession(sessionFile, { cwd?, scope?, hidden? })`：打开已有会话继续对话；仅对尚无归属的新记录或本插件自有会话更新归属，不改写既有非本插件会话（如用户普通可见会话）；`hidden` 未传时保留既有可见性，新记录默认 `false`；
-     - `sendMessage(sessionId, text, { streamingBehavior? })`：发送消息（支持 `steer` / `followUp`）；
+     - `sendMessage(sessionId, text, { images?, streamingBehavior? })`：发送消息（支持图片附件与 `steer` / `followUp`）；
      - `abortSession(sessionId)`：中止当前回合与排队任务；
      - `subscribeSession(sessionId, listener)`：同时订阅 `chat:/<id>` 与 `session:/<id>` 通道（含 `chat/delta`、`chat/messageUpdated`、`chat/turnFinished` 等流式动作），插件停用/卸载时自动兜底退订；
      - `holdSession(sessionId)`：持有租约防止长对话期间空闲回收，停用/卸载时自动兜底释放；
      - `listModels()` / `setModel(sessionId, model)` / `setThinkingLevel(sessionId, level)`：查询与切换模型/思考档位；
+     - `compactSession(sessionId, customInstructions?)` / `getSessionHistory(sessionId, limit?)`：手动压缩较早上下文与读取最近历史条目；
      - `deleteOwnedSessions(scope?)`：删除当前插件名下归属会话（卸载插件时自动执行，避免留下隐藏孤儿会话）；
    - `acp`：外部 ACP 代理后端动态注册与运维门面（通用 ACP 协议引擎留在宿主，具体 CLI 客户端各自做成独立轻量插件，保持单 Desktop 本机管理）：
      - `registerAgent({ id, name, icon, command, args, env?, enabled?, loginHint?, adapter? })`：动态注册一个 ACP 后端并返回注销函数。**`icon` 为必填项**（支持 `png`/`webp`/`jpeg`/`gif` base64、不含脚本与内联事件的 `svg+xml` data URL，或内置线性图标 slug），`id` 禁止占用 `pi` 或与其他已启用插件冲突；停用、卸载或热重载插件时自动注销后端并在内存中释放对应活跃会话，但**保留 `acp-sessions.json` 与 `session.db` 历史记录**（未启用期间在工作区侧栏隐藏，重新启用后自动恢复）；

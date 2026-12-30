@@ -7,6 +7,8 @@ import type { AcpAgentAdapter, AcpAgentRuntime } from "@facet/agent";
 import type {
 	ActionFrame,
 	AgentAvailability,
+	Entry,
+	ImageBlock,
 	ModelInfo,
 	ModelRef,
 	PluginBadge,
@@ -104,11 +106,11 @@ export interface PluginSessionsFacade {
 	createSession(options?: PluginCreateSessionOptions): Promise<SessionSnapshot>;
 	/** 打开已有会话（支持续聊） */
 	openSession(sessionFile: string, options?: PluginOpenSessionOptions): Promise<SessionSnapshot>;
-	/** 向会话发送消息（支持流式插话或排队） */
+	/** 向会话发送消息（支持图片附件、流式插话或排队） */
 	sendMessage(
 		sessionId: string,
 		text: string,
-		options?: { streamingBehavior?: StreamingBehavior },
+		options?: { images?: ImageBlock[]; streamingBehavior?: StreamingBehavior },
 	): Promise<void>;
 	/** 中止会话当前回合与排队任务 */
 	abortSession(sessionId: string): Promise<void>;
@@ -122,6 +124,10 @@ export interface PluginSessionsFacade {
 	setModel(sessionId: string, model: ModelRef): Promise<void>;
 	/** 切换指定会话的思考档位 */
 	setThinkingLevel(sessionId: string, level: ThinkingLevel): Promise<void>;
+	/** 手动压缩指定会话的较早上下文（仅支持压缩的后端可用） */
+	compactSession(sessionId: string, customInstructions?: string): Promise<void>;
+	/** 读取指定会话最近若干条历史条目 */
+	getSessionHistory(sessionId: string, limit?: number): Promise<Entry[]>;
 	/** 删除当前插件（或指定子 scope）名下全部会话并返回删除条数 */
 	deleteOwnedSessions(scope?: string): Promise<number>;
 }
@@ -263,6 +269,10 @@ export const NOOP_SESSIONS: PluginSessionsFacade = {
 	setThinkingLevel: async () => {
 		throw new Error("Session facade is not configured on this host");
 	},
+	compactSession: async () => {
+		throw new Error("Session facade is not configured on this host");
+	},
+	getSessionHistory: async () => [],
 	deleteOwnedSessions: async () => 0,
 };
 

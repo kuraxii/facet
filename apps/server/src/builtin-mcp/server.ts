@@ -11,14 +11,17 @@ import type { AddressInfo } from "node:net";
 import { createAutomationTools } from "./automation-tools.ts";
 import { createHostQueryTools } from "./host-tools.ts";
 import { createMcpConfigTools } from "./mcp-tools.ts";
-import type { BuiltinMcpTool, BuiltinMcpToolDeps } from "./types.ts";
+import { createPluginTools } from "./plugin-tools.ts";
+import { createProjectWorktreeTools } from "./project-tools.ts";
+import { createSessionTools } from "./session-tools.ts";
+import { type BuiltinMcpTool, type BuiltinMcpToolDeps, type BuiltinMcpToolResult, okJson } from "./types.ts";
 
 /** 内置 MCP 服务器的固定名称。 */
 export const BUILTIN_MCP_NAME = "facet";
 
 /** 内置 MCP 服务器的默认简介。 */
 export const BUILTIN_MCP_DESCRIPTION =
-	"Manage Facet scheduled automations and MCP server configurations, and inspect registered projects, models, agents, and skills on this host.";
+	"Manage Facet sessions, projects, Git worktrees, plugins (including plugin-contributed tools), scheduled automations, and MCP server configurations, and inspect models, agents, and skills on this host.";
 
 const PROTOCOL_VERSION = "2025-03-26";
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -97,6 +100,30 @@ function toWireTool(tool: BuiltinMcpTool): Record<string, unknown> {
 	};
 }
 
+function isToolResult(value: unknown): value is BuiltinMcpToolResult {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) {
+		return false;
+	}
+	const obj = value as Record<string, unknown>;
+	if (!Array.isArray(obj.content)) {
+		return false;
+	}
+	return obj.content.every(
+		(item) =>
+			typeof item === "object" &&
+			item !== null &&
+			(item as Record<string, unknown>).type === "text" &&
+			typeof (item as Record<string, unknown>).text === "string",
+	);
+}
+
+function isAllowedInAutomation(tool: BuiltinMcpTool): boolean {
+	if (tool.annotations.readOnlyHint === true) {
+		return true;
+	}
+	return tool.allowInAutomation === true && tool.annotations.destructiveHint !== true;
+}
+
 /** 启动进程内 Facet 内置 MCP 服务端。 */
 export async function startBuiltinMcpServer(
 	deps: Omit<BuiltinMcpToolDeps, "builtinName">,
@@ -104,10 +131,37 @@ export async function startBuiltinMcpServer(
 	const token = randomBytes(32).toString("hex");
 	const expectedToken = Buffer.from(token, "utf8");
 	const fullDeps: BuiltinMcpToolDeps = { ...deps, builtinName: BUILTIN_MCP_NAME };
-	const allTools = [...createAutomationTools(), ...createMcpConfigTools(), ...createHostQueryTools()];
-	const readonlyTools = allTools.filter((tool) => tool.annotations.readOnlyHint === true);
-	const allByName = new Map(allTools.map((tool) => [tool.name, tool]));
-	const readonlyByName = new Map(readonlyTools.map((tool) => [tool.name, tool]));
+	const staticTools: readonly BuiltinMcpTool[] = [
+		...createAutomationTools(),
+		...createMcpConfigTools(),
+		...createHostQueryTools(),
+		...createSessionTools(),
+		...createPluginTools(),
+		...createProjectWorktreeTools(),
+	];
+	const staticNames = new Set(staticTools.map((tool) => tool.name));
+
+	/** 动态拼装当前可用工具表（内置静态工具 + 活跃插件通过 `registerMcpTool` 贡献的工具）。 */
+	const resolveAllTools = (): BuiltinMcpTool[] => {
+		const pluginTools: BuiltinMcpTool[] = [];
+		for (const item of fullDeps.plugins?.listMcpTools() ?? []) {
+			if (staticNames.has(item.fullName)) {
+				continue;
+			}
+			pluginTools.push({
+				name: item.fullName,
+				description: `[plugin:${item.pluginId}] ${item.description}`,
+				inputSchema: item.inputSchema,
+				annotations: item.annotations,
+				allowInAutomation: item.allowInAutomation,
+				execute: async (args) => {
+					const output = await item.execute(args);
+					return isToolResult(output) ? output : okJson(output ?? { ok: true });
+				},
+			});
+		}
+		return [...staticTools, ...pluginTools];
+	};
 
 	const handleRpc = async (
 		rpc: JsonRpcRequest,
@@ -135,7 +189,8 @@ export async function startBuiltinMcpServer(
 			case "ping":
 				return { status: 200, body: jsonRpcResult(id, {}) };
 			case "tools/list": {
-				const list = readonlyMode ? readonlyTools : allTools;
+				const allTools = resolveAllTools();
+				const list = readonlyMode ? allTools.filter(isAllowedInAutomation) : allTools;
 				return { status: 200, body: jsonRpcResult(id, { tools: list.map(toWireTool) }) };
 			}
 			case "tools/call": {
@@ -150,22 +205,23 @@ export async function startBuiltinMcpServer(
 					!Array.isArray(params.arguments)
 						? (params.arguments as Record<string, unknown>)
 						: {};
-				const table = readonlyMode ? readonlyByName : allByName;
-				const tool = table.get(toolName);
-				if (tool === undefined) {
-					if (readonlyMode && allByName.has(toolName)) {
-						return {
-							status: 200,
-							body: jsonRpcResult(id, {
-								content: [{ type: "text", text: `Tool "${toolName}" is disabled in automation sessions.` }],
-								isError: true,
-							}),
-						};
-					}
+				const allTools = resolveAllTools();
+				const allByName = new Map(allTools.map((tool) => [tool.name, tool]));
+				const matched = allByName.get(toolName);
+				if (matched === undefined) {
 					return { status: 200, body: jsonRpcError(id, -32602, `Unknown tool: ${toolName}`) };
 				}
+				if (readonlyMode && !isAllowedInAutomation(matched)) {
+					return {
+						status: 200,
+						body: jsonRpcResult(id, {
+							content: [{ type: "text", text: `Tool "${toolName}" is disabled in automation sessions.` }],
+							isError: true,
+						}),
+					};
+				}
 				try {
-					const result = await tool.execute(rawArgs, fullDeps);
+					const result = await matched.execute(rawArgs, fullDeps);
 					return { status: 200, body: jsonRpcResult(id, result) };
 				} catch (error) {
 					return {

@@ -347,21 +347,6 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 		},
 	});
 
-	const builtinMcp = await startBuiltinMcpServer({
-		automations: automationService,
-		sessionStore,
-		acpRuntime,
-		factory,
-	});
-	factory.setBuiltinMcp({
-		name: builtinMcp.name,
-		description: builtinMcp.description,
-		url: builtinMcp.url,
-		readonlyUrl: builtinMcp.readonlyUrl,
-		headers: builtinMcp.headers,
-		defaultExposure: "direct",
-	});
-
 	const pluginHost = new PluginHost({
 		pluginsDir: config.pluginsDir ?? join(config.dataDir, "..", "plugins"),
 		acpRuntime,
@@ -380,6 +365,39 @@ export async function startServer(options: Partial<ServerConfig> = {}): Promise<
 				deleteSessionFiles,
 			}),
 	});
+
+	const builtinMcp = await startBuiltinMcpServer({
+		automations: automationService,
+		sessionStore,
+		hub,
+		plugins: pluginHost,
+		acpRuntime,
+		factory,
+		worktreeDir: config.worktreeDir,
+		scratchDir: config.scratchDir,
+		touchSession: (file) => sessionIndex?.note(file),
+		publishProjects: () => {
+			sessions.publish(sessionsChannelFor(hostId), {
+				type: "sessions/projectsChanged",
+				projects: sessionStore.listProjects(),
+			});
+		},
+		publishWorktrees: () => {
+			sessions.publish(sessionsChannelFor(hostId), {
+				type: "sessions/worktreesChanged",
+				worktrees: sessionStore.listWorktrees(),
+			});
+		},
+	});
+	factory.setBuiltinMcp({
+		name: builtinMcp.name,
+		description: builtinMcp.description,
+		url: builtinMcp.url,
+		readonlyUrl: builtinMcp.readonlyUrl,
+		headers: builtinMcp.headers,
+		defaultExposure: "direct",
+	});
+
 	await pluginHost.start();
 	const endpoint = await startEndpoint({
 		config,

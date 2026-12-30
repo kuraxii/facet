@@ -172,6 +172,65 @@ export interface PluginAcpFacade {
 	loginCancel(loginId: string): void;
 }
 
+/** 插件向内置 MCP 贡献的工具注解（对齐 MCP 2025-03-26 规范）。 */
+export interface PluginMcpToolAnnotations {
+	/** 仅读取数据，不产生副作用 */
+	readOnlyHint?: boolean;
+	/** 可能删除或覆盖数据，或引入外部可执行命令 */
+	destructiveHint?: boolean;
+	/** 相同入参重复调用无额外副作用 */
+	idempotentHint?: boolean;
+	/** 是否访问外部网络/未知外部系统 */
+	openWorldHint?: boolean;
+}
+
+/** 插件 MCP 工具调用返回值（与内置 MCP 文本响应同形）。 */
+export interface PluginMcpToolResult {
+	/** 文本内容块 */
+	content: Array<{ type: "text"; text: string }>;
+	/** 是否为业务/参数错误 */
+	isError?: boolean;
+}
+
+/** 插件通过 `ctx.registerMcpTool` 向宿主内置 MCP 注册的工具定义。 */
+export interface PluginMcpToolDefinition {
+	/** 插件内唯一的工具名（宿主会附加 `<pluginId>__` 前缀防止跨插件撞名） */
+	readonly name: string;
+	/** 给模型看的用途与参数说明 */
+	readonly description: string;
+	/** JSON Schema 对象，描述入参结构 */
+	readonly inputSchema: Record<string, unknown>;
+	/** MCP 工具注解 */
+	readonly annotations?: PluginMcpToolAnnotations;
+	/**
+	 * 是否允许在自动化只读端点（`/mcp/readonly`）暴露并调用。
+	 * 仅在 `annotations.destructiveHint !== true` 时生效，适用于发通知等安全外发场景。
+	 */
+	readonly allowInAutomation?: boolean;
+	/** 执行工具调用；可直接返回 `PluginMcpToolResult`，也可返回任意可序列化对象由宿主自动包装 */
+	execute(args: Record<string, unknown>): Promise<unknown> | unknown;
+}
+
+/** 已挂载到 `PluginHost` 的插件 MCP 工具条目（已附带命名空间全名）。 */
+export interface RegisteredPluginMcpTool {
+	/** 所属插件 ID */
+	readonly pluginId: string;
+	/** 含插件命名空间的完整 MCP 工具名（如 `facet_im__send_message`） */
+	readonly fullName: string;
+	/** 插件声明的原始工具名 */
+	readonly localName: string;
+	/** 工具说明 */
+	readonly description: string;
+	/** 入参 JSON Schema */
+	readonly inputSchema: Record<string, unknown>;
+	/** 归一化后的 MCP 工具注解 */
+	readonly annotations: PluginMcpToolAnnotations;
+	/** 是否允许自动化只读端点调用 */
+	readonly allowInAutomation: boolean;
+	/** 执行处理器 */
+	execute(args: Record<string, unknown>): Promise<unknown> | unknown;
+}
+
 /** 插件后端 `activate(ctx)` 接收的运行时上下文。 */
 export interface FacetPluginRuntimeContext {
 	/** 插件标识 */
@@ -182,6 +241,8 @@ export interface FacetPluginRuntimeContext {
 	readonly secrets: PluginSecretStore;
 	/** 注册可供前端页面 `invokePluginRpc` 调用的 RPC 处理器 */
 	registerRpc(method: string, handler: (params: unknown) => Promise<unknown> | unknown): void;
+	/** 向宿主内置 MCP 服务器注册一个动态工具，返回注销函数；插件停用或卸载时自动清理 */
+	registerMcpTool(tool: PluginMcpToolDefinition): () => void;
 	/** 更新侧栏与列表展示的状态点或数字角标 */
 	setBadge(badge: PluginBadge | undefined): void;
 	/** 主动广播 `plugins/changed` 通知订阅端刷新 */
@@ -218,6 +279,8 @@ export interface LoadedPlugin {
 	updateAvailable?: boolean;
 	active: boolean;
 	rpcHandlers: Map<string, (params: unknown) => Promise<unknown> | unknown>;
+	/** 插件通过 `ctx.registerMcpTool` 注册的动态 MCP 工具表（键为命名空间全名） */
+	mcpTools: Map<string, RegisteredPluginMcpTool>;
 	/** 插件激活期间创建的会话订阅/租约清理回调；停用或卸载时自动兜底释放 */
 	cleanups: Set<() => void>;
 	sessions?: PluginSessionsFacade;

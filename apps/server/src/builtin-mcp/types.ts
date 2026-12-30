@@ -3,6 +3,8 @@
  */
 import type { AcpAgentRuntime, PiAgentFactory } from "@facet/agent";
 import type { AutomationService } from "../automation-service.ts";
+import type { PluginHost } from "../plugin-host.ts";
+import type { SessionHub } from "../session-hub.ts";
 import type { SessionStore } from "../session-store.ts";
 
 /** MCP 工具注解（对齐 MCP 2025-03-26 规范）。 */
@@ -35,6 +37,8 @@ export interface BuiltinMcpTool {
 	readonly inputSchema: Record<string, unknown>;
 	/** MCP 工具注解 */
 	readonly annotations: BuiltinMcpToolAnnotations;
+	/** 是否允许在自动化只读端点（`/mcp/readonly`）暴露并调用（缺省按 `annotations.readOnlyHint` 判定） */
+	readonly allowInAutomation?: boolean;
 	/** 执行工具调用 */
 	execute(args: Record<string, unknown>, deps: BuiltinMcpToolDeps): Promise<BuiltinMcpToolResult>;
 }
@@ -45,10 +49,24 @@ export interface BuiltinMcpToolDeps {
 	readonly automations?: AutomationService;
 	/** 会话与项目登记存储；未启用时缺省 */
 	readonly sessionStore?: SessionStore;
+	/** 会话调度与通道中心；未启用时缺省 */
+	readonly hub?: SessionHub;
+	/** 宿主插件管理器；未启用时缺省 */
+	readonly plugins?: PluginHost;
 	/** ACP 代理后端运行时；未配置 ACP 时缺省（仅返回内置 Pi） */
 	readonly acpRuntime?: AcpAgentRuntime;
 	/** 会话工厂，用于读写与探测 MCP 服务器配置，以及查询模型与技能 */
 	readonly factory: PiAgentFactory;
+	/** 托管 Git worktree 的根目录；未配置时禁止新建 worktree */
+	readonly worktreeDir?: string;
+	/** 临时草稿目录；禁止登记为项目或基于它新建 worktree */
+	readonly scratchDir?: string;
+	/** 会话记录变更后通知索引与订阅端刷新的回调 */
+	readonly touchSession?: (file: string) => void;
+	/** 项目列表变更后广播给客户端的回调 */
+	readonly publishProjects?: () => void;
+	/** Worktree 列表变更后广播给客户端的回调 */
+	readonly publishWorktrees?: () => void;
 	/** 内置服务器自身名称，用于拦截自我覆盖与删除 */
 	readonly builtinName: string;
 }

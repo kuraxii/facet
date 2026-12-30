@@ -96,6 +96,7 @@ facet 里存在两类生命周期完全不同的插件，二者分工清晰、�
    - `dataDir`：插件私有数据目录；
    - `secrets`：`get(key)` / `set(key, value)` / `delete(key)`，`0600` 持久化；
    - `registerRpc(method, handler)`：注册前端页面可调用的插件 RPC（仅在插件启用期间有效）；
+   - `registerMcpTool(tool)`：向宿主内置 MCP 服务器动态注册工具（宿主自动附加 `<pluginId>__` 前缀隔离命名空间，并在插件停用或卸载时自动清理）；非破坏性工具可声明 `allowInAutomation: true` 以在自动化只读端点（`/mcp/readonly`）暴露，适用于 IM 主动推送等安全外发场景；
    - `setBadge(badge)`：更新侧栏与插件页的状态点或计数（`{ tone?, count? }`），并广播变化；
    - `emitChanged()`：通知所有订阅端触发 `plugins/changed`；
    - `log`：`info` / `warn` / `error` 日志出口；

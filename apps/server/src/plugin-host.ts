@@ -36,7 +36,9 @@ import {
 	type PluginBackendModule,
 	PluginHostError,
 	type PluginHostOptions,
+	type PluginMcpToolDefinition,
 	type PluginSessionsFacade,
+	type RegisteredPluginMcpTool,
 	type RegistryEntry,
 	readManifestFromDir,
 	toSummary,
@@ -49,11 +51,23 @@ export type {
 	PluginAcpFacade,
 	PluginCreateSessionOptions,
 	PluginHostOptions,
+	PluginMcpToolAnnotations,
+	PluginMcpToolDefinition,
+	PluginMcpToolResult,
 	PluginOpenSessionOptions,
 	PluginSecretStore,
 	PluginSessionsFacade,
+	RegisteredPluginMcpTool,
 } from "./plugin-host/types.ts";
 export { PluginHostError } from "./plugin-host/types.ts";
+
+/** 将插件 ID 或工具名归一化为跨模型供应商安全的 MCP 标识符片段（仅保留字母、数字、下划线）。 */
+function sanitizeMcpSegment(raw: string): string {
+	return raw
+		.trim()
+		.replaceAll(/[^a-zA-Z0-9_]+/g, "_")
+		.replace(/^_+|_+$/g, "");
+}
 
 /** 插件注册表文件名。 */
 const REGISTRY_FILENAME = "registry.json";
@@ -345,6 +359,29 @@ export class PluginHost {
 		};
 	}
 
+	/** 列出全部活跃插件向内置 MCP 注册的动态工具。 */
+	listMcpTools(): RegisteredPluginMcpTool[] {
+		const tools: RegisteredPluginMcpTool[] = [];
+		for (const state of this.plugins.values()) {
+			if (!state.active) {
+				continue;
+			}
+			for (const tool of state.mcpTools.values()) {
+				tools.push(tool);
+			}
+		}
+		return tools;
+	}
+
+	/** 列出指定插件当前已注册的 MCP 工具全名列表。 */
+	listPluginMcpToolNames(pluginId: string): string[] {
+		const state = this.plugins.get(pluginId);
+		if (state === undefined || !state.active) {
+			return [];
+		}
+		return [...state.mcpTools.keys()];
+	}
+
 	private requirePlugin(pluginId: string): LoadedPlugin {
 		const state = this.plugins.get(pluginId);
 		if (state === undefined) {
@@ -368,6 +405,7 @@ export class PluginHost {
 				: { updateAvailable: preserveMetaFrom.updateAvailable }),
 			active: false,
 			rpcHandlers: new Map(),
+			mcpTools: new Map(),
 			cleanups: new Set(),
 		};
 		this.plugins.set(id, state);
@@ -412,6 +450,40 @@ export class PluginHost {
 				registerRpc: (method, handler) => {
 					state.rpcHandlers.set(method, handler);
 				},
+				registerMcpTool: (tool: PluginMcpToolDefinition) => {
+					const pluginSeg = sanitizeMcpSegment(id);
+					const toolSeg = sanitizeMcpSegment(tool.name);
+					if (pluginSeg.length === 0 || toolSeg.length === 0) {
+						throw new PluginHostError(`Invalid MCP tool name: ${tool.name}`);
+					}
+					const fullName = `${pluginSeg}__${toolSeg}`;
+					const annotations = {
+						readOnlyHint: tool.annotations?.readOnlyHint === true,
+						destructiveHint: tool.annotations?.destructiveHint === true,
+						idempotentHint: tool.annotations?.idempotentHint === true,
+						openWorldHint: tool.annotations?.openWorldHint === true,
+					};
+					const entry: RegisteredPluginMcpTool = {
+						pluginId: id,
+						fullName,
+						localName: tool.name,
+						description: tool.description,
+						inputSchema: tool.inputSchema,
+						annotations,
+						// 破坏性工具即使声明 allowInAutomation 也不允许进入自动化只读端点
+						allowInAutomation: tool.allowInAutomation === true && !annotations.destructiveHint,
+						execute: (args) => tool.execute(args),
+					};
+					state.mcpTools.set(fullName, entry);
+					const dispose = (): void => {
+						state.cleanups.delete(dispose);
+						if (state.mcpTools.get(fullName) === entry) {
+							state.mcpTools.delete(fullName);
+						}
+					};
+					state.cleanups.add(dispose);
+					return dispose;
+				},
 				setBadge: (badge) => {
 					state.badge = badge;
 					this.onChanged();
@@ -444,6 +516,7 @@ export class PluginHost {
 		} catch (error) {
 			state.active = false;
 			state.rpcHandlers.clear();
+			state.mcpTools.clear();
 			this.runCleanups(id, state);
 			state.error = errorText(error);
 			errorLog("plugins", `Failed to load plugin '${id}'`, error);
@@ -464,6 +537,7 @@ export class PluginHost {
 
 	private async deactivateState(id: string, state: LoadedPlugin): Promise<void> {
 		state.rpcHandlers.clear();
+		state.mcpTools.clear();
 		state.active = false;
 		const deactivate = state.deactivate;
 		state.deactivate = undefined;

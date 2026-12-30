@@ -12,18 +12,18 @@ const MAX_OUTPUT_CHARS = 100_000;
 
 /** 未注入终端门面时的安全空实现。 */
 export const NOOP_TERMINALS_FACADE: PluginTerminalsFacade = {
-	list: () => [],
-	get: () => undefined,
-	readOutput: () => {
+	list: async () => [],
+	get: async () => undefined,
+	readOutput: async () => {
 		throw new PluginHostError("Terminals facade is not configured on this host");
 	},
 	create: async () => {
 		throw new PluginHostError("Terminals facade is not configured on this host");
 	},
-	write: () => {
+	write: async () => {
 		throw new PluginHostError("Terminals facade is not configured on this host");
 	},
-	kill: () => {
+	kill: async () => {
 		throw new PluginHostError("Terminals facade is not configured on this host");
 	},
 };
@@ -35,15 +35,15 @@ export function createPluginTerminalsFacade(
 	terminals: Pick<TerminalService, "list" | "get" | "serialize" | "create" | "write" | "kill">,
 ): PluginTerminalsFacade {
 	return {
-		list: () => {
+		list: async () => {
 			requirePluginPermission(pluginId, permissions, "terminals");
 			return terminals.list();
 		},
-		get: (id) => {
+		get: async (id) => {
 			requirePluginPermission(pluginId, permissions, "terminals");
 			return terminals.get(id);
 		},
-		readOutput: (id, maxChars = DEFAULT_OUTPUT_MAX_CHARS) => {
+		readOutput: async (id, maxChars = DEFAULT_OUTPUT_MAX_CHARS) => {
 			requirePluginPermission(pluginId, permissions, "terminals");
 			const snapshot = terminals.serialize(id);
 			const bounded = Math.max(256, Math.min(MAX_OUTPUT_CHARS, Math.floor(maxChars)));
@@ -67,11 +67,11 @@ export function createPluginTerminalsFacade(
 				...(options?.args === undefined ? {} : { args: options.args }),
 			});
 		},
-		write: (id, data) => {
+		write: async (id, data) => {
 			requirePluginPermission(pluginId, permissions, "terminals");
 			terminals.write(id, data);
 		},
-		kill: (id) => {
+		kill: async (id) => {
 			requirePluginPermission(pluginId, permissions, "terminals");
 			terminals.kill(id);
 		},

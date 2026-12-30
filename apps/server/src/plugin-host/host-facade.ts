@@ -10,7 +10,7 @@ import { PluginHostError, type PluginHostUtilityFacade, requirePluginPermission 
 
 /** 未注入宿主工具门面时的安全空实现。 */
 export const NOOP_HOST_FACADE: PluginHostUtilityFacade = {
-	listAgents: () => [
+	listAgents: async () => [
 		{
 			id: PI_AGENT_ID,
 			kind: "pi",
@@ -36,9 +36,9 @@ export function createPluginHostUtilityFacade(
 ): PluginHostUtilityFacade {
 	const reveal = deps.revealImpl ?? revealInFileManager;
 	return {
-		listAgents: () => {
+		listAgents: async () => {
 			if (deps.acpRuntime === undefined) {
-				return NOOP_HOST_FACADE.listAgents();
+				return await NOOP_HOST_FACADE.listAgents();
 			}
 			return deps.acpRuntime.registry.listAvailability();
 		},

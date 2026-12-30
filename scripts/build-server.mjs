@@ -282,6 +282,7 @@ async function main() {
 
 	await bundle(join(root, "apps/server/src/main.ts"), join(outDir, "lib/server.mjs"));
 	await bundle(join(root, "apps/server/src/pty-server-child.ts"), join(outDir, "lib/pty-server.mjs"));
+	await bundle(join(root, "apps/server/src/plugin-host-child.ts"), join(outDir, "lib/plugin-host-child.mjs"));
 	await copyExtensionTransform(join(outDir, "dist"));
 	await copyBuiltinSkills(outDir);
 	await copyNodePty(join(outDir, "lib", "node_modules", "node-pty"), { root });

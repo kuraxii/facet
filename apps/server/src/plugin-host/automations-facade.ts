@@ -8,18 +8,18 @@ import { type PluginAutomationsFacade, PluginHostError, requirePluginPermission 
 
 /** 未注入自动化门面时的安全空实现。 */
 export const NOOP_AUTOMATIONS_FACADE: PluginAutomationsFacade = {
-	list: () => [],
-	listRuns: () => [],
-	save: () => {
+	list: async () => [],
+	listRuns: async () => [],
+	save: async () => {
 		throw new PluginHostError("Automations facade is not configured on this host");
 	},
 	remove: async () => {
 		throw new PluginHostError("Automations facade is not configured on this host");
 	},
-	runNow: () => {
+	runNow: async () => {
 		throw new PluginHostError("Automations facade is not configured on this host");
 	},
-	cancelRun: () => {
+	cancelRun: async () => {
 		throw new PluginHostError("Automations facade is not configured on this host");
 	},
 };
@@ -34,15 +34,15 @@ export function createPluginAutomationsFacade(
 	>,
 ): PluginAutomationsFacade {
 	return {
-		list: () => {
+		list: async () => {
 			requirePluginPermission(pluginId, permissions, "automations");
 			return automations.listSummaries();
 		},
-		listRuns: (automationId, limit) => {
+		listRuns: async (automationId, limit) => {
 			requirePluginPermission(pluginId, permissions, "automations");
 			return automations.listRuns(automationId, limit);
 		},
-		save: (draft) => {
+		save: async (draft) => {
 			requirePluginPermission(pluginId, permissions, "automations");
 			return automations.save(draft);
 		},
@@ -50,11 +50,11 @@ export function createPluginAutomationsFacade(
 			requirePluginPermission(pluginId, permissions, "automations");
 			await automations.remove(id);
 		},
-		runNow: (id) => {
+		runNow: async (id) => {
 			requirePluginPermission(pluginId, permissions, "automations");
 			return automations.runNow(id);
 		},
-		cancelRun: (runId) => {
+		cancelRun: async (runId) => {
 			requirePluginPermission(pluginId, permissions, "automations");
 			return automations.cancelRun(runId);
 		},

@@ -3,7 +3,7 @@
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { AcpAgentAdapter, AcpAgentRuntime } from "@facet/agent";
+import type { AcpAgentAdapter, AcpAgentRuntime, AcpDeclarativeAdapter } from "@facet/agent";
 import type {
 	ActionFrame,
 	AgentAvailability,
@@ -104,12 +104,12 @@ export interface PluginOpenSessionOptions {
 	hidden?: boolean;
 }
 
-/** 插件后端可调用的受控会话门面（按插件隔离归属命名空间，供 IM 桥接类插件跑通双向流式对话）。 */
+/** 插件后端可调用的受控会话门面（按插件隔离归属命名空间，供 IM 桥接与编排类插件跨进程调用）。 */
 export interface PluginSessionsFacade {
 	/** 列出对侧栏可见的普通活跃会话 */
-	listSessions(): SessionListItem[];
+	listSessions(): Promise<SessionListItem[]>;
 	/** 只列出当前插件（或指定子 scope）名下的未归档会话 */
-	listOwnedSessions(scope?: string): SessionListItem[];
+	listOwnedSessions(scope?: string): Promise<SessionListItem[]>;
 	/** 创建会话，默认归属当前插件且 `hidden: true`（侧栏不可见） */
 	createSession(options?: PluginCreateSessionOptions): Promise<SessionSnapshot>;
 	/** 打开已有会话（支持续聊） */
@@ -137,9 +137,12 @@ export interface PluginSessionsFacade {
 	/** 读取指定会话最近若干条历史条目 */
 	getSessionHistory(sessionId: string, limit?: number): Promise<Entry[]>;
 	/** 查询指定会话文件的实时活动状态 */
-	getSessionStatus(sessionFile: string): SessionStatus;
+	getSessionStatus(sessionFile: string): Promise<SessionStatus>;
 	/** 按作用域列出主机上的会话（可选包含隐藏会话） */
-	listAllSessions(options?: { scope?: "workspace" | "archived"; includeHidden?: boolean }): SessionListItem[];
+	listAllSessions(options?: {
+		scope?: "workspace" | "archived";
+		includeHidden?: boolean;
+	}): Promise<SessionListItem[]>;
 	/** 重命名指定会话 */
 	renameSession(sessionFile: string, name: string): Promise<void>;
 	/** 等待指定运行时会话回到空闲态（超时或结束后自动退订） */
@@ -155,7 +158,7 @@ export interface PluginSessionsFacade {
 /** 插件后端可调用的项目登记与 Git worktree 受控门面（需声明 `projects` / `worktrees` 权限）。 */
 export interface PluginProjectsFacade {
 	/** 列出已登记项目 */
-	listProjects(): ProjectRecord[];
+	listProjects(): Promise<ProjectRecord[]>;
 	/** 登记或更新项目展示名 */
 	registerProject(cwd: string, name?: string): Promise<ProjectRecord>;
 	/** 从登记表移除项目（不删磁盘文件） */
@@ -174,11 +177,14 @@ export interface PluginProjectsFacade {
 /** 插件后端可调用的内置终端受控门面（需声明 `terminals` 权限）。 */
 export interface PluginTerminalsFacade {
 	/** 列出全部终端实例 */
-	list(): TerminalInfo[];
+	list(): Promise<TerminalInfo[]>;
 	/** 按 ID 获取单个终端信息 */
-	get(id: string): TerminalInfo | undefined;
+	get(id: string): Promise<TerminalInfo | undefined>;
 	/** 读取终端最近回滚输出（按 `maxChars` 截断尾部，默认 16000 字符） */
-	readOutput(id: string, maxChars?: number): { text: string; seq: number; cols: number; rows: number };
+	readOutput(
+		id: string,
+		maxChars?: number,
+	): Promise<{ text: string; seq: number; cols: number; rows: number }>;
 	/** 创建新的内置终端 */
 	create(options?: {
 		cwd?: string;
@@ -189,31 +195,31 @@ export interface PluginTerminalsFacade {
 		args?: string[];
 	}): Promise<TerminalInfo>;
 	/** 向指定终端写入输入 */
-	write(id: string, data: string): void;
+	write(id: string, data: string): Promise<void>;
 	/** 结束指定终端 */
-	kill(id: string): void;
+	kill(id: string): Promise<void>;
 }
 
 /** 插件后端可调用的自动化调度受控门面（需声明 `automations` 权限）。 */
 export interface PluginAutomationsFacade {
 	/** 列出全部自动化任务及最近运行摘要 */
-	list(): AutomationSummary[];
+	list(): Promise<AutomationSummary[]>;
 	/** 查询指定任务的运行历史 */
-	listRuns(automationId: string, limit?: number): AutomationRun[];
+	listRuns(automationId: string, limit?: number): Promise<AutomationRun[]>;
 	/** 创建或更新自动化任务 */
-	save(draft: AutomationDraft): AutomationDefinition;
+	save(draft: AutomationDraft): Promise<AutomationDefinition>;
 	/** 删除自动化任务及其归属会话 */
 	remove(id: string): Promise<void>;
 	/** 立即手动触发一次运行 */
-	runNow(id: string): AutomationRun;
+	runNow(id: string): Promise<AutomationRun>;
 	/** 取消排队或运行中的任务 */
-	cancelRun(runId: string): boolean;
+	cancelRun(runId: string): Promise<boolean>;
 }
 
 /** 插件后端可调用的宿主通用工具门面。 */
 export interface PluginHostUtilityFacade {
 	/** 列出主机全部可用代理后端（Pi + 已注册 ACP） */
-	listAgents(): AgentAvailability[];
+	listAgents(): Promise<AgentAvailability[]>;
 	/** 在宿主系统文件管理器中定位目录或文件（需声明 `host` 权限） */
 	revealPath(path: string): Promise<void>;
 }
@@ -236,18 +242,18 @@ export interface PluginAcpAgentRegistration {
 	readonly enabled?: boolean;
 	/** 未安装或未登录时的终端指引 */
 	readonly loginHint?: string;
-	/** 可选的后端行为适配器（全放行策略、参数归一化、命令查找回退与登录流程） */
-	readonly adapter?: AcpAgentAdapter;
+	/** 可选的声明式后端适配器（跨进程纯 JSON 序列化，主进程编译为 `AcpAgentAdapter`） */
+	readonly adapter?: AcpDeclarativeAdapter | AcpAgentAdapter;
 }
 
 /** 插件后端可调用的 ACP 注册与运维门面。 */
 export interface PluginAcpFacade {
 	/** 动态注册一个 ACP 后端（强制要求 `icon`），返回注销函数 */
-	registerAgent(registration: PluginAcpAgentRegistration): () => void;
+	registerAgent(registration: PluginAcpAgentRegistration): Promise<() => Promise<void>>;
 	/** 更新当前插件已注册的 ACP 后端配置或适配器 */
-	updateAgent(agentId: string, patch: Partial<Omit<PluginAcpAgentRegistration, "id">>): void;
+	updateAgent(agentId: string, patch: Partial<Omit<PluginAcpAgentRegistration, "id">>): Promise<void>;
 	/** 查询当前插件已注册的后端可用性 */
-	getAvailability(agentId: string): AgentAvailability | undefined;
+	getAvailability(agentId: string): Promise<AgentAvailability | undefined>;
 	/** 探测当前插件已注册的后端握手与认证状态 */
 	probeAgent(agentId: string): Promise<AgentAvailability>;
 	/** 启动当前插件已注册后端的交互式登录流程 */
@@ -255,7 +261,7 @@ export interface PluginAcpFacade {
 	/** 提交授权码完成登录（校验 `loginId` 归属当前插件） */
 	loginSubmit(loginId: string, code: string): Promise<AgentAvailability>;
 	/** 取消正在进行的登录会话（校验 `loginId` 归属当前插件） */
-	loginCancel(loginId: string): void;
+	loginCancel(loginId: string): Promise<void>;
 }
 
 /** 插件向内置 MCP 贡献的工具注解（对齐 MCP 2025-03-26 规范）。 */
@@ -415,12 +421,24 @@ export interface PluginHostOptions {
 	hostFactory?: (pluginId: string, permissions: ReadonlySet<string>) => PluginHostUtilityFacade;
 	/** 可选自定义 `fetch`（用于单测注入 mock，不访问外网） */
 	fetchImpl?: typeof fetch;
+	/** 可选的 Plugin Worker 子进程管制参数（单测可调短退避与心跳周期） */
+	workerOptions?: {
+		readonly entry?: string;
+		readonly startTimeoutMs?: number;
+		readonly heartbeatIntervalMs?: number;
+		readonly heartbeatTimeoutMs?: number;
+		readonly maxMissedHeartbeats?: number;
+		readonly crashWindowMs?: number;
+		readonly maxCrashesInWindow?: number;
+		readonly backoffMs?: readonly number[];
+		readonly shutdownGraceMs?: number;
+	};
 }
 
 /** 未注入会话门面时的安全空实现。 */
 export const NOOP_SESSIONS: PluginSessionsFacade = {
-	listSessions: () => [],
-	listOwnedSessions: () => [],
+	listSessions: async () => [],
+	listOwnedSessions: async () => [],
 	createSession: async () => {
 		throw new Error("Session facade is not configured on this host");
 	},
@@ -448,8 +466,8 @@ export const NOOP_SESSIONS: PluginSessionsFacade = {
 		throw new Error("Session facade is not configured on this host");
 	},
 	getSessionHistory: async () => [],
-	getSessionStatus: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
-	listAllSessions: () => [],
+	getSessionStatus: async () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
+	listAllSessions: async () => [],
 	renameSession: async () => {
 		throw new Error("Session facade is not configured on this host");
 	},

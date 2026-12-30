@@ -9,7 +9,6 @@
  */
 import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
 import type { AcpAgentRuntime } from "@facet/agent";
 import {
 	isValidPluginId,
@@ -17,7 +16,7 @@ import {
 	type PluginPageDocument,
 	type PluginSummary,
 } from "@facet/protocol";
-import { errorLog, infoLog, warnLog } from "./log.ts";
+import { errorLog, warnLog } from "./log.ts";
 import { createPluginAcpFacade } from "./plugin-host/acp-facade.ts";
 import { NOOP_AUTOMATIONS_FACADE } from "./plugin-host/automations-facade.ts";
 import { createPluginHostUtilityFacade, NOOP_HOST_FACADE } from "./plugin-host/host-facade.ts";
@@ -34,24 +33,27 @@ import { createSecretStore, loadRegistryFile, saveRegistryFile } from "./plugin-
 import { NOOP_TERMINALS_FACADE } from "./plugin-host/terminals-facade.ts";
 import {
 	errorText,
-	type FacetPluginRuntimeContext,
 	type LoadedPlugin,
 	NOOP_SESSIONS,
 	type PluginAutomationsFacade,
-	type PluginBackendModule,
 	PluginHostError,
 	type PluginHostOptions,
 	type PluginHostUtilityFacade,
 	type PluginMcpServerDescriptor,
-	type PluginMcpToolDefinition,
 	type PluginProjectsFacade,
 	type PluginSessionsFacade,
 	type PluginTerminalsFacade,
-	type RegisteredPluginMcpTool,
 	type RegistryEntry,
 	readManifestFromDir,
 	toSummary,
 } from "./plugin-host/types.ts";
+import {
+	dispatchWorkerHostEvent,
+	dispatchWorkerHostRequest,
+	type PluginMainThreadRuntime,
+	type WorkerBridgeCallbacks,
+} from "./plugin-host/worker-bridge.ts";
+import { type PluginWorkerStatus, PluginWorkerSupervisor } from "./plugin-host/worker-supervisor.ts";
 import { inlinePluginPageHtml, PLUGIN_MANIFEST_FILENAME, resolveSafePluginPath } from "./plugin-manifest.ts";
 
 export { createPluginAutomationsFacade } from "./plugin-host/automations-facade.ts";
@@ -78,6 +80,7 @@ export type {
 	RegisteredPluginMcpTool,
 } from "./plugin-host/types.ts";
 export { PluginHostError } from "./plugin-host/types.ts";
+export type { PluginWorkerState, PluginWorkerStatus } from "./plugin-host/worker-supervisor.ts";
 
 /** 将插件 ID 或工具名归一化为跨模型供应商安全的 MCP 标识符片段（仅保留字母、数字、下划线）。 */
 function sanitizeMcpSegment(raw: string): string {
@@ -118,6 +121,8 @@ export class PluginHost {
 		permissions: ReadonlySet<string>,
 	) => PluginHostUtilityFacade;
 	private readonly plugins = new Map<string, LoadedPlugin>();
+	private readonly runtimes = new Map<string, PluginMainThreadRuntime>();
+	private readonly worker: PluginWorkerSupervisor;
 	private readonly fetchImpl: typeof fetch;
 	private readonly acpRuntime: AcpAgentRuntime | undefined;
 	private readonly onAgentUnregistered: ((agentId: string) => void) | undefined;
@@ -145,6 +150,55 @@ export class PluginHost {
 		this.acpRuntime = options.acpRuntime;
 		this.onAgentUnregistered = options.onAgentUnregistered;
 		this.fetchImpl = options.fetchImpl ?? fetch;
+
+		const bridgeCallbacks: WorkerBridgeCallbacks = {
+			getPlugin: (id) => this.plugins.get(id),
+			getRuntime: (id) => this.runtimes.get(id),
+			sanitizeToolName: sanitizeMcpSegment,
+			invokeWorkerMcpTool: (pluginId, toolName, args) =>
+				this.worker.request("worker.invokeMcpTool", { pluginId, name: toolName, args }),
+			emitSessionFrame: (subId, frame) => this.worker.emit("session.frame", { subId, frame }),
+			onChanged: () => this.onChanged(),
+		};
+
+		this.worker = new PluginWorkerSupervisor({
+			...options.workerOptions,
+			onHostRequest: (method, params) => dispatchWorkerHostRequest(method, params, bridgeCallbacks),
+			onHostEvent: (event, payload) => dispatchWorkerHostEvent(event, payload, bridgeCallbacks),
+			onCrashed: () => {
+				for (const [id, state] of this.plugins.entries()) {
+					if (!state.active) {
+						continue;
+					}
+					this.cleanupPluginRuntime(id, state);
+					state.active = false;
+				}
+				this.onChanged();
+			},
+			onRestarted: async () => {
+				for (const [id, state] of this.plugins.entries()) {
+					if (state.entry.enabled && state.manifest?.entry !== undefined) {
+						await this.loadEntry(id, state.entry, state);
+					}
+				}
+				this.onChanged();
+			},
+			onCircuitTripped: (reason) => {
+				for (const [id, state] of this.plugins.entries()) {
+					if (state.entry.enabled && state.manifest?.entry !== undefined) {
+						this.cleanupPluginRuntime(id, state);
+						state.active = false;
+						state.error = reason;
+					}
+				}
+				this.onChanged();
+			},
+		});
+	}
+
+	/** 返回 Plugin Host 子进程的健康与状态快照。 */
+	getWorkerStatus(): PluginWorkerStatus {
+		return this.worker.getStatus();
 	}
 
 	/** 启动：加载注册表、自动发现托管目录中的插件并激活已启用项。 */
@@ -203,11 +257,12 @@ export class PluginHost {
 		}
 	}
 
-	/** 关闭：依次停用所有已激活的插件后端。 */
+	/** 关闭：依次停用所有已激活的插件后端并优雅退出 Plugin Host 子进程。 */
 	async close(): Promise<void> {
 		for (const [id, state] of this.plugins) {
 			await this.deactivateState(id, state);
 		}
+		await this.worker.close();
 		this.plugins.clear();
 		this.started = false;
 	}
@@ -376,17 +431,17 @@ export class PluginHost {
 		}
 	}
 
-	/** 调用已启用插件注册的 RPC 处理器。 */
+	/** 调用已启用插件在子进程中注册的 RPC 处理器。 */
 	async invokePluginRpc(pluginId: string, method: string, params: unknown): Promise<unknown> {
 		const state = this.requirePlugin(pluginId);
-		if (!state.entry.enabled || state.error !== undefined) {
+		if (!state.entry.enabled || state.error !== undefined || !state.active) {
 			throw new PluginHostError(`Plugin '${pluginId}' is not active`);
 		}
-		const handler = state.rpcHandlers.get(method);
-		if (handler === undefined) {
-			throw new PluginHostError(`Unknown RPC method '${method}' on plugin '${pluginId}'`);
+		try {
+			return await this.worker.request("worker.invokeRpc", { pluginId, method, params });
+		} catch (error) {
+			throw new PluginHostError(errorText(error));
 		}
-		return await handler(params);
 	}
 
 	private installCallbacks(): PluginInstallCallbacks {
@@ -487,7 +542,7 @@ export class PluginHost {
 			const secretsPath = join(this.pluginsDir, SECRETS_DIR_NAME, `${id}.json`);
 			const rawSessions = this.sessionsFactory(id);
 			state.sessions = rawSessions;
-			// 包一层托管清理：插件停用或卸载时自动退订未手动释放的会话监听与租约
+			// 包一层托管清理：插件停用、卸载或子进程崩溃时自动退订未手动释放的会话监听与租约
 			const trackedSessions: PluginSessionsFacade = {
 				...rawSessions,
 				subscribeSession: async (sessionId, listener) => {
@@ -509,56 +564,9 @@ export class PluginHost {
 					return dispose;
 				},
 			};
-			const ctx: FacetPluginRuntimeContext = {
-				pluginId: id,
-				dataDir,
+			const permissions = new Set(manifest.permissions);
+			const runtime: PluginMainThreadRuntime = {
 				secrets: createSecretStore(secretsPath),
-				registerRpc: (method, handler) => {
-					state.rpcHandlers.set(method, handler);
-				},
-				registerMcpTool: (tool: PluginMcpToolDefinition) => {
-					const toolName = sanitizeMcpSegment(tool.name);
-					if (toolName.length === 0) {
-						throw new PluginHostError(`Invalid MCP tool name: ${tool.name}`);
-					}
-					const annotations = {
-						readOnlyHint: tool.annotations?.readOnlyHint === true,
-						destructiveHint: tool.annotations?.destructiveHint === true,
-						idempotentHint: tool.annotations?.idempotentHint === true,
-						openWorldHint: tool.annotations?.openWorldHint === true,
-					};
-					const entry: RegisteredPluginMcpTool = {
-						pluginId: id,
-						name: toolName,
-						description: tool.description,
-						inputSchema: tool.inputSchema,
-						annotations,
-						// 破坏性工具即使声明 allowInAutomation 也不允许进入自动化只读端点
-						allowInAutomation: tool.allowInAutomation === true && !annotations.destructiveHint,
-						execute: (args) => tool.execute(args),
-					};
-					state.mcpTools.set(toolName, entry);
-					const dispose = (): void => {
-						state.cleanups.delete(dispose);
-						if (state.mcpTools.get(toolName) === entry) {
-							state.mcpTools.delete(toolName);
-						}
-					};
-					state.cleanups.add(dispose);
-					return dispose;
-				},
-				setBadge: (badge) => {
-					state.badge = badge;
-					this.onChanged();
-				},
-				emitChanged: () => {
-					this.onChanged();
-				},
-				log: {
-					info: (message, details) => infoLog(`plugin:${id}`, message, details),
-					warn: (message, details) => warnLog(`plugin:${id}`, message, details),
-					error: (message, error) => errorLog(`plugin:${id}`, message, error),
-				},
 				sessions: trackedSessions,
 				acp: createPluginAcpFacade(id, state, {
 					acpRuntime: this.acpRuntime,
@@ -567,27 +575,55 @@ export class PluginHost {
 					onAgentUnregistered: this.onAgentUnregistered,
 					onChanged: this.onChanged,
 				}),
-				projects: this.projectsFactory(id, new Set(manifest.permissions)),
-				terminals: this.terminalsFactory(id, new Set(manifest.permissions)),
-				automations: this.automationsFactory(id, new Set(manifest.permissions)),
-				host: this.hostFactory(id, new Set(manifest.permissions)),
+				projects: this.projectsFactory(id, permissions),
+				terminals: this.terminalsFactory(id, permissions),
+				automations: this.automationsFactory(id, permissions),
+				host: this.hostFactory(id, permissions),
+				subscriptions: new Map(),
+				holds: new Map(),
+				acpDisposers: new Map(),
 			};
-			// 追加时间戳与单调序号查询串，保证同毫秒内多次热重载也绕过 Node ESM 模块缓存
-			const moduleUrl = `${pathToFileURL(entryPath).href}?v=${String(Date.now())}-${String(++this.loadSeq)}`;
-			const loaded = (await import(moduleUrl)) as PluginBackendModule;
-			if (typeof loaded.activate === "function") {
-				await loaded.activate(ctx);
-			}
-			state.deactivate = loaded.deactivate;
+			this.runtimes.set(id, runtime);
+			await this.worker.request("worker.loadPlugin", {
+				pluginId: id,
+				entryPath,
+				dataDir,
+				loadSeq: ++this.loadSeq,
+			});
 			state.active = true;
 		} catch (error) {
 			state.active = false;
-			state.rpcHandlers.clear();
-			state.mcpTools.clear();
-			this.runCleanups(id, state);
+			this.cleanupPluginRuntime(id, state);
 			state.error = errorText(error);
 			errorLog("plugins", `Failed to load plugin '${id}'`, error);
 		}
+	}
+
+	private cleanupPluginRuntime(id: string, state: LoadedPlugin): void {
+		const rt = this.runtimes.get(id);
+		this.runtimes.delete(id);
+		if (rt !== undefined) {
+			for (const unsub of rt.subscriptions.values()) {
+				try {
+					unsub();
+				} catch {
+					// 忽略退订清理异常
+				}
+			}
+			rt.subscriptions.clear();
+			for (const release of rt.holds.values()) {
+				try {
+					release();
+				} catch {
+					// 忽略租约释放异常
+				}
+			}
+			rt.holds.clear();
+			rt.acpDisposers.clear();
+		}
+		state.rpcHandlers.clear();
+		state.mcpTools.clear();
+		this.runCleanups(id, state);
 	}
 
 	private runCleanups(id: string, state: LoadedPlugin): void {
@@ -603,19 +639,16 @@ export class PluginHost {
 	}
 
 	private async deactivateState(id: string, state: LoadedPlugin): Promise<void> {
-		state.rpcHandlers.clear();
-		state.mcpTools.clear();
+		const wasActive = state.active;
 		state.active = false;
-		const deactivate = state.deactivate;
-		state.deactivate = undefined;
-		if (typeof deactivate === "function") {
+		if (wasActive && this.worker.getStatus().state === "ready") {
 			try {
-				await deactivate();
+				await this.worker.request("worker.deactivatePlugin", { pluginId: id }, 5_000);
 			} catch (error) {
-				warnLog("plugins", `Plugin '${id}' deactivate threw`, { error });
+				warnLog("plugins", `Plugin '${id}' worker deactivate failed`, { error });
 			}
 		}
-		this.runCleanups(id, state);
+		this.cleanupPluginRuntime(id, state);
 	}
 
 	private async saveRegistry(): Promise<void> {

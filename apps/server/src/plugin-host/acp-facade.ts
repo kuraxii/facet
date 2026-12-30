@@ -4,7 +4,12 @@
  * 维护 `agentId -> pluginId` 与 `loginId -> pluginId` 两张归属表，确保插件只能管理自己注册的
  * 后端及自己发起的登录会话；停用/卸载时通过 `state.cleanups` 自动注销并取消悬挂登录。
  */
-import type { AcpAgentRuntime } from "@facet/agent";
+import {
+	type AcpAgentAdapter,
+	type AcpAgentRuntime,
+	type AcpDeclarativeAdapter,
+	compileDeclarativeAcpAdapter,
+} from "@facet/agent";
 import { type AcpAgentProfile, isValidAgentIcon, PI_AGENT_ID } from "@facet/protocol";
 import { warnLog } from "../log.ts";
 import { errorText, type LoadedPlugin, type PluginAcpFacade, PluginHostError } from "./types.ts";
@@ -21,6 +26,25 @@ export interface PluginAcpFacadeDeps {
 	onAgentUnregistered: ((agentId: string) => void) | undefined;
 	/** 变更广播回调 */
 	onChanged: () => void;
+}
+
+function resolveRuntimeAdapter(
+	raw: AcpDeclarativeAdapter | AcpAgentAdapter | undefined,
+): AcpAgentAdapter | undefined {
+	if (raw === undefined) {
+		return undefined;
+	}
+	const candidate = raw as Record<string, unknown>;
+	if (
+		typeof candidate.isInteractiveRequest === "function" ||
+		typeof candidate.extractPermissionWarning === "function" ||
+		typeof candidate.normalizeToolUpdate === "function" ||
+		typeof candidate.resolveCommand === "function" ||
+		candidate.withheldCommands instanceof Set
+	) {
+		return raw as AcpAgentAdapter;
+	}
+	return compileDeclarativeAcpAdapter(raw as AcpDeclarativeAdapter);
 }
 
 /** 为指定插件构造受控的 ACP 门面。 */
@@ -50,7 +74,7 @@ export function createPluginAcpFacade(
 		return runtime;
 	};
 	return {
-		registerAgent: (reg) => {
+		registerAgent: async (reg) => {
 			const runtime = requireRuntime();
 			const agentId = typeof reg.id === "string" ? reg.id.trim() : "";
 			if (agentId.length === 0 || agentId === PI_AGENT_ID) {
@@ -77,16 +101,16 @@ export function createPluginAcpFacade(
 			};
 			let unregister: (() => void) | undefined;
 			try {
-				unregister = runtime.registerAgent({ profile, adapter: reg.adapter });
+				unregister = runtime.registerAgent({ profile, adapter: resolveRuntimeAdapter(reg.adapter) });
 			} catch (error) {
 				throw new PluginHostError(errorText(error));
 			}
 			deps.agentOwners.set(agentId, pluginId);
 			let disposed = false;
-			const dispose = (): void => {
+			const dispose = async (): Promise<void> => {
 				if (disposed) return;
 				disposed = true;
-				state.cleanups.delete(dispose);
+				state.cleanups.delete(syncDispose);
 				if (deps.agentOwners.get(agentId) === pluginId) {
 					deps.agentOwners.delete(agentId);
 				}
@@ -98,11 +122,14 @@ export function createPluginAcpFacade(
 				unregister?.();
 				deps.onChanged();
 			};
-			state.cleanups.add(dispose);
+			const syncDispose = (): void => {
+				void dispose();
+			};
+			state.cleanups.add(syncDispose);
 			deps.onChanged();
 			return dispose;
 		},
-		updateAgent: (agentId, patch) => {
+		updateAgent: async (agentId, patch) => {
 			const runtime = assertOwnedAgent(agentId);
 			if ("icon" in patch && (typeof patch.icon !== "string" || !isValidAgentIcon(patch.icon))) {
 				throw new PluginHostError(`ACP agent '${agentId}' requires a valid 'icon'`);
@@ -115,12 +142,12 @@ export function createPluginAcpFacade(
 				...(patch.env === undefined ? {} : { env: { ...patch.env } }),
 				...(patch.enabled === undefined ? {} : { enabled: patch.enabled }),
 				...(patch.loginHint === undefined ? {} : { loginHint: patch.loginHint }),
-				...("adapter" in patch ? { adapter: patch.adapter } : {}),
+				...("adapter" in patch ? { adapter: resolveRuntimeAdapter(patch.adapter) } : {}),
 			});
 			deps.onChanged();
 		},
-		getAvailability: (agentId) => assertOwnedAgent(agentId).getAvailability(agentId),
-		probeAgent: (agentId) => assertOwnedAgent(agentId).probeAgent(agentId),
+		getAvailability: async (agentId) => assertOwnedAgent(agentId).getAvailability(agentId),
+		probeAgent: async (agentId) => await assertOwnedAgent(agentId).probeAgent(agentId),
 		loginStart: async (agentId) => {
 			const runtime = assertOwnedAgent(agentId);
 			const result = await runtime.loginStart(agentId);
@@ -148,7 +175,7 @@ export function createPluginAcpFacade(
 				deps.loginOwners.delete(loginId);
 			}
 		},
-		loginCancel: (loginId) => {
+		loginCancel: async (loginId) => {
 			const runtime = assertOwnedLogin(loginId);
 			deps.loginOwners.delete(loginId);
 			runtime.loginCancel(loginId);

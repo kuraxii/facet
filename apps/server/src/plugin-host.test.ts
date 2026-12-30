@@ -178,8 +178,8 @@ describe("PluginHost", () => {
 			pluginsDir,
 			onChanged: () => {},
 			sessionsFactory: (pluginId) => ({
-				listSessions: () => [],
-				listOwnedSessions: () => [],
+				listSessions: async () => [],
+				listOwnedSessions: async () => [],
 				createSession: async () => {
 					throw new Error("unused");
 				},
@@ -201,8 +201,13 @@ describe("PluginHost", () => {
 				setThinkingLevel: async (sessionId, level) => void events.push(`think:${sessionId}:${level}`),
 				compactSession: async () => {},
 				getSessionHistory: async () => [],
-				getSessionStatus: () => ({ activity: "idle", turnOutcome: undefined, pendingInput: 0, seenAt: 0 }),
-				listAllSessions: () => [],
+				getSessionStatus: async () => ({
+					activity: "idle",
+					turnOutcome: undefined,
+					pendingInput: 0,
+					seenAt: 0,
+				}),
+				listAllSessions: async () => [],
 				renameSession: async () => {},
 				waitForSessionIdle: async () => ({
 					timedOut: false,
@@ -453,7 +458,7 @@ describe("PluginHost", () => {
 		);
 		await writeFile(
 			join(noIconDir, "server.mjs"),
-			`export function activate(ctx) { ctx.acp.registerAgent({ id: "bad", name: "Bad", command: "bad", args: [] }); }`,
+			`export async function activate(ctx) { await ctx.acp.registerAgent({ id: "bad", name: "Bad", command: "bad", args: [] }); }`,
 			"utf8",
 		);
 		const badRes = await host.installPlugin(noIconDir);
@@ -468,8 +473,8 @@ describe("PluginHost", () => {
 		);
 		await writeFile(
 			join(acpAlphaDir, "server.mjs"),
-			`export function activate(ctx) {
-				ctx.acp.registerAgent({ id: "alpha", name: "Alpha", icon: "sparkles", command: "alpha", args: ["acp"] });
+			`export async function activate(ctx) {
+				await ctx.acp.registerAgent({ id: "alpha", name: "Alpha", icon: "sparkles", command: "alpha", args: ["acp"] });
 			}`,
 			"utf8",
 		);
@@ -480,8 +485,8 @@ describe("PluginHost", () => {
 		);
 		await writeFile(
 			join(acpBetaDir, "server.mjs"),
-			`export function activate(ctx) {
-				ctx.acp.registerAgent({ id: "beta", name: "Beta", icon: "data:image/png;base64,iVBORw0KGgo=", command: "beta", args: ["acp"] });
+			`export async function activate(ctx) {
+				await ctx.acp.registerAgent({ id: "beta", name: "Beta", icon: "data:image/png;base64,iVBORw0KGgo=", command: "beta", args: ["acp"] });
 			}`,
 			"utf8",
 		);
@@ -501,8 +506,8 @@ describe("PluginHost", () => {
 		);
 		await writeFile(
 			join(conflictDir, "server.mjs"),
-			`export function activate(ctx) {
-				ctx.acp.registerAgent({ id: "alpha", name: "Dup", icon: "bot", command: "dup", args: [] });
+			`export async function activate(ctx) {
+				await ctx.acp.registerAgent({ id: "alpha", name: "Dup", icon: "bot", command: "dup", args: [] });
 			}`,
 			"utf8",
 		);

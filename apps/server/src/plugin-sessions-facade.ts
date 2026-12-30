@@ -45,7 +45,7 @@ export function createPluginSessionsFacade(
 ): PluginSessionsFacade {
 	const { sessionStore, hub, tiers, factory, deleteSessionFiles } = deps;
 	return {
-		listSessions: () =>
+		listSessions: async () =>
 			sessionStore
 				.list("workspace")
 				.filter((record) => !record.hidden)
@@ -55,7 +55,7 @@ export function createPluginSessionsFacade(
 					tier: tiers.of(record.path),
 					pinned: record.pinnedAt !== undefined,
 				})),
-		listOwnedSessions: (scope) =>
+		listOwnedSessions: async (scope) =>
 			sessionStore
 				.listByOwner(pluginOwnerOf(pluginId, scope), { prefix: scope === undefined })
 				.map((record) => ({
@@ -159,8 +159,8 @@ export function createPluginSessionsFacade(
 			});
 			return entries;
 		},
-		getSessionStatus: (sessionFile) => hub.statusOf(sessionFile),
-		listAllSessions: (opts) => {
+		getSessionStatus: async (sessionFile) => hub.statusOf(sessionFile),
+		listAllSessions: async (opts) => {
 			const scope = opts?.scope ?? "workspace";
 			const includeHidden = opts?.includeHidden === true;
 			return sessionStore

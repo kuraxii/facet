@@ -49,7 +49,7 @@ describe("plugin host facades & permission enforcement", () => {
 
 		// 无权限时拒绝调用
 		const denied = createPluginProjectsFacade("demo", new Set(), { sessionStore, worktreeDir });
-		expect(() => denied.listProjects()).toThrow(PluginHostError);
+		await expect(denied.listProjects()).rejects.toThrow(PluginHostError);
 		await expect(denied.createWorktree(repoDir)).rejects.toThrow("missing required permission");
 
 		// 仅声明 worktrees 权限时可创建与移除 worktree，但不能登记/注销项目
@@ -95,16 +95,16 @@ describe("plugin host facades & permission enforcement", () => {
 		} as unknown as Pick<TerminalService, "list" | "get" | "serialize" | "create" | "write" | "kill">;
 
 		const denied = createPluginTerminalsFacade("demo", new Set(), mockTerminals);
-		expect(() => denied.list()).toThrow("missing required permission 'terminals'");
+		await expect(denied.list()).rejects.toThrow("missing required permission 'terminals'");
 
 		const allowed = createPluginTerminalsFacade("demo", new Set(["terminals"]), mockTerminals);
-		expect(allowed.list()).toHaveLength(1);
-		const out = allowed.readOutput("t1", 300);
+		expect(await allowed.list()).toHaveLength(1);
+		const out = await allowed.readOutput("t1", 300);
 		expect(out.text.length).toBe(300);
 		expect(out.text.endsWith("TAIL_MARKER")).toBe(true);
 		await allowed.create({ title: "dev", cwd: "/tmp" });
-		allowed.write("t2", "ls\n");
-		allowed.kill("t2");
+		await allowed.write("t2", "ls\n");
+		await allowed.kill("t2");
 		expect(mockTerminals.write).toHaveBeenCalledWith("t2", "ls\n");
 		expect(mockTerminals.kill).toHaveBeenCalledWith("t2");
 	});
@@ -123,15 +123,15 @@ describe("plugin host facades & permission enforcement", () => {
 		>;
 
 		const deniedAuto = createPluginAutomationsFacade("demo", new Set(), mockAutomations);
-		expect(() => deniedAuto.list()).toThrow("missing required permission 'automations'");
+		await expect(deniedAuto.list()).rejects.toThrow("missing required permission 'automations'");
 
 		const allowedAuto = createPluginAutomationsFacade("demo", new Set(["automations"]), mockAutomations);
-		expect(allowedAuto.list()).toEqual([]);
-		expect(allowedAuto.cancelRun("r1")).toBe(true);
+		expect(await allowedAuto.list()).toEqual([]);
+		expect(await allowedAuto.cancelRun("r1")).toBe(true);
 
 		const revealImpl = vi.fn(async () => {});
 		const deniedHost = createPluginHostUtilityFacade("demo", new Set(), { revealImpl });
-		expect(deniedHost.listAgents()[0]?.id).toBe("pi");
+		expect((await deniedHost.listAgents())[0]?.id).toBe("pi");
 		await expect(deniedHost.revealPath("/tmp")).rejects.toThrow("missing required permission 'host'");
 
 		const allowedHost = createPluginHostUtilityFacade("demo", new Set(["host"]), { revealImpl });
@@ -170,7 +170,7 @@ describe("plugin host facades & permission enforcement", () => {
 			deleteSessionFiles: async () => 0,
 		});
 
-		expect(facade.getSessionStatus("/tmp/s1.jsonl").activity).toBe("running");
+		expect((await facade.getSessionStatus("/tmp/s1.jsonl")).activity).toBe("running");
 		await facade.renameSession("/tmp/s1.jsonl", "Subtask 1");
 		expect(hub.renameSession).toHaveBeenCalledWith("/tmp/s1.jsonl", "Subtask 1");
 

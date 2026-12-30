@@ -44,7 +44,7 @@ export interface PluginProjectsFacadeDeps {
 
 /** 未注入项目门面时的安全空实现。 */
 export const NOOP_PROJECTS_FACADE: PluginProjectsFacade = {
-	listProjects: () => [],
+	listProjects: async () => [],
 	registerProject: async () => {
 		throw new PluginHostError("Projects facade is not configured on this host");
 	},
@@ -69,7 +69,7 @@ export function createPluginProjectsFacade(
 	const { sessionStore, hub, worktreeDir, scratchDir, publishProjects, publishWorktrees } = deps;
 
 	return {
-		listProjects: () => {
+		listProjects: async () => {
 			requirePluginPermission(pluginId, permissions, "projects", "worktrees");
 			return sessionStore.listProjects();
 		},

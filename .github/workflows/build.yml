@@ -6,7 +6,8 @@
 # 自带的 Node 运行时与 Electron 二进制都按 runner 的平台下载。
 #
 # 三条触发方式：
-# - 推 `v*` 标签：发一个正式版本，产物挂到同名 GitHub Release 上；
+# - 推 `v*` 标签：先建一份同名 GitHub Pre-release（`--prerelease --latest=false`，不抢 Latest），
+#   确认无重大缺陷后再直接转为正式 Release，同一份产物无需重打；
 # - 每天定时（本地 02:00）：拿 main 的当前提交出一份 **夜间预发布**（`nightly`，每晚覆盖同一份），
 #   上一份指向的提交没变时整套跳过，不给同一棵树重复打三个平台的包；版本号带短 commit id
 #   （`<仓库版本>-<短 sha>-nightly`），产物名与 `app.getVersion()` 都能对上是哪一棵树；
@@ -391,7 +392,7 @@ jobs:
           if-no-files-found: error
           retention-days: ${{ needs.preflight.outputs.nightly == 'true' && 7 || 90 }}
 
-  # 推标签时建同名正式发布；夜间构建改建（覆盖）那份 `nightly` 预发布。
+  # 推标签时先建同名预发布（验证后直接转正）；夜间构建改建（覆盖）那份 `nightly` 预发布。
   # 手动 dispatch 只在勾了 `nightly` 时才走夜间这一路。
   release:
     name: release
@@ -449,7 +450,8 @@ jobs:
         # blockmap 与 latest.yml 是自动更新用的，应用里没有更新功能，不往 Release 上放。
         #
         # 两个分支：
-        # - 标签构建：同名正式发布，`--generate-notes` 自动写变更；
+        # - 标签构建：同名预发布（`--prerelease --latest=false`），`--generate-notes` 自动写变更，
+        #   验证通过后直接在 Release 页面或 `gh release edit <tag> --prerelease=false --latest` 转正；
         # - 夜间构建：同一个 `nightly` 标签与预发布每晚 **覆盖** 一份，旧的连 tag 一起删掉，
         #   所以不会越攒越多；`--prerelease --latest=false` 保证它永远不抢 Latest，
         #   `--target $GITHUB_SHA` 让「上一份指在哪个提交」可直接查。
@@ -467,7 +469,9 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "facet ${GITHUB_REF_NAME#v}" \
               --generate-notes \
-              --verify-tag
+              --verify-tag \
+              --prerelease \
+              --latest=false
             exit 0
           fi
           tag=nightly

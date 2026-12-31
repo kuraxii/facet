@@ -63,6 +63,10 @@ export interface TerminalTabBarProps {
 	readonly onClose: (key: string) => void;
 	/** 在指定主机新建终端 */
 	readonly onCreate: (endpoint: string) => void;
+	/** 可选左侧标题（仅主栏底部终端显示，右侧栏标签页不传） */
+	readonly title?: string | undefined;
+	/** 可选右侧收起回调（仅主栏底部终端显示，只隐藏抽屉不终止 PTY） */
+	readonly onDismiss?: (() => void) | undefined;
 }
 
 const MENU_EDGE = VISUAL_PX.popover.menuEdge;
@@ -75,6 +79,8 @@ export function TerminalTabBar({
 	onSelect,
 	onClose,
 	onCreate,
+	title,
+	onDismiss,
 }: TerminalTabBarProps): ReactNode {
 	const { t } = useI18n();
 	const stripRef = useRef<HTMLDivElement | null>(null);
@@ -248,6 +254,7 @@ export function TerminalTabBar({
 
 	return (
 		<div className="term-bar">
+			{title === undefined ? null : <span className="term-bar-title">{title}</span>}
 			<div
 				ref={stripRef}
 				className="workspace-tabs term-tabs"
@@ -334,6 +341,18 @@ export function TerminalTabBar({
 			>
 				<Plus size={ICON_SIZE.md} />
 			</IconButton>
+			{onDismiss === undefined ? null : (
+				<IconButton
+					variant="ghost"
+					size="xs"
+					radius="pill"
+					className="term-bar-close"
+					aria-label={t("terminal.collapse")}
+					onClick={onDismiss}
+				>
+					<X size={ICON_SIZE.sm} />
+				</IconButton>
+			)}
 			{!isMenuOpen || !hasMultiHost
 				? null
 				: createPortal(

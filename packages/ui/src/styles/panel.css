@@ -39,6 +39,89 @@
 }
 
 /*
+ * 主区内部容器：默认填满单岛 `.main`；启用主栏底部终端时 `.main` 退为透明纵列容器，
+ * 上下拆成 `.main-primary` 与 `.bottom-term-drawer` 两块独立圆角岛，中间留 `--space-2`（4px）沟槽。
+ */
+.main-primary {
+	position: relative;
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	overflow: hidden;
+}
+
+.main.has-bottom-term {
+	gap: var(--space-2);
+	border: 0;
+	background: transparent;
+	overflow: visible;
+}
+
+.main.has-bottom-term .main-primary {
+	border: 1px solid var(--ui-border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--ui-surface-1);
+}
+
+.bottom-term-drawer {
+	--bottom-term-height: 260px;
+	position: relative;
+	display: flex;
+	flex: none;
+	flex-direction: column;
+	height: var(--bottom-term-height);
+	min-width: 0;
+	min-height: 0;
+	border: 1px solid var(--ui-border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--ui-surface-1);
+	overflow: visible;
+}
+
+.bottom-term-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 0;
+	border-radius: inherit;
+	overflow: hidden;
+}
+
+/* 横向分隔条：命中区跨在上下两岛之间的 4px 沟槽中线上，悬停与拖动时亮起 1px 强调线 */
+.bottom-term-sash {
+	position: absolute;
+	top: calc(-1 * var(--space-2) / 2 - var(--divider-hit-width) / 2 - 1px);
+	right: 0;
+	left: 0;
+	z-index: var(--z-content-local);
+	height: var(--divider-hit-width);
+	margin: 0;
+	border: 0;
+	cursor: row-resize;
+	background: transparent;
+}
+
+.bottom-term-sash::before {
+	position: absolute;
+	top: calc(var(--divider-hit-width) / 2);
+	right: var(--radius-lg);
+	left: var(--radius-lg);
+	height: 1px;
+	background: transparent;
+	content: "";
+	pointer-events: none;
+	transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.bottom-term-sash:hover::before,
+.bottom-term-sash[data-dragging="true"]::before {
+	background: var(--divider-highlight);
+}
+
+/*
  * 右栏：独立圆角岛，与主区保持 --space-2（4px）沟槽、与窗口底/右缘保持 --space-3（6px）外框留白；
  * 开关走 layout `margin-right` 过渡，与列轨道同步滑入/滑出，全程保持四角圆角不跳变。
  */
@@ -595,6 +678,15 @@
 	border-bottom: 1px solid var(--ui-border-subtle);
 }
 
+.term-bar-title {
+	flex: none;
+	padding-inline: var(--space-2) var(--space-1);
+	color: var(--ui-ink-primary);
+	font-size: var(--text-xs);
+	font-weight: 500;
+	white-space: nowrap;
+}
+
 .term-tabs {
 	flex: 1;
 }
@@ -617,6 +709,15 @@
 }
 
 .term-bar-add:hover {
+	color: var(--ui-ink-primary);
+}
+
+.term-bar-close {
+	flex: none;
+	color: var(--ui-ink-secondary);
+}
+
+.term-bar-close:hover {
 	color: var(--ui-ink-primary);
 }
 

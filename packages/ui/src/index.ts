@@ -342,8 +342,19 @@ export { markdownImages } from "./markdown/markdown-images.ts";
 export { useModalPresence } from "./modal.tsx";
 export type { OverlayPresence } from "./overlay-presence.ts";
 export { useOverlayPresence } from "./overlay-presence.ts";
+export type { BottomTerminalSashProps } from "./panel/BottomTerminalSash.tsx";
+export { BottomTerminalSash } from "./panel/BottomTerminalSash.tsx";
 export type { BrowserPaneProps, BrowserPaneState } from "./panel/BrowserPane.tsx";
 export { BrowserPane } from "./panel/BrowserPane.tsx";
+export {
+	BOTTOM_TERMINAL_DEFAULT_HEIGHT,
+	BOTTOM_TERMINAL_MAX_RATIO,
+	BOTTOM_TERMINAL_MIN_HEIGHT,
+	BOTTOM_TERMINAL_MIN_MAIN_HEIGHT,
+	clampBottomTerminalHeight,
+	maxBottomTerminalHeight,
+	shouldDragCollapseBottomTerminal,
+} from "./panel/bottom-terminal-split.ts";
 export { isAllowedBrowserUrl, normalizeBrowserUrl } from "./panel/browser-url.ts";
 export type { CommitDialogProps } from "./panel/CommitDialog.tsx";
 export { CommitDialog } from "./panel/CommitDialog.tsx";

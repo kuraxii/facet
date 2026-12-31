@@ -11,6 +11,7 @@ import type {
 	FacetSettings,
 	TerminalCursorStyle,
 	TerminalLocalSettings,
+	TerminalPlacement,
 	TerminalProfileInfo,
 } from "@facet/protocol";
 import { useCallback, useEffect, useState } from "react";
@@ -34,6 +35,17 @@ export function TerminalLocalSection({
 	const { t } = useI18n();
 	return (
 		<SettingsGroup label={t("settings.terminalPage.display")}>
+			<SettingsRow title={t("settings.terminalPage.placement")}>
+				<Select
+					value={terminal.placement}
+					options={[
+						{ value: "panel", label: t("settings.terminalPage.placementPanel") },
+						{ value: "bottom", label: t("settings.terminalPage.placementBottom") },
+					]}
+					onChange={(next) => onChange({ ...terminal, placement: next as TerminalPlacement })}
+					ariaLabel={t("settings.terminalPage.placement")}
+				/>
+			</SettingsRow>
 			<SettingsRow title={t("settings.terminalPage.cursorStyle")}>
 				<Select
 					value={terminal.cursorStyle}

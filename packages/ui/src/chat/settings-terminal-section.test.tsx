@@ -174,7 +174,7 @@ describe("终端设置分节", () => {
 		expect(container.querySelector("select")).not.toBeNull();
 	});
 
-	it("本机终端显示偏好支持切换光标样式", () => {
+	it("本机终端显示偏好支持切换位置与光标样式", () => {
 		const container = document.createElement("div");
 		document.body.append(container);
 		let local: TerminalLocalSettings = { ...DEFAULT_TERMINAL_LOCAL_SETTINGS };
@@ -197,12 +197,22 @@ describe("终端设置分节", () => {
 		render();
 		unmount = () => root.unmount();
 
-		const select = container.querySelector("select");
-		expect(select?.value).toBe("block");
+		const placementSelect = container.querySelector<HTMLSelectElement>('select[aria-label="终端位置"]');
+		expect(placementSelect?.value).toBe("panel");
 		act(() => {
-			if (select !== null) {
-				select.value = "bar";
-				select.dispatchEvent(new Event("change", { bubbles: true }));
+			if (placementSelect !== null) {
+				placementSelect.value = "bottom";
+				placementSelect.dispatchEvent(new Event("change", { bubbles: true }));
+			}
+		});
+		expect(local.placement).toBe("bottom");
+
+		const cursorSelect = container.querySelector<HTMLSelectElement>('select[aria-label="光标样式"]');
+		expect(cursorSelect?.value).toBe("block");
+		act(() => {
+			if (cursorSelect !== null) {
+				cursorSelect.value = "bar";
+				cursorSelect.dispatchEvent(new Event("change", { bubbles: true }));
 			}
 		});
 		expect(local.cursorStyle).toBe("bar");

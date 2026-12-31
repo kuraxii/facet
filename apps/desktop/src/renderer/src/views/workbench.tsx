@@ -295,6 +295,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		settingsOpen: shell.settingsOpen,
 		archivedOpen: shell.settingsOpen && shell.settingsSection === "archived",
 		searchOpen: shell.isSearchOpen,
+		shortcuts: localInput.shortcuts,
 	});
 	const {
 		settleCard: handleSettleCard,
@@ -359,8 +360,9 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					sideQuestion: t("panel.sideQuestion"),
 				},
 				isMac,
+				localInput.shortcuts,
 			),
-		[canUseBrowser, canUseSideQuestion, canUseTerminal, isMac, t],
+		[canUseBrowser, canUseSideQuestion, canUseTerminal, isMac, localInput.shortcuts, t],
 	);
 	/** 打开着的那一条在收起区时的样子：归档的会话装不进来，所以标题只查这两处 */
 	const activeSettled = useMemo(

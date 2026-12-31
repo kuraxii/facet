@@ -13,8 +13,10 @@ import {
 	type AppearanceSettings,
 	type ContextRef,
 	type InputSettings,
+	matchShortcutAction,
 	type NotificationSettings,
 	PI_AGENT_ID,
+	resolveShortcuts,
 	type TerminalLocalSettings,
 } from "@facet/protocol";
 import {
@@ -226,6 +228,7 @@ export function HostWorkspace({
 		sessionKey,
 		workspace: runtime.workspace,
 		workspaceRevision,
+		shortcuts: localInput.shortcuts,
 		globalTerminal: {
 			inPanel: !isBottomTerminal && terminalOpen,
 			focused: !isBottomTerminal && terminalOpen && terminalPanelFocused,
@@ -365,14 +368,47 @@ export function HostWorkspace({
 	});
 
 	/*
-	 * 工作区工具快捷键：直接切到对应标签；终端页若全局列表为空，会由 `syncAutoOpen`
-	 * 自动按当前主机新建一个。
+	 * 全局导航、布局与工作区快捷键：统一走用户自定义键位表（`localInput.shortcuts`）；
+	 * 设置弹窗打开期间不触发，避免录制快捷键时误触。
 	 */
 	const setPanelTab = shell.setPanelTab;
 	const sessionAgentId = sessionView?.state.agentId;
+	const resolvedShortcuts = useMemo(() => resolveShortcuts(localInput.shortcuts), [localInput.shortcuts]);
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
-			const tab = workspaceShortcutOf(event);
+			if (shell.settingsOpen) {
+				return;
+			}
+			const globalAction = matchShortcutAction(event, resolvedShortcuts, [
+				"newSession",
+				"toggleSidebar",
+				"togglePanel",
+				"togglePanelMaximize",
+				"toggleBottomTerminalMaximize",
+			]);
+			if (globalAction !== undefined) {
+				event.preventDefault();
+				event.stopPropagation();
+				if (globalAction === "newSession") {
+					shell.closeMainView();
+					session.resetActive();
+					onActiveTargetChange(undefined);
+				} else if (globalAction === "toggleSidebar") {
+					shell.toggleSidebar();
+				} else if (globalAction === "togglePanel") {
+					shell.togglePanel();
+				} else if (globalAction === "togglePanelMaximize") {
+					if (!shell.isNarrow && shell.isPanelOpen) {
+						shell.togglePanelExpanded();
+					}
+				} else if (globalAction === "toggleBottomTerminalMaximize") {
+					if (isBottomTerminal && terminalOpen) {
+						onToggleBottomTerminalMaximized();
+					}
+				}
+				return;
+			}
+			const tab = workspaceShortcutOf(event, localInput.shortcuts);
 			if (tab === undefined) {
 				return;
 			}
@@ -390,10 +426,22 @@ export function HostWorkspace({
 			}
 			setPanelTab(tab);
 		};
-		// 捕获阶段监听：焦点停在 xterm 终端或编辑器内时也能优先拦下全局工作区快捷键（尤其是 Ctrl+`）
+		// 捕获阶段监听：焦点停在 xterm 终端或编辑器内时也能优先拦下全局快捷键（尤其是 Ctrl+`）
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);
-	}, [isBottomTerminal, onTerminalOpenChange, sessionAgentId, setPanelTab]);
+	}, [
+		isBottomTerminal,
+		localInput.shortcuts,
+		onActiveTargetChange,
+		onTerminalOpenChange,
+		onToggleBottomTerminalMaximized,
+		resolvedShortcuts,
+		session,
+		sessionAgentId,
+		setPanelTab,
+		shell,
+		terminalOpen,
+	]);
 
 	return (
 		<>

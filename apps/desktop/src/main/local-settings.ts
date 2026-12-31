@@ -12,6 +12,7 @@ import {
 	DEFAULT_SETTINGS,
 	type InputSettings,
 	normalizeAppearanceSettings,
+	normalizeShortcutOverrides,
 	resolveAppearance,
 	type SendKey,
 } from "@facet/protocol";
@@ -151,8 +152,10 @@ export function readInputSettings(value: unknown): InputSettings | undefined {
 	if (!isPlainRecord(value)) {
 		return undefined;
 	}
+	const shortcuts = normalizeShortcutOverrides(value.shortcuts);
 	return {
 		sendKey: readChoice<SendKey>(value.sendKey, ["enter", "shiftEnter"], DEFAULT_SETTINGS.input.sendKey),
+		...(shortcuts === undefined ? {} : { shortcuts }),
 	};
 }
 

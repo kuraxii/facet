@@ -4,7 +4,7 @@
  * 三个子 Hook 各管一块，串起来的形状写在这里：面板状态 → 布局（档位与宽度）→ 抽屉（开合与
  * 焦点）→ 门面。放在一处是因为它们互相引用，散在各自文件里会绕成环。
  */
-import type { AppearanceSettings } from "@facet/protocol";
+import type { AppearanceSettings, ShortcutOverrides } from "@facet/protocol";
 import type { CodeThemeValue, RightPanelState, RightPanelTab, SettingsSection } from "@facet/ui";
 import type { HostWorkspaceSnapshot } from "../../workspace-state.ts";
 import type { ShellMainView } from "./chrome-routes.ts";
@@ -115,6 +115,8 @@ export interface WorkspaceShellOptions {
 	workspaceRevision?: number;
 	/** 全局终端与右栏的协同桥接 */
 	globalTerminal: GlobalTerminalPanelBridge;
+	/** 本机自定义快捷键覆盖表 */
+	shortcuts?: ShortcutOverrides | undefined;
 }
 
 export interface WorkspaceShell {

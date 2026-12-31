@@ -4,7 +4,12 @@
  * 这一块与档位、抽屉、右栏都没有关系，只跟着设置与窗口走；放成一个叶子 Hook，门面就只剩
  * 接线。
  */
-import type { AppearanceSettings } from "@facet/protocol";
+import {
+	type AppearanceSettings,
+	matchShortcutAction,
+	resolveShortcuts,
+	type ShortcutOverrides,
+} from "@facet/protocol";
 import {
 	type CodeThemeValue,
 	normalizeUiScale,
@@ -69,7 +74,7 @@ export interface ShellChrome {
 	changeUiScale: (next: number) => void;
 }
 
-export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
+export function useShellChrome(appearance: AppearanceSettings, shortcuts?: ShortcutOverrides): ShellChrome {
 	const [isSearchOpen, setIsSearchOpen] = useState(false);
 	const [routes, setRoutes] = useState(INITIAL_CHROME_ROUTES);
 	const [settingsSection, setSettingsSection] = useState<SettingsSection>("general");
@@ -78,6 +83,11 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 	const [systemLight, setSystemLight] = useState<boolean>(() => prefersLight());
 	/** 缩放浮层的定时器 */
 	const zoomBadgeTimer = useRef<number | undefined>(undefined);
+	const resolvedShortcuts = resolveShortcuts(shortcuts);
+	const shortcutsRef = useRef(resolvedShortcuts);
+	shortcutsRef.current = resolvedShortcuts;
+	const settingsOpenRef = useRef(routes.settingsOpen);
+	settingsOpenRef.current = routes.settingsOpen;
 
 	// 系统深浅色切换时重新解析编辑器主题，代码块与代码编辑器跟着一起换
 	useEffect(() => {
@@ -87,10 +97,11 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		return () => media.removeEventListener("change", onChange);
 	}, []);
 
-	// ⌘K 打开会话搜索，与页脚提示的快捷键一致
+	// 搜索会话快捷键（默认 ⌘K / Ctrl+K，支持设置页自定义）
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+			if (settingsOpenRef.current) return;
+			if (matchShortcutAction(event, shortcutsRef.current, ["searchSessions"]) === "searchSessions") {
 				event.preventDefault();
 				setIsSearchOpen(true);
 			}
@@ -121,21 +132,19 @@ export function useShellChrome(appearance: AppearanceSettings): ShellChrome {
 		window.requestAnimationFrame(() => window.dispatchEvent(new Event("facet:zoom-changed")));
 	}, []);
 
-	// 界面缩放快捷键：Mod+= / Mod+- / Mod+0；0 回到 100%
+	// 界面缩放快捷键（默认 Mod+= / Mod+- / Mod+0，支持设置页自定义）
 	useEffect(() => {
 		if (bridge.platform === "web") return;
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if ((!event.ctrlKey && !event.metaKey) || event.altKey) return;
-			if (event.key === "0") {
-				event.preventDefault();
+			if (settingsOpenRef.current) return;
+			const action = matchShortcutAction(event, shortcutsRef.current, ["zoomIn", "zoomOut", "zoomReset"]);
+			if (action === undefined) return;
+			event.preventDefault();
+			if (action === "zoomReset") {
 				changeUiScale(100);
 				return;
 			}
-			const direction =
-				event.key === "=" || event.key === "+" ? 1 : event.key === "-" || event.key === "_" ? -1 : 0;
-			if (direction === 0) return;
-			event.preventDefault();
-			changeUiScale(stepUiScale(uiScale, direction));
+			changeUiScale(stepUiScale(uiScale, action === "zoomIn" ? 1 : -1));
 		};
 		window.addEventListener("keydown", onKeyDown, true);
 		return () => window.removeEventListener("keydown", onKeyDown, true);

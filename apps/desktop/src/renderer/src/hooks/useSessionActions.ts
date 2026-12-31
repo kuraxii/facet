@@ -7,6 +7,7 @@
  *
  * 归档页也在这里：它的清单同样是「按需拉一次」的远端数据，页面上唯一的状态就是这一份列表。
  */
+import { matchShortcutAction, resolveShortcuts, type ShortcutOverrides } from "@facet/protocol";
 import {
 	isTypingTarget,
 	type SidebarSettledItem,
@@ -79,6 +80,8 @@ export interface SessionActionsOptions {
 	archivedOpen: boolean;
 	/** 搜索浮窗是否打开：打开时不抢快捷键 */
 	searchOpen: boolean;
+	/** 本机自定义快捷键覆盖表 */
+	shortcuts?: ShortcutOverrides | undefined;
 }
 
 export interface SessionActions {
@@ -103,7 +106,7 @@ export interface SessionActions {
 
 export function useSessionActions(options: SessionActionsOptions): SessionActions {
 	const { hosts, inbox, session, activeKey, activeCard, activeTarget, onActiveTargetChange } = options;
-	const { settingsEndpoint, settingsHostOnline, settingsOpen, archivedOpen, searchOpen } = options;
+	const { settingsEndpoint, settingsHostOnline, settingsOpen, archivedOpen, searchOpen, shortcuts } = options;
 	const { t } = useI18n();
 	const toast = useToast();
 
@@ -172,17 +175,18 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 		[inbox, showErrorToast],
 	);
 
-	// 收起快捷键：输入框、可编辑区与终端里的 Ctrl+E 是它们自己的编辑键（macOS 上是行尾），不抢；
+	// 收起快捷键（默认 Ctrl/⌘+E，支持设置页自定义）：输入框、可编辑区与终端内不抢；
 	// 设置页或搜索框盖住侧栏时按它也只会改到看不见的卡片
+	const resolvedShortcuts = resolveShortcuts(shortcuts);
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent): void => {
-			if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) {
+			if (activeCard === undefined || settingsOpen || searchOpen) {
 				return;
 			}
-			if (event.key.toLowerCase() !== "e" || activeCard === undefined) {
+			if (matchShortcutAction(event, resolvedShortcuts, ["settleSession"]) !== "settleSession") {
 				return;
 			}
-			if (isTypingTarget(event) || settingsOpen || searchOpen) {
+			if (isTypingTarget(event)) {
 				return;
 			}
 			event.preventDefault();
@@ -190,7 +194,7 @@ export function useSessionActions(options: SessionActionsOptions): SessionAction
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [activeCard, searchOpen, settingsOpen, settleCard]);
+	}, [activeCard, resolvedShortcuts, searchOpen, settingsOpen, settleCard]);
 
 	const renameSessionFor = useCallback(
 		async (endpoint: string, path: string, name: string | undefined) => {

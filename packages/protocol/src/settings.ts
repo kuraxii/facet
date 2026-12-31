@@ -76,6 +76,12 @@ export const TERMINAL_CURSOR_STYLES = ["block", "underline", "bar"] as const;
 /** 终端光标形状。 */
 export type TerminalCursorStyle = (typeof TERMINAL_CURSOR_STYLES)[number];
 
+/** 终端展示位置：右侧栏标签页或主栏底部抽屉。 */
+export const TERMINAL_PLACEMENTS = ["panel", "bottom"] as const;
+
+/** 终端展示位置取值。 */
+export type TerminalPlacement = (typeof TERMINAL_PLACEMENTS)[number];
+
 /** 本机终端交互偏好，不随主机切换而改变。 */
 export interface TerminalLocalSettings {
 	/** 光标形状：方块、下划线或竖线 */
@@ -84,6 +90,8 @@ export interface TerminalLocalSettings {
 	cursorBlink: boolean;
 	/** 终端回滚缓冲行数，取值 500 到 50000 */
 	scrollback: number;
+	/** 终端展示位置：右侧栏（panel）或主栏底部（bottom） */
+	placement: TerminalPlacement;
 }
 
 /** 缺省的本机终端交互偏好。 */
@@ -91,6 +99,7 @@ export const DEFAULT_TERMINAL_LOCAL_SETTINGS: TerminalLocalSettings = {
 	cursorStyle: "block",
 	cursorBlink: true,
 	scrollback: 5000,
+	placement: "panel",
 };
 
 /** 桌面通知偏好，只在桌面端生效。 */

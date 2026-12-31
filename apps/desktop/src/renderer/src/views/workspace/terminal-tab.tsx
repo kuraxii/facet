@@ -32,6 +32,10 @@ export interface TerminalTabProps {
 	readonly title?: string | undefined;
 	/** 可选顶栏右侧收起按钮回调（仅主栏底部终端传入） */
 	readonly onDismiss?: (() => void) | undefined;
+	/** 底部终端当前是否最大化占满主栏 */
+	readonly isMaximized?: boolean | undefined;
+	/** 可选最大化/还原切换回调（仅主栏底部终端传入） */
+	readonly onToggleMaximize?: (() => void) | undefined;
 }
 
 /** 全局多主机终端视图。 */
@@ -43,6 +47,8 @@ export function TerminalTab({
 	onQuoteSelection,
 	title,
 	onDismiss,
+	isMaximized,
+	onToggleMaximize,
 }: TerminalTabProps): ReactNode {
 	const { t } = useI18n();
 	const hosts = useHostRegistry();
@@ -93,6 +99,8 @@ export function TerminalTab({
 				onCreate={onCreateTerminal}
 				title={title}
 				onDismiss={onDismiss}
+				isMaximized={isMaximized}
+				onToggleMaximize={onToggleMaximize}
 			/>
 			<div className="workspace-term-stage">
 				{terminals.entries.length === 0 ? (

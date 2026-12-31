@@ -179,6 +179,10 @@ export interface WorkbenchProps {
 	onCloseBottomTerminal: () => void;
 	/** 提交拖动后的底部终端高度 */
 	onBottomTerminalHeightChange: (height: number) => void;
+	/** 主栏底部终端是否最大化占满主栏 */
+	bottomTerminalMaximized: boolean;
+	/** 切换主栏底部终端最大化/还原 */
+	onToggleBottomTerminalMaximized: () => void;
 	/** 按主机端点隔离的持久化存储 */
 	workspaceStorage?: ScopedStorage;
 	/** 当前会话标识 */
@@ -241,6 +245,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onToggleBottomTerminal,
 		onCloseBottomTerminal,
 		onBottomTerminalHeightChange,
+		bottomTerminalMaximized,
+		onToggleBottomTerminalMaximized,
 		workspaceStorage,
 		openedSessionId,
 		copyText,
@@ -1268,6 +1274,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	);
 	const showBottomTerminal = isBottomTerminal && bottomTerminalOpen;
 	const bottomTermPresence = useOverlayPresence(showBottomTerminal, "--dur-structural");
+	const isBottomTermMaximized = showBottomTerminal && bottomTerminalMaximized;
+	const mainClassName = [
+		"main",
+		bottomTermPresence.mounted ? "has-bottom-term" : undefined,
+		isBottomTermMaximized ? "is-bottom-term-maximized" : undefined,
+	]
+		.filter((item) => item !== undefined)
+		.join(" ");
 	const overviewItems = useMemo(
 		() =>
 			hasSessionWorkspace
@@ -1414,7 +1428,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 					/>
 
 					{/* 主列：默认单岛占满；底部终端挂载期间拆为上下两块独立圆角岛，全局终端不按项目隔离 */}
-					<main className={bottomTermPresence.mounted ? "main has-bottom-term" : "main"}>
+					<main className={mainClassName}>
 						<div className="main-primary">
 							<LoadingBar active={loadState.showLoadingBar} delayMs={0} />
 							{mainContent}
@@ -1426,12 +1440,14 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								aria-label={t("terminal.panel")}
 								style={{ "--bottom-term-height": `${bottomTerminalHeight}px` } as CSSProperties}
 							>
-								<BottomTerminalSash
-									height={bottomTerminalHeight}
-									onHeightChange={onBottomTerminalHeightChange}
-									onDragCollapse={onCloseBottomTerminal}
-									label={t("terminal.resize")}
-								/>
+								{isBottomTermMaximized ? null : (
+									<BottomTerminalSash
+										height={bottomTerminalHeight}
+										onHeightChange={onBottomTerminalHeightChange}
+										onDragCollapse={onCloseBottomTerminal}
+										label={t("terminal.resize")}
+									/>
+								)}
 								<div className="bottom-term-body">
 									<TerminalTab
 										terminals={terminals}
@@ -1439,6 +1455,8 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 										isActive={showBottomTerminal}
 										title={t("panel.terminal")}
 										onDismiss={onCloseBottomTerminal}
+										isMaximized={isBottomTermMaximized}
+										onToggleMaximize={onToggleBottomTerminalMaximized}
 										copyText={copyText}
 										onQuoteSelection={onQuoteSelection}
 									/>

@@ -59,6 +59,9 @@ export interface HostWorkspaceProps {
 	/** 主栏底部终端高度，像素 */
 	bottomTerminalHeight: number;
 	onBottomTerminalHeightChange: (height: number) => void;
+	/** 主栏底部终端是否最大化占满主栏 */
+	bottomTerminalMaximized: boolean;
+	onToggleBottomTerminalMaximized: () => void;
 	/** 当前主工作区选中的跨主机目标 `(endpoint, file)` */
 	activeTarget: ActiveTarget | undefined;
 	/** 切换当前主工作区的目标会话 */
@@ -93,6 +96,8 @@ export function HostWorkspace({
 	onTerminalPanelFocusedChange,
 	bottomTerminalHeight,
 	onBottomTerminalHeightChange,
+	bottomTerminalMaximized,
+	onToggleBottomTerminalMaximized,
 	activeTarget,
 	onActiveTargetChange,
 	draftTarget,
@@ -404,6 +409,8 @@ export function HostWorkspace({
 				onToggleBottomTerminal={() => onTerminalOpenChange((open) => !open)}
 				onCloseBottomTerminal={closeGlobalTerminal}
 				onBottomTerminalHeightChange={onBottomTerminalHeightChange}
+				bottomTerminalMaximized={bottomTerminalMaximized}
+				onToggleBottomTerminalMaximized={onToggleBottomTerminalMaximized}
 				composer={composer}
 				transcript={transcript}
 				languageSetting={languageSetting}

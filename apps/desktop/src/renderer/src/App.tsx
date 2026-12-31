@@ -167,11 +167,15 @@ function AppView({
 	const [bottomTerminalHeight, setBottomTerminalHeightState] = useState<number>(() =>
 		readBottomTerminalHeight(BOTTOM_TERMINAL_DEFAULT_HEIGHT),
 	);
+	const [bottomTerminalMaximized, setBottomTerminalMaximized] = useState(false);
 	const setTerminalOpen = useCallback((next: boolean | ((current: boolean) => boolean)): void => {
 		setTerminalOpenState((current) => {
 			const resolved = typeof next === "function" ? next(current) : next;
 			if (resolved !== current) {
 				writeTerminalOpen(resolved);
+				if (!resolved) {
+					setBottomTerminalMaximized(false);
+				}
 			}
 			return resolved;
 		});
@@ -180,10 +184,16 @@ function AppView({
 		setBottomTerminalHeightState(height);
 		writeBottomTerminalHeight(height);
 	}, []);
+	const toggleBottomTerminalMaximized = useCallback(() => {
+		setBottomTerminalMaximized((current) => !current);
+	}, []);
 	// 底部模式打开终端时同步把侧栏聚焦位设为 true，这样在设置里切回侧栏模式时无需额外迁移即可直接展开终端页
 	useEffect(() => {
 		if (localTerminal.placement === "bottom" && terminalOpen) {
 			setTerminalPanelFocused(true);
+		}
+		if (localTerminal.placement !== "bottom") {
+			setBottomTerminalMaximized(false);
 		}
 	}, [localTerminal.placement, terminalOpen]);
 	// 拖窗口边缘期间把全仓过渡冻住：否则每一帧的尺寸变化会叠成一条追赶动画
@@ -206,6 +216,8 @@ function AppView({
 					onTerminalPanelFocusedChange={setTerminalPanelFocused}
 					bottomTerminalHeight={bottomTerminalHeight}
 					onBottomTerminalHeightChange={setBottomTerminalHeight}
+					bottomTerminalMaximized={bottomTerminalMaximized}
+					onToggleBottomTerminalMaximized={toggleBottomTerminalMaximized}
 					activeTarget={activeTarget}
 					onActiveTargetChange={setActiveTarget}
 					draftTarget={draftTarget}

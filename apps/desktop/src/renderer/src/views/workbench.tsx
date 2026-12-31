@@ -28,6 +28,7 @@ import {
 	type ThinkingLevel,
 } from "@facet/protocol";
 import {
+	BottomTerminalSash,
 	CodeThemeProvider,
 	type ComposerHandle,
 	capabilitiesOf,
@@ -116,6 +117,7 @@ import { workspaceTabItems } from "../workspace-tabs.ts";
 import { ChatArea } from "./chat-area.tsx";
 import { NonChatMainView } from "./non-chat-main.tsx";
 import { SideQuestionTab } from "./workspace/side-question-tab.tsx";
+import { TerminalTab } from "./workspace/terminal-tab.tsx";
 import { WorkspacePanelControls } from "./workspace-band.tsx";
 import { WorkspaceBody } from "./workspace-body.tsx";
 
@@ -166,6 +168,16 @@ export interface WorkbenchProps {
 	/** 本机优先的终端交互偏好 */
 	localTerminal: TerminalLocalSettings;
 	onLocalTerminalChange: (terminal: TerminalLocalSettings) => void;
+	/** 主栏底部终端是否展开（仅 `localTerminal.placement === "bottom"` 生效，全局统一） */
+	bottomTerminalOpen: boolean;
+	/** 主栏底部终端高度，像素 */
+	bottomTerminalHeight: number;
+	/** 切换主栏底部终端显隐 */
+	onToggleBottomTerminal: () => void;
+	/** 收起主栏底部终端（不终止 PTY） */
+	onCloseBottomTerminal: () => void;
+	/** 提交拖动后的底部终端高度 */
+	onBottomTerminalHeightChange: (height: number) => void;
 	/** 按主机端点隔离的持久化存储 */
 	workspaceStorage?: ScopedStorage;
 	/** 当前会话标识 */
@@ -223,6 +235,11 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		onLocalNotificationsChange,
 		localTerminal,
 		onLocalTerminalChange,
+		bottomTerminalOpen,
+		bottomTerminalHeight,
+		onToggleBottomTerminal,
+		onCloseBottomTerminal,
+		onBottomTerminalHeightChange,
 		workspaceStorage,
 		openedSessionId,
 		copyText,
@@ -706,16 +723,22 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		session.setSessionError(undefined);
 	}, [session, t, toast]);
 
+	const isBottomTerminal = localTerminal.placement === "bottom";
 	/**
 	 * 打开工作区的一件工具（启动清单、`+` 菜单与标签栏三处共用）。
 	 *
+	 * 终端设为「主栏底部」时，点「终端」直接展开或收起全局底部抽屉；否则切到右栏终端标签页。
 	 * 终端页进入后若全局终端池为空，由 `HostWorkspace` 的 `syncAutoOpen` 按当前主机自动拉起。
 	 */
 	const selectWorkspaceTab = useCallback(
 		(id: WorkspaceTabId): void => {
+			if (id === "terminal" && isBottomTerminal) {
+				onToggleBottomTerminal();
+				return;
+			}
 			shell.setPanelTab(id);
 		},
-		[shell],
+		[isBottomTerminal, onToggleBottomTerminal, shell],
 	);
 
 	/**
@@ -1234,10 +1257,15 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 	const hasWorkspaceCwd = sessionCwd !== undefined || draftCwd !== undefined;
 	const hasSessionWorkspace = sessionCwd !== undefined && !docs.isDirectoryMissing;
 	const hasBrowserTab = canUseBrowser && shell.panel.openTabs.includes("browser");
-	const hasTerminalTab = canUseTerminal && shell.panel.openTabs.includes("terminal");
+	const hasTerminalTab = !isBottomTerminal && canUseTerminal && shell.panel.openTabs.includes("terminal");
 	const hasSideQuestionTab = canUseSideQuestion && shell.panel.openTabs.includes("side-question");
 	const hasWorkspaceTab = hasWorkspaceCwd || hasBrowserTab || hasTerminalTab || hasSideQuestionTab;
 	const hasPanelColumn = !loadState.isLoading && shell.panelVisible && hasWorkspaceTab;
+	const panelTabItems = useMemo(
+		() => (isBottomTerminal ? tabItems.filter((item) => item.id !== "terminal") : tabItems),
+		[isBottomTerminal, tabItems],
+	);
+	const showBottomTerminal = isBottomTerminal && bottomTerminalOpen;
 	const overviewItems = useMemo(
 		() =>
 			hasSessionWorkspace
@@ -1318,7 +1346,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 								<div className="chrome-slot-row">
 									<WorkspacePanelControls
 										shell={shell}
-										items={tabItems}
+										items={panelTabItems}
 										onSelectTab={selectWorkspaceTab}
 										onCloseTab={closeWorkspaceTab}
 										controlsId="workspace-panel"
@@ -1383,10 +1411,37 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						hasRemoteHost={hasRemoteHost}
 					/>
 
-					{/* 主区只有对话：消息流与输入区直接撑满这一列，不再有标签栏 */}
-					<main className="main">
-						<LoadingBar active={loadState.showLoadingBar} delayMs={0} />
-						{mainContent}
+					{/* 主列：默认单岛占满；底部终端展开时拆为上下两块独立圆角岛，全局终端不按项目隔离 */}
+					<main className={showBottomTerminal ? "main has-bottom-term" : "main"}>
+						<div className="main-primary">
+							<LoadingBar active={loadState.showLoadingBar} delayMs={0} />
+							{mainContent}
+						</div>
+						{showBottomTerminal ? (
+							<section
+								className="bottom-term-drawer"
+								aria-label={t("terminal.panel")}
+								style={{ "--bottom-term-height": `${bottomTerminalHeight}px` } as CSSProperties}
+							>
+								<BottomTerminalSash
+									height={bottomTerminalHeight}
+									onHeightChange={onBottomTerminalHeightChange}
+									onDragCollapse={onCloseBottomTerminal}
+									label={t("terminal.resize")}
+								/>
+								<div className="bottom-term-body">
+									<TerminalTab
+										terminals={terminals}
+										onCreateTerminal={onCreateTerminal}
+										isActive={bottomTerminalOpen}
+										title={t("panel.terminal")}
+										onDismiss={onCloseBottomTerminal}
+										copyText={copyText}
+										onQuoteSelection={onQuoteSelection}
+									/>
+								</div>
+							</section>
+						) : null}
 					</main>
 
 					{panelPresence.mounted ? (
@@ -1406,7 +1461,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 							<WorkspaceBody
 								openTabs={shell.panel.openTabs}
 								activeTab={shell.panel.activeTab}
-								items={tabItems}
+								items={panelTabItems}
 								onOpenTab={selectWorkspaceTab}
 								docs={docs}
 								terminals={terminals}

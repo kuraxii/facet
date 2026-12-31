@@ -26,6 +26,8 @@ import {
 	type HostWorkspaceSnapshot,
 	setSessionWorkspacePanel,
 } from "../../workspace-state.ts";
+import { mergeGlobalTerminalIntoPanel, stripTerminalFromPanelTab } from "./panel-terminal-merge.ts";
+import type { GlobalTerminalPanelBridge } from "./shell-types.ts";
 
 /** 一次右栏改动：补丁，或者按当前状态算出下一份状态。 */
 export type PanelPatch = Partial<RightPanelState> | ((state: RightPanelState) => RightPanelState);
@@ -40,6 +42,8 @@ export interface WorkspacePanelsOptions {
 	snapshot: HostWorkspaceSnapshot;
 	/** 外部回收清理快照后递增的版本号，触发读取最新映射 */
 	workspaceRevision?: number;
+	/** 全局终端与右栏的协同桥接 */
+	globalTerminal: GlobalTerminalPanelBridge;
 }
 
 /** 右栏状态与它的原子动作。 */
@@ -69,6 +73,7 @@ export function useWorkspacePanels({
 	sessionKey,
 	snapshot,
 	workspaceRevision = 0,
+	globalTerminal,
 }: WorkspacePanelsOptions): WorkspacePanels {
 	const [widthState, setWidthState] = useState<PanelWidthState>(() => readStoredPanelWidth(storage));
 	const [isPanelExpanded, setIsPanelExpanded] = useState(false);
@@ -77,27 +82,39 @@ export function useWorkspacePanels({
 	widthRef.current = widthState;
 	const sessionKeyRef = useRef(sessionKey);
 	sessionKeyRef.current = sessionKey;
+	const globalTerminalRef = useRef(globalTerminal);
+	globalTerminalRef.current = globalTerminal;
 
 	useEffect(() => {
 		void workspaceRevision;
 		bump((n) => n + 1);
 	}, [workspaceRevision]);
 
-	const tabState: PanelTabState = getSessionWorkspaceState(snapshot, sessionKey).panel;
+	const sessionTabState: PanelTabState = getSessionWorkspaceState(snapshot, sessionKey).panel;
+	const tabState: PanelTabState = mergeGlobalTerminalIntoPanel(sessionTabState, {
+		inPanel: globalTerminal.inPanel,
+		focused: globalTerminal.focused,
+	});
 	const panel: RightPanelState = { ...tabState, ...widthState };
 
 	const update = useCallback(
 		(patch: PanelPatch, targetSessionKey?: string) => {
 			const targetKey = targetSessionKey ?? sessionKeyRef.current;
 			const currentWidth = widthRef.current;
-			const currentTab = snapshot.sessions.get(targetKey)?.panel ?? DEFAULT_PANEL_TAB_STATE;
+			const currentSessionTab = snapshot.sessions.get(targetKey)?.panel ?? DEFAULT_PANEL_TAB_STATE;
+			const currentTab = mergeGlobalTerminalIntoPanel(currentSessionTab, {
+				inPanel: globalTerminalRef.current.inPanel,
+				focused: globalTerminalRef.current.focused,
+			});
 			const current: RightPanelState = { ...currentTab, ...currentWidth };
 			const rawNext = typeof patch === "function" ? patch(current) : { ...current, ...patch };
-			const normalizedTab = normalizePanelState({
-				open: rawNext.open,
-				openTabs: rawNext.openTabs,
-				activeTab: rawNext.activeTab,
-			});
+			const normalizedTab = normalizePanelState(
+				stripTerminalFromPanelTab({
+					open: rawNext.open,
+					openTabs: rawNext.openTabs,
+					activeTab: rawNext.activeTab,
+				}),
+			);
 			setSessionWorkspacePanel(snapshot, targetKey, normalizedTab);
 			/*
 			 * 宽度变了才写入本地存储并记录当时的窗口宽：此后窗口每少一像素，右栏先还回一像素
@@ -120,6 +137,11 @@ export function useWorkspacePanels({
 
 	const openTab = useCallback(
 		(tab: RightPanelTab, targetSessionKey?: string) => {
+			if (tab === "terminal") {
+				globalTerminalRef.current.onOpen();
+				return;
+			}
+			globalTerminalRef.current.onFocusedChange(false);
 			update((current) => addPanelTab(current, tab), targetSessionKey);
 		},
 		[update],
@@ -127,6 +149,10 @@ export function useWorkspacePanels({
 
 	const closeTab = useCallback(
 		(tab: RightPanelTab) => {
+			if (tab === "terminal") {
+				globalTerminalRef.current.onClose();
+				return;
+			}
 			update((current) => removePanelTab(current, tab));
 		},
 		[update],
@@ -141,9 +167,21 @@ export function useWorkspacePanels({
 
 	const setOpen = useCallback(
 		(open: boolean) => {
-			update({ open });
+			if (!open) {
+				globalTerminalRef.current.onFocusedChange(false);
+				update({ open: false });
+				return;
+			}
+			const currentSessionTab =
+				snapshot.sessions.get(sessionKeyRef.current)?.panel ?? DEFAULT_PANEL_TAB_STATE;
+			const clean = stripTerminalFromPanelTab(currentSessionTab);
+			if (clean.openTabs.length === 0 && globalTerminalRef.current.inPanel) {
+				globalTerminalRef.current.onFocusedChange(true);
+				return;
+			}
+			update({ open: true });
 		},
-		[update],
+		[snapshot, update],
 	);
 
 	const toggleExpanded = useCallback(() => {

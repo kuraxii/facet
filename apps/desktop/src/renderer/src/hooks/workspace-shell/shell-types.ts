@@ -88,6 +88,20 @@ export interface ShellLayout {
 	togglePanelExpanded: () => void;
 }
 
+/** 全局终端在右栏中的协同钩子（使侧栏终端脱离按会话/项目隔离）。 */
+export interface GlobalTerminalPanelBridge {
+	/** 侧栏模式下全局终端标签是否处于打开态 */
+	readonly inPanel: boolean;
+	/** 用户当前是否聚焦在侧栏终端标签上 */
+	readonly focused: boolean;
+	/** 在侧栏打开并聚焦全局终端标签 */
+	readonly onOpen: () => void;
+	/** 关闭全局终端标签（跨会话统一关闭） */
+	readonly onClose: () => void;
+	/** 切到其它标签或收起右栏时更新终端聚焦位 */
+	readonly onFocusedChange: (focused: boolean) => void;
+}
+
 export interface WorkspaceShellOptions {
 	/** 本机优先的外观偏好 */
 	appearance: AppearanceSettings;
@@ -99,6 +113,8 @@ export interface WorkspaceShellOptions {
 	workspace: HostWorkspaceSnapshot;
 	/** 会话被回收导致工作区映射变更时的递增版本号，用于触发重绘 */
 	workspaceRevision?: number;
+	/** 全局终端与右栏的协同桥接 */
+	globalTerminal: GlobalTerminalPanelBridge;
 }
 
 export interface WorkspaceShell {

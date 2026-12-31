@@ -24,12 +24,14 @@ export interface TerminalTabProps {
 	readonly onCreateTerminal: (endpoint: string) => void;
 	/** 工作区当前是否停留在终端标签页 */
 	readonly isActive: boolean;
-	/** 当前会话目录已从磁盘缺失时展示只读提示路径 */
-	readonly directoryMissingPath?: string;
 	/** 复制终端选中内容 */
 	readonly copyText?: ((text: string) => void) | undefined;
 	/** 把终端选区转为结构化引文 */
 	readonly onQuoteSelection?: ((quote: QuoteSelectionInput) => void) | undefined;
+	/** 可选顶栏左侧标题（仅主栏底部终端传入） */
+	readonly title?: string | undefined;
+	/** 可选顶栏右侧收起按钮回调（仅主栏底部终端传入） */
+	readonly onDismiss?: (() => void) | undefined;
 }
 
 /** 全局多主机终端视图。 */
@@ -37,9 +39,10 @@ export function TerminalTab({
 	terminals,
 	onCreateTerminal,
 	isActive,
-	directoryMissingPath,
 	copyText,
 	onQuoteSelection,
+	title,
+	onDismiss,
 }: TerminalTabProps): ReactNode {
 	const { t } = useI18n();
 	const hosts = useHostRegistry();
@@ -88,14 +91,12 @@ export function TerminalTab({
 				onSelect={terminals.selectTerminalGroup}
 				onClose={(key) => void terminals.closeTerminalGroup(key)}
 				onCreate={onCreateTerminal}
+				title={title}
+				onDismiss={onDismiss}
 			/>
 			<div className="workspace-term-stage">
 				{terminals.entries.length === 0 ? (
-					<StateNote align="center">
-						{directoryMissingPath === undefined
-							? t("terminal.empty")
-							: t("panel.directoryMissing", { path: directoryMissingPath })}
-					</StateNote>
+					<StateNote align="center">{t("terminal.empty")}</StateNote>
 				) : (
 					<TerminalPaneLayout
 						layout={layout}

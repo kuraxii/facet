@@ -50,6 +50,15 @@ export interface HostWorkspaceProps {
 	host: HostConnection;
 	/** 全局多主机终端域 */
 	terminals: GlobalTerminals;
+	/** 全局终端容器是否打开（侧栏与主栏底部共用，不按项目/会话隔离） */
+	terminalOpen: boolean;
+	onTerminalOpenChange: (next: boolean | ((current: boolean) => boolean)) => void;
+	/** 侧栏模式下全局终端标签是否处于当前聚焦态 */
+	terminalPanelFocused: boolean;
+	onTerminalPanelFocusedChange: (focused: boolean) => void;
+	/** 主栏底部终端高度，像素 */
+	bottomTerminalHeight: number;
+	onBottomTerminalHeightChange: (height: number) => void;
 	/** 当前主工作区选中的跨主机目标 `(endpoint, file)` */
 	activeTarget: ActiveTarget | undefined;
 	/** 切换当前主工作区的目标会话 */
@@ -78,6 +87,12 @@ export interface HostWorkspaceProps {
 export function HostWorkspace({
 	host,
 	terminals,
+	terminalOpen,
+	onTerminalOpenChange,
+	terminalPanelFocused,
+	onTerminalPanelFocusedChange,
+	bottomTerminalHeight,
+	onBottomTerminalHeightChange,
 	activeTarget,
 	onActiveTargetChange,
 	draftTarget,
@@ -190,15 +205,34 @@ export function HostWorkspace({
 	const inbox = useMultiHostInbox(hosts);
 	const sessionKeyRef = useRef(sessionKey);
 	sessionKeyRef.current = sessionKey;
+	const isBottomTerminal = localTerminal.placement === "bottom";
+	const openGlobalTerminalInPanel = useCallback(() => {
+		onTerminalOpenChange(true);
+		onTerminalPanelFocusedChange(true);
+	}, [onTerminalOpenChange, onTerminalPanelFocusedChange]);
+	const closeGlobalTerminal = useCallback(() => {
+		onTerminalOpenChange(false);
+		onTerminalPanelFocusedChange(false);
+	}, [onTerminalOpenChange, onTerminalPanelFocusedChange]);
+
 	const shell = useWorkspaceShell({
 		appearance: localAppearance,
 		endpoint: host.endpoint,
 		sessionKey,
 		workspace: runtime.workspace,
 		workspaceRevision,
+		globalTerminal: {
+			inPanel: !isBottomTerminal && terminalOpen,
+			focused: !isBottomTerminal && terminalOpen && terminalPanelFocused,
+			onOpen: openGlobalTerminalInPanel,
+			onClose: closeGlobalTerminal,
+			onFocusedChange: onTerminalPanelFocusedChange,
+		},
 	});
 
-	const isTerminalTabActive = shell.isPanelOpen && shell.panel.activeTab === "terminal";
+	const isTerminalTabActive = isBottomTerminal
+		? terminalOpen
+		: shell.isPanelOpen && shell.panel.activeTab === "terminal";
 	useEffect(() => {
 		terminals.syncAutoOpen({
 			isTerminalTabActive,
@@ -344,11 +378,15 @@ export function HostWorkspace({
 				return;
 			}
 			event.preventDefault();
+			if (tab === "terminal" && isBottomTerminal) {
+				onTerminalOpenChange((open) => !open);
+				return;
+			}
 			setPanelTab(tab);
 		};
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [sessionAgentId, setPanelTab]);
+	}, [isBottomTerminal, onTerminalOpenChange, sessionAgentId, setPanelTab]);
 
 	return (
 		<>
@@ -359,6 +397,11 @@ export function HostWorkspace({
 				docs={docs}
 				terminals={terminals}
 				onCreateTerminal={createTerminalOn}
+				bottomTerminalOpen={terminalOpen}
+				bottomTerminalHeight={bottomTerminalHeight}
+				onToggleBottomTerminal={() => onTerminalOpenChange((open) => !open)}
+				onCloseBottomTerminal={closeGlobalTerminal}
+				onBottomTerminalHeightChange={onBottomTerminalHeightChange}
 				composer={composer}
 				transcript={transcript}
 				languageSetting={languageSetting}

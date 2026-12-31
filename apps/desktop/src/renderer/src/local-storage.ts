@@ -14,8 +14,10 @@ import {
 	type NotificationSettings,
 	normalizeAppearanceSettings,
 	TERMINAL_CURSOR_STYLES,
+	TERMINAL_PLACEMENTS,
 	type TerminalCursorStyle,
 	type TerminalLocalSettings,
+	type TerminalPlacement,
 } from "@facet/protocol";
 import type { BridgeLocalState, FacetBridge } from "./bridge.ts";
 
@@ -210,6 +212,8 @@ export function writeLocalInput(input: InputSettings): void {
 
 const NOTIFICATIONS_KEY = "facet.notifications";
 const TERMINAL_LOCAL_KEY = "facet.terminal";
+const TERMINAL_OPEN_KEY = "facet.terminalOpen";
+const BOTTOM_TERMINAL_HEIGHT_KEY = "facet.bottomTerminalHeight";
 const MIN_TERMINAL_SCROLLBACK = 500;
 const MAX_TERMINAL_SCROLLBACK = 50000;
 const TERMINAL_SCROLLBACK_STEP = 500;
@@ -272,6 +276,11 @@ export function readLocalTerminal(): TerminalLocalSettings {
 			(TERMINAL_CURSOR_STYLES as readonly string[]).includes(rawCursorStyle)
 				? (rawCursorStyle as TerminalCursorStyle)
 				: DEFAULT_TERMINAL_LOCAL_SETTINGS.cursorStyle;
+		const rawPlacement = parsed.placement;
+		const placement: TerminalPlacement =
+			typeof rawPlacement === "string" && (TERMINAL_PLACEMENTS as readonly string[]).includes(rawPlacement)
+				? (rawPlacement as TerminalPlacement)
+				: DEFAULT_TERMINAL_LOCAL_SETTINGS.placement;
 		return {
 			cursorStyle,
 			cursorBlink:
@@ -279,6 +288,7 @@ export function readLocalTerminal(): TerminalLocalSettings {
 					? parsed.cursorBlink
 					: DEFAULT_TERMINAL_LOCAL_SETTINGS.cursorBlink,
 			scrollback,
+			placement,
 		};
 	} catch {
 		return DEFAULT_TERMINAL_LOCAL_SETTINGS;
@@ -288,4 +298,37 @@ export function readLocalTerminal(): TerminalLocalSettings {
 /** 保存本机优先的终端交互配置。 */
 export function writeLocalTerminal(settings: TerminalLocalSettings): void {
 	appStorage.setItem(TERMINAL_LOCAL_KEY, JSON.stringify(settings));
+}
+
+/** 读取全局终端是否展开（侧栏与主栏底部共用，不按项目或会话隔离）。 */
+export function readTerminalOpen(): boolean {
+	try {
+		return appStorage.getItem(TERMINAL_OPEN_KEY) === "1";
+	} catch {
+		return false;
+	}
+}
+
+/** 保存全局终端是否展开。 */
+export function writeTerminalOpen(open: boolean): void {
+	appStorage.setItem(TERMINAL_OPEN_KEY, open ? "1" : "0");
+}
+
+/** 读取主栏底部终端高度（未存过或非法时返回缺省值）。 */
+export function readBottomTerminalHeight(fallback: number): number {
+	try {
+		const raw = appStorage.getItem(BOTTOM_TERMINAL_HEIGHT_KEY);
+		if (raw === null) {
+			return fallback;
+		}
+		const parsed = Number(raw);
+		return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed) : fallback;
+	} catch {
+		return fallback;
+	}
+}
+
+/** 保存主栏底部终端高度。 */
+export function writeBottomTerminalHeight(height: number): void {
+	appStorage.setItem(BOTTOM_TERMINAL_HEIGHT_KEY, String(Math.round(height)));
 }

@@ -11,7 +11,7 @@ import type {
 	NotificationSettings,
 	TerminalLocalSettings,
 } from "@facet/protocol";
-import { I18nProvider, ImagePreviewProvider } from "@facet/ui";
+import { BOTTOM_TERMINAL_DEFAULT_HEIGHT, I18nProvider, ImagePreviewProvider } from "@facet/ui";
 import { useCallback, useEffect, useState } from "react";
 import { bridge } from "./bridge.ts";
 import { useGlobalTerminals } from "./hooks/useGlobalTerminals.ts";
@@ -22,14 +22,18 @@ import { applyAppearance } from "./hooks/useWorkspaceShell.ts";
 import { LOCAL_TARGET } from "./host-connection.ts";
 import { HostRegistryProvider, HostRuntimeProvider } from "./host-context.tsx";
 import {
+	readBottomTerminalHeight,
 	readLocalAppearance,
 	readLocalInput,
 	readLocalNotifications,
 	readLocalTerminal,
+	readTerminalOpen,
+	writeBottomTerminalHeight,
 	writeLocalAppearance,
 	writeLocalInput,
 	writeLocalNotifications,
 	writeLocalTerminal,
+	writeTerminalOpen,
 } from "./local-storage.ts";
 import type { ActiveTarget, DraftTarget } from "./session-target.ts";
 import { ToastProvider, useToast } from "./toast-provider.tsx";
@@ -155,6 +159,33 @@ function AppView({
 		localTerminal,
 		showToast: toast.show,
 	});
+	// 全局终端容器显隐、侧栏聚焦位与底部抽屉高度统一挂在应用根部，不随项目/会话/主机切换丢失
+	const [terminalOpen, setTerminalOpenState] = useState<boolean>(readTerminalOpen);
+	const [terminalPanelFocused, setTerminalPanelFocused] = useState<boolean>(
+		() => localTerminal.placement === "panel" && readTerminalOpen(),
+	);
+	const [bottomTerminalHeight, setBottomTerminalHeightState] = useState<number>(() =>
+		readBottomTerminalHeight(BOTTOM_TERMINAL_DEFAULT_HEIGHT),
+	);
+	const setTerminalOpen = useCallback((next: boolean | ((current: boolean) => boolean)): void => {
+		setTerminalOpenState((current) => {
+			const resolved = typeof next === "function" ? next(current) : next;
+			if (resolved !== current) {
+				writeTerminalOpen(resolved);
+			}
+			return resolved;
+		});
+	}, []);
+	const setBottomTerminalHeight = useCallback((height: number): void => {
+		setBottomTerminalHeightState(height);
+		writeBottomTerminalHeight(height);
+	}, []);
+	// 底部模式打开终端时同步把侧栏聚焦位设为 true，这样在设置里切回侧栏模式时无需额外迁移即可直接展开终端页
+	useEffect(() => {
+		if (localTerminal.placement === "bottom" && terminalOpen) {
+			setTerminalPanelFocused(true);
+		}
+	}, [localTerminal.placement, terminalOpen]);
 	// 拖窗口边缘期间把全仓过渡冻住：否则每一帧的尺寸变化会叠成一条追赶动画
 	useWindowResizeFreeze();
 
@@ -169,6 +200,12 @@ function AppView({
 				<HostWorkspace
 					host={targetHost}
 					terminals={terminals}
+					terminalOpen={terminalOpen}
+					onTerminalOpenChange={setTerminalOpen}
+					terminalPanelFocused={terminalPanelFocused}
+					onTerminalPanelFocusedChange={setTerminalPanelFocused}
+					bottomTerminalHeight={bottomTerminalHeight}
+					onBottomTerminalHeightChange={setBottomTerminalHeight}
 					activeTarget={activeTarget}
 					onActiveTargetChange={setActiveTarget}
 					draftTarget={draftTarget}

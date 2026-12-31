@@ -27,7 +27,7 @@ export { applyAppearance } from "./workspace-shell/appearance.ts";
 export type { WorkspaceShell, WorkspaceShellOptions } from "./workspace-shell/shell-types.ts";
 export type { PanelPatch } from "./workspace-shell/useWorkspacePanels.ts";
 export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShell {
-	const { appearance, endpoint, sessionKey, workspace, workspaceRevision } = options;
+	const { appearance, endpoint, sessionKey, workspace, workspaceRevision, globalTerminal } = options;
 	const panelStorage = useMemo(() => workspaceStorage(endpoint), [endpoint]);
 	const chrome = useShellChrome(appearance);
 	const panels = useWorkspacePanels({
@@ -35,6 +35,7 @@ export function useWorkspaceShell(options: WorkspaceShellOptions): WorkspaceShel
 		sessionKey,
 		snapshot: workspace,
 		workspaceRevision,
+		globalTerminal,
 	});
 	const layout = useShellLayout({
 		panel: panels.panel,

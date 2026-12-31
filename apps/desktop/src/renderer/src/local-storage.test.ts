@@ -10,15 +10,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	appStorage,
 	hasLocalAppearance,
+	readBottomTerminalHeight,
 	readLocalAppearance,
 	readLocalInput,
 	readLocalNotifications,
 	readLocalTerminal,
+	readTerminalOpen,
 	workspaceStorage,
+	writeBottomTerminalHeight,
 	writeLocalAppearance,
 	writeLocalInput,
 	writeLocalNotifications,
 	writeLocalTerminal,
+	writeTerminalOpen,
 } from "./local-storage.ts";
 
 describe("local-storage 分作用域适配", () => {
@@ -126,8 +130,21 @@ describe("local-storage 分作用域适配", () => {
 		expect(readLocalNotifications()).toEqual({ enabled: false, onSettled: true, onNeedsInput: false });
 
 		expect(readLocalTerminal()).toEqual(DEFAULT_TERMINAL_LOCAL_SETTINGS);
-		writeLocalTerminal({ cursorStyle: "bar", cursorBlink: false, scrollback: 999999 });
-		expect(readLocalTerminal()).toEqual({ cursorStyle: "bar", cursorBlink: false, scrollback: 50000 });
+		writeLocalTerminal({ cursorStyle: "bar", cursorBlink: false, scrollback: 999999, placement: "bottom" });
+		expect(readLocalTerminal()).toEqual({
+			cursorStyle: "bar",
+			cursorBlink: false,
+			scrollback: 50000,
+			placement: "bottom",
+		});
+
+		expect(readTerminalOpen()).toBe(false);
+		writeTerminalOpen(true);
+		expect(readTerminalOpen()).toBe(true);
+
+		expect(readBottomTerminalHeight(260)).toBe(260);
+		writeBottomTerminalHeight(318.6);
+		expect(readBottomTerminalHeight(260)).toBe(319);
 	});
 
 	it("bridge.localState 被 contextBridge 深冻结时仍可正常读写而不抛错", () => {

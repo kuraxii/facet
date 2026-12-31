@@ -133,7 +133,6 @@ export function WorkspaceBody(props: WorkspaceBodyProps): ReactNode {
 						terminals={terminals}
 						onCreateTerminal={onCreateTerminal}
 						isActive={activeTab === "terminal"}
-						directoryMissingPath={docs.isDirectoryMissing ? sessionCwd : undefined}
 						copyText={copyText}
 						onQuoteSelection={onQuoteSelection}
 					/>

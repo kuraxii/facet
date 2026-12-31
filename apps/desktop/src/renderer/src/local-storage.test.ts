@@ -130,12 +130,12 @@ describe("local-storage 分作用域适配", () => {
 		expect(readLocalNotifications()).toEqual({ enabled: false, onSettled: true, onNeedsInput: false });
 
 		expect(readLocalTerminal()).toEqual(DEFAULT_TERMINAL_LOCAL_SETTINGS);
-		writeLocalTerminal({ cursorStyle: "bar", cursorBlink: false, scrollback: 999999, placement: "bottom" });
+		writeLocalTerminal({ cursorStyle: "bar", cursorBlink: false, scrollback: 999999, placement: "panel" });
 		expect(readLocalTerminal()).toEqual({
 			cursorStyle: "bar",
 			cursorBlink: false,
 			scrollback: 50000,
-			placement: "bottom",
+			placement: "panel",
 		});
 
 		expect(readTerminalOpen()).toBe(false);

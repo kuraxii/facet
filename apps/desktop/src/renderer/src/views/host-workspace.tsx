@@ -378,14 +378,16 @@ export function HostWorkspace({
 				return;
 			}
 			event.preventDefault();
+			event.stopPropagation();
 			if (tab === "terminal" && isBottomTerminal) {
 				onTerminalOpenChange((open) => !open);
 				return;
 			}
 			setPanelTab(tab);
 		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		// 捕获阶段监听：焦点停在 xterm 终端或编辑器内时也能优先拦下全局工作区快捷键（尤其是 Ctrl+`）
+		window.addEventListener("keydown", onKeyDown, true);
+		return () => window.removeEventListener("keydown", onKeyDown, true);
 	}, [isBottomTerminal, onTerminalOpenChange, sessionAgentId, setPanelTab]);
 
 	return (

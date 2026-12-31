@@ -8,9 +8,13 @@ import { describe, expect, it } from "vitest";
 import { WORKSPACE_SHORTCUTS, workspaceShortcutLabel, workspaceShortcutOf } from "./workspace-shortcuts.ts";
 
 /** 造一个只有判定用得到的字段的键盘事件。 */
-function key(key: string, modifiers: { mod?: boolean; shift?: boolean; alt?: boolean } = {}): KeyboardEvent {
+function key(
+	key: string,
+	modifiers: { mod?: boolean; shift?: boolean; alt?: boolean; code?: string } = {},
+): KeyboardEvent {
 	return {
 		key,
+		code: modifiers.code ?? "",
 		ctrlKey: modifiers.mod === true,
 		metaKey: false,
 		shiftKey: modifiers.shift === true,
@@ -30,6 +34,12 @@ describe("工作区快捷键", () => {
 
 	it("主键不区分大小写（按住 Shift 时浏览器给大写）", () => {
 		expect(workspaceShortcutOf(key("e", { mod: true, shift: true }))).toBe("files");
+	});
+
+	it("中文输入法下 event.key 变成符号或 Process 时按物理键码识别", () => {
+		expect(workspaceShortcutOf(key("·", { mod: true, code: "Backquote" }))).toBe("terminal");
+		expect(workspaceShortcutOf(key("Process", { mod: true, code: "Backquote" }))).toBe("terminal");
+		expect(workspaceShortcutOf(key("Process", { mod: true, shift: true, code: "KeyE" }))).toBe("files");
 	});
 
 	it("修饰键必须恰好对上：多按或少按都不算", () => {

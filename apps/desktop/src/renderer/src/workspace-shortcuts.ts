@@ -25,20 +25,32 @@ export const WORKSPACE_SHORTCUTS: Readonly<Record<WorkspaceTabId, ShortcutChord>
 	"side-question": { mod: true, shift: true, key: "A" },
 };
 
+/** 各工作区快捷键对应的物理键码（中文输入法下 `event.key` 可能变为 `·` / `Process`，需用 `event.code` 兜底）。 */
+const WORKSPACE_SHORTCUT_CODES: Readonly<Record<WorkspaceTabId, string>> = {
+	files: "KeyE",
+	changes: "KeyG",
+	"git-graph": "KeyH",
+	terminal: "Backquote",
+	browser: "KeyB",
+	"side-question": "KeyA",
+};
+
 /**
  * 这一次按键打开了哪件工具。
  *
- * 主键不区分大小写：按住 Shift 时浏览器给的是大写字母。修饰键必须**恰好**对上——多按了
+ * 主键不区分大小写：按住 Shift 时浏览器给的是大写；中文输入法激活时 `event.key` 会变成
+ * 全角符号或 `Process`，因此同时核对物理键码 `event.code`。修饰键必须**恰好**对上——多按了
  * Alt 或 Shift 就不算，免得抢走别的绑定。
  */
 export function workspaceShortcutOf(event: KeyboardEvent): WorkspaceTabId | undefined {
 	const ids = Object.keys(WORKSPACE_SHORTCUTS) as WorkspaceTabId[];
+	const eventKey = event.key.toLowerCase();
 	for (const id of ids) {
 		const chord = WORKSPACE_SHORTCUTS[id];
 		if ((chord.mod === true) !== (event.ctrlKey || event.metaKey)) continue;
 		if ((chord.shift === true) !== event.shiftKey) continue;
 		if ((chord.alt === true) !== event.altKey) continue;
-		if (event.key.toLowerCase() !== chord.key.toLowerCase()) continue;
+		if (eventKey !== chord.key.toLowerCase() && event.code !== WORKSPACE_SHORTCUT_CODES[id]) continue;
 		return id;
 	}
 	return undefined;

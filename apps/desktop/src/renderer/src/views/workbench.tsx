@@ -63,6 +63,7 @@ import {
 	updateEndpointDraftMemory,
 	useI18n,
 	useModalPresence,
+	useOverlayPresence,
 	WorkspaceOverviewButton,
 	type WorkspaceTabId,
 	writeDraftContextStore,
@@ -1266,6 +1267,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 		[isBottomTerminal, tabItems],
 	);
 	const showBottomTerminal = isBottomTerminal && bottomTerminalOpen;
+	const bottomTermPresence = useOverlayPresence(showBottomTerminal, "--dur-structural");
 	const overviewItems = useMemo(
 		() =>
 			hasSessionWorkspace
@@ -1411,15 +1413,16 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 						hasRemoteHost={hasRemoteHost}
 					/>
 
-					{/* 主列：默认单岛占满；底部终端展开时拆为上下两块独立圆角岛，全局终端不按项目隔离 */}
-					<main className={showBottomTerminal ? "main has-bottom-term" : "main"}>
+					{/* 主列：默认单岛占满；底部终端挂载期间拆为上下两块独立圆角岛，全局终端不按项目隔离 */}
+					<main className={bottomTermPresence.mounted ? "main has-bottom-term" : "main"}>
 						<div className="main-primary">
 							<LoadingBar active={loadState.showLoadingBar} delayMs={0} />
 							{mainContent}
 						</div>
-						{showBottomTerminal ? (
+						{bottomTermPresence.mounted ? (
 							<section
 								className="bottom-term-drawer"
+								data-closing={bottomTermPresence.closing ? "true" : undefined}
 								aria-label={t("terminal.panel")}
 								style={{ "--bottom-term-height": `${bottomTerminalHeight}px` } as CSSProperties}
 							>
@@ -1433,7 +1436,7 @@ export function Workbench(props: WorkbenchProps): ReactNode {
 									<TerminalTab
 										terminals={terminals}
 										onCreateTerminal={onCreateTerminal}
-										isActive={bottomTerminalOpen}
+										isActive={showBottomTerminal}
 										title={t("panel.terminal")}
 										onDismiss={onCloseBottomTerminal}
 										copyText={copyText}

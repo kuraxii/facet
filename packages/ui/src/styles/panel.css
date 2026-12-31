@@ -12,7 +12,6 @@
 	min-width: 0;
 	min-height: 0;
 	margin: 0 var(--space-2) var(--space-3) 0;
-	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--ui-surface-1);
 	overflow: hidden;
@@ -53,15 +52,14 @@
 }
 
 .main.has-bottom-term {
-	border: 0;
 	background: transparent;
 	overflow: visible;
 }
 
 .main.has-bottom-term .main-primary {
-	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--ui-surface-1);
+	transition: opacity var(--dur-structural) var(--ease-panel);
 }
 
 .bottom-term-drawer {
@@ -74,7 +72,6 @@
 	margin-top: var(--space-2);
 	min-width: 0;
 	min-height: 0;
-	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--ui-surface-1);
 	opacity: 1;
@@ -82,15 +79,13 @@
 	transition:
 		height var(--dur-structural) var(--ease-panel),
 		margin-top var(--dur-structural) var(--ease-panel),
-		opacity var(--dur-structural) var(--ease-panel),
-		border-color var(--dur-structural) var(--ease-panel);
+		opacity var(--dur-structural) var(--ease-panel);
 }
 
 @starting-style {
 	.bottom-term-drawer {
 		height: 0;
 		margin-top: 0;
-		border-color: transparent;
 		opacity: 0;
 		overflow: hidden;
 	}
@@ -99,7 +94,6 @@
 .bottom-term-drawer[data-closing="true"] {
 	height: 0;
 	margin-top: 0;
-	border-color: transparent;
 	opacity: 0;
 	overflow: hidden;
 	pointer-events: none;
@@ -117,13 +111,28 @@
 	overflow: hidden;
 }
 
+/* 底部终端最大化：上岛收拢至 0，下岛平滑占满整列 `.main`（不卸载对话组件） */
+.main.is-bottom-term-maximized .main-primary {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.main.is-bottom-term-maximized .bottom-term-drawer {
+	height: 100%;
+	margin-top: 0;
+}
+
+.main.is-bottom-term-maximized .bottom-term-body {
+	height: 100%;
+}
+
 /*
  * 横向分隔条：与右栏 `.panel-resizer` 同风格，命中区居中落在上下两岛之间的 --space-2（4px）沟槽上，
  * 悬停与拖动时由 `::before` 在沟槽正中亮起一条 4px 高的柔和强调色胶囊横条，左右与面板外框齐平。
  */
 .bottom-term-sash {
 	position: absolute;
-	top: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2 - 1px);
+	top: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2);
 	right: 0;
 	left: 0;
 	z-index: var(--z-content-local);
@@ -167,7 +176,6 @@
 	width: calc(var(--panel-box-width) - var(--space-3));
 	min-width: 0;
 	margin: 0 var(--space-3) var(--space-3) 0;
-	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--ui-surface-1);
 	/* 内容裁剪交给带 `border-radius: inherit` 的 `.panel-body`，避免 `.panel-resizer::before` 顶部被圆角斜切 */
@@ -216,7 +224,7 @@
 	position: absolute;
 	top: 0;
 	bottom: 0;
-	left: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2 - 1px);
+	left: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2);
 	z-index: var(--z-content-local);
 	width: var(--divider-hit-width);
 	margin: 0;
@@ -248,8 +256,11 @@
  * 左圆角末端的 `--radius-lg` 渐隐收尾，不延伸到顶底平直边框上。
  *
  * 状态是 `.app` 上的属性，由分隔条直接写，不用 `:has()`（避免每帧全树重算样式）。
+ * 主栏拆成上下双岛（`.has-bottom-term`）时分别画在上下两岛自己的左缘，避免一条直线穿过 4px 沟槽。
  */
-.main::after,
+.main:not(.has-bottom-term)::after,
+.main.has-bottom-term .main-primary::after,
+.main.has-bottom-term .bottom-term-drawer::after,
 .panel::after {
 	position: absolute;
 	top: 0;
@@ -276,13 +287,17 @@
 		visibility var(--dur-fast) allow-discrete;
 }
 
-.app[data-sidebar-resizer-active="true"] .main::after,
+.app[data-sidebar-resizer-active="true"] .main:not(.has-bottom-term)::after,
+.app[data-sidebar-resizer-active="true"] .main.has-bottom-term .main-primary::after,
+.app[data-sidebar-resizer-active="true"] .main.has-bottom-term .bottom-term-drawer::after,
 .app:where(.is-panel-expanded:not(.is-narrow))[data-sidebar-resizer-active="true"] .panel::after {
 	opacity: 1;
 	visibility: visible;
 }
 
-.app[data-sidebar-drag-collapsed="true"] .main::after,
+.app[data-sidebar-drag-collapsed="true"] .main:not(.has-bottom-term)::after,
+.app[data-sidebar-drag-collapsed="true"] .main.has-bottom-term .main-primary::after,
+.app[data-sidebar-drag-collapsed="true"] .main.has-bottom-term .bottom-term-drawer::after,
 .app[data-panel-drag-collapsed="true"] .panel::after {
 	opacity: 0;
 	visibility: hidden;
@@ -743,11 +758,13 @@
 	color: var(--ui-ink-primary);
 }
 
+.term-bar-action,
 .term-bar-close {
 	flex: none;
 	color: var(--ui-ink-secondary);
 }
 
+.term-bar-action:hover,
 .term-bar-close:hover {
 	color: var(--ui-ink-primary);
 }

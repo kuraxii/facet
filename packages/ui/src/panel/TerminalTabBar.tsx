@@ -5,7 +5,7 @@
  * - 只有本机一台主机时，点 `+` 直接新建一个本机终端；
  * - 配置了一台以上远程主机时，点 `+` 弹出主机列表菜单供选择新建终端的目标主机。
  */
-import { Laptop, Plus, Server, SquareTerminal, X } from "@facet/ui-primitives/icons";
+import { Laptop, Maximize2, Minimize2, Plus, Server, SquareTerminal, X } from "@facet/ui-primitives/icons";
 import {
 	type CSSProperties,
 	type KeyboardEvent as ReactKeyboardEvent,
@@ -67,6 +67,10 @@ export interface TerminalTabBarProps {
 	readonly title?: string | undefined;
 	/** 可选右侧收起回调（仅主栏底部终端显示，只隐藏抽屉不终止 PTY） */
 	readonly onDismiss?: (() => void) | undefined;
+	/** 底部终端当前是否最大化占满主栏 */
+	readonly isMaximized?: boolean | undefined;
+	/** 可选最大化/还原切换回调（仅主栏底部终端显示） */
+	readonly onToggleMaximize?: (() => void) | undefined;
 }
 
 const MENU_EDGE = VISUAL_PX.popover.menuEdge;
@@ -81,6 +85,8 @@ export function TerminalTabBar({
 	onCreate,
 	title,
 	onDismiss,
+	isMaximized = false,
+	onToggleMaximize,
 }: TerminalTabBarProps): ReactNode {
 	const { t } = useI18n();
 	const stripRef = useRef<HTMLDivElement | null>(null);
@@ -341,6 +347,18 @@ export function TerminalTabBar({
 			>
 				<Plus size={ICON_SIZE.md} />
 			</IconButton>
+			{onToggleMaximize === undefined ? null : (
+				<IconButton
+					variant="ghost"
+					size="xs"
+					radius="pill"
+					className="term-bar-action"
+					aria-label={isMaximized ? t("terminal.restore") : t("terminal.maximize")}
+					onClick={onToggleMaximize}
+				>
+					{isMaximized ? <Minimize2 size={ICON_SIZE.sm} /> : <Maximize2 size={ICON_SIZE.sm} />}
+				</IconButton>
+			)}
 			{onDismiss === undefined ? null : (
 				<IconButton
 					variant="ghost"

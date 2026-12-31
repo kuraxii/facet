@@ -713,9 +713,38 @@
 }
 
 .ui-segmented:where([data-variant="bar"]) {
+	position: relative;
 	padding: var(--space-1);
 	border-radius: var(--radius-md);
 	background: var(--ui-seg-track);
+}
+
+.ui-segmented-thumb {
+	--seg-x: 0px;
+	--seg-y: 0px;
+	--seg-w: 0px;
+	--seg-h: 0px;
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: var(--seg-w);
+	height: var(--seg-h);
+	border-radius: var(--radius-sm);
+	background: var(--ui-seg-active);
+	box-shadow: var(--shadow-control);
+	transform: translate3d(var(--seg-x), var(--seg-y), 0);
+	pointer-events: none;
+}
+
+.ui-segmented-thumb[data-animated="true"] {
+	transition:
+		transform var(--dur-slow) var(--ease-panel),
+		width var(--dur-slow) var(--ease-panel),
+		height var(--dur-slow) var(--ease-panel);
+}
+
+.ui-segmented:where([data-variant="bar"][data-size="md"]) .ui-segmented-thumb {
+	border-radius: var(--radius-md);
 }
 
 .ui-segmented:where([data-variant="pill"]) {
@@ -723,6 +752,7 @@
 }
 
 .ui-segmented-item {
+	position: relative;
 	display: inline-flex;
 	flex: none;
 	align-items: center;
@@ -770,6 +800,12 @@
 	color: var(--ui-ink-primary);
 	font-weight: 500;
 	box-shadow: var(--shadow-control);
+}
+
+.ui-segmented:where([data-variant="bar"][data-has-thumb="true"])
+	.ui-segmented-item:where([data-selected="true"]) {
+	background: transparent;
+	box-shadow: none;
 }
 
 .ui-segmented:where([data-variant="pill"]) .ui-segmented-item:where([data-selected="true"]) {

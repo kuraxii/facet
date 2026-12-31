@@ -6,6 +6,7 @@
  * 避免逐字段合并带来的半新半旧。
  */
 import type { ThinkingLevel } from "./model.ts";
+import type { ShortcutOverrides } from "./shortcuts.ts";
 import { APP_THEME_META, type AppThemeId, type ThemeBase } from "./theme-meta.ts";
 
 /** 主题应用模式。system 跟随系统深浅色。 */
@@ -50,6 +51,8 @@ export interface AppearanceSettings {
 export interface InputSettings {
 	/** 发送键位 */
 	sendKey: SendKey;
+	/** 本机自定义快捷键覆盖表（空缺时全量使用默认键位） */
+	shortcuts?: ShortcutOverrides | undefined;
 }
 
 /** 界面布局设置。 */

@@ -42,6 +42,18 @@ html[data-theme-switching] {
 	--dur-structural: 0ms;
 }
 
+/* 主题切换冻结的是色彩过渡防闪烁；分段滑块只动几何（transform / width / height），非减弱动效时保留滑动 */
+html[data-theme-switching]:not([data-reduce-motion="true"]):not([data-window-resizing]) .ui-segmented-thumb {
+	--dur-slow: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html[data-theme-switching]:not([data-reduce-motion="true"]):not([data-window-resizing])
+		.ui-segmented-thumb {
+		--dur-slow: 0ms;
+	}
+}
+
 /*
  * 切换会话引发右栏显隐或状态变化时，只冻结这一帧的结构过渡时长，让右栏立即到位而不播放滑入/滑出。
  */
@@ -86,12 +98,12 @@ html[data-reduce-motion="true"] .ui-loading-bar::before {
 }
 
 .menu-pop:not([data-closing="true"]) {
-	animation: menu-pop-in var(--dur-fast) var(--ease-enter);
+	animation: menu-pop-in calc(var(--dur-fast) * 0.65) var(--ease-enter);
 }
 
 .menu-pop[data-closing="true"] {
 	pointer-events: none;
-	animation: menu-pop-out var(--dur-fast) var(--ease-in) forwards;
+	animation: menu-pop-out calc(var(--dur-fast) * 0.5) var(--ease-in) forwards;
 }
 
 @keyframes menu-pop-in {

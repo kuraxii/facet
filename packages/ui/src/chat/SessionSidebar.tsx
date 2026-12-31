@@ -7,7 +7,7 @@
 
 import type { PluginSummary } from "@facet/protocol";
 import { AlarmClock, Plus, Settings } from "@facet/ui-primitives/icons";
-import { type MouseEvent, memo, useCallback, useEffect, useState } from "react";
+import { type MouseEvent, memo, useCallback, useState } from "react";
 import { Button } from "../common/Button.tsx";
 import { ConfirmDialog } from "../common/ConfirmDialog.tsx";
 import { ListRow } from "../common/ListRow.tsx";
@@ -100,7 +100,7 @@ export const SessionSidebar = memo(function SessionSidebar({
 	onReopen,
 	onStartNew,
 	canCreate,
-	onOpenSearch,
+	onOpenSearch: _onOpenSearch,
 	width,
 	onWidthChange,
 	maxWidth,
@@ -149,17 +149,6 @@ export const SessionSidebar = memo(function SessionSidebar({
 		render: renderCardTip,
 		hide: hideCardTip,
 	} = useHoverTip({ placement: "right", flush: true, delayMs: 280, warmSwitch: true });
-
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-				event.preventDefault();
-				onOpenSearch();
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [onOpenSearch]);
 
 	const openCard = useCallback(
 		(card: SidebarTaskCard) => {

@@ -37,10 +37,14 @@ export function SettingsGroup({ id, label, action, children }: SettingsGroupProp
 export interface SettingsRowProps {
 	/** 锚点标识 */
 	id?: string;
+	/** 附加类名（仅用于局部交互态，不覆盖行几何） */
+	className?: string;
 	/** 行首图标等前置装饰 */
 	leading?: ReactNode;
 	/** 行标题 */
 	title: string;
+	/** 标题右侧紧跟的轻量操作（例如单项恢复默认） */
+	titleAction?: ReactNode;
 	/** 标题下方的说明文字 */
 	description?: ReactNode;
 	/** 右侧控件 */
@@ -51,18 +55,24 @@ export interface SettingsRowProps {
 
 export function SettingsRow({
 	id,
+	className,
 	leading,
 	title,
+	titleAction,
 	description,
 	children,
 	isStacked = false,
 }: SettingsRowProps): React.JSX.Element {
+	const classes = ["set-item", isStacked ? "is-stacked" : undefined, className]
+		.filter((item): item is string => item !== undefined && item.length > 0)
+		.join(" ");
 	return (
-		<div id={id} className={isStacked ? "set-item is-stacked" : "set-item"}>
+		<div id={id} className={classes}>
 			<div className="set-item-text">
 				<span className="set-item-title-row">
 					{leading === undefined ? null : <span className="set-item-leading">{leading}</span>}
 					<span className="set-item-title">{title}</span>
+					{titleAction === undefined ? null : titleAction}
 				</span>
 				{description === undefined ? null : <span className="set-item-description">{description}</span>}
 			</div>

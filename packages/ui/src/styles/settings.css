@@ -824,6 +824,16 @@ dialog.dialog.is-host-add[open] {
 	color: var(--ui-ink-primary);
 }
 
+.set-seg .ui-segmented-thumb {
+	border-radius: var(--radius-md);
+	background: var(--ui-seg-selected);
+	box-shadow: none;
+}
+
+.set-seg[data-has-thumb="true"] .set-seg-btn.is-active {
+	background: transparent;
+}
+
 /* 分类导航：几何来自 `common/ListRow.tsx` 的 `md` 档，8px 圆角对齐 Orca 侧栏列表 */
 .set-nav-item {
 	padding-inline: var(--space-5);
@@ -2532,4 +2542,101 @@ dialog.dialog.is-automation[open] {
 	display: inline-flex;
 	align-items: center;
 	gap: var(--space-2);
+}
+
+/* 设置 → 输入：可搜索、可录制的多键位快捷键清单 */
+.shortcut-toolbar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.shortcut-search {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: var(--space-3);
+	height: var(--control-md);
+	padding: 0 var(--space-4);
+	border: 1px solid var(--ui-border-subtle);
+	border-radius: var(--radius-lg);
+	background: var(--set-input-bg);
+	color: var(--ui-ink-tertiary);
+	transition: border-color var(--dur-fast) var(--ease-standard);
+}
+
+.shortcut-search:focus-within {
+	border-color: var(--ui-border-default);
+	color: var(--ui-ink-secondary);
+}
+
+.shortcut-search-icon {
+	flex: none;
+}
+
+.shortcut-search-input {
+	flex: 1;
+	min-width: 0;
+}
+
+.shortcut-conflict {
+	margin: 0;
+	color: var(--status-warn-fg);
+	font-size: var(--text-xs);
+	line-height: var(--leading-ui);
+}
+
+/* 快捷键行复用 `SettingsRow`（`.set-item`）几何与分隔线，这里只管右侧多键位叠放与按钮配色 */
+.set-item.shortcut-row .set-item-control {
+	gap: var(--space-2);
+}
+
+.shortcut-bindings {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--space-2);
+}
+
+.shortcut-binding-item {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.shortcut-pill {
+	min-width: var(--control-md);
+	padding-inline: var(--space-4);
+	border-radius: var(--radius-pill);
+	font-family: var(--font-mono);
+	font-size: var(--text-xs);
+}
+
+.shortcut-pill.is-recording {
+	border-color: var(--accent-fill);
+	color: var(--accent-fg);
+}
+
+.shortcut-remove-btn,
+.shortcut-reset-btn,
+.shortcut-add-btn {
+	flex: none;
+	color: var(--ui-ink-tertiary);
+}
+
+.shortcut-remove-btn:hover,
+.shortcut-reset-btn:hover,
+.shortcut-add-btn:hover {
+	color: var(--ui-ink-primary);
+}
+
+.shortcut-add-btn {
+	opacity: 0.45;
+	transition: opacity var(--dur-fast) var(--ease-standard);
+}
+
+.shortcut-row:hover .shortcut-add-btn,
+.shortcut-row:focus-within .shortcut-add-btn,
+.shortcut-add-btn:focus-visible {
+	opacity: 1;
 }

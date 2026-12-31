@@ -198,14 +198,14 @@ describe("终端设置分节", () => {
 		unmount = () => root.unmount();
 
 		const placementSelect = container.querySelector<HTMLSelectElement>('select[aria-label="终端位置"]');
-		expect(placementSelect?.value).toBe("panel");
+		expect(placementSelect?.value).toBe("bottom");
 		act(() => {
 			if (placementSelect !== null) {
-				placementSelect.value = "bottom";
+				placementSelect.value = "panel";
 				placementSelect.dispatchEvent(new Event("change", { bubbles: true }));
 			}
 		});
-		expect(local.placement).toBe("bottom");
+		expect(local.placement).toBe("panel");
 
 		const cursorSelect = container.querySelector<HTMLSelectElement>('select[aria-label="光标样式"]');
 		expect(cursorSelect?.value).toBe("block");

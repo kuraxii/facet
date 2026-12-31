@@ -53,7 +53,6 @@
 }
 
 .main.has-bottom-term {
-	gap: var(--space-2);
 	border: 0;
 	background: transparent;
 	overflow: visible;
@@ -72,28 +71,59 @@
 	flex: none;
 	flex-direction: column;
 	height: var(--bottom-term-height);
+	margin-top: var(--space-2);
 	min-width: 0;
 	min-height: 0;
 	border: 1px solid var(--ui-border-subtle);
 	border-radius: var(--radius-lg);
 	background: var(--ui-surface-1);
+	opacity: 1;
 	overflow: visible;
+	transition:
+		height var(--dur-structural) var(--ease-panel),
+		margin-top var(--dur-structural) var(--ease-panel),
+		opacity var(--dur-structural) var(--ease-panel),
+		border-color var(--dur-structural) var(--ease-panel);
 }
 
+@starting-style {
+	.bottom-term-drawer {
+		height: 0;
+		margin-top: 0;
+		border-color: transparent;
+		opacity: 0;
+		overflow: hidden;
+	}
+}
+
+.bottom-term-drawer[data-closing="true"] {
+	height: 0;
+	margin-top: 0;
+	border-color: transparent;
+	opacity: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+/* 内层固定为目标高度：抽屉开合过渡期间只裁剪外层高度，不触发 xterm 每帧重排与 PTY resize */
 .bottom-term-body {
 	display: flex;
-	flex: 1;
+	flex: none;
 	flex-direction: column;
+	height: var(--bottom-term-height);
 	min-width: 0;
 	min-height: 0;
 	border-radius: inherit;
 	overflow: hidden;
 }
 
-/* 横向分隔条：命中区跨在上下两岛之间的 4px 沟槽中线上，悬停与拖动时亮起 1px 强调线 */
+/*
+ * 横向分隔条：与右栏 `.panel-resizer` 同风格，命中区居中落在上下两岛之间的 --space-2（4px）沟槽上，
+ * 悬停与拖动时由 `::before` 在沟槽正中亮起一条 4px 高的柔和强调色胶囊横条，左右与面板外框齐平。
+ */
 .bottom-term-sash {
 	position: absolute;
-	top: calc(-1 * var(--space-2) / 2 - var(--divider-hit-width) / 2 - 1px);
+	top: calc(-1 * (var(--space-2) + var(--divider-hit-width)) / 2 - 1px);
 	right: 0;
 	left: 0;
 	z-index: var(--z-content-local);
@@ -106,10 +136,11 @@
 
 .bottom-term-sash::before {
 	position: absolute;
-	top: calc(var(--divider-hit-width) / 2);
-	right: var(--radius-lg);
-	left: var(--radius-lg);
-	height: 1px;
+	top: calc(50% - var(--space-2) / 2);
+	right: 0;
+	left: 0;
+	height: var(--space-2);
+	border-radius: var(--radius-pill);
 	background: transparent;
 	content: "";
 	pointer-events: none;
@@ -118,7 +149,7 @@
 
 .bottom-term-sash:hover::before,
 .bottom-term-sash[data-dragging="true"]::before {
-	background: var(--divider-highlight);
+	background: color-mix(in srgb, var(--accent-fill) 52%, transparent);
 }
 
 /*

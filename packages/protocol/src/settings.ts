@@ -99,7 +99,7 @@ export const DEFAULT_TERMINAL_LOCAL_SETTINGS: TerminalLocalSettings = {
 	cursorStyle: "block",
 	cursorBlink: true,
 	scrollback: 5000,
-	placement: "panel",
+	placement: "bottom",
 };
 
 /** 桌面通知偏好，只在桌面端生效。 */
